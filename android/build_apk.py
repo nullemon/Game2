@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Rebuild the Android APK from the game/ folder.
+
+The original APK (exported from Pixelfork) is a WebView shell that serves assets/game/.
+This script keeps that shell (manifest, classes.dex, resources) and replaces assets/game/
+with the current game/ folder, then zipaligns and signs it.
+
+    python3 android/build_apk.py --build-tools <dir with zipalign+apksigner> [--out the-room-v2.apk]
+
+Signing key: android/release.keystore (created on first run if missing).
+KEEP THAT FILE SAFE and never commit it: Android only installs updates signed with the same key.
+Passwords come from $APK_KS_PASS (default 'changeit-room').
+"""
+import argparse, json, os, subprocess, sys, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_APK = os.path.join(ROOT, 'the-room-i-never-should-have-v1.apk')
+GAME = os.path.join(ROOT, 'game')
+STORED = ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.woff2', '.ogg', '.mp3', '.m4a', '.arsc')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--build-tools', required=True)
+    ap.add_argument('--out', default=os.path.join(ROOT, 'the-room-i-never-should-have-v2.apk'))
+    ap.add_argument('--keystore', default=os.path.join(ROOT, 'android', 'release.keystore'))
+    a = ap.parse_args()
+    pw = os.environ.get('APK_KS_PASS', 'changeit-room')
+
+    # list of baked scenes so the game doesn't have to probe for them
+    baked = os.path.join(GAME, 'assets', 'baked')
+    if os.path.isdir(baked):
+        names = sorted(f[:-5] for f in os.listdir(baked) if f.endswith('.json') and f != 'index.json'
+                       and os.path.exists(os.path.join(baked, f[:-5] + '.glb')))
+        with open(os.path.join(baked, 'index.json'), 'w') as f:
+            json.dump(names, f)
+        print('baked scenes:', names)
+
+    tmp = a.out + '.unsigned'
+    with zipfile.ZipFile(BASE_APK) as src, zipfile.ZipFile(tmp, 'w') as dst:
+        for info in src.infolist():
+            if info.filename.startswith('assets/game/') or info.filename.startswith('META-INF/') and info.filename.endswith(('.SF', '.RSA', '.MF')):
+                continue
+            data = src.read(info.filename)
+            zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            zi.compress_type = info.compress_type
+            zi.external_attr = info.external_attr
+            dst.writestr(zi, data)
+        count = 0
+        for dirpath, _, files in os.walk(GAME):
+            for fn in sorted(files):
+                full = os.path.join(dirpath, fn)
+                rel = os.path.relpath(full, GAME).replace(os.sep, '/')
+                arc = 'assets/game/' + rel
+                zi = zipfile.ZipInfo(arc, date_time=(1981, 1, 1, 1, 1, 0))
+                zi.compress_type = zipfile.ZIP_STORED if fn.lower().endswith(STORED) else zipfile.ZIP_DEFLATED
+                with open(full, 'rb') as f:
+                    dst.writestr(zi, f.read())
+                count += 1
+    print(f'packed {count} game files')
+
+    bt = a.build_tools
+    aligned = a.out + '.aligned'
+    subprocess.check_call([os.path.join(bt, 'zipalign'), '-f', '-p', '4', tmp, aligned])
+    if not os.path.exists(a.keystore):
+        print('creating new signing key', a.keystore)
+        subprocess.check_call(['keytool', '-genkeypair', '-keystore', a.keystore, '-alias', 'room', '-keyalg', 'RSA',
+                               '-keysize', '2048', '-validity', '10000', '-storepass', pw, '-keypass', pw,
+                               '-dname', 'CN=The Room I Never Should Have, O=Indie'])
+    subprocess.check_call([os.path.join(bt, 'apksigner'), 'sign', '--ks', a.keystore, '--ks-key-alias', 'room',
+                           '--ks-pass', 'pass:' + pw, '--key-pass', 'pass:' + pw, '--out', a.out, aligned])
+    subprocess.check_call([os.path.join(bt, 'apksigner'), 'verify', a.out])
+    os.remove(tmp)
+    os.remove(aligned)
+    print('APK ready:', a.out, os.path.getsize(a.out) // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    main()

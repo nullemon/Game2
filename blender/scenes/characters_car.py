@@ -62,22 +62,25 @@ def build_mum():
     parts.append(torso)
     top = sp(.453)
     parts.append(P.tube('mum_neck', pal['skin'], [top + Vector((0, -.04, .0)), top + Vector((0, .05, -.012)), top + Vector((0, .11, -.022))],
-                        [.051, .049, .045], sides=10, subdiv=1))
+                        [.056, .053, .049], sides=10, subdiv=1))
     # head + hair: pulled back into a low bun with a jasmine string
-    h = P.Head(top + Vector((0, .175, -.028)), rx=.070, ry=.101, rz=.093, pitch=-.02, female=True, age=.6, yaw=.10)
+    h = P.Head(top + Vector((0, .148, -.026)), rx=.070, ry=.101, rz=.093, pitch=-.02, female=True, age=.6, yaw=.10)
     parts += P.face_parts(h, 'mum', pal, seg=36, rings=24, moustache=False, ears=False)
     parts.append(h.shell('mum_hair', pal['hair'], P.female_mask, P.female_thick, 36, 24))
-    bun_c = h.w((0, -.048, .108))
+    bun_c = h.w((0, -.050, .104))
     R = h.R
-    parts.append(P.ellip('mum_bun', pal['hair'], bun_c, R @ Vector((.044, 0, 0)), R @ Vector((0, .036, .006)), R @ Vector((0, -.006, .030)), 12, 8))
-    # twist lines on the bun
-    for k in range(3):
-        a0 = k * 2.1
-        pts = [bun_c + R @ Vector((.040 * math.cos(a0 + t), .030 * math.sin(a0 + t), .026 + .004 * math.sin(t * 2))) for t in (0, .5, 1.0, 1.5)]
-        parts.append(P.tube(f'mum_twist{k}', pal['hair'], pts, [.006, .008, .008, .005], sides=5, subdiv=0))
+    parts.append(P.ellip('mum_bun', pal['hair'], bun_c, R @ Vector((.046, 0, 0)), R @ Vector((0, .037, .008)), R @ Vector((0, -.008, .030)), 14, 9))
+    # strands wrapped around the bun (arcs lying on its surface)
+    for k in range(4):
+        a0 = -1.2 + k * .8
+        pts = []
+        for t in (-1.3, -.65, 0, .65, 1.3):
+            pts.append(bun_c + R @ Vector((.047 * math.sin(t) * math.cos(a0 * .3), .038 * math.cos(t) * math.sin(a0) * .9,
+                                           .031 * math.cos(t) * math.cos(a0) + .002)))
+        parts.append(P.tube(f'mum_twist{k}', pal['hair'], pts, [.004, .007, .008, .007, .004], sides=5, subdiv=0))
     for i in range(9):
         a = math.pi * (.08 + .84 * i / 8)
-        p = bun_c + R @ Vector((.048 * math.cos(a), .036 * math.sin(a) + .004, .004))
+        p = bun_c + R @ Vector((.050 * math.cos(a), .039 * math.sin(a) + .002, -.004))
         parts.append(P.ellip(f'mum_jas{i}', pal['jasmine'], p, (.0085, 0, 0), (0, .0085, 0), (0, 0, .0085), 6, 4))
     for s in (-1, 1):   # earrings below the hair
         e = h.pt((s, -.22, .1), out=.004)
@@ -183,8 +186,8 @@ def build_driver():
     parts += P.man_shirt_details('drv', pal, torso, sp, xs_y=(.40, .31, .22, .13, .04), pocket=True)
     top = sp(.494)
     parts.append(P.tube('drv_neck', pal['skin'], [top + Vector((0, -.045, .004)), top + Vector((0, .03, -.002)), top + Vector((0, .088, -.012))],
-                        [.063, .060, .055], sides=10, subdiv=1))
-    h, hp = P.man_head(top + Vector((0, .148, -.014)), pal, pitch=.02, yaw=-.04, seg=36, rings=24, name='drv')
+                        [.066, .062, .056], sides=10, subdiv=1))
+    h, hp = P.man_head(top + Vector((0, .136, -.012)), pal, pitch=.02, yaw=-.04, seg=36, rings=24, name='drv')
     parts += hp
     for s in (1, -1):
         sh = sp(.40, .0, s * .152)

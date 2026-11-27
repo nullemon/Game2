@@ -635,6 +635,14 @@ framed('elder_photo', (-4.42, 1.78, ZB), 0.30, 0.38, 'elder')
 # a pale rectangle where a picture used to hang (taken in a hurry) + its nail
 B('ghost_nail', M['iron'], (-1.95, 1.98, ZB + 0.01), (0.008, 0.008, 0.02), kind='vc')
 
+# wall-bracket lantern on the back wall, left of the farmhouse photo
+LANT_C = (2.30, 1.78, ZB + 0.20)
+lantern('lantC', LANT_C, s=0.85)
+B('lantC_plate', M['iron'], (LANT_C[0], LANT_C[1] + 0.09, ZB + 0.01), (0.07, 0.18, 0.02), kind='vc', lm=NOSH)
+ROD('lantC_arm', M['iron'], (LANT_C[0], LANT_C[1] + 0.17, ZB + 0.02), (LANT_C[0], LANT_C[1] + 0.17, LANT_C[2]), 0.008, kind='vc', lm=NOSH)
+ROD('lantC_arm2', M['iron'], (LANT_C[0], LANT_C[1] + 0.0, ZB + 0.02), (LANT_C[0], LANT_C[1] + 0.17, LANT_C[2] - 0.08), 0.006, kind='vc', lm=NOSH)
+ROD('lantC_hook', M['iron'], (LANT_C[0], LANT_C[1] + 0.17, LANT_C[2]), (LANT_C[0], LANT_C[1] + 0.21, LANT_C[2]), 0.005, kind='vc', lm=NOSH)
+
 # ------------------------------------------------------------------ bookshelf (-4.75,-2.68)
 BX0, BX1 = -5.00, -4.48            # back .. front
 BZ0, BZ1 = -3.93, -1.57
@@ -820,12 +828,14 @@ def P_(name, c, col, power, radius=0.03):
 P_('lantern_photo', (LANT_A[0], LANT_A[1] - 0.02, LANT_A[2]), (1.0, 0.60, 0.28), 70, 0.03)
 # small lantern on the ledger desk, wick turned low
 P_('lantern_ledger', (LANT_B[0], LANT_B[1] - 0.015, LANT_B[2]), (1.0, 0.55, 0.24), 16, 0.025)
+# wall-bracket lantern by the sofa (back wall)
+P_('lantern_sofa', (LANT_C[0], LANT_C[1] - 0.015, LANT_C[2]), (1.0, 0.58, 0.26), 24, 0.025)
 # spill from the hall lantern (interior_back's hallGlow at -1.285,2.06,-6.21)
 P_('hall_spill', (-1.285, 2.06, -6.21), (1.0, 0.62, 0.32), 35, 0.05)
 # warm porch lamp outside the front door (exterior 'warm' light) leaking through the door
 P_('porch_spill', (-1.15, 2.1, 0.68), (1.0, 0.68, 0.38), 25, 0.05)
 # cold moonlight through the front windows and the door
-bl.sun(direction_to=(0.35, 0.75, 1.0), color=(0.55, 0.66, 0.90), strength=0.35, angle=0.06, name='moon')
+bl.sun(direction_to=(0.35, 0.75, 1.0), color=(0.55, 0.66, 0.90), strength=1.3, angle=0.05, name='moon')
 
 # ------------------------------------------------------------------ previews + bake
 for o in sc.objects:
@@ -835,7 +845,7 @@ print('[foyer] objects:', len([o for o in sc.objects if o.type == 'MESH']), flus
 shots = [
     ('1', (0.3, 1.62, -0.3), (-1.0, 1.1, -3.2), 24, (540, 960)),
     ('2', (0.4, 1.62, -0.8), (3.1, 0.95, -4.0), 24, (540, 960)),
-    ('3', (-4.9, 2.35, -0.45), (1.2, 0.7, -4.3), 16, (960, 540)),
+    ('3', (0.0, 2.45, -0.45), (0.0, 0.7, -4.6), 14, (960, 540)),
 ]
 for n, eye, look, lens, res in shots:
     if ONLY and n not in ONLY.split(','):

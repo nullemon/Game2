@@ -2,7 +2,7 @@ import * as T from 'three';
 import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,person,surfaces,rng} from './scenery.js';
 import {landscape,manor} from './outdoors.js';
 import {interior} from './indoors.js';
-import {AVAILABLE,makeZones,applyLook,LOOK} from './baked.js';
+import {AVAILABLE,makeZones,applyLook,LOOK,RAIN} from './baked.js';
 function carBuild(scene,m,gl){
  const root=group(scene),g=group(),body=mat(0x415057),rubber=mat(0x1d2121),dash=mat(0x323838),seat=mat(0x4e4540),pipe=mat(0x6e665a),floor=mat(0x30302b),tail=unlit(0x682a23);
  box(g,body,0,.47,.03,1.95,.44,4.36);box(g,body,0,.70,-1.63,1.89,.20,1.16);box(g,body,0,.72,1.71,1.96,.28,.86);
@@ -115,7 +115,7 @@ export function makeWorld(parent,cfg){
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
-  LOOK.flash=light;applyLook(indoor);
+  LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
   r.toneMappingExposure=.74+brightness*.63;
   r.render(scene,camera);
  }

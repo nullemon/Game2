@@ -504,7 +504,7 @@ def female_mask(u):
     if f >= 0:
         thr = lerp(-.12, .47, smooth(0, .85, f))
     else:
-        thr = lerp(-.12, -.72, smooth(0, .8, -f))
+        thr = lerp(-.12, -.62, smooth(0, .8, -f))
     if f > .3:
         thr += .04 * gauss(x, 0, .25, 1)                     # widow's peak softness
     return smooth(thr - .02, thr + .10, y)
@@ -515,7 +515,7 @@ def female_thick(u):
     f = -z
     part = 1 - .75 * gauss(x, 0, .045, 1) * smooth(-.1, .35, f) * smooth(.3, .9, y)
     combed = .0011 * math.sin(x * 75 + y * 6)
-    return (.004 + .008 * max(y, 0) + .006 * smooth(-.2, .6, -f) * (1 - .5 * max(0, -y))) * part + combed
+    return (.004 + .007 * max(y, 0) + .003 * smooth(-.2, .6, -f) * smooth(-.7, -.2, y)) * part + combed
 
 
 # ------------------------------------------------------------------ assembly
@@ -588,8 +588,8 @@ def man_palette():
 MAN_TORSO = [  # h, half width, depth front, depth back, z offset
     (-.085, .180, .126, .120, 0), (0, .173, .122, .112, 0), (.10, .166, .128, .108, -.004),
     (.20, .166, .125, .110, -.004), (.29, .174, .117, .114, -.002), (.36, .184, .107, .110, 0),
-    (.415, .190, .096, .100, .004), (.448, .172, .082, .086, .006), (.470, .128, .066, .070, .008),
-    (.487, .078, .056, .060, .010), (.494, .060, .050, .055, .010)]
+    (.415, .190, .096, .100, .004), (.448, .172, .082, .088, .006), (.466, .140, .070, .076, .008),
+    (.481, .100, .060, .066, .010), (.491, .072, .054, .059, .010), (.496, .063, .050, .055, .010)]
 
 
 def man_torso(name, pal, pelvis, lean=0.0, sections=MAN_TORSO, folds=True, seated=False):
@@ -622,7 +622,7 @@ def man_shirt_details(name, pal, torso, sp, xs_y=(.40, .31, .22, .13, .04, -.05)
     ring, ups = [], []
     for i in range(n + 1):
         a = -math.pi / 2 + .42 + (2 * math.pi - .84) * i / n       # leave the front gap
-        r = .066
+        r = .068
         c = sp(.492, math.sin(a) * r * .95 + .012, math.cos(a) * r)
         fr = max(0, -math.sin(a))
         c = c + Vector((0, -.022 * fr ** 2, -.006 * fr))
@@ -642,6 +642,23 @@ def man_shirt_details(name, pal, torso, sp, xs_y=(.40, .31, .22, .13, .04, -.05)
         for i, p in enumerate(pts[:-1]):
             q = lerp(p, pts[i + 1], .5) + Vector((0, 0, -.0025))
             parts.append(ellip(f'{name}_btn{i}', pal['button'], q, (.0052, 0, 0), (0, .0052, 0), (0, 0, .0022), 8, 4))
+    # back yoke seam and centre box pleat
+    yk = []
+    for x in (-.17, -.11, -.05, 0, .05, .11, .17):
+        o = sp(.405 - .02 * abs(x) / .17, .6, x)
+        r = surf(torso, tuple(o), tuple(sp(.405, 0, x) - o))
+        if r:
+            yk.append(r[0] + r[1] * .0012)
+    if len(yk) > 2:
+        parts.append(tube(name + '_yoke', pal['shirt_d'], yk, [.0022] * len(yk), sides=4, subdiv=0))
+    pl = []
+    for hh in (.39, .25, .10, -.06):
+        o = sp(hh, .6, 0)
+        r = surf(torso, tuple(o), tuple(sp(hh, 0, 0) - o))
+        if r:
+            pl.append(r[0] + r[1] * .001)
+    if len(pl) > 1:
+        parts.append(tube(name + '_bpleat', pal['shirt_d'], pl, [(.006, .0016)] * len(pl), sides=4, subdiv=0, up=(0, 0, 1)))
     if pocket:
         cx = .082
         top = sp(.33)

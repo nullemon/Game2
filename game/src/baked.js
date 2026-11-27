@@ -15,7 +15,10 @@ const texLoader = new T.TextureLoader();
 
 /** Which baked scenes exist in this build (lets the game fall back while scenes are being made). */
 export const AVAILABLE = new Set();
-await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back'].map(async n => {
+let listed = null;
+try { const r = await fetch(new URL('index.json', BASE)); if (r.ok) listed = await r.json(); } catch (e) { /* dev build: probe */ }
+if (listed) for (const n of listed) AVAILABLE.add(n);
+else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back'].map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
 
@@ -41,8 +44,7 @@ function convert(mesh, lightmaps, man) {
     m = new T.MeshBasicMaterial({ color: e.multiplyScalar(Math.min(3, (src.emissiveIntensity || 1) * .32)), fog: true });
     m.userData.glow = true;
   } else if (kind === 'puddle') {
-    m = new T.MeshBasicMaterial({ color: 0x0d151c, transparent: true, opacity: .82, depthWrite: false, fog: true });
-    m.userData.puddle = true;
+    m = puddleMaterial();
     mesh.renderOrder = 1;
   } else if (!(lightmaps[lightmap] && mesh.geometry.attributes.uv1)) {
     m = new T.MeshBasicMaterial({ map, color: base.multiplyScalar((man.vc_scale || 3) * LOOK.gain), vertexColors: !!mesh.geometry.attributes.color, fog: true });
@@ -59,6 +61,41 @@ function convert(mesh, lightmaps, man) {
   all.add(m);
   // basic materials never use normals: free them
   if (mesh.geometry.attributes.normal) mesh.geometry.deleteAttribute('normal');
+}
+
+/* Rain puddles: dark water that mirrors the overcast sky, with animated rain ripples (one cheap shader). */
+export const RAIN = { time: { value: 0 }, flash: { value: 0 } };
+function puddleMaterial() {
+  const m = new T.MeshBasicMaterial({ color: 0x1a2733, transparent: true, opacity: .9, depthWrite: false, fog: true });
+  m.userData.puddle = true;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = RAIN.time; sh.uniforms.uFlash = RAIN.flash;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW; uniform float uTime; uniform float uFlash;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ripples(vec2 p){
+  float r = 0.0;
+  for (int k = 0; k < 2; k++) {
+    vec2 q = p * (k == 0 ? 3.0 : 4.7) + float(k) * 3.7;
+    vec2 c = floor(q), f = fract(q) - 0.5;
+    float o = h21(c + float(k));
+    float t = fract(uTime * 0.9 + o);
+    vec2 off = vec2(h21(c + 1.3), h21(c + 2.1)) - 0.5;
+    float d = length(f - off * 0.5);
+    float ring = smoothstep(0.035, 0.0, abs(d - t * 0.45)) * (1.0 - t);
+    r += ring;
+  }
+  return r;
+}`).replace('#include <opaque_fragment>', `
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
+  vec3 sky = mix(vec3(0.08, 0.11, 0.15), vec3(0.30, 0.38, 0.48), fres) * (1.0 + uFlash * 2.5);
+  outgoingLight = mix(outgoingLight, sky, 0.55 + 0.35 * fres) + ripples(vW.xz) * vec3(0.25, 0.30, 0.34);
+  #include <opaque_fragment>`);
+  };
+  return m;
 }
 
 /** Load one baked scene. Returns {root, nodes:{dynName: Object3D}, dispose()} */

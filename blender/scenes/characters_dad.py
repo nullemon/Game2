@@ -18,8 +18,8 @@ def build_dad():
     torso, sp = P.man_torso('dad_torso', pal, (0, .95, 0))
     parts.append(torso)
     parts += P.man_shirt_details('dad', pal, torso, sp)
-    parts.append(P.tube('dad_neck', pal['skin'], [(0, 1.40, .014), (0, 1.47, .010), (0, 1.53, .0)], [.063, .060, .055], sides=10, subdiv=1))
-    h, hp = P.man_head((0, 1.592, -.004), pal, pitch=.04, seg=40, rings=28, name='dad')
+    parts.append(P.tube('dad_neck', pal['skin'], [(0, 1.40, .014), (0, 1.47, .010), (0, 1.53, .0)], [.066, .062, .056], sides=10, subdiv=1))
+    h, hp = P.man_head((0, 1.584, -.004), pal, pitch=.04, seg=40, rings=28, name='dad')
     parts += hp
     for s in (1, -1):
         sh = (s * (SH - .02), SHY - .03, .006)
