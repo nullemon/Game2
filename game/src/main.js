@@ -161,7 +161,7 @@ function marker(){
  way.querySelector('span').textContent=off?(left?`‹ ${name}`:`${name} ›`):name;
 }
 function render(){
- if(world&&page==='game'&&(!loop.paused||needsFrame)){world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}
+ if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}
  if(page==='end'&&endAnim){const v=Math.min(1,(performance.now()-endAnim)/620);q('.tr-number').textContent=`${Math.round((1-(1-v)*(1-v))*s.score)} / 5`;if(v===1)endAnim=0;}
 }
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
@@ -170,7 +170,7 @@ const alog=[];
 if(PF.inDashboard){const p0=audio.play,b0=audio.bed;audio.play=n=>{alog.push(['p',s.age,n]);p0(n);};audio.bed=(m,t)=>{alog.push(['b',s.age,m]);b0(m,t);};}
 if(PF.inDashboard)Object.assign(window,{__studio:{
  state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings}}),
- step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
- hold(v){held=!!v;if(world)world.lockQuality(!!v);},alog,
+ step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);needsFrame=true;stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
+ hold(v){held=!!v;needsFrame=true;if(world)world.lockQuality(!!v);},alog,
  aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=y;pitch=p;refresh();}
 }});
