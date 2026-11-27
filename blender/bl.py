@@ -33,6 +33,8 @@ WORK = os.path.join(HERE, 'out')
 TEX_DIR = os.path.join(WORK, 'tex')
 LM_SCALE = 1.5      # lightmap texel = irradiance / LM_SCALE (sRGB encoded; night scenes are dark, keep precision)
 VC_SCALE = 3.0      # vertex colour  = irradiance / VC_SCALE (linear)
+LIGHT_LM = 1024     # LIGHT tier lightmap size (HD keeps the full bake size, e.g. 2048)
+LIGHT_TEX = 512     # LIGHT tier max texture size (HD keeps 1k PBR maps)
 
 C = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))   # game -> blender basis
 
@@ -99,15 +101,33 @@ def _tex_image(tex, tint):
     return im
 
 
-def material(name, tex=None, color=(0.8, 0.8, 0.8), meters=2.0, kind='lm',
-             emit=None, strength=4.0, tint=None, double=False, alpha_tex=None):
+def _pbr_maps(key, tint):
+    """1k photo-scanned PBR maps from blender/assets_pbr (see pbr.py / fetch_pbr.py)."""
+    import pbr as PBR
+    info = PBR.PBR[key]
+    maps = PBR.paths(key, '1k')
+    t = tint or info.get('tint')
+    if t is not None and maps.get('albedo'):
+        out = os.path.join(TEX_DIR, f"pbr_{key}_{'%02x%02x%02x' % tuple(int(c * 255) for c in t)}.jpg")
+        if not os.path.exists(out):
+            from PIL import Image
+            a = np.asarray(Image.open(maps['albedo']).convert('RGB')).astype(np.float32) / 255
+            TX.save(np.clip(a * np.array(t, np.float32)[None, None], 0, 1), out)
+        maps = dict(maps, albedo=out)
+    return maps, info.get('meters', 2.0)
+
+
+def material(name, tex=None, color=(0.8, 0.8, 0.8), meters=None, kind='lm',
+             emit=None, strength=4.0, tint=None, double=False, alpha_tex=None, pbr=None, normal_strength=1.0):
     """name: unique material name.
     tex: key of textures.LIBRARY (tileable image), or None for flat colour.
     meters: how many metres one texture tile covers (world-scale UVs).
     kind: 'lm' (lightmapped), 'vc' (vertex-lit), 'glow' (emissive, unlit).
     emit/strength: emission colour for glow materials (also lights the bake).
     tint: multiply texture by this RGB (0..1) before saving.
-    alpha_tex: path to an RGBA png used as cut-out (leaves); kind should be 'vc'."""
+    alpha_tex: path to an RGBA png used as cut-out (leaves); kind should be 'vc'.
+    pbr: key of pbr.PBR (photo-scanned albedo+normal+roughness, CC0). meters defaults to the
+         asset's real size. The HD export keeps normal/roughness maps; the LIGHT export drops them."""
     if name in _mats:
         return _mats[name]
     m = bpy.data.materials.new(name)
@@ -115,7 +135,26 @@ def material(name, tex=None, color=(0.8, 0.8, 0.8), meters=2.0, kind='lm',
     nt = m.node_tree
     p = nt.nodes['Principled BSDF']
     p.inputs['Roughness'].default_value = 0.85
-    if tex or alpha_tex:
+    if pbr:
+        maps, m_default = _pbr_maps(pbr, tint)
+        meters = meters or m_default
+        uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
+        def img(path, srgb):
+            n = nt.nodes.new('ShaderNodeTexImage')
+            n.image = bpy.data.images.load(path, check_existing=True)
+            if not srgb:
+                n.image.colorspace_settings.name = 'Non-Color'
+            nt.links.new(uv.outputs['UV'], n.inputs['Vector'])
+            return n
+        a = img(maps['albedo'], True); a.name = 'BaseTex'
+        nt.links.new(a.outputs['Color'], p.inputs['Base Color'])
+        if maps.get('rough'):
+            nt.links.new(img(maps['rough'], False).outputs['Color'], p.inputs['Roughness'])
+        if maps.get('normal'):
+            nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = normal_strength
+            nt.links.new(img(maps['normal'], False).outputs['Color'], nm.inputs['Color'])
+            nt.links.new(nm.outputs['Normal'], p.inputs['Normal'])
+    elif tex or alpha_tex:
         it = nt.nodes.new('ShaderNodeTexImage')
         it.name = 'BaseTex'
         if alpha_tex:
@@ -137,7 +176,7 @@ def material(name, tex=None, color=(0.8, 0.8, 0.8), meters=2.0, kind='lm',
         kind = 'glow'
     m.use_backface_culling = not double
     m['kind'] = kind
-    m['meters'] = meters
+    m['meters'] = meters or 2.0
     m['double'] = bool(double)
     _mats[name] = m
     return m
@@ -533,10 +572,14 @@ def bake_and_export(scene_name, lm_size=2048, samples=None, denoise=2, margin=0.
         rgb = _denoise(px[..., :3], valid, denoise)
         rgb = _dilate_blur(rgb, valid, 8)
         enc = _encode_srgb(rgb / LM_SCALE)[::-1]   # blender images are bottom-up
-        fn = f'{scene_name}_lm_{grp}.webp'
         from PIL import Image
-        Image.fromarray((enc * 255 + .5).astype(np.uint8)).save(os.path.join(GAME_DIR, fn), quality=92, method=6)
+        full = Image.fromarray((enc * 255 + .5).astype(np.uint8))
+        fn_hd, fn = f'{scene_name}_lm_{grp}_hd.webp', f'{scene_name}_lm_{grp}.webp'
+        full.save(os.path.join(GAME_DIR, fn_hd), quality=93, method=6)          # HD tier: full bake size
+        lite = full if size <= LIGHT_LM else full.resize((LIGHT_LM, LIGHT_LM), Image.LANCZOS)
+        lite.save(os.path.join(GAME_DIR, fn), quality=92, method=6)             # LIGHT tier: <= 1024
         manifest['lightmaps'][grp] = fn
+        manifest.setdefault('lightmaps_hd', {})[grp] = fn_hd
         for o in objs:
             for m in o.data.materials:
                 nt = m.node_tree
@@ -564,20 +607,25 @@ def bake_and_export(scene_name, lm_size=2048, samples=None, denoise=2, margin=0.
     for o in meshes:
         o['kind'] = o['kind']
     _select(meshes)
+    path_hd = os.path.join(GAME_DIR, f'{scene_name}_hd.glb')
     path = os.path.join(GAME_DIR, f'{scene_name}.glb')
-    kw = dict(filepath=path, export_format='GLB', use_selection=True, export_extras=True,
-              export_normals=False, export_apply=True, export_texcoords=True, export_materials='EXPORT',
+    kw = dict(filepath=path_hd, export_format='GLB', use_selection=True, export_extras=True,
+              export_normals=True, export_tangents=True, export_apply=True, export_texcoords=True, export_materials='EXPORT',
               export_image_format='JPEG', export_yup=True, export_cameras=False, export_lights=False)
     try:
         bpy.ops.export_scene.gltf(**kw, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
     except TypeError:
         bpy.ops.export_scene.gltf(**kw)
+    # LIGHT tier = HD file minus normal/roughness maps, textures <= 512
+    import glbtool
+    glbtool.lighten(path_hd, path, LIGHT_TEX)
+    manifest['hd'] = f'{scene_name}_hd.glb'
     with open(os.path.join(GAME_DIR, f'{scene_name}.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     if keep_blend:
         os.makedirs(WORK, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, f'{scene_name}.blend'))
-    print(f'[export] {path} ({os.path.getsize(path) // 1024} KB)', flush=True)
+    print(f'[export] {path} ({os.path.getsize(path) // 1024} KB) + HD {os.path.getsize(path_hd) // 1024} KB', flush=True)
     return path
 
 

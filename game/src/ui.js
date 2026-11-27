@@ -31,7 +31,7 @@ export function makeUI(root,images){
   <div class="tr-frame"></div><header class="tr-heading"><h1>Settings</h1><div class="tr-rule"></div></header>
   <div class="tr-settings-inner"><div class="tr-setting-group"><h2>Audio</h2>${slide('master','Master','volume')}${slide('ambience','Rain &amp; ambience','rain')}${slide('effects','SFX','volume')}</div>
   <div class="tr-setting-group"><h2>Controls</h2>${slide('sensitivity','Look sensitivity')}${check('invert','Invert Y axis')}${check('vibration','Vibration')}</div>
-  <div class="tr-setting-group"><h2>Display</h2>${slide('brightness','Brightness','sun')}</div>${btn('back','Back')}</div>
+  <div class="tr-setting-group"><h2>Display</h2>${slide('brightness','Brightness','sun')}${check('hd','HD graphics (powerful phones)')}</div>${btn('back','Back')}</div>
  </section>
  <section class="tr-page tr-end" data-tr-page="end" hidden aria-label="Chapter complete">
   <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Chapter Complete</h1><div class="tr-rule"></div></header>

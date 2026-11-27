@@ -8,6 +8,7 @@ import { newRun,tick,move,findTarget,use,objectives,guides,targets } from './rul
 import { makeWorld } from './world.js';
 import { sound } from './sound.js';
 import { makeUI } from './ui.js';
+import { detectTier } from './quality.js';
 
 document.title='The Room I Never Should Have Entered';
 const root=/** @type {HTMLElement} */ (document.getElementById('game'));
@@ -16,6 +17,8 @@ const images={cover:ASSETS.image('menu_farmhouse'),title:ASSETS.image('title'),l
 const ui=makeUI(root,images),q=ui.q;
 ui.el.style.setProperty('--tr-pause-art',`url("${images.cover.src}")`);
 const settings={master:.72,ambience:.61,effects:.73,sensitivity:.55,invert:false,vibration:HAPTICS.enabled,brightness:.60,...SAVE.get('settings',{})};
+/* graphics tier: auto-detected on first launch, then whatever the player chose */
+const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';console.info('[quality]',probe.tier,'·',probe.reason);
 const audio=sound(settings);
 let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',settingsFrom='menu',dialog=null,lastScore=-1,lastPhase='',lastTarget='',knownUse='',lastThunder=-1,lastWipe=-1,intro=0,endAnim=0,curInput='',didLook=!!SAVE.get('look-taught',false),didWalk=!!SAVE.get('walk-taught',false),aimId=null,stickId=null,lx=0,ly=0,jx=0,jy=0,best=SAVE.get('best',0),lastAudio='',needsFrame=true;
 const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),tiles=q('.tr-ticks'),hint=q('.tr-hint'),cinema=q('.tr-black');
@@ -23,7 +26,7 @@ tiles.innerHTML='<i></i>'.repeat(5);
 const waypointH={gate:1.03,dad:1.70,front:1.22,photo:1.21,room:1.27,mirror:1.48};
 const proj=new T.Vector3();
 const say=(speaker,line,d=4.8)=>{dialog={speaker,line,until:s.age+d};chatter.querySelector('b').textContent=speaker;chatter.querySelector('span').textContent=line;chatter.hidden=false;};
-function bootWorld(){if(world)return;world=makeWorld(root,CONFIG);canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around the 3D farmhouse');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);}
+function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,settings.hd?'hd':'light');world.onTooSlow=()=>{settings.hd=false;SAVE.set('settings',settings);world.setGraphics('light');syncSettings();say('Graphics','Switched to Light graphics for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around the 3D farmhouse');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);}
 function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');}
 function surface(next){
  page=next;resetInput();
@@ -84,7 +87,7 @@ function action(name){
  switch(name){case 'settings':settingsFrom=page;surface('settings');break;case 'back':surface(settingsFrom);break;case 'pause':if(page==='game')surface('pause');break;case 'resume':if(page==='pause')surface('game');break;case 'menu':surface('menu');break;}
 }
 ui.el.addEventListener('click',e=>{if(!(e.target instanceof Element))return;const b=e.target.closest('[data-tr-action]');if(b instanceof HTMLButtonElement)action(b.dataset.trAction);});
-ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
+ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(k==='hd'&&world)world.setGraphics(t.checked?'hd':'light');if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
 function lookDown(e){if(page!=='game'||s.phase==='reveal'||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(aimId);}
 let tyaw=0,tpitch=0,mvx=0,mvy=0;
 function lookMove(e){if(e.pointerId!==aimId||page!=='game')return;

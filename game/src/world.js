@@ -2,7 +2,18 @@ import * as T from 'three';
 import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,halo,person,surfaces,rng} from './scenery.js';
 import {landscape,manor} from './outdoors.js';
 import {interior} from './indoors.js';
-import {AVAILABLE,makeZones,applyLook,LOOK,RAIN} from './baked.js';
+import {AVAILABLE,makeZones,applyLook,LOOK,RAIN,TIER,setTier} from './baked.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+/* HD wet-night reflections: a tiny procedural environment (dark overcast sky, warm lamp glints) */
+function nightEnvironment(r){
+ const env=new T.Scene(),sky=new T.Mesh(new T.SphereGeometry(10,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec3 d;void main(){float h=clamp(d.y*.5+.5,0.,1.);gl_FragColor=vec4(mix(vec3(.004,.005,.006),vec3(.035,.045,.058),pow(h,1.6)),1.);}'}));env.add(sky);
+ const warm=new T.MeshBasicMaterial({color:new T.Color(1,.55,.22).multiplyScalar(1.6)});
+ for(const [x,y,z,s] of [[-3,1.2,-6,.7],[4,1.6,-7,.5],[-6,2,4,.45],[2,.6,8,.35]]){const b=new T.Mesh(new T.SphereGeometry(s,12,8),warm);b.position.set(x,y,z);env.add(b);}
+ const pm=new T.PMREMGenerator(r),tx=pm.fromScene(env,.02).texture;pm.dispose();return tx;}
 function carBuild(scene,m,gl,lite=false){
  const root=group(scene),g=group(),body=mat(0x415057),rubber=mat(0x1d2121),dash=mat(0x323838),seat=mat(0x4e4540),pipe=mat(0x6e665a),floor=mat(0x30302b),tail=unlit(0x682a23);
  box(g,body,0,.47,.03,1.95,.44,4.36);box(g,body,0,.70,-1.63,1.89,.20,1.16);box(g,body,0,.72,1.71,1.96,.28,.86);
@@ -57,7 +68,8 @@ function smoothVertexLight(root){root.traverse(o=>{const g=o.geometry,c=g&&g.att
  const acc=new Map(),key=i=>`${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
  for(let i=0;i<p.count;i++){const k=key(i);let a=acc.get(k);if(!a)acc.set(k,a=[0,0,0,0]);a[0]+=c.getX(i);a[1]+=c.getY(i);a[2]+=c.getZ(i);a[3]++;}
  for(let i=0;i<p.count;i++){const a=acc.get(key(i));c.setXYZ(i,a[0]/a[3],a[1]/a[3],a[2]/a[3]);}c.needsUpdate=true;});}
-export function makeWorld(parent,cfg){
+export function makeWorld(parent,cfg,tier='light'){
+ setTier(tier);
  const r=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});r.domElement.className='tr-canvas';parent.append(r.domElement);
  r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.01;
  const scene=new T.Scene(),sky=new T.Color(cfg.storm.sky),backdrop=sky.clone(),fog=new T.FogExp2(sky.clone(),cfg.storm.fog);scene.background=backdrop;scene.fog=fog;
@@ -114,15 +126,26 @@ export function makeWorld(parent,cfg){
  const moon=new T.DirectionalLight(0x9fb9e1,1.05);moon.position.set(-6,12,8);scene.add(moon);
  const pt=(c,i,d,x,y,z)=>{const l=new T.PointLight(c,i,d,1.75);l.position.set(x,y,z);scene.add(l);return l;};
  const warm=pt(0xffbf7b,18,8,-1.15,2.1,.68),porch=pt(0xe9a56c,9,6,4.1,2.4,.85),foyer=pt(0xf9bc7a,12.5,6.2,-1.34,1.88,-2.92),hall=pt(0xffb370,9.2,4.8,-1.19,1.97,-6.17),room=pt(0xdfab74,8.5,5.1,-1.67,1.76,-9.6),fill=pt(0xc0ccd9,1.7,4,0,1,0);
- let lockQ=false,budget=1.35,lastFrame=0,mean=16.7,slowFrames=0;
- function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget));r.setSize(w,h,false);}
+ let slowHD=0,lockQ=false,budget=1.35,lastFrame=0,mean=16.7,slowFrames=0;
+ /* HD only: soft bloom around lamps/windows, rendered through an MSAA target */
+ let composer=null,envTex=null;
+ function setupTier(){
+  if(composer){composer.dispose();composer=null;}
+  if(TIER==='hd'){envTex=envTex||nightEnvironment(r);scene.environment=envTex;
+   const rt=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4});composer=new EffectComposer(r,rt);composer.addPass(new RenderPass(scene,camera));
+   composer.addPass(new UnrealBloomPass(new T.Vector2(256,256),.22,.35,.92));composer.addPass(new OutputPass());}
+  else scene.environment=null;
+  size();}
+ function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();const pr=Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget);r.setPixelRatio(pr);r.setSize(w,h,false);if(composer){composer.setPixelRatio(pr);composer.setSize(w,h);}}
  size();addEventListener('resize',size);cfg.on('walk.lens',size);cfg.on('storm.pixel',size);
  let isCar=false,light=0;
  const flashTint=new T.Color(0x72869b),offset=new T.Vector3();
  function draw(s,yaw,pitch,bob,brightness){
   const frame=performance.now(), gap=frame-lastFrame;lastFrame=frame;
   for(let i=0;i<2&&uploads.length;i++)r.initTexture(uploads.shift());
-  if(!lockQ&&gap>5&&gap<370){mean+=(gap-mean)*.075;if(mean>39&&budget>.76&&++slowFrames>21){budget=Math.max(.76,budget-.22);slowFrames=0;size();}else if(mean<30)slowFrames=0;}
+  if(!lockQ&&gap>5&&gap<370){mean+=(gap-mean)*.075;if(mean>39&&budget>.76&&++slowFrames>21){budget=Math.max(.76,budget-.22);slowFrames=0;size();}else if(mean<30)slowFrames=0;
+   /* HD still too slow at the lowest resolution for ~6 s: tell the game to drop to LIGHT */
+   if(TIER==='hd'&&budget<=.76&&mean>45){if((slowHD+=gap)>6000&&api.onTooSlow){slowHD=0;api.onTooSlow();}}else slowHD=0;}
   const age=s.age, rev=s.phase==='reveal'?s.t:s.phase==='done'?5.2:0;
   isCar=['ride','parked'].includes(s.phase);let f=isCar?T.MathUtils.clamp(s.phase==='ride'?s.t/cfg.story.drive:1,0,1):1;
   const cc=14.45+35*(1-f*f*(3-2*f));car.root.position.set(isCar?Math.sin(f*11)*.53*(1-f):2.87,0,cc+.5);car.root.rotation.y=isCar?Math.cos(f*11)*.085*(1-f):.31;
@@ -162,13 +185,19 @@ export function makeWorld(parent,cfg){
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   const bd=baked.characters_dad;
   if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;const phone=s.phase==='ring';if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=phone;if(bd.nodes.dad_arm_down)bd.nodes.dad_arm_down.visible=!phone;}
+  /* the baked lightmaps already contain all lighting: real-time lights only add a hint of normal-map relief in HD */
+  {const k=TIER==='hd'?.12:0;for(const l of [hemi,moon,warm,porch,foyer,hall,room,fill,car.head,car.cab])l.intensity*=k;}
   LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
   r.toneMappingExposure=.74+brightness*.63;
-  r.render(scene,camera);
+  if(composer)composer.render();else r.render(scene,camera);
  }
  function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;}
  /** resolves once every scene of these zones is loaded (or failed), max 20 s */
  function preload(list){zones.want(list);const names=list.flatMap(z=>ZONES[z]||[]).filter(n=>AVAILABLE.has(n));const t0=performance.now();
   return new Promise(res=>{const chk=()=>{if(names.every(n=>zones.state[n]!==undefined&&zones.state[n]!=='loading')||performance.now()-t0>20000){while(uploads.length)r.initTexture(uploads.shift());res();}else setTimeout(chk,80);};chk();});}
- return {camera,draw,reset,preload,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ /** switch graphics tier live: every baked scene is unloaded and streams back in the new quality */
+ function setGraphics(t){if((t==='hd'?'hd':'light')===TIER)return;setTier(t);zones.want([]);setupTier();budget=1.35;mean=16.7;size();}
+ setupTier();
+ const api={camera,draw,reset,preload,setGraphics,get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ return api;
 }

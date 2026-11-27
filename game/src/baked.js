@@ -24,6 +24,9 @@ else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 
 
 /** shared tuning, changed live by world.js (lightning, story lighting) */
 export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75 };
+/** 'light' = unlit baked look for every phone; 'hd' = PBR detail maps + wet reflections for good phones */
+export let TIER = 'light';
+export function setTier(t) { TIER = t === 'hd' ? 'hd' : 'light'; }
 const all = new Set();
 const shared = new Map();   // name|size -> texture   // every converted material, for global updates
 
@@ -42,7 +45,7 @@ function convert(mesh, lightmaps, man) {
     const key = `${map.name}|${map.image.width}x${map.image.height}`, have = shared.get(key);
     if (have && have !== map) { map.dispose(); map = have; } else shared.set(key, map);
   }
-  if (map) { map.anisotropy = 4; map.colorSpace = T.SRGBColorSpace; }
+  if (map) { map.anisotropy = TIER === 'hd' ? 8 : 4; map.colorSpace = T.SRGBColorSpace; }
   let m;
   const base = src.color ? src.color.clone() : new T.Color(1, 1, 1);
   if (ud.unlit_map && map) {
@@ -57,6 +60,13 @@ function convert(mesh, lightmaps, man) {
     mesh.renderOrder = 1;
   } else if (!(lightmaps[lightmap] && mesh.geometry.attributes.uv1)) {
     m = new T.MeshBasicMaterial({ map, color: base.multiplyScalar((man.vc_scale || 3) * LOOK.gain), vertexColors: !!mesh.geometry.attributes.color, fog: true });
+  } else if (TIER === 'hd') {
+    /* same baked light, plus photo-scanned normal/roughness detail catching the wet-night reflections */
+    const lm = lightmaps[lightmap];
+    m = new T.MeshStandardMaterial({ map, color: base, lightMap: lm, lightMapIntensity: Math.PI * (man.lm_scale || 4) * LOOK.gain,
+      roughness: src.roughness ?? .85, metalness: 0, roughnessMap: src.roughnessMap || null, normalMap: src.normalMap || null, envMapIntensity: .45, fog: true });
+    if (src.normalMap) { m.normalScale.copy(src.normalScale); src.normalMap.anisotropy = 8; }
+    if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
   } else {
     const lm = lightmaps[lightmap];
     m = new T.MeshBasicMaterial({ map, color: base, lightMap: lm, lightMapIntensity: Math.PI * (man.lm_scale || 4) * LOOK.gain, fog: true });
@@ -74,7 +84,7 @@ function convert(mesh, lightmaps, man) {
   mesh.material = m;
   all.add(m);
   // basic materials never use normals: free them
-  if (mesh.geometry.attributes.normal) mesh.geometry.deleteAttribute('normal');
+  if (!m.isMeshStandardMaterial) for (const a of ['normal', 'tangent']) if (mesh.geometry.attributes[a]) mesh.geometry.deleteAttribute(a);
 }
 
 /* Rain puddles: dark water that mirrors the overcast sky, with animated rain ripples (one cheap shader). */
@@ -116,12 +126,13 @@ float ripples(vec2 p){
 export async function loadBaked(name) {
   const man = await (await fetch(new URL(`${name}.json`, BASE))).json();
   const lightmaps = {};
-  await Promise.all(Object.entries(man.lightmaps || {}).map(async ([g, file]) => {
+  const hd = TIER === 'hd' && !!man.hd;
+  await Promise.all(Object.entries((hd && man.lightmaps_hd) || man.lightmaps || {}).map(async ([g, file]) => {
     const t = await texLoader.loadAsync(new URL(file, BASE).href);
     t.flipY = false; t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true;
     lightmaps[g] = t;
   }));
-  const gltf = await loader.loadAsync(new URL(`${name}.glb`, BASE).href);
+  const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href);
   const root = gltf.scene, nodes = {};
   root.traverse(o => {
     if (o.isMesh) { convert(o, lightmaps, man); o.matrixAutoUpdate = !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
