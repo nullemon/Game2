@@ -2,6 +2,7 @@ import * as T from 'three';
 import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,person,surfaces,rng} from './scenery.js';
 import {landscape,manor} from './outdoors.js';
 import {interior} from './indoors.js';
+import {AVAILABLE,makeZones,applyLook,LOOK} from './baked.js';
 function carBuild(scene,m,gl){
  const root=group(scene),g=group(),body=mat(0x415057),rubber=mat(0x1d2121),dash=mat(0x323838),seat=mat(0x4e4540),pipe=mat(0x6e665a),floor=mat(0x30302b),tail=unlit(0x682a23);
  box(g,body,0,.47,.03,1.95,.44,4.36);box(g,body,0,.70,-1.63,1.89,.20,1.16);box(g,body,0,.72,1.71,1.96,.28,.86);
@@ -64,6 +65,17 @@ export function makeWorld(parent,cfg){
  const exterior=group(scene),houseGroup=group(scene),insideGroup=group(scene);
  const m=surfaces(), glow=glowTex(), yard=landscape(exterior,m,glow), house=manor(houseGroup,m,glow), inn=interior(insideGroup,m,glow), car=carBuild(scene,m,glow), rain=storm(scene,cfg.storm.drops);
  houseGroup.add(inn.front);
+ /* Blender-baked scenery streams in by zone; anything not baked yet falls back to the procedural doodle. */
+ const baked={};
+ const zones=makeZones({road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']},
+  (n,b)=>{baked[n]=b;
+   if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
+   else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
+   else scene.add(b.root);
+  },
+  (n)=>{delete baked[n];
+   if(n==='exterior'){house.shell.visible=true;}
+  });
  const hemi=new T.HemisphereLight(0xd1e2f7,0x7f756d,.77);scene.add(hemi);
  const moon=new T.DirectionalLight(0x9fb9e1,1.05);moon.position.set(-6,12,8);scene.add(moon);
  const pt=(c,i,d,x,y,z)=>{const l=new T.PointLight(c,i,d,1.75);l.position.set(x,y,z);scene.add(l);return l;};
@@ -99,6 +111,11 @@ export function makeWorld(parent,cfg){
   inn.sheet.visible=rev<.95;inn.sheet.position.y=rev>0?-rev*1.15:0;inn.sheet.rotation.x=rev>0?-rev*.72:0;
   inn.apparition.visible=rev>1.06&&rev<3.9;inn.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;
   rain.g.setDrawRange(0,2*cfg.storm.drops);rain.mat.uniforms.uTime.value=age;rain.mat.uniforms.uFlash.value=light;
+  zones.want(isCar?['road','yard']:s.z>6?['road','yard','foyer']:s.z>-1.2?['road','yard','foyer','back']:s.z>-5.4?['yard','foyer','back']:['foyer','back']);
+  const ex=baked.exterior;
+  if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
+   if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
+  LOOK.flash=light;applyLook(indoor);
   r.toneMappingExposure=.74+brightness*.63;
   r.render(scene,camera);
  }

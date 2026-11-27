@@ -48,10 +48,10 @@ export function manor(scene,m,gl){
  for(const x of [-4.47,4.47]){box(g,m.wood,x,.52,.74,1.17,.1,.48);for(const s of [-1,1])box(g,m.wood,x+s*.46,.27,.74,.10,.48,.41);orb(g,m.damp,x+.55,.24,2.15,.23,.22,.22);}
  const frontGlow=lantern(scene,g,m,gl,-1.07,2.24,.484,.90);lantern(scene,g,m,gl,4.2,2.35,.46,.73);
  label(g,.02,2.68,.247,1.16,.35,(c,w,h)=>{c.fillStyle='#433925';c.fillRect(0,0,w,h);c.strokeStyle='#827454';c.lineWidth=9;c.strokeRect(12,15,w-24,h-30);c.fillStyle='#d8ba81';c.font='600 52px Georgia';c.textAlign='center';c.fillText('KARANJ WADI',w/2,123);c.font='26px Georgia';c.fillText('EST. 1938',w/2,181);});
- bake(g,scene);
+ const shell=bake(g,scene);
  const d=person(null,0x8a8670,0x211e1c,0x987053);d.position.set(1.45,.1,1.84);d.rotation.y=2.63;const dad=bake(d,scene);
  const arm=group(dad,-.235,1.232,0);rod(arm,m.faded,0,0,0,-.06,-.23,-.13,.076,true);rod(arm,mat(0x987053),-.06,-.23,-.13,-.09,-.43,-.20,.048,true);box(arm,m.dark,-.10,-.43,-.215,.086,.137,.031);arm.visible=false;
- return {dad,arm,frontGlow};
+ return {dad,arm,frontGlow,shell};
 }
 function foliage(p,m,x,y,z,scale,seed){
  const r=rng(seed),tr=m[0],gn=m.slice(1);
@@ -119,6 +119,6 @@ export function landscape(scene,m,gl){
  }
  for(const z of [44,29,14]){const x=-3.1;rod(g,m.wood,x,0,z,x-.14,5.23,z,.076);box(g,m.iron,x,4.89,z,.85,.055,.062);if(z>14)for(const off of [-.37,.37])for(let i=0;i<8;i++){let q=i/8,v=(i+1)/8;rod(g,m.iron,x+off,4.98-Math.sin(q*Math.PI)*.60,z-q*15,x+off,4.98-Math.sin(v*Math.PI)*.60,z-v*15,.012);}}
  lantern(scene,g,m,gl,-2.86,3.48,14,.72);
- bake(g,scene);
- return {gateParts};
+ const shell=bake(g,scene);
+ return {gateParts,shell};
 }

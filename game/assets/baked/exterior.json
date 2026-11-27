@@ -1,0 +1,9 @@
+{
+ "scene": "exterior",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {
+  "house": "exterior_lm_house.webp",
+  "yard": "exterior_lm_yard.webp"
+ }
+}
