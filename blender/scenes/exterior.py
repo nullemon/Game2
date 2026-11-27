@@ -167,10 +167,13 @@ def window(cx, cy, z_face, w, h, lit=False, depth=.33, shutters=True, awning=Tru
         gx0, gx1, gy0, gy1 = cx - (w - .1) / 2, cx + (w - .1) / 2, cy - (h - .1) / 2, cy + (h - .1) / 2
         bl.mesh(nm('wglow'), M['winglow'], [(gx0, gy0, -.02), (gx1, gy0, -.02), (gx1, gy1, -.02), (gx0, gy1, -.02)], [(0, 1, 2, 3)], lm='house')
         # half-drawn curtains silhouetted against the light
+        # QA: outward-facing quads only (as boxes they showed as red slats from inside the foyer)
         for s in (-1, 1):
             for k in range(4):
-                bl.box(nm('cur'), M['curtain'], (cx + s * (w / 2 - .09 - k * .07), cy, -.008),
-                       (.065, h - .14, .015 + .01 * (k % 2)), lm='house')
+                x_ = cx + s * (w / 2 - .09 - k * .07)
+                z_ = -.0005 - .005 * (k % 2)
+                bl.mesh(nm('cur'), M['curtain'], [(x_ - .0325, cy - (h - .14) / 2, z_), (x_ + .0325, cy - (h - .14) / 2, z_),
+                        (x_ + .0325, cy + (h - .14) / 2, z_), (x_ - .0325, cy + (h - .14) / 2, z_)], [(0, 1, 2, 3)], lm='house')
     else:
         box(M['glassclear'] if clear else M['glass'], (cx, cy, gz), (w - .1, h - .1, .02))
         if not clear:

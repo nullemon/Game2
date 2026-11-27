@@ -52,6 +52,11 @@ function storm(scene,max){
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uFlash:{value:0}},vertexShader:`attribute float streak; uniform float uTime; varying float dim; void main(){ float s = fract(streak); vec3 p=position; p.y=mod(p.y-uTime*(10.0+s*7.0), 14.0); p.x=mod(p.x+25.0+uTime*2.45,50.0)-25.0; p.z=mod(p.z+22.0+uTime*.83,74.0)-22.0; bool inRoof=abs(p.x)<5.85&&p.z<2.85&&p.z>-12.65&&p.y<7.7; p+=step(1.0,streak)*vec3(-.038,.22+s*.39,-.019); vec4 v=modelViewMatrix*vec4(p,1.0); dim= (inRoof ? 0.0 : 1.0) * smoothstep(.28,2.55,-v.z)* (1.0-smoothstep(14.0,43.0,-v.z)); gl_Position=projectionMatrix*v; }`,fragmentShader:`uniform float uFlash; varying float dim; void main(){gl_FragColor=vec4(.66,.78,.86,dim*(.24+uFlash*.15));}`});
  const lines=new T.LineSegments(g,mat);lines.frustumCulled=false;scene.add(lines);return {g,mat};
 }
+/* average baked vertex light over vertices that share a position, so dense cloth reads smooth, not faceted */
+function smoothVertexLight(root){root.traverse(o=>{const g=o.geometry,c=g&&g.attributes.color,p=g&&g.attributes.position;if(!c||!p)return;
+ const acc=new Map(),key=i=>`${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+ for(let i=0;i<p.count;i++){const k=key(i);let a=acc.get(k);if(!a)acc.set(k,a=[0,0,0,0]);a[0]+=c.getX(i);a[1]+=c.getY(i);a[2]+=c.getZ(i);a[3]++;}
+ for(let i=0;i<p.count;i++){const a=acc.get(key(i));c.setXYZ(i,a[0]/a[3],a[1]/a[3],a[2]/a[3]);}c.needsUpdate=true;});}
 export function makeWorld(parent,cfg){
  const r=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});r.domElement.className='tr-canvas';parent.append(r.domElement);
  r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.01;
@@ -94,6 +99,7 @@ export function makeWorld(parent,cfg){
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_foyer')inn.shell.visible=false;
      if(n==='interior_back'&&b.nodes.apparition)b.nodes.apparition.visible=false;
+     if(n==='interior_back'&&b.nodes.sheet)smoothVertexLight(b.nodes.sheet);
      if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
    else if(n==='characters_dad'){const d=b.nodes.dad;for(const k of ['dad_arm','dad_arm_down'])if(d&&b.nodes[k])d.attach(b.nodes[k]);scene.add(b.root);house.dad.visible=false;}
    else if(n==='characters_car'){car.root.add(b.root);}
@@ -136,7 +142,7 @@ export function makeWorld(parent,cfg){
   house.frontGlow.material.opacity=.60+Math.sin(age*15.6)*.04;inn.foyerGlow.material.opacity=s.frontOpen?.58:0;inn.hallGlow.material.opacity=s.photo?.50:.28;inn.roomGlow.material.opacity=s.roomOpen?.60:0;
   const kf=Math.min(1,Math.max(gap,1)/16.7),k14=1-Math.pow(.86,kf),k10=1-Math.pow(.9,kf);
   yard.gateParts.forEach((o,i)=>{const dest=s.gateOpen?(i===0?1:-1)*1.45:0;o.rotation.y=T.MathUtils.lerp(o.rotation.y,dest,k14);});
-  inn.front.rotation.y=T.MathUtils.lerp(inn.front.rotation.y,s.frontOpen?1.55:0,k10);inn.room.rotation.y=T.MathUtils.lerp(inn.room.rotation.y,s.roomOpen?1.55:0,k10);
+  inn.front.rotation.y=T.MathUtils.lerp(inn.front.rotation.y,s.frontOpen?1.50:0,k10);inn.room.rotation.y=T.MathUtils.lerp(inn.room.rotation.y,s.roomOpen?1.55:0,k10);
   house.dad.visible=!isCar&&!s.frontOpen;house.dad.rotation.y=s.phase==='ring'?2.98:2.63;house.arm.visible=s.phase==='ring';house.arm.rotation.set(s.phase==='ring'?-1.66:0,0,-.32);
   inn.sheet.visible=rev<.95;inn.sheet.position.y=rev>0?-rev*1.15:0;inn.sheet.rotation.x=rev>0?-rev*.72:0;
   inn.apparition.visible=rev>1.06&&rev<3.9;inn.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;

@@ -197,7 +197,7 @@ ZE = -5.50                      # stop: corridor belongs to interior_back
 XO = 1.41                       # corridor opening half width (corridor wall faces)
 YC = 2.95                       # ceiling
 YO = 2.45                       # head of the corridor opening
-DOOR = 0.75; YD = 2.38          # front door opening
+DOOR = 0.746; YD = 2.38         # front door opening (QA: 4 mm inside the exterior wall's reveal at +-.75, they were coplanar and z-fought)
 WX0, WX1, WY0, WY1 = 2.32, 4.12, 0.89, 2.335   # window opening (mirrored at -x)
 
 # floor (+ the first bit of the corridor floor)
@@ -231,8 +231,7 @@ for sgn in (-1, 1):
         wall_rect(f'wrev_{s}{xx}', M['wall'], 'x', xs(xx), ZF, -0.05, WY0, WY1, (f * sgn, 0, 0))
     quad(f'wrev_top_{s}', M['wall'], [(xs(WX0), WY1, ZF), (xs(WX1), WY1, ZF), (xs(WX1), WY1, -0.05), (xs(WX0), WY1, -0.05)], (0, -1, 0))
     # door reveal
-    # QA: 4 mm inside the exterior wall's own reveal (x=+-.75) - the two were coplanar and z-fought
-    wall_rect(f'drev_{s}', M['furn'], 'x', xs(DOOR - 0.004), ZF, -0.06, 0, YD, (-sgn, 0, 0))
+    wall_rect(f'drev_{s}', M['furn'], 'x', xs(DOOR), ZF, -0.06, 0, YD, (-sgn, 0, 0))
 wall_rect('front_top', M['wall'], 'z', ZF, -DOOR, DOOR, YD, YC, (0, 0, -1))
 quad('drev_top', M['furn'], [(-DOOR, YD, ZF), (DOOR, YD, ZF), (DOOR, YD, -0.06), (-DOOR, YD, -0.06)], (0, -1, 0))
 
