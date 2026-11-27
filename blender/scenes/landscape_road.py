@@ -125,6 +125,7 @@ def catenary(acc, a, b, sag, n=12, r=.011):
 
 def poles(M):
     wood = L.Acc('poles', M['wood'])
+    wood.step = .4
     iron = L.Acc('pole_iron', M['iron'])
     stone = L.Acc('insulators', M['stone'])
     wire = L.Acc('wires', M['wire'])
@@ -286,6 +287,7 @@ def milestone(M, x, z):
 def vegetation(M):
     leaves = L.Acc('leaves', M['leaf'], custom_uv=True)
     trunks = L.Acc('trunks', M['bark'])
+    trunks.step = .8
     big = [('mango', -4.5, 11.4, 1.08), ('neem', 5.5, 10.3, 1.1),
            ('rain', -7.2, 22.5, 1.0), ('mango', 6.6, 26.0, .95), ('neem', -5.9, 34.6, 1.0),
            ('rain', 7.4, 39.5, 1.05), ('mango', -6.6, 45.5, 1.0), ('neem', 6.9, 51.5, 1.0),
@@ -385,4 +387,4 @@ if __name__ == '__main__':
         if os.environ.get('WIDE'):
             L.preview('landscape_road_3', (.6, 4.2, 12.5), (0, .6, 34), lens=22, res=(960, 540))
     if os.environ.get('BAKE', '1') == '1':
-        bl.bake_and_export('landscape_road', lm_size={'ground': 2048}, samples=None if bl.QUICK else 96)
+        bl.bake_and_export('landscape_road', lm_size={'ground': 1024}, samples=None if bl.QUICK else 128)

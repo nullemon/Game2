@@ -16,6 +16,14 @@ import argparse, json, os, subprocess, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_APK = os.path.join(ROOT, 'the-room-i-never-should-have-v1.apk')
 GAME = os.path.join(ROOT, 'game')
+import fnmatch, re
+# files the game never requests at runtime (measured over a full playthrough) - keep the APK lean
+KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker)')
+EXCLUDE = ['packs/physics-3d/*', 'pixelfork/physics-3d.js', 'packs/sfx/*/files/packs/*', 'packs/sfx/*/files/casual.json', 'assets/screenshot_*']
+def excluded(rel):
+    if any(fnmatch.fnmatch(rel, pat) for pat in EXCLUDE):
+        return True
+    return rel.startswith('packs/fonts/') and rel.endswith('.woff2') and not KEEP_FONTS.search(rel)
 STORED = ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.woff2', '.ogg', '.mp3', '.m4a', '.arsc')
 
 
@@ -51,6 +59,8 @@ def main():
             for fn in sorted(files):
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, GAME).replace(os.sep, '/')
+                if excluded(rel):
+                    continue
                 arc = 'assets/game/' + rel
                 zi = zipfile.ZipInfo(arc, date_time=(1981, 1, 1, 1, 1, 0))
                 zi.compress_type = zipfile.ZIP_STORED if fn.lower().endswith(STORED) else zipfile.ZIP_DEFLATED

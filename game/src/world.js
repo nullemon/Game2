@@ -36,9 +36,14 @@ function carBuild(scene,m,gl,lite=false){
  for(let i=0;i<n;i++)seed.push([drng()*1.77-.885,.04+drng()*.92,drng()]);
  const gb=new T.BufferGeometry();gb.setAttribute('position',new T.BufferAttribute(st,3));const lm=new T.LineBasicMaterial({color:0xc4dbe3,transparent:true,opacity:.48,depthWrite:false});const lines=new T.LineSegments(gb,lm);lines.frustumCulled=false;root.add(lines);
  const head=new T.SpotLight(0xffddae,255,27,.52,.76,1.52);head.position.set(0,.71,-2.18);head.target.position.set(0,.54,-16);root.add(head,head.target);
+ /* headlight pool on the road: baked scenes ignore real-time lights, so fake it with an additive ground quad */
+ const beamTex=tex(64,256,(c,w,h)=>{const g=c.createLinearGradient(0,h,0,0);g.addColorStop(0,'rgba(255,226,175,.95)');g.addColorStop(.3,'rgba(255,214,158,.45)');g.addColorStop(1,'rgba(255,200,140,0)');c.fillStyle=g;c.fillRect(0,0,w,h);
+  const e=c.createLinearGradient(0,0,w,0);e.addColorStop(0,'rgba(0,0,0,1)');e.addColorStop(.32,'rgba(0,0,0,0)');e.addColorStop(.68,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(0,0,0,1)');c.globalCompositeOperation='destination-out';c.fillStyle=e;c.fillRect(0,0,w,h);});
+ beamTex.wrapS=beamTex.wrapT=T.ClampToEdgeWrapping;
+ const beam=quad(root,new T.MeshBasicMaterial({map:beamTex,color:0xffd9a8,transparent:true,opacity:.5,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:true}),[-.85,.05,-2.3],[.85,.05,-2.3],[3.2,.05,-14],[-3.2,.05,-14]);beam.renderOrder=3;
  const cab=new T.PointLight(0xce9a64,2.1,4,1.55);cab.position.set(.10,1.03,-.95);root.add(cab);
  function apply(t,ride){wi.rotation.z=.10+1.38*Math.pow(.5-.5*Math.cos(t*4.8),1.34);lines.visible=ride;for(let i=0;i<n&&ride;i++){const [a,b,v]=seed[i], yy=.04+((b-t*(.14+v*.20))%.90+.90)%.90,xx=a+.011*Math.sin(t*2+i),l=.035+v*.044;st.set([xx,1+yy,-1.322+yy*.449,xx+.021,1+yy+l,-1.323+(yy+l)*.449],i*6);}gb.attributes.position.needsUpdate=true;}
- return {root,head,cab,apply,body:carBody,wi};
+ return {root,head,cab,apply,body:carBody,wi,beam};
 }
 function storm(scene,max){
  const r=rng(765),g=new T.BufferGeometry(), N=Math.max(max,1800),p=new Float32Array(N*6),s=new Float32Array(N*2);
@@ -115,7 +120,7 @@ export function makeWorld(parent,cfg){
   const age=s.age, rev=s.phase==='reveal'?s.t:s.phase==='done'?5.2:0;
   isCar=['ride','parked'].includes(s.phase);let f=isCar?T.MathUtils.clamp(s.phase==='ride'?s.t/cfg.story.drive:1,0,1):1;
   const cc=14.45+35*(1-f*f*(3-2*f));car.root.position.set(isCar?Math.sin(f*11)*.53*(1-f):2.87,0,cc+.5);car.root.rotation.y=isCar?Math.cos(f*11)*.085*(1-f):.31;
-  car.root.visible=s.z>-5.40;car.cab.intensity=isCar?2.0:0;car.head.intensity=isCar?196:17;car.apply(age,isCar);
+  car.root.visible=s.z>-5.40;car.cab.intensity=isCar?2.0:0;car.beam.material.opacity=isCar?.5:.16;car.head.intensity=isCar?196:17;car.apply(age,isCar);
   const indoor=s.z<-.19&&!isCar;
   const cycle=((age+4.9)%11.4);light=(cycle<.36?Math.sin(cycle/.36*Math.PI)*(.82+.18*Math.sin(cycle*85)):(cycle>.48&&cycle<.67?Math.sin((cycle-.48)/.19*Math.PI)*.43:0))*cfg.storm.flash;
   const lift=rev>0&&rev<2.4?Math.min(.22,rev*.16)*Math.sin(rev*45):0;
@@ -145,7 +150,7 @@ export function makeWorld(parent,cfg){
   const bb=baked.interior_back;
   if(bb){const n=bb.nodes;inn.room.visible=inn.sheet.visible=inn.apparition.visible=false;
    if(n.door_room)n.door_room.rotation.y=inn.room.rotation.y;
-   if(n.sheet){n.sheet.visible=rev<.95;n.sheet.position.y=rev>0?-rev*1.15:0;n.sheet.rotation.x=rev>0?-rev*.72:0;}
+   if(n.sheet){n.sheet.visible=rev<.7;n.sheet.position.y=rev>0?-rev*.55:0;n.sheet.position.z=-11.45+(rev>0?rev*.7:0);n.sheet.rotation.x=rev>0?-rev*.35:0;}
    if(n.apparition){n.apparition.visible=rev>1.06&&rev<3.9;n.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;}}
   const bcc=baked.characters_car;if(bcc&&bcc.nodes.driver)bcc.nodes.driver.visible=isCar;
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;

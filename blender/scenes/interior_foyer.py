@@ -853,7 +853,7 @@ for n, eye, look, lens, res in shots:
     bl.preview(os.path.join(PREV, f'{SCENE}_{n}.png'), eye, look, lens=lens, res=res)
 if os.environ.get('NOBAKE') == '1':
     sys.exit(0)
-bl.bake_and_export(SCENE, lm_size={LM: 2048}, samples=int(os.environ.get('BAKE_SPP', '64')), denoise=3)
+bl.bake_and_export(SCENE, lm_size={LM: 1024}, samples=int(os.environ.get('BAKE_SPP', '64')), denoise=3)
 
 tris = 0
 for o in sc.objects:

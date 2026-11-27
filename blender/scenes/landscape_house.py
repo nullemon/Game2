@@ -63,6 +63,7 @@ def ground(M):
 def vegetation(M):
     leaves = L.Acc('leaves', M['leaf'], custom_uv=True)
     trunks = L.Acc('trunks', M['bark'])
+    trunks.step = .8
     big = [('tamarind', -8.0, -18.5, 1.25), ('tamarind', 10.0, -21.0, 1.1), ('banyan', -17.0, -6.5, 1.15),
            ('mango', 14.0, -2.5, 1.0), ('neem', -13.5, 3.5, 1.0), ('rain', 2.5, -27.5, 1.2),
            ('mango', -2.5, -21.0, .85), ('neem', 16.0, 6.0, .95), ('mango', -21, -18, 1.0), ('neem', 20, -12, 1.0)]
@@ -126,7 +127,9 @@ def yard_plants(M):
     leaves = L.Acc('yard_leaves', M['leaf'], custom_uv=True)
     croton = L.Acc('yard_croton', M['croton'], custom_uv=True)
     stems = L.Acc('yard_stems', M['bark'])
+    stems.step = .4
     pot = L.Acc('yard_pots', M['pot'])
+    pot.step = .12
     soil = L.Acc('yard_soil', M['soil'])
     r = np.random.default_rng(716)
 
@@ -234,4 +237,4 @@ if __name__ == '__main__':
         L.preview('landscape_house_2', (-24, 4.0, 14), (-2, 5.0, -8), lens=22, res=(960, 540))
         L.drop(ctx)
     if os.environ.get('BAKE', '1') == '1':
-        bl.bake_and_export('landscape_house', lm_size={'ground': 2048}, samples=None if bl.QUICK else 96)
+        bl.bake_and_export('landscape_house', lm_size={'ground': 1024}, samples=None if bl.QUICK else 128)

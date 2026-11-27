@@ -44,7 +44,7 @@ function convert(mesh, lightmaps, man) {
     m.userData.glow = true;
   } else if (kind === 'glow') {
     const e = src.emissive ? src.emissive.clone() : new T.Color(1, .7, .4);
-    m = new T.MeshBasicMaterial({ color: e.multiplyScalar(Math.min(3, (src.emissiveIntensity || 1) * .32)), fog: true });
+    m = new T.MeshBasicMaterial({ color: e.multiplyScalar(Math.min(1, (src.emissiveIntensity || 1) * .32)), fog: true });
     m.userData.glow = true;
   } else if (kind === 'puddle') {
     m = puddleMaterial();
@@ -56,6 +56,11 @@ function convert(mesh, lightmaps, man) {
     m = new T.MeshBasicMaterial({ map, color: base, lightMap: lm, lightMapIntensity: Math.PI * (man.lm_scale || 4) * LOOK.gain, fog: true });
   }
   m.side = src.side;
+  /* real glass: see the night through windows (car side/rear glass, foyer windows, the right front window) */
+  const clear = { car_g_glass: .4, fy_window_glass: .28, ex_glass_clear: .3 }[src.name];
+  if (clear !== undefined) { m.transparent = true; m.opacity = clear; m.depthWrite = false; m.color.multiplyScalar(kind === 'glow' ? 1 : 1.6); mesh.renderOrder = 2; }
+  /* indoor / covered surfaces only get a little lightning */
+  m.userData.sheltered = ['foyer', 'back', 'car', 'house'].includes(lightmap);
   if (src.alphaTest || (map && src.transparent)) { m.alphaTest = .45; m.transparent = false; }
   m.userData.base = { color: m.color.clone(), lmi: m.lightMapIntensity };
   m.name = src.name;
@@ -94,8 +99,8 @@ float ripples(vec2 p){
 }`).replace('#include <opaque_fragment>', `
   vec3 V = normalize(cameraPosition - vW);
   float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
-  vec3 sky = mix(vec3(0.08, 0.11, 0.15), vec3(0.30, 0.38, 0.48), fres) * (1.0 + uFlash * 2.5);
-  outgoingLight = mix(outgoingLight, sky, 0.55 + 0.35 * fres) + ripples(vW.xz) * vec3(0.25, 0.30, 0.34);
+  vec3 sky = mix(vec3(0.020, 0.028, 0.036), vec3(0.075, 0.092, 0.115), fres) * (1.0 + uFlash * 2.5);
+  outgoingLight = mix(outgoingLight, sky, 0.6 + 0.3 * fres) + ripples(vW.xz) * vec3(0.07, 0.085, 0.10);
   #include <opaque_fragment>`);
   };
   return m;
@@ -127,9 +132,9 @@ export async function loadBaked(name) {
 
 /** Apply exposure / lightning flash to every baked material (cheap: uniforms only). */
 export function applyLook(indoor) {
-  const f = 1 + LOOK.flash * (indoor ? .25 : 1.1);
   for (const m of all) {
     const b = m.userData.base; if (!b || m.userData.glow) continue;
+    const f = 1 + LOOK.flash * (indoor || m.userData.sheltered ? .25 : 1.1);
     if (m.lightMap) m.lightMapIntensity = b.lmi * f; else m.color.copy(b.color).multiplyScalar(f);
   }
 }

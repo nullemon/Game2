@@ -75,6 +75,7 @@ M = dict(
     ironlm=bl.material('ex_iron_lm', 'iron', meters=.8),
     brass=bl.material('ex_brass', color=(.55, .36, .14), kind='vc'),
     glass=bl.material('ex_glass', color=(.035, .045, .05)),
+    glassclear=bl.material('ex_glass_clear', color=(.05, .065, .075)),
     void=bl.material('ex_void', color=(.01, .01, .012)),
     curtain=bl.material('ex_curtain', color=(.32, .12, .06), kind='vc'),
     winglow=bl.material('ex_winglow', emit=(1.0, .55, .24), strength=3.5),
@@ -148,7 +149,7 @@ def wall_holes(mat, x0, x1, y0, y1, zc, t, holes, lm='house', bevel=0.0):
 
 
 # ---------------------------------------------------------------- house pieces
-def window(cx, cy, z_face, w, h, lit=False, depth=.33, shutters=True, awning=True):
+def window(cx, cy, z_face, w, h, lit=False, depth=.33, shutters=True, awning=True, clear=False):
     """Window set into an opening whose outer face is at z_face."""
     zf = z_face
     # deep plaster reveal is the wall itself; frame sits mid-depth
@@ -161,15 +162,17 @@ def window(cx, cy, z_face, w, h, lit=False, depth=.33, shutters=True, awning=Tru
     # glass / glow behind
     gz = fz - .05
     if lit:
-        box(M['winglow'], (cx, cy, gz - .03), (w - .1, h - .1, .02))
+        # glow sits just outside the foyer's own glass (z=-.06) so it never pokes into the room
+        box(M['winglow'], (cx, cy, -.025), (w - .1, h - .1, .01))
         # half-drawn curtains silhouetted against the light
         for s in (-1, 1):
             for k in range(4):
-                bl.box(nm('cur'), M['curtain'], (cx + s * (w / 2 - .09 - k * .07), cy, gz - .01),
+                bl.box(nm('cur'), M['curtain'], (cx + s * (w / 2 - .09 - k * .07), cy, -.008),
                        (.065, h - .14, .015 + .01 * (k % 2)), lm='house')
     else:
-        box(M['glass'], (cx, cy, gz), (w - .1, h - .1, .02))
-        box(M['void'], (cx, cy, gz - .12), (w - .1, h - .1, .02))
+        box(M['glassclear'] if clear else M['glass'], (cx, cy, gz), (w - .1, h - .1, .02))
+        if not clear:
+            box(M['void'], (cx, cy, gz - .12), (w - .1, h - .1, .02))
     # glazing bars
     for k in (1, 2):
         box(M['wood'], (cx, cy - h / 2 + h * k / 3, fz + .02), (w - .1, .035, .05))
@@ -264,7 +267,7 @@ def build_house():
     box(M['wood'], (.02, 2.95, .235), (1.4, .48, .03), bevel=.008)
 
     window(-3.29, 1.61, .165, 1.35, 1.53, lit=True)
-    window(3.29, 1.61, .165, 1.35, 1.53, lit=False)
+    window(3.29, 1.61, .165, 1.35, 1.53, lit=False, clear=True)
 
     # belt course between floors
     box(M['lime'], (0, 3.78, .12), (11.4, .1, .5), bevel=.01)
@@ -498,10 +501,10 @@ def build_yard():
     for k in range(16):
         x = R.uniform(-8.5, 8.5)
         z = R.uniform(3.0, 7.9)
-        if abs(x) < 1.1 and R.random() < .6:
+        if abs(x) < 1.9:
             continue
         rx, rz = R.uniform(.25, .9), R.uniform(.2, .6)
-        pts = [(x + math.cos(a) * rx * (1 + .2 * math.sin(a * 3 + k)), .018, z + math.sin(a) * rz) for a in np.linspace(0, 2 * PI, 14)[:-1]]
+        pts = [(x + math.cos(a) * rx * (1 + .2 * math.sin(a * 3 + k)), .036, z + math.sin(a) * rz) for a in np.linspace(0, 2 * PI, 14)[:-1]]
         bl.poly(nm('pud'), M['puddle'], pts[::-1], thickness=.004, lm='yard')
 
     # front boundary wall with iron railing and pillars

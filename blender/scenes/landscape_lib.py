@@ -298,6 +298,8 @@ def make_textures():
     }
     for k, (c, al) in parts.items():
         x0, y0, x1, y1 = RECTS[k]
+        if k == 'bush':
+            c = c * .65          # shrubs sit in dark corners: keep their vc-lit leaves below the ground
         rgb[y0:y1, x0:x1] = _bleed(c, al)
         a[y0:y1, x0:x1] = al
     img = np.concatenate([np.clip(rgb, 0, 1), a[..., None]], -1)
@@ -349,7 +351,7 @@ def make_croton():
     col = pal[idx] * lum
     vein = TX.fbm(256, 33, .6) > .7
     col[vein] = col[vein] * .6 + np.array([.6, .5, .12]) * .4 * lum[vein]
-    col = _bleed(np.clip(col, 0, 1).astype(np.float32), a)
+    col = _bleed(np.clip(col * .65, 0, 1).astype(np.float32), a)
     img = np.concatenate([col, a[..., None]], -1)
     Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path, optimize=True)
     return path
@@ -440,6 +442,7 @@ class Acc:
     def __init__(self, name, mat, custom_uv=False, lm='main'):
         self.name, self.mat, self.custom, self.lm = name, mat, custom_uv, lm
         self.v, self.f, self.uv = [], [], []
+        self.step = None      # max spacing between tube rings (so vertex lighting can vary along it)
 
     def add(self, verts, faces, uvs=None):
         o = len(self.v)
@@ -476,9 +479,21 @@ class Acc:
         return ob
 
     # ---- primitives
-    def tube(self, pts, radii, sides=6, cap_end=True, twist=0.0):
-        """Generalised cylinder through game points with per-point radius."""
+    def tube(self, pts, radii, sides=6, cap_end=True, twist=0.0, step=None):
+        """Generalised cylinder through game points with per-point radius.
+        step (or self.step): resample so rings are at most that far apart."""
         pts = [Vector(p) for p in pts]
+        step = step if step is not None else self.step
+        if step and len(pts) > 1:
+            rl = list(radii) if isinstance(radii, (list, tuple)) else [radii] * len(pts)
+            np_, nr = [pts[0]], [rl[0]]
+            for a, b, ra, rb in zip(pts, pts[1:], rl, rl[1:]):
+                k = max(1, int(math.ceil((b - a).length / step)))
+                for j in range(1, k + 1):
+                    t = j / k
+                    np_.append(a.lerp(b, t))
+                    nr.append(ra + (rb - ra) * t)
+            pts, radii = np_, nr
         n = len(pts)
         rings = []
         prev_side = None
@@ -719,12 +734,13 @@ def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None):
         rads = [RAD[i] for i in chain]
         if parent is not None:
             rads[0] = rads[1]
-        acc_b.tube([V[i] for i in chain], rads, sides=sides)
+        acc_b.tube([V[i] for i in chain], rads, sides=sides, step=.75 if rmax > .12 else 0)
     ob = acc_b.build()
     # aerial roots (banyan): thin rods dropping from the limbs
     acc_roots = None
     if kind == 'banyan':
         acc_roots = Acc(f'aerial_{seed}', bark)
+        acc_roots.step = 1.2
         cands = [v for v, rr in zip(V, RAD) if v[1] > 3.0 and rr < cfg['r'] * s * .4]
         for i in range(min(18, len(cands))):
             v = cands[r.integers(len(cands))]
@@ -755,7 +771,7 @@ def far_tree(acc_trunk, leaves, x, z, scale, seed, y0=0.0, key='broad'):
     r = np.random.default_rng(seed)
     h = r.uniform(2.6, 3.8) * scale
     acc_trunk.tube([(x, y0 - .2, z), (x + r.normal() * .2, y0 + h * .6, z), (x + r.normal() * .3, y0 + h, z + r.normal() * .2)],
-                   [.25 * scale, .2 * scale, .13 * scale], sides=5)
+                   [.25 * scale, .2 * scale, .13 * scale], sides=5, step=0)
     c = Vector((x, y0 + h + 1.4 * scale, z))
     canopy(leaves, r, c, (2.6 * scale, 1.9 * scale, 2.6 * scale), 16, (2.6 * scale, 3.6 * scale), key, flat=.2)
 
