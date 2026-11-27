@@ -2,5 +2,6 @@
  "scene": "characters_dad",
  "lm_scale": 1.5,
  "vc_scale": 3.0,
- "lightmaps": {}
+ "lightmaps": {},
+ "hd": "characters_dad_hd.glb"
 }

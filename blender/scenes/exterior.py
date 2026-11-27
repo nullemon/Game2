@@ -74,7 +74,7 @@ M = dict(
     # 12 photo-scanned PBR materials (1k albedo/normal/roughness in the HD glb)
     lime=P('ex_lime', 'lime_plaster_wall', tint=(.86, .85, .78), meters=2.4),
     damp=P('ex_damp', 'plaster_damp', tint=(.6, .6, .52), meters=1.5),
-    later=P('ex_laterite', 'laterite_stone', tint=(.78, .6, .52), meters=1.5),
+    later=P('ex_laterite', 'laterite_stone', tint=(.62, .47, .42), meters=1.5),
     roof=P('ex_roof', 'clay_roof_tiles', tint=(.68, .54, .47), meters=2.4),
     teak=P('ex_teak', 'teak_wood_old', tint=(.6, .46, .34), meters=1.6),
     green=P('ex_green', 'wood_painted_green', tint=(.6, .7, .64), meters=1.2),
@@ -85,7 +85,7 @@ M = dict(
     gravel=P('ex_gravel', 'gravel', tint=(.72, .66, .62), meters=1.4),
     tracks=P('ex_tracks', 'mud_tracks', tint=(.7, .64, .6), meters=2.4),
     # flat / numpy / glow
-    brass=bl.material('ex_brass', color=(.5, .33, .12), kind='vc'),
+    brass=bl.material('ex_brass', color=(.3, .19, .07), kind='vc'),
     glass=bl.material('ex_glass', color=(.035, .045, .05)),
     glassclear=bl.material('ex_glass_clear', color=(.05, .065, .075)),
     void=bl.material('ex_void', color=(.012, .011, .01)),
@@ -93,7 +93,7 @@ M = dict(
     curtain=bl.material('ex_curtain', color=(.32, .12, .06), kind='vc'),
     winglow=bl.material('ex_winglow', emit=(1.0, .55, .24), strength=3.5),
     lampglow=bl.material('ex_lampglow', emit=(1.0, .62, .28), strength=12),
-    water=bl.material('ex_water', emit=(.55, .62, .7), strength=.5),
+    water=bl.material('ex_water', emit=(.55, .62, .7), strength=.12),
     sign=bl.material('ex_sign', 'sign_karanj', meters=1),
     plaque=bl.material('ex_plaque', 'plaque16', meters=1),
     cloth=bl.material('ex_cloth', 'cloth', meters=1, kind='vc', double=True),
@@ -102,7 +102,7 @@ M = dict(
     leaf=bl.material('ex_leaf', color=(.07, .13, .055), kind='vc', double=True),
     porcelain=bl.material('ex_porcelain', color=(.62, .6, .55), kind='vc'),
     wire=bl.material('ex_wire', color=(.015, .015, .015), kind='vc'),
-    mat=bl.material('ex_coir', color=(.26, .17, .09)),
+    mat=bl.material('ex_coir', color=(.05, .035, .022)),
     puddle=bl.material('ex_puddle', color=(.05, .07, .09), kind='puddle'),
 )
 grass_png = TE.grass_alpha(os.path.join(bl.TEX_DIR, 'grass_tuft.png'))
@@ -156,16 +156,16 @@ def wall_holes(mat, x0, x1, y0, y1, zc, t, holes, lm='house', bevel=0.0):
 def skin(mat, x0, x1, bottom, top, z_face, thick=.016, seed=0, n=None, lm='house', normal=(0, 0, 1)):
     """Plaster/render skin on a wall facing `normal` (+z: x0..x1 along x; +-x: x0..x1 are z values).
     bottom/top: functions u -> v (ragged edges)."""
-    n = n or max(6, int(abs(x1 - x0) / .09))
+    n = n or max(6, int(abs(x1 - x0) / .14))
     lo = [(u, bottom(u)) for u in np.linspace(x0, x1, n)]
     hi = [(u, top(u)) for u in np.linspace(x1, x0, n)]
     pts = [(float(u), float(v)) for u, v in lo + hi]
     nx, ny, nz = normal
     if nz > .5:
-        return K.outline(nm('skin'), mat, pts, (0, 0, z_face), (1, 0, 0), (0, 0, 1), thick, lm=lm)
+        return K.outline(nm('skin'), mat, pts, (0, 0, z_face), (1, 0, 0), (0, 0, 1), thick, lm=lm, back=False)
     if nx > .5:   # facing +x: u runs along -z
-        return K.outline(nm('skin'), mat, [(-u, v) for u, v in pts], (z_face, 0, 0), (0, 0, -1), (1, 0, 0), thick, lm=lm)
-    return K.outline(nm('skin'), mat, pts, (z_face, 0, 0), (0, 0, 1), (-1, 0, 0), thick, lm=lm)
+        return K.outline(nm('skin'), mat, [(-u, v) for u, v in pts], (z_face, 0, 0), (0, 0, -1), (1, 0, 0), thick, lm=lm, back=False)
+    return K.outline(nm('skin'), mat, pts, (z_face, 0, 0), (0, 0, 1), (-1, 0, 0), thick, lm=lm, back=False)
 
 
 def noisy(base, amp, seed, freq=7.0, bites=.0):
@@ -204,27 +204,29 @@ def bracket(mat, x, y_top, z_wall, L, H, thick=.06, slope=0.0, axis='z', sign=1,
 def window(cx, cy, zf, w, h, lit=False, depth=.33, shutters=True, awning=True, clear=False):
     """Window set into an opening whose outer face is at zf."""
     x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
+    fine = zf > .15          # only the ground-floor front windows are seen up close
+    bv = (lambda b: b) if fine else (lambda b: 0.0)
     # plaster architrave (U on the sill), hood moulding, laterite sill
     sweep(M['lime'], [(x1, y0, zf), (x1, y1, zf), (x0, y1, zf), (x0, y0, zf)], ARCH, W=(0, 0, 1))
     sweep(M['lime'], [(x0 - .14, y1 + .09, zf), (x1 + .14, y1 + .09, zf)], HOOD)
     sweep(M['later'], [(x0 - .15, y0, zf), (x1 + .15, y0, zf)], SILL)
     # frame (sits mid-depth in the reveal)
     fz = zf - depth * .45
-    box(M['teak'], (cx, y1 - .04, fz), (w, .08, .12), bevel=.008)
-    box(M['teak'], (cx, y0 + .04, fz), (w, .08, .12), bevel=.008)
+    box(M['teak'], (cx, y1 - .04, fz), (w, .08, .12), bevel=bv(.008))
+    box(M['teak'], (cx, y0 + .04, fz), (w, .08, .12), bevel=bv(.008))
     for s in (-1, 1):
-        box(M['teak'], (cx + s * (w / 2 - .04), cy, fz), (.08, h, .12), bevel=.008)
+        box(M['teak'], (cx + s * (w / 2 - .04), cy, fz), (.08, h, .12), bevel=bv(.008))
     # two casement sashes with glazing bars
     sz = fz + .005
     lw = w / 2 - .08 - .02
     lh = h - .16
-    box(M['teak'], (cx, cy, sz), (.04, lh, .045), bevel=.006)
+    box(M['teak'], (cx, cy, sz), (.04, lh, .045), bevel=bv(.006))
     for s in (-1, 1):
         lcx = cx + s * (.02 + lw / 2)
         for xx in (lcx - lw / 2 + .022, lcx + lw / 2 - .022):
-            box(M['teak'], (xx, cy, sz), (.044, lh, .04), bevel=.005)
+            box(M['teak'], (xx, cy, sz), (.044, lh, .04), bevel=bv(.005))
         for yy, hh in ((cy - lh / 2 + .03, .06), (cy + lh / 2 - .025, .05)):
-            box(M['teak'], (lcx, yy, sz), (lw, hh, .04), bevel=.005)
+            box(M['teak'], (lcx, yy, sz), (lw, hh, .04), bevel=bv(.005))
         box(M['teak'], (lcx, cy, sz + .004), (.02, lh - .08, .025))
         for k in (1, 2):
             box(M['teak'], (lcx, cy - lh / 2 + .055 + (lh - .1) * k / 3, sz + .004), (lw - .06, .02, .025))
@@ -259,9 +261,9 @@ def window(cx, cy, zf, w, h, lit=False, depth=.33, shutters=True, awning=True, c
             sx = cx + s * (w / 2 + .04 + sw / 2)
             box(M['green'], (sx, cy, zb + .008), (sw - .05, sh - .05, .012))
             for xx in (sx - sw / 2 + .03, sx + sw / 2 - .03):
-                box(M['green'], (xx, cy, zb + .02), (.06, sh, .04), bevel=.006)
+                box(M['green'], (xx, cy, zb + .02), (.06, sh, .04), bevel=bv(.006))
             for yy, hh in ((cy - sh / 2 + .045, .09), (cy + sh / 2 - .04, .08), (cy, .07)):
-                box(M['green'], (sx, yy, zb + .02), (sw - .11, hh, .038), bevel=.005)
+                box(M['green'], (sx, yy, zb + .02), (sw - .11, hh, .038), bevel=bv(.005))
             for ya, yb in ((cy - sh / 2 + .09, cy - .035), (cy + .035, cy + sh / 2 - .08)):
                 ns = max(2, int((yb - ya) / .042))
                 for k in range(ns):
@@ -312,7 +314,7 @@ def turned_pillar(x, z, top):
     prof = [(.15, 0), (.15, .04), (.125, .06), (.125, .1), (.105, .13), (.11, .18), (.1, .22),
             (.095, .45), (.088, h * .55), (.1, h * .55 + .03), (.115, h * .55 + .06), (.1, h * .55 + .09),
             (.088, h * .55 + .12), (.082, h - .14), (.095, h - .11), (.115, h - .07), (.12, h - .04), (.13, h)]
-    lathe(M['teak'], (x, base + .28, z), prof, seg=16)
+    lathe(M['teak'], (x, base + .28, z), prof, seg=12)
     box(M['teak'], (x, top - .13, z), (.27, .1, .27), bevel=.012)
     box(M['teak'], (x, top - .04, z), (.34, .08, .34), bevel=.012)
     # carved brackets under the plate beam
@@ -500,7 +502,7 @@ def build_house():
             p0, p1 = (a, b) if s < 0 else (b, a)
             u = (p1[0] - p0[0], p1[1] - p0[1], 0)
             L = math.hypot(u[0], u[1])
-            pts = K.scallop_points(L, .2, 22, .045, drop=.035) if sc else [(0, 0), (0, -.24), (L, -.24), (L, 0)]
+            pts = K.scallop_points(L, .2, 22, .045, drop=.035, arc=5) if sc else [(0, 0), (0, -.24), (L, -.24), (L, 0)]
             n = (0, 0, 1) if zz > 0 else (0, 0, -1)
             if zz < 0:
                 pts = [(L - uu, vv) for uu, vv in pts][::-1]
@@ -551,7 +553,7 @@ def build_house():
     K.tile_roof(nm('roofH'), M['roof'], (5.95, gy, .25), (5.95, gy, -12.9), (0, gry, .25), (0, gry, -11.4), wave=False, lm='house')
     K.tile_roof(nm('roofH'), M['roof'], (5.95, gy, -12.9), (-5.95, gy, -12.9), (.04, gry, -11.4), (-.04, gry, -11.4), wave=False, verges=False, lm='house')
     for s in (-1, 1):
-        K.ridge_tiles(nm('hip'), M['roof'], (s * 5.95, gy, -12.9), (0, gry, -11.4), r=.1, lm='house')
+        K.hd(K.ridge_tiles(nm('hip'), M['roof'], (s * 5.95, gy, -12.9), (0, gry, -11.4), r=.1, lm='house'))
     # side and back walls of the ground floor
     for s in (-1, 1):
         box(M['lime'], (s * 5.62, 1.9, -6.4), (.3, 3.7, 12.8))
@@ -597,7 +599,7 @@ def build_house():
     # plate beam on the pillar heads (the carved brackets carry it)
     box(M['teak'], (0, 2.865, 2.38), (11.7, .09, .15), bevel=.01)
     # scalloped valance board with little drops
-    K.outline(nm('valance'), M['teak'], K.scallop_points(11.8, .07, 44, .05, drop=.04), (-5.9, 2.84, 2.85), (1, 0, 0), (0, 0, 1), .025, lm='house')
+    K.outline(nm('valance'), M['teak'], K.scallop_points(11.8, .07, 44, .05, drop=.04, arc=5), (-5.9, 2.84, 2.85), (1, 0, 0), (0, 0, 1), .025, lm='house')
     for k in range(43):
         x = -5.9 + (k + 1) * 11.8 / 44
         K.hd(lathe(M['teak'], (x, 2.68, 2.838), [(.004, 0), (.014, .02), (.01, .04), (.012, .06), (.006, .08)], seg=6))
@@ -613,7 +615,7 @@ def build_house():
         for k in range(13):
             x = a + (b - a) * (k + .5) / 13
             lathe(M['teak'], (x, .23, 2.42), [(.028, 0), (.034, .02), (.03, .05), (.048, .13), (.05, .2), (.035, .3), (.026, .36),
-                                              (.034, .42), (.026, .48), (.03, .56), (.036, .6)], seg=8)
+                                              (.034, .42), (.026, .48), (.03, .56), (.036, .6)], seg=6)
 
     # ---- benches on the veranda (QA #55: rear legs continue up as backrest posts)
     for s in (-1, 1):
@@ -695,7 +697,7 @@ def build_house():
         x = s * 5.9
         tube(M['iron'], [(x, 2.96, 2.75), (x + s * .1, 2.92, 3.1), (x + s * .14, 2.87, 3.38)], .045, seg=8)
         pts = [(x + s * .16, 2.84, 3.42)] + [(x + s * (.17 + .02 * t), 2.84 * (1 - t), 3.44 + .06 * t ** .5) for t in np.linspace(.12, 1, 8)]
-        tube(M['water'], pts, .013, seg=4)
+        tube(M['water'], pts, .008, seg=4)
     # drips from the veranda eave
     for k, x in enumerate((-5.3, -4.1, -2.9, -1.4, 1.1, 2.4, 3.6, 4.8)):
         drip(x + R.uniform(-.1, .1), 2.9, 3.03, .03, seed=k)
@@ -885,7 +887,7 @@ def build_yard():
         bl.mesh(nm('grav'), M['gravel'], verts, faces, lm='yard')
         for k in range(24):
             z = 3.1 + k * .2
-            bl.box(nm('edge'), M['later'], (s * 1.08, .04, z), (.07, .08, .18), rot=(R.uniform(-.05, .05), R.uniform(-.1, .1), 0), bevel=.012, lm='yard')
+            bl.box(nm('edge'), M['later'], (s * 1.08, .04, z), (.07, .08, .18), rot=(R.uniform(-.05, .05), R.uniform(-.1, .1), 0), lm='yard')
     # ---- puddles with raised mud rims (QA #36/#37: off the path, above the ground)
     k = 0
     while k < 15:
@@ -960,7 +962,7 @@ def build_yard():
         box(M['lime'], (x, 1.92, 8.12), (.73, .04, .81), lm='yard', bevel=.012)
         box(M['lime'], (x, 1.965, 8.12), (.54, .05, .62), lm='yard', bevel=.012)
         lathe(M['lime'], (x, 1.99, 8.12), [(.15, 0), (.15, .03), (.1, .06), (.08, .09), (.14, .17), (.155, .23), (.14, .29),
-                                            (.09, .34), (.06, .37), (.08, .39), (.05, .43), (.02, .47), (.001, .48)], seg=14, lm='yard')
+                                            (.09, .34), (.06, .37), (.08, .39), (.05, .43), (.02, .47), (.001, .48)], seg=12, lm='yard')
         for hy in (.35, 1.3):
             bl.cyl(nm('pin'), M['iron'], (s * .99, hy, 8.12), .025, .12, seg=6, lm='yard')
             bl.box(nm('strap'), M['iron'], (s * 1.07, hy, 8.12), (.16, .04, .03), lm='yard')
@@ -1099,7 +1101,29 @@ SHOTS = {
     'door': ((1.2, 1.62, 3.0), (-.3, 1.6, 0), 20),
     'yard': ((-8.4, 1.62, 7.5), (-1.5, 1.6, 2.6), 20),
     'gateclose': ((.9, 1.55, 9.7), (-.5, 1.0, 8.12), 22),
+    # extra QA angles (not shipped to the client)
+    'eave': ((3.2, 1.62, 4.6), (4.6, 2.9, 2.5), 20),
+    'tulsi': ((-2.6, 1.62, 7.2), (-4.3, .8, 5.4), 24),
 }
+
+
+def compress_normal_maps(q=int(os.environ.get('NQ', '74'))):
+    """HD glb budget (<=12 MB): the exporter embeds the 1k normal JPEGs as-is (~0.5 MB each);
+    re-save them at JPEG q~74 (visually identical at phone size) and point the materials there."""
+    for im in bl.bpy.data.images:
+        fp = bl.bpy.path.abspath(im.filepath or '')
+        if 'assets_pbr' not in fp or not os.path.basename(fp).startswith('normal'):
+            continue
+        key = os.path.basename(os.path.dirname(fp))
+        out = os.path.join(bl.TEX_DIR, f'pbrn_{key}_q{q}b.jpg')
+        if not os.path.exists(out):
+            src = Image.open(fp).convert('RGB')
+            if key in ('gravel', 'mud_tracks'):      # small strips: 512 is plenty
+                src = src.resize((512, 512), Image.LANCZOS)
+            src.save(out, quality=q, optimize=True)
+        im.filepath = out
+        im.reload()
+        im.name = f'{key}_normal'
 
 
 def stats():
@@ -1111,6 +1135,16 @@ def stats():
         tris['all'] += t
         if o.get('hd_only'):
             tris['hd_only'] += t
+    if os.environ.get('STATS'):
+        import re
+        g = {}
+        for o in bl.bpy.context.scene.objects:
+            if o.type == 'MESH':
+                k = re.sub(r'\d+$', '', o.name) + ('*' if o.get('hd_only') else '')
+                t = sum(len(p.vertices) - 2 for p in o.data.polygons)
+                g[k] = (g.get(k, (0, 0))[0] + t, g.get(k, (0, 0))[1] + 1)
+        for k, v in sorted(g.items(), key=lambda kv: -kv[1][0])[:40]:
+            print(f'   {k:14s} {v[0]:6d} tris {v[1]:5d} obj')
     print(f"[tris] HD {tris['all']}  LIGHT {tris['all'] - tris['hd_only']}  (hd_only {tris['hd_only']})", flush=True)
 
 
@@ -1119,6 +1153,7 @@ if __name__ == '__main__':
     build_door()
     build_yard()
     lights()
+    compress_normal_maps()
     stats()
     pv = os.path.join(bl.WORK, 'previews')
     os.makedirs(pv, exist_ok=True)

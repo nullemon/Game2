@@ -326,7 +326,8 @@ def frame(x, y):
 
 def nrm(v):
     v = np.asarray(v, float)
-    return v / np.linalg.norm(v)
+    n = np.linalg.norm(v)
+    return v / n if n > 1e-12 else np.array([0., 1., 0.])
 
 
 class Rig:
@@ -1009,7 +1010,7 @@ def ob_tris(ob):
 
 RACE_IN = dict(african=.26, asian=.14, caucasian=.60)   # MakeHuman has no South-Asian preset: blend
 TIERS = {
-    'hd': dict(skin=2048, clo=2048, hair=1024, eye=512, card=512, eyes='high-poly', body='base', dec=None),
+    'hd': dict(skin=2048, clo=2048, hair=1024, eye=256, card=512, eyes='high-poly', body='base', dec=None),
     'light': dict(skin=512, clo=512, hair=512, eye=128, card=256, eyes='low-poly', body='proxy', dec=.34),
 }
 SOLE = .014     # chappal sole thickness (m): the body stands on it
@@ -1054,7 +1055,7 @@ def lips_mask(p):
 def bindi_mask(p):
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     d = np.sqrt(x ** 2 + (y - 7.56) ** 2)
-    return smoothstep(.062, .05, d) * (z > 1.0)
+    return smoothstep(.042, .033, d) * (z > 1.0)
 
 
 def eye_texture(size, iris=(.16, .095, .06)):
@@ -1248,7 +1249,7 @@ def build_man(tier='hd', tag='dad'):
     vn = vertex_normals(ms.v, ms.faces)
     mm = moustache_mask(ms.canon)
     ms.v = ms.v + vn * (.005 + .013 * np.clip(mm * 1.4, 0, 1))[:, None]
-    P.add('moustache', ms, tex_material(f'{tag}_moustache_{tier}', moustache_texture(h, T['skin']), alpha=True, double=True, rough=.6))
+    P.add('moustache', ms, tex_material(f'{tag}_moustache_{tier}', moustache_texture(h, min(T['skin'], 1024)), alpha=True, double=True, rough=.6))
     return P
 
 
@@ -1345,7 +1346,7 @@ def pose_man_phone(P, phone_tilt=.85):
     print('[mh] phone: palm centre off target by', np.round(pc - palm_target, 3), flush=True)
     # the phone sits under the palm (whatever the IK reached), shifted a bit toward the mouth
     lowest = ((pv - pc) @ N).min()
-    c = pc + N * (lowest - half_t - .012) + L * .1
+    c = pc + N * (lowest - half_t - .012) - L * .2
     rel = face_pts - c
     inside = (np.abs(rel @ L) < PHONE[0] * 5) & (np.abs(rel @ Wd) < PHONE[1] * 5)
     pen = (rel[inside] @ N).max() + half_t if inside.any() else -1
@@ -1634,11 +1635,18 @@ def fit_seat(P, seat_y, floor_y, hip_z, lean, shin=.22, spread=.06, extra=None):
     """search the thigh pitch so the feet reach the floor while the buttocks rest on the seat.
     returns game offset (node-local). extra(rig) applies the upper-body pose."""
     rig = P.rig
-    body = P.pieces[0].asset
-    lower = body_part_mask(P, ['calf_l', 'calf_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r'], .3)
-    feet = body_part_mask(P, ['foot_l', 'foot_r', 'ball_l', 'ball_r'], .5)
+    h = P.h
+    ids = h.group_verts('body')
+
+    class _B:
+        pass
+    body = _B()
+    body.v, body.W = h.co[ids], rig.W[ids]
+    bsum = lambda names: body.W[:, [rig.bi[x] for x in names]].sum(1)
+    lower = ~(bsum(['pelvis', 'thigh_l', 'thigh_r']) > .5)
+    feet = bsum(['foot_l', 'foot_r', 'ball_l', 'ball_r']) > .5
     best = None
-    for a in np.linspace(1.15, 1.75, 25):
+    for a in np.linspace(.85, 1.75, 37):
         rig.reset()
         pose_seated_legs(rig, a, shin, spread)
         rig.rotate('spine_01', rotm((1, 0, 0), -lean))
@@ -1681,20 +1689,35 @@ def rim_dist(p):
     return np.hypot(np.linalg.norm(inpl, axis=1) - WHEEL_R, h)
 
 
+GRIP = (1.05, 1.35, .85)
+
+
 def pose_driver(P, lean=.12, hip_z=.10):
     rig = P.rig
-    off, a = fit_seat(P, seat_y=.462, floor_y=.004, hip_z=hip_z, lean=lean, shin=.32, spread=.07)
+    off, a = fit_seat(P, seat_y=.445, floor_y=.004, hip_z=hip_z, lean=lean, shin=.12, spread=.07)
     body = P.pieces[0].asset
     rig.rotate('neck_01', rotm((1, 0, 0), lean * .6))
     rig.fk()
+    # slide the whole driver along z so the wheel grips are within a comfortable reach
+    a_ = np.linalg.norm(rig.head['lowerarm_l'] - rig.head['upperarm_l']) + np.linalg.norm(rig.head['hand_l'] - rig.head['lowerarm_l'])
+    R = .84 * a_ * .1
+    dzs = []
+    for s, sx in (('r', 1), ('l', -1)):
+        radial = nrm(np.array([sx * .866, .474, -.157]))
+        wt = WHEEL_C + radial * (WHEEL_R + .03) + WHEEL_AX * .07
+        S = to_game(rig.gpos('upperarm_' + s)[None], off=off)[0]
+        dx, dy = S[0] - wt[0], S[1] - wt[1]
+        dzs.append(wt[2] + math.sqrt(max(R * R - dx * dx - dy * dy, .01)) - S[2])
+    off = off + np.array([0, 0, np.mean(dzs)])
+    print(f'[mh] driver slid {np.mean(dzs) * 100:.1f} cm along z (hip z {hip_z + np.mean(dzs):.3f})', flush=True)
     for s, sx in (('r', 1), ('l', -1)):         # game +x = person's right
         radial = nrm(np.array([sx * .866, .474, -.157]))
         grip = WHEEL_C + radial * WHEEL_R
         tang = np.cross(WHEEL_AX, radial)
         # palm on the outer side of the rim, fingers over the front, thumb inside
-        palm_t = grip + radial * (RIM_R + .004) + WHEEL_AX * .012
-        hd_g = nrm(-WHEEL_AX * 1.0 + radial * .25)
-        pn_g = nrm(-radial + WHEEL_AX * .2)
+        palm_t = grip + WHEEL_AX * (RIM_R + .008) - radial * .042
+        hd_g = nrm(radial * 1.0 + WHEEL_AX * .15 - tang * sx * .15)
+        pn_g = nrm(-WHEEL_AX)
         Mh = lambda v: np.array([-v[0], v[1], -v[2]])
         hand_dir, palm_n = Mh(hd_g), Mh(pn_g)
         H0, hd0, pn0 = hand_rest(rig, s)
@@ -1702,28 +1725,21 @@ def pose_driver(P, lean=.12, hip_z=.10):
         Rh = frame(hand_dir, palm_n) @ frame(hd0, pn0).T
         wrist = to_mh(palm_t, off) - Rh @ (pr - H0)
         sel = (body.W[:, rig.bi['hand_' + s]] > .6)
-        for it in range(3):
-            ik_arm(rig, s, wrist, (sx * -.8 * -1, -1, -.3) if False else (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
-            ppos = rig.skin(np.array([pr]), body.W[sel][:1] * 0 + np.eye(len(rig.order))[rig.bi['hand_' + s]])[0]
-            err = to_mh(palm_t, off) - ppos
+        knuck_t = to_mh(grip + WHEEL_AX * (RIM_R + .011) + radial * .006, off)
+        for it in range(5):
+            ik_arm(rig, s, wrist, (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
+            K = (rig.gpos(f'index_01_{s}') + rig.gpos(f'pinky_01_{s}')) / 2
+            err = knuck_t - K
             wrist = wrist + err
         ik_arm(rig, s, wrist, (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
-        # curl the fingers as far as they go without entering the rim
-        fsel = body.W[:, [rig.bi[f'{f}_0{k}_{s}'] for f in FINGERS[1:] for k in (1, 2, 3)]].sum(1) > .4
-        best = 0
-        for k in np.linspace(.2, 1.6, 15):
-            for f in FINGERS[1:]:
-                curl(rig, s, f, (k * .8, k * 1.0, k * .7))
-            curl(rig, s, 'thumb', (.2, k * .5, k * .4))
-            fv = to_game(rig.skin(body.v[fsel], body.W[fsel]), off=off)
-            if rim_dist(fv).min() < RIM_R + .003:
-                break
-            best = k
-        for f in FINGERS[1:]:
-            curl(rig, s, f, (best * .8, best * 1.0, best * .7))
-        curl(rig, s, 'thumb', (.2, best * .5, best * .4))
+        # a firm grip: fingers wrap the rim from behind, over its outer edge to the front
+        fsel = body.W[:, [rig.bi[f'{f}_0{k}_{s}'] for f in FINGERS[1:] for k in (2, 3)]].sum(1) > .4
+        best = GRIP
+        for f, m in (('index', 1.0), ('middle', 1.05), ('ring', 1.1), ('pinky', 1.15)):
+            curl(rig, s, f, (GRIP[0] * m, GRIP[1] * m, GRIP[2]))
+        curl(rig, s, 'thumb', (.25, .55, .45))
         hv = to_game(rig.skin(body.v[sel | fsel], body.W[sel | fsel]), off=off)
-        print(f'[mh] driver hand {s}: finger curl {best:.2f}, min rim dist {rim_dist(hv).min() * 100:.1f} cm '
+        print(f'[mh] driver hand {s}: grip {best}, min rim dist {rim_dist(hv).min() * 100:.1f} cm '
               f'(tube r {RIM_R * 100:.1f}), palm err {np.linalg.norm(err) * 10:.1f} cm', flush=True)
     rig.fk()
     return off
@@ -1754,3 +1770,547 @@ def driver_node(tier):
     ob, gp = person_node(P, pos, off + np.array(DRV_AT), 'driver', DRV_AT)
     print('[mh] driver', tier, 'tris', ob_tris(ob), flush=True)
     return ob, P, off
+
+
+# ================================================================== Mum
+
+def woman_human():
+    return Human(gender=0, age_years=42, muscle=.42, weight=.62, height=.36, race=RACE_IN, cup=.62, firmness=.42,
+                 details={'nose/nose-flaring-incr': .35, 'nose/nose-width1-incr': .15, 'nose/nose-point-down': .15,
+                          'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .2,
+                          'cheek/l-cheek-volume-incr': .25, 'cheek/r-cheek-volume-incr': .25,
+                          'eyes/l-eye-height2-decr': .1, 'eyes/r-eye-height2-decr': .1,
+                          'chin/chin-prominent-decr': .2, 'head/head-round': .25,
+                          'stomach/stomach-pregnant-incr': .3})
+
+
+SAREE = dict(body=(.115, .275, .265), border=(.43, .075, .085), zari=(.74, .56, .26), blouse=(.40, .07, .08))
+
+
+def saree_texture(size, seed=5):
+    """bottom half (v<.5): skirt fabric, border at the hem (v=0). top half: pallu, borders on both edges,
+    u: along the cloth (tiles)."""
+    H = W = size
+    v = 1 - (np.arange(H) + .5)[:, None] / H * np.ones((1, W))
+    u = (np.arange(W) + .5)[None, :] / W * np.ones((H, 1))
+    body = s2l(np.array(SAREE['body'], np.float32))
+    border = s2l(np.array(SAREE['border'], np.float32))
+    zari = s2l(np.array(SAREE['zari'], np.float32))
+    out = np.ones((H, W, 3), np.float32) * body
+    # weave: fine thread noise + slight warp/weft lines
+    n = noise2((H, W), size / 2, seed=seed, octaves=1)
+    out *= (.9 + .2 * n)[..., None]
+    out *= (1 + .05 * np.sin(u * W * 1.2))[..., None]
+    # butti dots (small gold motifs) on the field
+    gu, gv = (u * 16) % 1, (v * 32) % 1
+    stag = ((np.floor(v * 32) % 2) * .5)
+    gu = (u * 16 + stag) % 1
+    dot = smoothstep(.09, .05, np.hypot(gu - .5, (gv - .5) * .5))
+    out = out * (1 - dot[..., None] * .8) + zari * dot[..., None] * .8
+
+    def band(d, w):     # d: distance from the cloth edge (0..), w: border width
+        m = smoothstep(w + .004, w - .004, d)
+        z1 = smoothstep(.006, .002, np.abs(d - w * .82))
+        z2 = smoothstep(.004, .0015, np.abs(d - w * .3))
+        # small zari triangles along the inner edge
+        tri = (np.abs(((u * 40) % 1) - .5) * 2 * w * .25 > (d - w * .55)) & (d > w * .55) & (d < w * .78)
+        return m, np.clip(z1 + z2 + tri, 0, 1)
+    skirt = v < .5
+    pallu = ~skirt
+    d_sk = v                                  # hem at v=0
+    d_pa = np.minimum(v - .5, 1 - v)          # both pallu edges
+    d = np.where(skirt, d_sk, d_pa)
+    m, z = band(d, .085)
+    out = out * (1 - m[..., None]) + border * m[..., None] * (.9 + .2 * n)[..., None]
+    out = out * (1 - (z * m)[..., None]) + zari * (z * m)[..., None]
+    # a thin line between halves (never visible: UVs stay inside one half)
+    return save_img(l2s(out), f'saree_{size}')
+
+
+def woman_skin_texture(h, rig, size, tone=(.585, .415, .305)):
+    pm = body_posmap(h, size)
+    P, M = pm
+    lin = tone_skin('data/skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png', tone, size, pm)
+    lips = lips_mask(P)
+    lum = (lin * [.2126, .7152, .0722]).sum(-1, keepdims=True)
+    lipc = lum * np.array([1.25, .72, .72]) * .78
+    lin = lin * (1 - lips[..., None] * .8) + lipc * lips[..., None] * .8
+    b = bindi_mask(P)
+    lin = lin * (1 - b[..., None]) + s2l(np.array([.55, .03, .04]))[None, None] * b[..., None]
+    # kajal: darken the lash line
+    x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
+    kj = smoothstep(.07, .02, np.abs(y - 7.24 + .25 * (x - .3) ** 2)) * smoothstep(.12, .2, x) * smoothstep(.5, .42, x) * (z > 1.0)
+    lin *= 1 - (.5 * kj)[..., None]
+    # blouse painted on the skin (tight fitted choli): own-human rest positions for the shape
+    Ph, Mh = raster([h.base['faces'][i] for i in h.body_faces], [h.base['fuv'][i] for i in h.body_faces], h.base['vt'], h.co, size)
+    Ph = dilate(Ph, Mh, 6)
+    bm = blouse_mask(h, rig, Ph)
+    n = noise2((size, size), size / 3, seed=21, octaves=1)
+    bc = s2l(np.array(SAREE['blouse'], np.float32)) * (.88 + .24 * n)[..., None]
+    # hem / neckline piping in zari
+    edge = smoothstep(.35, .05, np.abs(bm - .5) * 8) * (bm > .02)
+    bc = bc * (1 - edge[..., None] * .6) + s2l(np.array(SAREE['zari'], np.float32)) * edge[..., None] * .6
+    lin = lin * (1 - bm[..., None]) + bc * bm[..., None]
+    return save_img(l2s(lin), f'woman_skin_{size}')
+
+
+def blouse_mask(h, rig, p):
+    """choli on the woman's own rest positions (dm). p (...,3)"""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    W = rig.W
+    yn = rig.head['neck_01'][1]
+    ys = rig.head['spine_03'][1]
+    bottom = ys + .55                                             # just under the bust
+    fr = smoothstep(rig.head['spine_03'][2] - .3, rig.head['spine_03'][2] + .5, z)
+    neck = (yn - .95 + .9 * x ** 2) * fr + (yn - .5 + .5 * x ** 2) * (1 - fr)
+    m = smoothstep(bottom - .03, bottom + .03, y) * smoothstep(neck + .03, neck - .03, y)
+    for s in ('l', 'r'):
+        t = arm_t(rig, p, s)
+        side = (x > 1.2) if s == 'l' else (x < -1.2)
+        sl = smoothstep(.48, .44, t) * smoothstep(-.6, -.2, t)
+        m = np.where(side & (t > -.2), sl, m)
+    return np.clip(m, 0, 1)
+
+
+def ellipsoid(c, rx, ry, rz, nu=16, nv=10, R=np.eye(3)):
+    """lat-long ellipsoid around c (axes from R columns). -> verts, faces, (u,v) per vert (0..1)"""
+    vs, uv = [], []
+    for j in range(nv + 1):
+        th = math.pi * j / nv
+        for i in range(nu + 1):
+            ph = 2 * math.pi * i / nu
+            d = np.array([math.sin(th) * math.cos(ph) * rx, math.cos(th) * ry, math.sin(th) * math.sin(ph) * rz])
+            vs.append(c + R @ d)
+            uv.append((i / nu, 1 - j / nv))
+    fs = []
+    for j in range(nv):
+        for i in range(nu):
+            a = j * (nu + 1) + i
+            fs.append([a, a + 1, a + nu + 2, a + nu + 1])
+    return np.array(vs), fs, np.array(uv)
+
+
+def gen_asset(v, faces, uv, W, name, canon=None):
+    """Asset from generated geometry with per-corner uv = per-vertex uv"""
+    a = Asset(np.asarray(v, float), [list(f) for f in faces], [list(f) for f in faces], np.asarray(uv, float),
+              np.zeros((len(v), 3), np.int64), np.zeros((len(v), 3)), name=name)
+    a.W = W.astype(np.float32)
+    a.canon = canon if canon is not None else a.v.copy()
+    return a
+
+
+def onehot(rig, n, bone):
+    W = np.zeros((n, len(rig.order)), np.float32)
+    W[:, rig.bi[bone]] = 1
+    return W
+
+
+def nearest_weights(rig, src_v, src_W, pts, k=6):
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(src_v))
+    for i, p in enumerate(src_v):
+        kd.insert(p, i)
+    kd.balance()
+    W = np.zeros((len(pts), src_W.shape[1]), np.float32)
+    for i, p in enumerate(pts):
+        res = kd.find_n(p, k)
+        ws = np.array([1 / (d + .05) for _, _, d in res])
+        W[i] = (src_W[[j for _, j, _ in res]] * ws[:, None]).sum(0) / ws.sum()
+    return W
+
+
+def build_skirt(h, rig, nseg=48, nring=24):
+    """saree lower drape (petticoat + pleats) in rest space, skinned from the nearest body verts"""
+    ids = h.group_verts('body')
+    bv = h.co[ids]
+    bW = rig.W[ids]
+    noarm = (arm_weight(rig, bW, 'l') < .25) & (arm_weight(rig, bW, 'r') < .25)
+    bv, bW = bv[noarm], bW[noarm]
+    y_w = rig.head['spine_01'][1] + .15
+    y_h = rig.head['foot_l'][1] - .30
+    A = np.linspace(-math.pi, math.pi, nseg + 1)[:-1]
+    vs, uv = [], []
+    for j in range(nring + 1):
+        t = j / nring                                  # 0 waist .. 1 hem
+        y = y_w + (y_h - y_w) * t
+        sl = bv[np.abs(bv[:, 1] - y) < .2]
+        hull = _hull2(sl[:, [0, 2]])
+        c = hull.mean(0)
+        ang = np.arctan2(hull[:, 1] - c[1], hull[:, 0] - c[0])
+        rr = np.linalg.norm(hull - c, axis=1)
+        o = np.argsort(ang)
+        # polar radius of the hull polygon at each angle (sample the edges densely)
+        P2 = hull[o]
+        dense = []
+        for i in range(len(P2)):
+            for s in np.linspace(0, 1, 8, endpoint=False):
+                dense.append(P2[i] + (P2[(i + 1) % len(P2)] - P2[i]) * s)
+        dense = np.array(dense)
+        da = np.arctan2(dense[:, 1] - c[1], dense[:, 0] - c[0])
+        dr = np.linalg.norm(dense - c, axis=1)
+        oo = np.argsort(da)
+        rad = np.interp(A, da[oo], dr[oo], period=2 * math.pi)
+        front = np.cos(A - math.pi / 2)                # +z is the front (angle pi/2)
+        flare = .10 + .20 * t ** 1.3 + 0 * nseg
+        pleat = np.where(front > .55, .055 * (.3 + t) * np.sin(A * 26) * smoothstep(.55, .75, front), 0)
+        rad = rad + flare + pleat + .04 * t * np.clip(front, 0, 1)
+        cz = c[1] + .05 * t
+        for i, a in enumerate(A):
+            vs.append([c[0] + math.cos(a) * rad[i], y, cz + math.sin(a) * rad[i]])
+    vs = np.array(vs)
+    fs = []
+    for j in range(nring):
+        for i in range(nseg):
+            a, b = j * nseg + i, j * nseg + (i + 1) % nseg
+            fs.append([a, a + nseg, b + nseg, b])
+    # uv: separate corners at the seam -> use per-corner uv list
+    uvs, fuv = [], []
+    for j in range(nring):
+        for i in range(nseg):
+            idx = []
+            for (jj, ii) in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1)):
+                uvs.append((ii / nseg * 6, .02 + .46 * (1 - jj / nring)))
+                idx.append(len(uvs) - 1)
+            fuv.append(idx)
+    W = nearest_weights(rig, bv, bW, vs)
+    a = Asset(vs, fs, fuv, np.array(uvs), np.zeros((len(vs), 3), np.int64), np.zeros((len(vs), 3)), name='skirt')
+    a.W = W
+    a.canon = vs.copy()
+    return a, y_w, y_h
+
+
+class Surf:
+    """posed body surface for snapping (KD-tree on vertices + vertex normals)"""
+
+    def __init__(self, v, faces):
+        from mathutils.kdtree import KDTree
+        self.v = v
+        self.n = vertex_normals(v, faces)
+        self.kd = KDTree(len(v))
+        for i, p in enumerate(v):
+            self.kd.insert(p, i)
+        self.kd.balance()
+
+    def push(self, p, off, k=4):
+        """move points p outside the surface by at least `off` (dm)"""
+        out = p.copy()
+        for i, q in enumerate(p):
+            for co, j, d in self.kd.find_n(q, k):
+                n = self.n[j]
+                dd = np.dot(out[i] - self.v[j], n)
+                if dd < off:
+                    out[i] = out[i] + n * (off - dd)
+        return out
+
+    def snap(self, p, off):
+        out = p.copy()
+        for i, q in enumerate(p):
+            co, j, d = self.kd.find(q)
+            out[i] = self.v[j] + self.n[j] * off
+        return out
+
+
+def catmull(pts, n):
+    pts = np.asarray(pts, float)
+    P = np.vstack([pts[0] * 2 - pts[1], pts, pts[-1] * 2 - pts[-2]])
+    out = []
+    seg = len(pts) - 1
+    for k in range(n):
+        t = k / (n - 1) * seg
+        i = min(int(t), seg - 1)
+        u = t - i
+        p0, p1, p2, p3 = P[i], P[i + 1], P[i + 2], P[i + 3]
+        out.append(.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3))
+    return np.array(out)
+
+
+def build_pallu(rig, surf, n=34, cols=11, torso=None):
+    """pallu over the LEFT shoulder: from the right hip, across the chest, over the shoulder,
+    down the back. posed MH space. -> verts, faces, fuv, vt"""
+    g = rig.gpos
+    nk = g('neck_01')
+    shL = g('upperarm_l')
+    sp3 = g('spine_03')
+    sp1 = g('spine_01')
+    up = nrm(nk - sp1)
+    fw = nrm(np.cross(nrm(g('upperarm_l') - g('upperarm_r')), up))   # MH: +x left, -> forward
+    left = nrm(shL - g('upperarm_r'))
+    top = nk * .45 + shL * .55 + up * .25
+    guides = [sp1 - left * 1.05 + fw * 1.2 + up * .25,
+              sp3 - left * .35 + fw * 1.4 + up * .3,
+              sp3 + left * .55 + fw * 1.5 + up * 1.7,
+              top + fw * .55 + up * .1,
+              top + up * .45,
+              top - fw * .9 + up * .1,
+              sp3 + left * .7 - fw * 1.5 + up * 1.2,
+              sp1 + left * .5 - fw * 1.6 + up * .6,
+              sp1 + left * .3 - fw * 1.7 - up * .6]
+    path = catmull(guides, n)
+    path = surf.push((torso or surf).snap(path, .25), .25)
+    for _ in range(3):
+        path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
+        path = surf.push(path, .2)
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    t = L / L[-1]
+    # width: wide on the front, gathered on the shoulder, wide down the back
+    sh_t = t[np.argmax(path @ up)]
+    width = 2.5 - 1.3 * np.exp(-((t - sh_t) / .1) ** 2) + 1.2 * smoothstep(sh_t, 1, t)
+    vs = []
+    for i in range(n):
+        tg = nrm(path[min(i + 1, n - 1)] - path[max(i - 1, 0)])
+        S_ = torso or surf
+        co, j, d = S_.kd.find(path[i])
+        nn = S_.n[j]
+        sd = nrm(np.cross(tg, nn))
+        if np.dot(sd, left) < 0:
+            sd = -sd
+        lb = nrm(left - tg * np.dot(left, tg))
+        bl_ = smoothstep(sh_t + .02, sh_t + .15, t[i])
+        sd = nrm(sd * (1 - bl_) + lb * bl_)
+        for k in range(cols):
+            s = k / (cols - 1) * 2 - 1
+            pleat = .035 * math.sin(s * math.pi * 3.5) * (1 + 2 * math.exp(-((t[i] - sh_t) / .12) ** 2))
+            vs.append(path[i] + sd * s * width[i] / 2 + nn * pleat)
+    vs = np.array(vs)
+    vs = surf.push(vs, .14)
+    # relax
+    G = vs.reshape(n, cols, 3)
+    for _ in range(2):
+        G[1:-1] = (G[:-2] + 2 * G[1:-1] + G[2:]) / 4
+    vs = surf.push(G.reshape(-1, 3), .12)
+    fs, fuv, uvs = [], [], []
+    for i in range(n - 1):
+        for k in range(cols - 1):
+            a = i * cols + k
+            fs.append([a, a + cols, a + cols + 1, a + 1])
+    for i in range(n):
+        for k in range(cols):
+            uvs.append((L[i] / 6.0, .5 + .02 + .46 * k / (cols - 1)))
+    return vs, fs, [list(f) for f in fs], np.array(uvs)
+
+
+def ring_mesh(c, axis, r, thick, n=16, m=6):
+    """torus (bangle) around axis"""
+    axis = nrm(axis)
+    a1 = nrm(np.cross(axis, [0, 1, 0] if abs(axis[1]) < .9 else [1, 0, 0]))
+    a2 = np.cross(axis, a1)
+    vs = []
+    for i in range(n):
+        ph = 2 * math.pi * i / n
+        d = a1 * math.cos(ph) + a2 * math.sin(ph)
+        for j in range(m):
+            th = 2 * math.pi * j / m
+            vs.append(c + d * (r + thick * math.cos(th)) + axis * thick * 1.4 * math.sin(th))
+    fs = []
+    for i in range(n):
+        for j in range(m):
+            a, b = i * m + j, ((i + 1) % n) * m + j
+            fs.append([a, b, ((i + 1) % n) * m + (j + 1) % m, i * m + (j + 1) % m])
+    return np.array(vs), fs
+
+
+def build_woman(tier='hd', tag='mum'):
+    T = TIERS[tier]
+    h = woman_human()
+    rig = Rig(h)
+    P = Person(h, rig)
+    P.tier = tier
+    P.nseg = 48 if tier == 'hd' else 32
+    skirt, y_w, y_h = build_skirt(h, rig, nseg=P.nseg, nring=24 if tier == 'hd' else 16)
+    # body faces fully inside the saree are dropped (legs between waist and ankle)
+    bW = rig.W
+    aw = np.maximum(arm_weight(rig, bW, 'l'), arm_weight(rig, bW, 'r'))
+    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .45) & (aw < .2)
+    sk = woman_skin_texture(h, rig, T['skin'])
+    skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
+    if T['body'] == 'base':
+        fids = [i for i in h.body_faces if not hidden[h.base['faces'][i]].all()]
+        body = body_asset(h, fids)
+        body = sub_asset(body, np.arange(len(body.faces)))
+        body.W = bW[body.vmap]
+    else:
+        body = fit('data/proxymeshes/female1605/female1605.proxy', h)
+        vh = hidden[body.refs].all(1)
+        body = sub_asset(body, np.array([not vh[f].all() for f in body.faces]))
+    P.add('body', body, skin)
+    sar = tex_material(f'{tag}_saree_{tier}', saree_texture(T['clo']), rough=.7, double=True, spec=.2)
+    P.saree_mat = sar
+    if T['dec']:
+        pass
+    P.add('clothes', skirt, sar)
+    # hair: ponytail01 with the tail removed + a low bun with a jasmine string
+    hair = fit('data/hair/ponytail01/ponytail01.mhclo', h)
+    c = hair.canon
+    tail = (c[:, 1] < 7.0) | (c[:, 2] < -.86)
+    tf = np.array([tail[f].any() for f in hair.faces])
+    tuv = np.array([hair.vt[u] for i in np.nonzero(tf)[0] for u in hair.fuv[i]])
+    hair = sub_asset(hair, ~tf)
+    if T['dec']:
+        hair.W = rig.asset_weights(hair)
+        hair = decimate_asset(hair, .6, 'hair_dec')
+    htex = hair_texture(hair, 'data/hair/ponytail01/ponytail01_diffuse.png', T['hair'], (.04, .034, .03), f'woman_hair_{T["hair"]}')
+    hm = tex_material(f'{tag}_hair_{tier}', htex, alpha=True, double=True, rough=.5)
+    P.add('hair', hair, hm)
+    hc = rig.head['head']
+    # bun: low on the back of the head (ponytail gather point), in the woman's own rest space
+    gather = h.co[np.argmin(np.where(c[:, 1] > 7.0, c[:, 2], 9))] if False else None
+    back = h.co[h.group_verts('body')]
+    hb = back[(back[:, 1] > hc[1] + .2) & (back[:, 1] < hc[1] + 1.0)]
+    zb = hb[:, 2].min()
+    bc = np.array([0, hc[1] + .25, zb - .30])
+    R = rotm((1, 0, 0), .5)
+    bv, bf, buv = ellipsoid(bc, .52, .44, .36, 18, 12, R)
+    # coil: spiral ridges
+    rel = bv - bc
+    ang = np.arctan2(rel[:, 1], rel[:, 0])
+    rr = np.linalg.norm(rel, axis=1)
+    bv = bc + rel * (1 + .07 * np.sin(ang * 3 + rr * 18))[:, None]
+    u0, v0 = tuv.min(0)
+    u1, v1 = tuv.max(0)
+    buv = np.stack([u0 + (u1 - u0) * (.15 + .7 * buv[:, 0]), v0 + (v1 - v0) * (.2 + .6 * buv[:, 1])], 1)
+    P.add('bun', gen_asset(bv, bf, buv, onehot(rig, len(bv), 'head'), 'bun'), hm)
+    # jasmine gajra: two rows of buds in an arc around the lower half of the bun
+    jv, jf = [], []
+    for row in (0, 1):
+        for i in range(22):
+            a = math.radians(-165 + 150 * i / 21 + row * 3.5)          # around the bun, lower half
+            d = R @ np.array([math.cos(a) * .54, math.sin(a) * .46 - .02, -.10 + row * .12])
+            p = bc + d * 1.0
+            ev, ef, _ = ellipsoid(p, .034, .034, .06, 6 if tier == 'hd' else 4, 4 if tier == 'hd' else 3, frame(nrm(d), [0, 0, 1]))
+            jf += [[x + len(jv) for x in f] for f in ef]
+            jv += list(ev)
+    jv = np.array(jv)
+    jm = flat_material('jasmine', (.80, .78, .68), rough=.6)
+    P.add('jasmine', gen_asset(jv, jf, np.zeros((len(jv), 2)), onehot(rig, len(jv), 'head'), 'jasmine'), jm)
+    gold = flat_material('gold', (.55, .38, .12), rough=.3)
+    P.gold = gold
+    # earrings (studs + small jhumka bell) and a nose stud on the left nostril, canonical positions
+    bcan = h.base['v']
+    jew_v, jew_f = [], []
+    for sx in (1, -1):
+        ear = (bcan[:, 0] * sx > .6) & (bcan[:, 1] > 6.5) & (bcan[:, 1] < 7.4) & (np.abs(bcan[:, 2]) < .5)
+        idx = np.nonzero(ear)[0]
+        lobe = idx[np.argmin(bcan[idx, 1])]
+        p = h.co[lobe] + np.array([sx * .03, -.02, 0])
+        for (pc, r) in ((p, .05), (p + [0, -.16, 0], .07)):
+            ev, ef, _ = ellipsoid(pc, r, r * (1.2 if r > .06 else 1), r, 8, 6)
+            jew_f += [[x + len(jew_v) for x in f] for f in ef]
+            jew_v += list(ev)
+    nose = np.argmin(np.linalg.norm(bcan - [.15, 6.92, 1.47], axis=1))
+    ev, ef, _ = ellipsoid(h.co[nose] + [.015, 0, .01], .025, .025, .025, 6, 4)
+    jew_f += [[x + len(jew_v) for x in f] for f in ef]
+    jew_v += list(ev)
+    jew_v = np.array(jew_v)
+    P.add('jewels', gen_asset(jew_v, jew_f, np.zeros((len(jew_v), 2)), onehot(rig, len(jew_v), 'head'), 'jewels'), gold)
+    eyes = fit(f'data/eyes/{T["eyes"]}/{T["eyes"]}.mhclo', h)
+    P.add('eyes', eyes, tex_material(f'{tag}_eyes_{tier}', eye_texture(T['eye']), alpha=True, rough=.2, spec=.5))
+    brows = fit('data/eyebrows/eyebrow011/eyebrow011.mhclo', h)
+    P.add('brows', brows, tex_material(f'{tag}_brows_{tier}', card_texture('data/eyebrows/eyebrow011/eyebrow011.png', T['card'], (.05, .04, .035), f'woman_brows_{T["card"]}'),
+                                      alpha=True, double=True))
+    lashes = fit('data/eyelashes/eyelashes03/eyelashes03.mhclo', h)
+    P.add('lashes', lashes, tex_material(f'{tag}_lashes_{tier}', card_texture('data/eyelashes/eyelashes03/eyelashes03.png', T['card'], (.03, .025, .02), f'woman_lashes_{T["card"]}'),
+                                        alpha=True, double=True))
+    return P
+
+
+def pose_mum(P, lean=.14, hip_z=.16):
+    rig = P.rig
+    off, a = fit_seat(P, seat_y=.445, floor_y=.004, hip_z=hip_z, lean=lean, shin=.10, spread=.035)
+    rig.rotate('neck_01', rotm((1, 0, 0), lean * .7))
+    rig.rotate('head', rotm((0, 1, 0), .08))
+    rig.fk()
+    pos = P.posed()
+    sk = pos['clothes']
+    body = P.pieces[0].asset
+    pr_cache = {}
+    for s, sx in (('l', 1), ('r', -1)):          # MH: left = +x
+        hip, knee = rig.gpos('thigh_' + s), rig.gpos('calf_' + s)
+        q = hip + (knee - hip) * .62
+        near = sk[np.hypot(sk[:, 0] - q[0], sk[:, 2] - q[2]) < .5]
+        top = near[:, 1].max() if len(near) else q[1] + .7
+        palm_t = np.array([q[0] - sx * .05, top + .05, q[2]])
+        hand_dir = nrm(np.array([-sx * .25, -.12, 1.0]))
+        palm_n = nrm(np.array([sx * .1, -1, .05]))
+        H0, hd0, pn0 = hand_rest(rig, s)
+        pr = palm_point(rig, s, body.W, body.v)
+        Rh = frame(hand_dir, palm_n) @ frame(hd0, pn0).T
+        wrist = palm_t - Rh @ (pr - H0)
+        oh = np.eye(len(rig.order))[rig.bi['hand_' + s]][None]
+        for f, c in (('index', (.15, .25, .15)), ('middle', (.18, .28, .18)), ('ring', (.2, .3, .2)),
+                     ('pinky', (.25, .32, .2)), ('thumb', (.05, .12, .1))):
+            curl(rig, s, f, c)
+        for it in range(5):
+            ik_arm(rig, s, wrist, (sx * .9, -.3, -1), hand_dir, palm_n, twist_share=.5)
+            pp = rig.skin(np.array([pr]), oh)[0]
+            wrist = wrist + (palm_t - pp)
+        ik_arm(rig, s, wrist, (sx * .9, -.3, -1), hand_dir, palm_n, twist_share=.5)
+    rig.fk()
+    return off
+
+
+def fix_skirt(P, pos):
+    """push the posed saree out of the posed body (incl. hidden legs) and relax it"""
+    h, rig = P.h, P.rig
+    full = rig.skin(h.co, rig.W)
+    surf = Surf(full, [h.base['faces'][i] for i in h.body_faces])
+    sk = pos['clothes']
+    nseg = P.nseg
+    for it in range(3):
+        sk = surf.push(sk, .09)
+        G = sk.reshape(-1, nseg, 3)
+        G[1:-1] = G[1:-1] * .5 + (G[:-2] + G[2:] + np.roll(G[1:-1], 1, 1) + np.roll(G[1:-1], -1, 1)) * .125
+        sk = G.reshape(-1, 3)
+    pos['clothes'] = surf.push(sk, .08)
+    return surf
+
+
+def mum_node(tier):
+    P = build_woman(tier, 'mum')
+    off = pose_mum(P)
+    pos = P.posed()
+    surf = fix_skirt(P, pos)
+    rig = P.rig
+    # pallu over the left shoulder (posed space, snapped to the posed body + saree)
+    h = P.h
+    full = rig.skin(h.co, rig.W)
+    tw = rig.W[:, [rig.bi[b] for b in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'clavicle_l', 'clavicle_r')]].sum(1)
+    tf = [f for i in h.body_faces for f in [h.base['faces'][i]] if (tw[f] > .6).all()]
+    torso = Surf(full, tf)
+    pv, pf, pfu, puv = build_pallu(rig, surf, torso=torso)
+    extra = [make_mesh('mum_pallu', to_game(pv, off=off + np.array(MUM_AT)), pf, pfu, puv, P.saree_mat)]
+    # bangles on both wrists
+    for s in ('l', 'r'):
+        w = rig.gpos('hand_' + s)
+        el = rig.gpos('lowerarm_' + s)
+        ax = nrm(w - el)
+        for k, (col, rr) in enumerate((('gold', .30), ('red', .31), ('gold', .32))):
+            m = P.gold if col == 'gold' else flat_material('bangle_red', (.33, .03, .03), rough=.3)
+            v, f = ring_mesh(w - ax * (.25 + .09 * k), ax, rr, .025)
+            extra.append(make_mesh(f'mum_bangle{s}{k}', to_game(v, off=off + np.array(MUM_AT)), f, mat=m))
+    ob, gp = person_node(P, pos, off + np.array(MUM_AT), 'mum', MUM_AT, extra)
+    print('[mh] mum', tier, 'tris', ob_tris(ob), flush=True)
+    return ob, P, off
+
+
+def export_tier(scene, tier):
+    """bl.bake_and_export now writes <name>_hd.glb (full) + <name>.glb (lightened copy) itself.
+    Our two tiers have different GEOMETRY, so: LIGHT run -> <scene>.glb (+ manifest);
+    HD run -> exported under a temp name, its full-res file renamed to <scene>_hd.glb."""
+    import bl
+    G = bl.GAME_DIR
+    if tier == 'light':
+        bl.bake_and_export(scene)
+        return
+    tmp = scene + '_hdtmp'
+    bl.bake_and_export(tmp)
+    os.replace(os.path.join(G, tmp + '_hd.glb'), os.path.join(G, scene + '_hd.glb'))
+    for f in (tmp + '.glb', tmp + '.json'):
+        p = os.path.join(G, f)
+        if os.path.exists(p):
+            os.remove(p)
+    mj = os.path.join(G, scene + '.json')
+    if os.path.exists(mj):
+        m = json.load(open(mj))
+        m['hd'] = scene + '_hd.glb'
+        json.dump(m, open(mj, 'w'), indent=1)
+    print(f'[export] HD tier -> {scene}_hd.glb', flush=True)

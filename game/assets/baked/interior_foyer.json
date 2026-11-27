@@ -4,5 +4,9 @@
  "vc_scale": 3.0,
  "lightmaps": {
   "foyer": "interior_foyer_lm_foyer.webp"
- }
+ },
+ "lightmaps_hd": {
+  "foyer": "interior_foyer_lm_foyer_hd.webp"
+ },
+ "hd": "interior_foyer_hd.glb"
 }

@@ -4,5 +4,9 @@
  "vc_scale": 3.0,
  "lightmaps": {
   "back": "interior_back_lm_back.webp"
- }
+ },
+ "lightmaps_hd": {
+  "back": "interior_back_lm_back_hd.webp"
+ },
+ "hd": "interior_back_hd.glb"
 }

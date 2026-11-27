@@ -628,7 +628,7 @@ def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None, hd
     for (tp, L) in tips:
         p = Vector(tp) + Vector((0, cly * s * .35, 0))
         canopy(leaves, r, p, (clx * s, cly * s, clx * s), cfg['cards'], (cfg['size'][0] * s, cfg['size'][1] * s),
-               cfg['leaf'], center_of_tree=centre, flat=cfg['flat'], hd=hd, hd_n=int(cfg['cards'] * .7))
+               cfg['leaf'], center_of_tree=centre, flat=cfg['flat'], hd=hd, hd_n=int(cfg['cards'] * 1.0))
     if tips:
         tp = np.array([t[0] for t in tips])
         cm = Vector(tp.mean(0))
@@ -669,7 +669,7 @@ def _frond(leaves, r, base, az, elev, L, droop, w, key='frond', rows=8, fold=Non
     leaves.strip(pts, uvrect(key))
 
 
-def palm(acc_trunk, leaves, x, z, height, seed, kind='coconut', y0=0.0, nuts=None, hd=None):
+def palm(acc_trunk, leaves, x, z, height, seed, kind='coconut', y0=0.0, nuts=None, hd=None, frond_scale=1.0):
     """Curved ringed trunk (bark_palm) + arching folded frond strips, dead fronds hanging (HD)."""
     r = np.random.default_rng(seed)
     lean_dir = r.uniform(0, 2 * math.pi)
@@ -695,7 +695,7 @@ def palm(acc_trunk, leaves, x, z, height, seed, kind='coconut', y0=0.0, nuts=Non
             nuts.tube([c + Vector((0, -.12, 0)), c + Vector((0, -.02, 0)), c + Vector((0, .12, 0))],
                       [.03, .11, .05], sides=5, step=0)
     nf = r.integers(15, 20) if kind == 'coconut' else r.integers(9, 12)
-    L0 = 4.4 if kind == 'coconut' else 2.9
+    L0 = (4.4 if kind == 'coconut' else 2.9) * frond_scale
     for k in range(nf):
         az = 2 * math.pi * k / nf + r.uniform(-.2, .2)
         old = r.uniform()

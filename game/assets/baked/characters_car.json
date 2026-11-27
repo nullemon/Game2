@@ -2,5 +2,6 @@
  "scene": "characters_car",
  "lm_scale": 1.5,
  "vc_scale": 3.0,
- "lightmaps": {}
+ "lightmaps": {},
+ "hd": "characters_car_hd.glb"
 }

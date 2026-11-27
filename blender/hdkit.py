@@ -127,7 +127,7 @@ def lathe(name, mat, base, profile, seg=12, cap_bottom=True, cap_top=True, smoot
 
 # ------------------------------------------------------------------ planar outlines
 
-def outline(name, mat, pts, origin, uax, normal, thick, center=False, **kw):
+def outline(name, mat, pts, origin, uax, normal, thick, center=False, back=True, **kw):
     """Extruded planar polygon. pts: [(u, v)] CCW in the (uax, vax) plane where vax = normal x uax.
     Front face lies at origin (or centred on it with center=True) and faces `normal`."""
     o, u, n = V(origin), V(uax).normalized(), V(normal).normalized()
@@ -138,7 +138,7 @@ def outline(name, mat, pts, origin, uax, normal, thick, center=False, **kw):
     back = [p - n * thick for p in front]
     verts = [tuple(p) for p in front + back]
     m = len(pts)
-    faces = [_face(verts, range(m), n), _face(verts, range(m, 2 * m), -n)]
+    faces = [_face(verts, range(m), n)] + ([_face(verts, range(m, 2 * m), -n)] if back else [])
     # side quads (orientation from the outline winding)
     ccw = newell(front).dot(n) > 0
     for k in range(m):
@@ -299,7 +299,7 @@ def tile_roof(name, mat, ea, eb, ra, rb, row=0.40, t=0.028, under=0.06, wave=Tru
     return ob
 
 
-def ridge_tiles(name, mat, a, b, r=0.11, seglen=0.42, seg=8, flare=1.12, lift=0.0, **kw):
+def ridge_tiles(name, mat, a, b, r=0.11, seglen=0.42, seg=6, flare=1.12, lift=0.0, **kw):
     """row of half-round ridge tiles from a to b (each slightly flared, overlapping)"""
     A, B = V(a), V(b)
     d = B - A
@@ -338,13 +338,13 @@ def ridge_tiles(name, mat, a, b, r=0.11, seglen=0.42, seg=8, flare=1.12, lift=0.
     return smooth(ob)
 
 
-def scallop_points(L, depth, n, sc, drop=0.0):
+def scallop_points(L, depth, n, sc, drop=0.0, arc=8):
     """CCW outline of a board 0..L (top v=0) with n scallops on its lower edge."""
     pts = [(0.0, 0.0), (0.0, -depth)]
     for i in range(n):
         u0 = i * L / n
-        for k in range(1, 8):
-            f = k / 8
+        for k in range(1, arc):
+            f = k / arc
             pts.append((u0 + f * L / n, -depth - sc * math.sin(math.pi * f)))
         if drop and i < n - 1:
             u = (i + 1) * L / n

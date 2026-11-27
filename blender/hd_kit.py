@@ -256,7 +256,7 @@ def planks(tag, mat, x0, x1, z0, z1, y, board=0.16, gap=0.007, th=0.022, along='
     return ob
 
 
-def peel(name, wall_mat, brick_mat, center, N, R, seed=1, lip=0.009, **kw):
+def peel(name, wall_mat, brick_mat, center, N, R, seed=1, lip=0.014, **kw):
     """Chipped-off lime plaster: an irregular hole showing brick, with the plaster's
     broken edge (thickness `lip`) and a feathered rim that blends back into the wall.
     center: point ON the wall surface; N: wall normal into the room."""

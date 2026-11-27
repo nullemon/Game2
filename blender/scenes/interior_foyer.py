@@ -47,6 +47,7 @@ M = dict(
     wall_lo=K.hdmat('fy_wall_lo', WALL_LO, meters=2.0),
     ceil=bl.material('fy_ceiling', color=(0.035, 0.025, 0.018)),               # backing seen between the boards
     beam=bl.material('fy_beam', pbr='teak_wood_old', tint=WOOD, meters=1.8),
+    beam_z=K.hdmat('fy_beam_z', HT.rotated('teak_wood_old', WOOD), meters=1.8),     # grain along z
     furn=bl.material('fy_furniture', pbr='mirror_frame_wood', tint=(0.85, 0.80, 0.78), meters=0.55),
     furn_vc=bl.material('fy_furniture_vc', pbr='mirror_frame_wood', tint=(0.85, 0.80, 0.78), meters=0.55, kind='vc'),
     rug=K.hdmat('fy_rug', HT.rug_set('foyer', foyer_tex.foyer_rug(1024), (5, 5)), meters=1.2),
@@ -64,7 +65,7 @@ M = dict(
     sheet_lm=bl.material('fy_sheet_lm', pbr='dust_sheet_cloth', tint=(0.74, 0.72, 0.66)),
     leather=bl.material('fy_leather', pbr='leather_worn', tint=(0.48, 0.30, 0.22), kind='vc'),
     trunk=bl.material('fy_trunk', pbr='metal_painted_car', tint=(0.70, 0.78, 0.72), kind='vc'),
-    brick=bl.material('fy_brick', pbr='red_brick', tint=(0.66, 0.54, 0.48)),
+    brick=bl.material('fy_brick', pbr='red_brick', tint=(0.62, 0.55, 0.52)),
     paper=bl.material('fy_paper', color=(0.62, 0.56, 0.44), kind='vc'),
     ceramic=bl.material('fy_ceramic', color=(0.62, 0.60, 0.54), kind='vc'),
     steel=bl.material('fy_steel', color=(0.30, 0.30, 0.29), kind='vc'),
@@ -316,7 +317,7 @@ trim('cornice', K.CORNICE, YC, [('z', ZB, X0, X1, 1), ('z', ZF, X0, X1, -1)], M[
 
 # ---- ceiling: two chamfered main beams along z on carved corbels, joists across x, boards above
 for bx in (-2.75, 2.75):
-    B(f'mainbeam{bx}', M['beam'], (bx, YC - 0.30, (ZF + ZB) / 2), (0.24, 0.26, ZF - ZB), bevel=0.025)
+    B(f'mainbeam{bx}', M['beam_z'], (bx, YC - 0.30, (ZF + ZB) / 2), (0.24, 0.26, ZF - ZB), bevel=0.025)
     for zz, sz in ((ZF, -1), (ZB, 1)):
         # ogee corbel bracket under the beam end (u along z away from the wall, v up)
         out = [(0, 0), (0.46, 0), (0.46, -0.035), (0.40, -0.05), (0.34, -0.07), (0.29, -0.11), (0.24, -0.16),
@@ -328,8 +329,8 @@ for i, jz in enumerate(JOISTS):
     B(f'joist{i}', M['beam'], (0, JY, jz), (X1 - X0, 0.16, 0.12), bevel=0.014)
 # wall plates
 for sgn in (-1, 1):
-    B(f'plate{sgn}', M['beam'], (sgn * (X1 - 0.07), YC - 0.12, (ZF + ZB) / 2), (0.14, 0.18, ZF - ZB), bevel=0.012)
-K.planks('ceiling_boards', M['beam'], X0, X1, ZB, ZF, YC, board=0.17, along='z', joints=(-2.7,), seed=11, lm=LM)
+    B(f'plate{sgn}', M['beam_z'], (sgn * (X1 - 0.07), YC - 0.12, (ZF + ZB) / 2), (0.14, 0.18, ZF - ZB), bevel=0.012)
+K.planks('ceiling_boards', M['beam_z'], X0, X1, ZB, ZF, YC, board=0.17, along='z', joints=(-2.7,), seed=11, lm=LM)
 # a few iron nails / straps where the beams bear (HD detail)
 for bx in (-2.75, 2.75):
     for zz in (-1.45, -2.2, -3.25, -4.0):

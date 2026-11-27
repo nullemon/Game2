@@ -36,6 +36,7 @@ pl_room = K.hdmat('plaster_room', ROOM_UP, meters=2.0)
 pl_room_lo = K.hdmat('plaster_room_lo', ROOM_LO, meters=2.0)
 LOWER = {pl_cor: pl_cor_lo, pl_room: pl_room_lo}
 beam = M('beam', pbr='teak_wood_old', tint=(.56, .44, .37), meters=1.8)
+beam_z = K.hdmat('beam_z', HT.rotated('teak_wood_old', (.56, .44, .37)), meters=1.8)   # grain along z
 backing = M('ceiling_backing', color=(.03, .022, .016))
 teak = M('teak', pbr='mirror_frame_wood', tint=(.92, .80, .72), meters=.55)
 teak_vc = M('teak_vc', pbr='mirror_frame_wood', tint=(.92, .80, .72), meters=.55, kind='vc')
@@ -48,7 +49,7 @@ gouge = M('gouge', color=(.035, .022, .015))
 rawwood = M('raw_wood', color=(.46, .33, .22))
 sheet_m = M('sheet', pbr='dust_sheet_cloth', tint=(.80, .77, .70), kind='vc', double=True)
 rug_m = K.hdmat('rug', HT.rug_set('back', TX.rug_dhurrie(1024), (8, 11)), meters=1.0, double=True)
-brick = M('brick', pbr='red_brick', tint=(.50, .40, .36))
+brick = M('brick', pbr='red_brick', tint=(.60, .53, .50))
 rope = M('rope', color=(.24, .20, .14), kind='vc')
 tin = M('tin_trunk', pbr='metal_painted_car', tint=(.62, .72, .66), kind='vc')
 niche_paint = M('niche_paint', color=(.55, .38, .12))
@@ -129,9 +130,9 @@ B('cor_floor', floor, (0, .023, -6.50), (3.06, .08, 2.24))
 B('cor_ceiling', backing, (0, 3.02, -6.50), (3.06, .14, 2.24))
 for i, z in enumerate((-5.78, -6.50, -7.22)):
     B(f'cor_beam{i}', beam, (0, 2.848, z), (2.82, .17, .15), bevel=.016)
-K.planks('cor_boards', beam, -1.41, 1.41, -7.49, -5.38, 2.95, board=.16, along='z', seed=21, lm=LM)
+K.planks('cor_boards', beam_z, -1.41, 1.41, -7.49, -5.38, 2.95, board=.16, along='z', seed=21, lm=LM)
 for sgn in (-1, 1):   # timber wall plates the beams bear on
-    B(f'cor_plate{sgn}', beam, (sgn * 1.385, 2.87, -6.435), (.05, .16, 2.11), bevel=.008)
+    B(f'cor_plate{sgn}', beam_z, (sgn * 1.385, 2.87, -6.435), (.05, .16, 2.11), bevel=.008)
 # left wall (plain) and right wall (with the shrine niche at z -6.75)
 B('cor_wall_l', pl_cor, (-1.53, 1.5, -6.4925), (.24, 3.0, 2.225))
 NZ0, NZ1, NY0, NY1 = -6.55, -6.95, 1.05, 1.74
@@ -332,13 +333,13 @@ door = bl.join(door_parts, 'door_room')
 # ================================================================== BACK ROOM (z -7.62 .. -12.49)
 B('room_floor', floor, (0, .022, -10.06), (4.72, .08, 4.86))
 B('room_ceiling', backing, (0, 3.02, -10.06), (5.0, .14, 4.86))
-B('room_mainbeam', beam, (0, 2.735, -10.06), (.24, .25, 4.70), bevel=.022)
+B('room_mainbeam', beam_z, (0, 2.735, -10.06), (.24, .25, 4.70), bevel=.022)
 JOISTS = (-8.30, -9.46, -10.60, -11.72)
 for i, z in enumerate(JOISTS):
     B(f'room_joist{i}', beam, (0, 2.858, z), (4.70, .16, .14), bevel=.016)
-K.planks('room_boards', beam, -2.355, 2.355, -12.35, -7.77, 2.95, board=.17, along='z', joints=(-10.0,), seed=31, lm=LM)
+K.planks('room_boards', beam_z, -2.355, 2.355, -12.35, -7.77, 2.95, board=.17, along='z', joints=(-10.0,), seed=31, lm=LM)
 for sgn in (-1, 1):   # wall plates under the joist ends
-    B(f'room_plate{sgn}', beam, (sgn * 2.325, 2.84, -10.06), (.06, .18, 4.58), bevel=.01)
+    B(f'room_plate{sgn}', beam_z, (sgn * 2.325, 2.84, -10.06), (.06, .18, 4.58), bevel=.01)
 # the main beam bears on carved brackets at both end walls
 for zz, sz in ((-7.77, -1), (-12.35, 1)):
     out = [(0, 0), (0.40, 0), (0.40, -0.03), (0.34, -0.05), (0.28, -0.08), (0.22, -0.13), (0.15, -0.17), (0.08, -0.20), (0.0, -0.21)]

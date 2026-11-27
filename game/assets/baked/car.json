@@ -4,5 +4,9 @@
  "vc_scale": 3.0,
  "lightmaps": {
   "car": "car_lm_car.webp"
- }
+ },
+ "lightmaps_hd": {
+  "car": "car_lm_car_hd.webp"
+ },
+ "hd": "car_hd.glb"
 }

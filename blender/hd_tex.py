@@ -413,3 +413,21 @@ if __name__ == '__main__':
     print(foyer_walls())
     print(corridor_walls())
     print(room_walls())
+
+
+def rotated(key, tint=None, n=1024):
+    """Scan maps rotated 90 degrees (grain / boards along V instead of U), tint baked in.
+    For members that run along z where world UVs would put the grain across them."""
+    tag = f'rot_{key}' + ('' if tint is None else '_%02x%02x%02x' % tuple(int(c * 255) for c in tint))
+    names = {m: f'{tag}_{m}' for m in ('albedo', 'normal', 'rough')}
+    have = _done(names)
+    if have:
+        return have
+    src = PBR.paths(key, '1k')
+    a = np.rot90(_load(src['albedo'], 'RGB', n))
+    if tint is not None:
+        a = a * np.array(tint, np.float32)
+    nn = np.rot90(dec_n(_load(src['normal'], 'RGB', n)))
+    nn = np.stack([-nn[..., 1], nn[..., 0], nn[..., 2]], -1)
+    r = np.rot90(_load(src['rough'], 'L', n))
+    return {'albedo': _save(a, names['albedo']), 'normal': _save(enc_n(nn), names['normal']), 'rough': _save(r, names['rough'])}

@@ -702,7 +702,7 @@ def road_maps(prefix, W=2048, H=2048, seed=61):
              [w_tracks, w_wet, w_pud * 1.3, w_grav * 1.1, w_grass * 1.3, w_lit, w_mudv])
     wetness = np.clip(rut * .8 + ditch * .6 + body * .2 + blobs * body * .5, 0, 1)
     d['albedo'] = d['albedo'] * (1 - .3 * wetness)[..., None] * (.85 + .3 * n3)[..., None]
-    d['rough'] = np.maximum(d['rough'] * (1 - .35 * wetness), .42 - .12 * wetness)
+    d['rough'] = np.maximum(d['rough'] * (1 - .25 * wetness), .56 - .16 * wetness)
     return _save_maps(d, prefix)
 
 

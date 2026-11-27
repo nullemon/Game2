@@ -133,10 +133,18 @@ def vegetation(M):
             continue
         L.grass_clump(leaves, x, z, R.uniform(.4, 1.0), 1800 + k, y0=gh(x, z))
         k += 1
+    rl = np.random.default_rng(79)          # more grass around the compound (both tiers)
+    k = 0
+    while k < 320:
+        x, z = rl.uniform(-18, 18), rl.uniform(-22, 8.3)
+        if excluded(x, z, .35):
+            continue
+        L.grass_clump(leaves, x, z, rl.uniform(.4, 1.0), 1900 + k, y0=gh(x, z))
+        k += 1
     # HD: more grass (denser close to the compound), weeds hugging the outside of the walls, stones
     rh = np.random.default_rng(78)
     k = 0
-    while k < 900:
+    while k < 1800:
         if rh.uniform() < .5:
             x, z = rh.uniform(-16, 16), rh.uniform(-20, 8.3)
         else:
@@ -215,7 +223,7 @@ def yard_plants(M):
     BLOCKERS.append(('mango', mx, mz, .34))
     # young coconut palm, front-left
     px, pz = -6.4, 7.0
-    L.palm(ypalm, leaves, px, pz, 6.2, 2210, 'coconut', y0=0.0, nuts=ypalm, hd=hd)
+    L.palm(ypalm, leaves, px, pz, 6.2, 2210, 'coconut', y0=0.0, nuts=ypalm, hd=hd, frond_scale=.72)
     BLOCKERS.append(('coconut', px, pz, .3))
     # banana clump, right-back corner
     for i, (bx, bz, h) in enumerate([(8.25, 1.35, 2.4), (7.65, .95, 1.9), (8.55, 2.15, 1.7), (7.85, 1.9, 1.3)]):

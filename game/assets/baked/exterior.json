@@ -5,5 +5,10 @@
  "lightmaps": {
   "house": "exterior_lm_house.webp",
   "yard": "exterior_lm_yard.webp"
- }
+ },
+ "lightmaps_hd": {
+  "house": "exterior_lm_house_hd.webp",
+  "yard": "exterior_lm_yard_hd.webp"
+ },
+ "hd": "exterior_hd.glb"
 }
