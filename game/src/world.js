@@ -103,7 +103,7 @@ export function makeWorld(parent,cfg){
  const moon=new T.DirectionalLight(0x9fb9e1,1.05);moon.position.set(-6,12,8);scene.add(moon);
  const pt=(c,i,d,x,y,z)=>{const l=new T.PointLight(c,i,d,1.75);l.position.set(x,y,z);scene.add(l);return l;};
  const warm=pt(0xffbf7b,18,8,-1.15,2.1,.68),porch=pt(0xe9a56c,9,6,4.1,2.4,.85),foyer=pt(0xf9bc7a,12.5,6.2,-1.34,1.88,-2.92),hall=pt(0xffb370,9.2,4.8,-1.19,1.97,-6.17),room=pt(0xdfab74,8.5,5.1,-1.67,1.76,-9.6),fill=pt(0xc0ccd9,1.7,4,0,1,0);
- let budget=1.35,lastFrame=0,mean=16.7,slowFrames=0;
+ let lockQ=false,budget=1.35,lastFrame=0,mean=16.7,slowFrames=0;
  function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget));r.setSize(w,h,false);}
  size();addEventListener('resize',size);cfg.on('walk.lens',size);cfg.on('storm.pixel',size);
  let isCar=false,light=0;
@@ -111,7 +111,7 @@ export function makeWorld(parent,cfg){
  function draw(s,yaw,pitch,bob,brightness){
   const frame=performance.now(), gap=frame-lastFrame;lastFrame=frame;
   for(let i=0;i<2&&uploads.length;i++)r.initTexture(uploads.shift());
-  if(gap>5&&gap<370){mean+=(gap-mean)*.075;if(mean>39&&budget>.76&&++slowFrames>21){budget=Math.max(.76,budget-.22);slowFrames=0;size();}else if(mean<30)slowFrames=0;}
+  if(!lockQ&&gap>5&&gap<370){mean+=(gap-mean)*.075;if(mean>39&&budget>.76&&++slowFrames>21){budget=Math.max(.76,budget-.22);slowFrames=0;size();}else if(mean<30)slowFrames=0;}
   const age=s.age, rev=s.phase==='reveal'?s.t:s.phase==='done'?5.2:0;
   isCar=['ride','parked'].includes(s.phase);let f=isCar?T.MathUtils.clamp(s.phase==='ride'?s.t/cfg.story.drive:1,0,1):1;
   const cc=14.45+35*(1-f*f*(3-2*f));car.root.position.set(isCar?Math.sin(f*11)*.53*(1-f):2.87,0,cc+.5);car.root.rotation.y=isCar?Math.cos(f*11)*.085*(1-f):.31;
@@ -159,5 +159,5 @@ export function makeWorld(parent,cfg){
  /** resolves once every scene of these zones is loaded (or failed), max 20 s */
  function preload(list){zones.want(list);const names=list.flatMap(z=>ZONES[z]||[]).filter(n=>AVAILABLE.has(n));const t0=performance.now();
   return new Promise(res=>{const chk=()=>{if(names.every(n=>zones.state[n]!==undefined&&zones.state[n]!=='loading')||performance.now()-t0>20000){while(uploads.length)r.initTexture(uploads.shift());res();}else setTimeout(chk,80);};chk();});}
- return {camera,draw,reset,preload,canvas:r.domElement};
+ return {camera,draw,reset,preload,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
 }

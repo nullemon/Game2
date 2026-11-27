@@ -120,8 +120,9 @@ function refresh(){
  const message=!didLook&&phase==='ride'&&s.t>3.2?'Drag to look':!didWalk&&phase==='gate'&&s.t<4.6?'Push up to walk':'';
  hint.hidden=!message;if(curInput!==message){curInput=message;hint.querySelector('span').textContent=message;hint.querySelector('svg').style.rotate=phase==='gate'?'90deg':'0deg';}
 }
+let held=false,stepping=false;
 function update(dt){
- if(page!=='game')return;
+ if(page!=='game'||(held&&!stepping))return;
  const prev=s.phase,eventName=tick(s,dt,CONFIG.story);event(eventName);if(page!=='game')return;
  if(s.phase==='ride'){
    if(s.t>=1.2&&s.t-dt<1.2)say('Mum','Is this still the right road? We haven’t passed a house in miles.',4.0);
@@ -165,8 +166,11 @@ function render(){
 }
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
 PF.on('before-shot',()=>{needsFrame=true;render();});
+const alog=[];
+if(PF.inDashboard){const p0=audio.play,b0=audio.bed;audio.play=n=>{alog.push(['p',s.age,n]);p0(n);};audio.bed=(m,t)=>{alog.push(['b',s.age,m]);b0(m,t);};}
 if(PF.inDashboard)Object.assign(window,{__studio:{
  state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings}}),
- step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);keys.clear();},
+ step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
+ hold(v){held=!!v;if(world)world.lockQuality(!!v);},alog,
  aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=y;pitch=p;refresh();}
 }});
