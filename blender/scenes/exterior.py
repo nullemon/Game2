@@ -163,7 +163,9 @@ def window(cx, cy, z_face, w, h, lit=False, depth=.33, shutters=True, awning=Tru
     gz = fz - .05
     if lit:
         # glow sits just outside the foyer's own glass (z=-.06) so it never pokes into the room
-        box(M['winglow'], (cx, cy, -.025), (w - .1, h - .1, .01))
+        # QA: single quad facing +z only; a glow *box* showed its lit back face inside the foyer
+        gx0, gx1, gy0, gy1 = cx - (w - .1) / 2, cx + (w - .1) / 2, cy - (h - .1) / 2, cy + (h - .1) / 2
+        bl.mesh(nm('wglow'), M['winglow'], [(gx0, gy0, -.02), (gx1, gy0, -.02), (gx1, gy1, -.02), (gx0, gy1, -.02)], [(0, 1, 2, 3)], lm='house')
         # half-drawn curtains silhouetted against the light
         for s in (-1, 1):
             for k in range(4):
@@ -250,7 +252,7 @@ def build_house():
     for s in (-1, 1):
         box(M['damp'], (s * 3.2, .9, .171), (4.78, .56, .02))
     # pilasters on the facade
-    for x in (-5.45, -2.1, 2.1, 5.45):
+    for x in (-5.45, -1.62, 1.62, 5.45):   # QA: inner pair moved from +-2.1 (the open shutters cut through them)
         box(M['lime'], (x, 1.95, .2), (.28, 3.7, .08), bevel=.01)
         box(M['later'], (x, .4, .23), (.34, .6, .12), bevel=.01)
     # doorway: carved frame, lintel and threshold
@@ -331,7 +333,9 @@ def build_house():
     # side wings with their own small gables
     for s in (-1, 1):
         cx = s * 6.9
-        box(M['damp'], (cx, 1.35, -1.26), (2.72, 2.7, 2.8))
+        # QA: solid block behind + front wall with a real window opening (the window used to be buried in the block)
+        box(M['damp'], (cx, 1.35, -1.41), (2.72, 2.7, 2.5))
+        wall_holes(M['damp'], cx - 1.36, cx + 1.36, 0, 2.7, -.01, .3, [(cx, 1.45, .74, .91)])
         box(M['later'], (cx, .3, -1.26), (2.8, .6, 2.88), bevel=.01)
         wall_holes(M['damp'], cx - 1.36, cx + 1.36, .02, .03, .16, .01, [])  # (no-op placeholder)
         window(cx, 1.45, .14, .74, .91, lit=False, depth=.2, awning=True)
@@ -370,7 +374,10 @@ def build_house():
         box(M['wood'], (x, .85, .58), (1.3, .3, .05), bevel=.008)
         for a in (-1, 1):
             for b in (-1, 1):
-                box(M['wood'], (x + a * .55, .32, .78 + b * .18), (.06, .45, .06))
+                if b < 0:   # QA: rear legs continue up as backrest posts
+                    box(M['wood'], (x + a * .55, .55, .6), (.06, .9, .06))
+                else:
+                    box(M['wood'], (x + a * .55, .32, .78 + b * .18), (.06, .45, .06))
     # clay pots with plants at the pillar bases
     for x in (-5.17, -2.63, 2.63, 5.17):
         for side in (-.32,):
@@ -400,7 +407,8 @@ def build_door():
     parts = []
     W, H = 1.5, 2.28
     D = dict(dyn='door_front', pivot=pv, lm='house')
-    parts.append(bl.box('door', M['door'], (0, .08 + H / 2, .015), (W, H, .08), **D))
+    # QA: leaf spans y .145 (top of the threshold) .. 2.31 (under the lintel at 2.32) so it never cuts the sill/lintel while swinging
+    parts.append(bl.box('door', M['door'], (0, (.145 + 2.31) / 2, .015), (W, 2.31 - .145, .08), **D))
     for cx in (-.375, .375):
         for cy, ph in ((.6, .72), (1.48, .82)):
             parts.append(bl.box(nm('dp'), M['wood'], (cx, .08 + cy, .065), (.56, ph, .03), bevel=.012, **D))
@@ -511,7 +519,7 @@ def build_yard():
     for s in (-1, 1):
         box(M['later'], (s * 5.21, .2, 8.12), (8.0, .4, .44), lm='yard', bevel=.015)
         box(M['lime'], (s * 5.21, .44, 8.12), (8.08, .08, .52), lm='yard', bevel=.01)
-        railing(s * 1.5, s * 9.05, 8.12, .48, 1.02)
+        railing(s * 1.72, s * 9.05, 8.12, .48, 1.02)   # QA: starts at the (moved) gate pillar face
         for k in (3.46, 6.4, 9.15):
             box(M['damp'], (s * k, .8, 8.12), (.34, 1.6, .44), lm='yard', bevel=.015)
             box(M['lime'], (s * k, 1.64, 8.12), (.44, .08, .54), lm='yard', bevel=.01)
@@ -524,7 +532,7 @@ def build_yard():
 
     # gate pillars
     for s in (-1, 1):
-        x = s * 1.24
+        x = s * 1.40   # QA: was 1.24 - the hinge stile sat inside the pillar and the open wing cut through its base
         box(M['later'], (x, .3, 8.12), (.62, .6, .7), lm='yard', bevel=.02)
         box(M['lime'], (x, 1.2, 8.12), (.52, 1.2, .6), lm='yard', bevel=.015)
         box(M['damp'], (x, 1.2, 8.12), (.54, .3, .62), lm='yard')
@@ -533,7 +541,8 @@ def build_yard():
         lathe(M['lime'], (x, 1.99, 8.12), [(.12, 0), (.14, .04), (.06, .1), (.13, .2), (.15, .28), (.1, .38), (.02, .44)], seg=12, lm='yard')
         for hy in (.35, 1.3):
             bl.cyl(nm('pin'), M['iron'], (s * .99, hy, 8.12), .025, .12, seg=6, lm='yard')
-    pl = bl.box(nm('plaque'), M['plaque'], (-1.255, 1.29, 8.475), (.34, .25, .02), lm='yard')
+            bl.box(nm('strap'), M['iron'], (s * 1.07, hy, 8.12), (.16, .04, .03), lm='yard')
+    pl = bl.box(nm('plaque'), M['plaque'], (-1.40, 1.29, 8.441), (.34, .25, .02), lm='yard')   # QA: flush on the pillar
     rect_uv(pl)
 
     gate_wing(-1)
@@ -638,4 +647,5 @@ if __name__ == '__main__':
         bl.preview(os.path.join(pv, 'exterior_1.png'), (0.3, 1.62, 11.5), (0, 2.6, 0), lens=22)
         bl.preview(os.path.join(pv, 'exterior_2.png'), (2.2, 1.62, 4.2), (-.6, 2.0, 0), lens=22)
     if os.environ.get('BAKE', '1') == '1':
-        bl.bake_and_export('exterior', lm_size={'house': 2048, 'yard': 2048})
+        LMS = int(os.environ.get('LM_SIZE', '2048'))
+        bl.bake_and_export('exterior', lm_size={'house': LMS, 'yard': LMS}, samples=int(os.environ.get('SAMPLES', '0')) or None)

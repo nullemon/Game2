@@ -231,7 +231,8 @@ for sgn in (-1, 1):
         wall_rect(f'wrev_{s}{xx}', M['wall'], 'x', xs(xx), ZF, -0.05, WY0, WY1, (f * sgn, 0, 0))
     quad(f'wrev_top_{s}', M['wall'], [(xs(WX0), WY1, ZF), (xs(WX1), WY1, ZF), (xs(WX1), WY1, -0.05), (xs(WX0), WY1, -0.05)], (0, -1, 0))
     # door reveal
-    wall_rect(f'drev_{s}', M['furn'], 'x', xs(DOOR), ZF, -0.06, 0, YD, (-sgn, 0, 0))
+    # QA: 4 mm inside the exterior wall's own reveal (x=+-.75) - the two were coplanar and z-fought
+    wall_rect(f'drev_{s}', M['furn'], 'x', xs(DOOR - 0.004), ZF, -0.06, 0, YD, (-sgn, 0, 0))
 wall_rect('front_top', M['wall'], 'z', ZF, -DOOR, DOOR, YD, YC, (0, 0, -1))
 quad('drev_top', M['furn'], [(-DOOR, YD, ZF), (DOOR, YD, ZF), (DOOR, YD, -0.06), (-DOOR, YD, -0.06)], (0, -1, 0))
 
@@ -741,7 +742,8 @@ CY('ustand', M['brass'], (1.22, 0.24, -0.48), 0.13, 0.48, seg=14, r2=0.11, kind=
 CY('ustand_rim', M['brass'], (1.22, 0.49, -0.48), 0.12, 0.02, seg=14, kind='vc')
 for k, (dx, dz, ln) in enumerate(((0.04, 0.03, 0.95), (-0.05, -0.02, 0.88))):
     top = (1.22 + dx * 3, 0.95, -0.48 + dz * 3)
-    CY(f'umb{k}', M['black'], ((1.22 + dx + top[0]) / 2, 0.55, (-0.48 + dz + top[2]) / 2), 0.035, 0.7, seg=8, r2=0.012, kind='vc',
+    # QA: shaft reaches the handle (it stopped at y .90, leaving the hook floating 5 cm above)
+    CY(f'umb{k}', M['black'], ((1.22 + dx + top[0]) / 2, 0.585, (-0.48 + dz + top[2]) / 2), 0.035, 0.77, seg=8, r2=0.012, kind='vc',
        rot=(dz * 2, 0, -dx * 2))
     pts = [(top[0] + 0.05 * (1 - math.cos(t)), top[1] + 0.06 * math.sin(t), top[2]) for t in np.linspace(0, math.pi, 6)]
     for i in range(5):
@@ -792,7 +794,7 @@ bl.mesh('shawl', M['cushion'], sh_v, sh_f, lm=LM, kind='vc')
 # ------------------------------------------------------------------ tin trunk, open, clothes spilling (left of corridor)
 TX, TZ = -2.05, -4.92
 B('trunk', M['trunk'], (TX, 0.17, TZ), (0.72, 0.34, 0.40), bevel=0.01, kind='vc')
-B('trunk_in', M['furn_vc'], (TX, 0.335, TZ), (0.68, 0.01, 0.36), kind='vc')
+B('trunk_in', M['furn_vc'], (TX, 0.343, TZ), (0.68, 0.01, 0.36), kind='vc')   # QA: was coplanar with the trunk top (z-fight)
 B('trunk_lid', M['trunk'], (TX, 0.52, TZ - 0.24), (0.72, 0.38, 0.05), rot=(0.22, 0, 0), bevel=0.01, kind='vc')
 for xx in (TX - 0.30, TX + 0.30):
     B(f'trunk_band{xx:.2f}', M['brass'], (xx, 0.17, TZ), (0.03, 0.345, 0.405), kind='vc')
@@ -853,7 +855,7 @@ for n, eye, look, lens, res in shots:
     bl.preview(os.path.join(PREV, f'{SCENE}_{n}.png'), eye, look, lens=lens, res=res)
 if os.environ.get('NOBAKE') == '1':
     sys.exit(0)
-bl.bake_and_export(SCENE, lm_size={LM: 1024}, samples=int(os.environ.get('BAKE_SPP', '64')), denoise=3)
+bl.bake_and_export(SCENE, lm_size={LM: int(os.environ.get('LM_SIZE', '1024'))}, samples=int(os.environ.get('BAKE_SPP', '64')), denoise=3)
 
 tris = 0
 for o in sc.objects:

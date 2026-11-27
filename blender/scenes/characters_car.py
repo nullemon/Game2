@@ -143,41 +143,44 @@ def _onbody(torso, sp, h, x, side, out=.007):
     t = sp(h, 0, x)
     r = P.surf(torso, tuple(o), tuple(t - o))
     if not r:
-        return t
-    return r[0] + r[1] * out
+        return t, (o - t).normalized()
+    return r[0] + r[1] * out, r[1]
 
 
 def pallu(torso, sp, lean, pal):
-    pts, wid = [], []
+    pts, wid, nrms = [], [], []
     # front: diagonal from right hip to left shoulder
     for t, hw in ((0, .07), (.25, .075), (.5, .08), (.75, .075), (1, .07)):
         hh = lerp_(.06, .40, t)
         x = lerp_(.10, -.10, t)
-        pts.append(_onbody(torso, sp, hh, x, -1, .010))
+        p_, n_ = _onbody(torso, sp, hh, x, -1, .010)
+        pts.append(p_)
+        nrms.append(n_)
         wid.append(hw)
     # over the shoulder: cast down from above
     o = sp(.62, .0, -.118)
     r = P.surf(torso, tuple(o), tuple(sp(.30, .0, -.118) - o))
-    pts.append((r[0] + r[1] * .012) if r else sp(.45, 0, -.118))
+    pts.append((r[0] + r[1] * .018) if r else sp(.45, 0, -.118))
+    nrms.append(r[1] if r else Vector((0, 1, 0)))
     wid.append(.065)
     # back: falls and widens
     for t, hw in ((.0, .085), (.33, .11), (.66, .13), (1, .14)):
         hh = lerp_(.40, .02, t)
         x = lerp_(-.09, -.05, t)
-        pts.append(_onbody(torso, sp, hh, x, 1, .010 + .006 * t))
+        p_, n_ = _onbody(torso, sp, hh, x, 1, .010 + .006 * t)
+        pts.append(p_)
+        nrms.append(n_)
         wid.append(hw)
     # side vectors perpendicular to the path, tangent to the body
     sides = []
     n = len(pts)
     for i in range(n):
         tng = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
-        c = sp(0, 0, 0)
-        # body normal: away from the spine axis
-        axis_pt = sp(max(0, min(.45, (pts[i] - c).length * .8)), 0, 0)
-        nrm = (pts[i] - axis_pt)
-        nrm.x *= .6
-        nrm.normalize()
-        sides.append(tng.cross(nrm).normalized() * wid[i])
+        # body normal from the ray cast (averaged with neighbours): the strip lies flat on the body
+        nrm = (nrms[max(i - 1, 0)] + nrms[i] * 2 + nrms[min(i + 1, n - 1)]).normalized()
+        sd = tng.cross(nrm)
+        sd = (sd - nrm * sd.dot(nrm)).normalized()
+        sides.append(sd * wid[i])
     rb = P.ribbon('mum_pallu', pal['saree'], pts, sides, cols=5, thick=.005, subdiv=1, border=pal['border'], border_side=1)
 
     def folds(g):
@@ -194,6 +197,30 @@ def lerp_(a, b, t):
 # ------------------------------------------------------------------ driver (dad, seated)
 
 DRV_TORSO = [(-.06, .182, .128, .120, 0)] + P.MAN_TORSO[1:]
+
+
+def drv_grip_hand(name, mat, grip, radial, axis, tang, palm_c, wr):
+    """Hand closed around the steering-wheel rim (tube r .027): palm behind the rim,
+    four fingers wrapping over its outer edge to the front, thumb along the inner side."""
+    parts = []
+    pf = (grip - wr).normalized()
+    parts.append(P.ellip(name + '_palm', mat, palm_c, tang * .042, pf * .048, axis * .017, 10, 7))
+    parts.append(P.tube(name + '_wrist', mat, [wr, palm_c - pf * .03], [(.028, .021), (.034, .02)], sides=8, subdiv=0,
+                        up=axis))
+    R = .027 + .0095
+    for i, o in enumerate((-.028, -.0095, .0095, .027)):
+        c = grip + tang * o
+        span = (190, 205, 205, 185)[i]
+        pts = [c + (axis * math.cos(math.radians(a)) + radial * math.sin(math.radians(a))) * R
+               for a in (20, 20 + span * .33, 20 + span * .66, 20 + span)]
+        pts[0] = pts[0] + axis * .012 - radial * .012      # knuckle sits on the palm
+        parts.append(P.tube(f'{name}_f{i}', mat, pts, [.0098, .0092, .0085, .0072], sides=6, subdiv=0, cap_round=.9))
+    c = grip - tang * .038
+    pts = [palm_c - tang * .03 - pf * .01]
+    for a in (-10, -60, -110):
+        pts.append(c + (axis * math.cos(math.radians(a)) + radial * math.sin(math.radians(a))) * (R + .002))
+    parts.append(P.tube(name + '_th', mat, pts, [.013, .0115, .0100, .0085], sides=6, subdiv=0, cap_round=.9))
+    return [P.set_smooth(p) for p in parts]
 
 
 def build_driver():
@@ -213,13 +240,13 @@ def build_driver():
         radial = Vector((s * .866, .474, -.157))          # wheel-plane direction to the 10/2 o'clock grip
         axis = Vector((0, .315, .949))                     # wheel axis, toward the driver
         grip = WHEEL + radial * .183                       # = (+-.16, .96, -.52) node-local
-        f = (radial * .9 + axis * .25).normalized()
-        palm_c = grip - radial * .012 + axis * .044
-        wr = palm_c - f * .046
+        tang = axis.cross(radial).normalized()
+        palm_c = grip + axis * .043 - radial * .022
+        wr = grip + axis * .060 - radial * .082 + Vector((0, -.012, 0))
         el = P.elbow(sh, wr, .285, .262, (s * .7, -.7, .2))
         parts.append(P.arm(f'drv_arm{s}', pal['skin'], sh, el, wr))
         parts.append(P.sleeve(f'drv_slv{s}', pal['shirt'], sh + Vector((s * .014, .018, 0)), el))
-        hp = P.hand(f'drv_hand{s}', pal['skin'], wr, f, -axis, grip=.85, thumb_side=s, thumb_in=.0, thumb_out=.9)
+        hp = drv_grip_hand(f'drv_hand{s}', pal['skin'], grip, radial, axis, tang, palm_c, wr)
         parts += hp
         if os.environ.get('QA') == '1':
             # rim clearance: distance of every hand vertex to the rim tube centre-line (tube r .027)

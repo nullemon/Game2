@@ -501,7 +501,7 @@ cx = FXW + .045 - WD / 2 * math.sin(a)
 B('war_door_b', teak, (cx, 1.18, cz), (.03, 1.96, WD), rot=(0, a, 0), bevel=.006)
 for yy, hh in ((.68, .70), (1.62, .90)):
     B(f'war_door_b_p{yy}', teak, (cx - .02 * math.cos(a), yy, cz + .02 * math.sin(a)), (.02, hh, WD - .16), rot=(0, a, 0), bevel=.02)
-B('war_dark_inside', dark, (FXW + .062, 1.18, WZ + WL / 4 - .02), (.004, 1.94, WD - .02))
+B('war_dark_inside', dark, (FXW + .053, 1.18, WZ + WL / 4 - .02), (.004, 1.94, WD - .02))   # QA: was coplanar with the almirah body front (z-fight in the ajar door gap)
 B('war_handle_a', brass, (FXW + .02, 1.20, WZ - .06), (.012, .14, .02))
 B('war_keyplate', brass, (FXW + .025, 1.10, WZ - .06), (.006, .06, .03))
 # a pale sari slipping out of the gap and pooling on the floor
@@ -609,16 +609,17 @@ WFILL = bl.area((-2.62, 2.37, -10.6), (.5, .45), (1.0, 1.0, -10.6), color=(.5, .
 OUT = os.path.join(bl.WORK, 'previews')
 os.makedirs(OUT, exist_ok=True)
 AP.hide_render = True
-bl.preview(os.path.join(OUT, 'interior_back_1.png'), (0, 1.62, -5.2), (-.75, 1.75, -7.62), lens=17)
-bl.preview(os.path.join(OUT, 'interior_back_2.png'), (0, 1.62, -8.4), (0, 1.45, -11.45), lens=20)
-bl.preview(os.path.join(OUT, 'interior_back_4.png'), (-1.2, 1.75, -8.05), (1.2, 1.05, -11.3), lens=16, res=(960, 540))
+_PV = os.environ.get('PREVIEW', '1') == '1'
+if _PV: bl.preview(os.path.join(OUT, 'interior_back_1.png'), (0, 1.62, -5.2), (-.75, 1.75, -7.62), lens=17)
+if _PV: bl.preview(os.path.join(OUT, 'interior_back_2.png'), (0, 1.62, -8.4), (0, 1.45, -11.45), lens=20)
+if _PV: bl.preview(os.path.join(OUT, 'interior_back_4.png'), (-1.2, 1.75, -8.05), (1.2, 1.05, -11.3), lens=16, res=(960, 540))
 AP.hide_render = False
 sheet.hide_render = True
-bl.preview(os.path.join(OUT, 'interior_back_3.png'), (0, 1.553, -10.30), (0, 1.553, -11.456), lens=30)
+if _PV: bl.preview(os.path.join(OUT, 'interior_back_3.png'), (0, 1.553, -10.30), (0, 1.553, -11.456), lens=30)
 sheet.hide_render = False
 AP.hide_render = True       # never bake light from / shadows of the apparition
 
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in sc.objects if o.type == 'MESH')
 print('[tris]', tris, flush=True)
 if os.environ.get('NOBAKE') != '1':
-    bl.bake_and_export('interior_back', lm_size=2048, samples=int(os.environ.get('SAMPLES', '128')))
+    bl.bake_and_export('interior_back', lm_size=int(os.environ.get('LM_SIZE', '2048')), samples=int(os.environ.get('SAMPLES', '128')))
