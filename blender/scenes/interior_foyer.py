@@ -397,7 +397,7 @@ def rug_h(x, z):
     return h
 
 
-bl.grid('rug', M['rug'], -0.57, -0.42, 0.57, -5.10, 6, 40, height=rug_h, lm=LM)
+bl.grid('rug', M['rug'], -0.57, -5.10, 0.57, -0.42, 6, 40, height=rug_h, lm=LM)
 for zz, sgn in ((-0.42, 1), (-5.10, -1)):
     for i in range(18):
         x = -0.54 + i * 1.08 / 17
