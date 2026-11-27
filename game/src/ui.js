@@ -61,4 +61,12 @@ const style=`
 @media(min-height:750px){.tr-slide-row{height:clamp(39px,5.18vh,50px)}.tr-check{min-height:49px}.tr-setting-group{padding-bottom:18px;margin-bottom:18px}.tr-settings .tr-btn{margin-top:13px}}
 @media(orientation:landscape) and (max-height:620px){.tr-pause-nav{top:32%}}
 @media(prefers-reduced-motion:reduce){.tr-ui *{animation-duration:.01s!important;transition-duration:.01s!important}}
+/* QA layout fixes: one-line end title, hint above the dialog band, dialog/tooltip clear of the joystick */
+.tr-end .tr-heading h1{white-space:nowrap;font-size:min(8.6vw,55px)}
+.tr-hint{top:34%}
+.tr-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 34px + 17px + clamp(112px,38vw,146px) + 10px)}
+.tr-use-tooltip{white-space:normal;width:max-content;text-align:right;max-width:min(270px,calc(100vw - clamp(112px,38vw,146px) - 64px))}
+.tr-lamp{width:clamp(40px,14%,64px)}
+@media(max-height:720px){.tr-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 196px)}.tr-use-tooltip{max-width:min(270px,calc(100vw - 117px - 64px))}}
+@media(orientation:landscape) and (max-height:620px){.tr-end .tr-heading h1{font-size:min(4.6vw,40px)}.tr-hint{top:36%}.tr-dialog{bottom:22px}.tr-use-tooltip{max-width:calc(25vw - 24px)}}
 `;

@@ -3,9 +3,10 @@ import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,halo,person,s
 import {landscape,manor} from './outdoors.js';
 import {interior} from './indoors.js';
 import {AVAILABLE,makeZones,applyLook,LOOK,RAIN} from './baked.js';
-function carBuild(scene,m,gl){
+function carBuild(scene,m,gl,lite=false){
  const root=group(scene),g=group(),body=mat(0x415057),rubber=mat(0x1d2121),dash=mat(0x323838),seat=mat(0x4e4540),pipe=mat(0x6e665a),floor=mat(0x30302b),tail=unlit(0x682a23);
  box(g,body,0,.47,.03,1.95,.44,4.36);box(g,body,0,.70,-1.63,1.89,.20,1.16);box(g,body,0,.72,1.71,1.96,.28,.86);
+ if(!lite){
  const headliner=mat(0x59524a), seatEdge=mat(0x62564b);
  box(g,floor,0,.468,.11,1.83,.068,2.98);box(g,body,0,2.245,.26,1.91,.082,2.43);box(g,headliner,0,2.194,.19,1.86,.079,2.26);
  for(const x of [-1,1]){
@@ -25,7 +26,8 @@ function carBuild(scene,m,gl){
  rod(g,m.dark,0,1.846,-.945,0,1.731,-.987,.024);box(g,m.dark,0,1.734,-.985,.36,.119,.046);box(g,m.glass,0,1.736,-.953,.32,.085,.018);
  const mom=person(g,0x76624f,0x221c19,0x986e52,true);mom.position.set(-.48,.246,-.366);const driver=person(g,0x8a8670,0x211e1c,0x987053,true);driver.position.set(.48,.246,-.366);
  box(g,pipe,.205,.723,-.465,.055,.171,.058);rod(g,dash,.20,.735,-.47,.19,.925,-.55,.022);orb(g,rubber,.19,.932,-.551,.056,.037,.047);
- const carBody=bake(g,root);
+ }
+ const carBody=lite?group(root):bake(g,root);
  const windshield=unlit(0x9ab0bd,{transparent:true,opacity:.08,depthWrite:false,side:T.DoubleSide});
  quad(root,windshield,[-.942,.993,-1.32],[.942,.993,-1.32],[.879,2.18,-.893],[-.879,2.18,-.893]);
  const wiper=group(root,-.64,1.006,-1.305);wiper.rotation.x=.345;
@@ -63,13 +65,27 @@ export function makeWorld(parent,cfg){
  });
  const vault=mesh(scene,new T.SphereGeometry(86,24,12),unlit(sky.clone(),{map:clouds,side:T.BackSide,fog:false,depthWrite:false}),0,0,4);vault.renderOrder=-90;
  const exterior=group(scene),houseGroup=group(scene),insideGroup=group(scene);
- const m=surfaces(), glow=glowTex(), yard=landscape(exterior,m,glow), house=manor(houseGroup,m,glow), inn=interior(insideGroup,m,glow), car=carBuild(scene,m,glow), rain=storm(scene,cfg.storm.drops);
+ /* When every Blender scene ships, skip the old procedural scenery entirely (it cost 1.5-3.6 s at boot) and
+    keep only the small pieces the game still drives: pivots for doors/gate/Dad, lantern halos, windshield, rain. */
+ const full=['exterior','landscape_road','landscape_house','interior_foyer','interior_back','car','characters_dad','characters_car'].every(n=>AVAILABLE.has(n));
+ const glow=glowTex(), m=full?{}:surfaces();
+ const H=(p,x,y,z,sz,o=.65)=>halo(p,glow,x,y,z,sz,o);
+ const yard=full?(H(scene,-2.86,3.48,14,1.08),{gateParts:[group(scene),group(scene)],shell:group(scene)}):landscape(exterior,m,glow);
+ const house=full?(()=>{const dad=group(houseGroup),arm=group(dad);H(houseGroup,4.2,2.35,.46,1.1);H(houseGroup,1.23,4.6,.31,1.85,.36);H(houseGroup,-3.29,1.61,.37,1.85,.36);
+   return {dad,arm,frontGlow:H(houseGroup,-1.07,2.24,.484,1.35),shell:group(houseGroup)};})():manor(houseGroup,m,glow);
+ const inn=full?{front:group(),room:group(),sheet:group(insideGroup),apparition:group(insideGroup),shell:group(insideGroup),
+   foyerGlow:H(insideGroup,-1.37,1.88,-3.25,1.19),hallGlow:H(insideGroup,-1.285,2.06,-6.21,1.08),roomGlow:H(insideGroup,-1.80,1.74,-9.46,.95)}:interior(insideGroup,m,glow);
+ const car=carBuild(scene,m,glow,full), rain=storm(scene,cfg.storm.drops);
  houseGroup.add(inn.front);
  /* Blender-baked scenery streams in by zone; anything not baked yet falls back to the procedural doodle. */
  const baked={};
+ const uploads=[];
  const ZONES={road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']};
  const zones=makeZones(ZONES,
   (n,b)=>{baked[n]=b;console.info('[baked] loaded',n);
+   /* spread GPU uploads over frames (big stalls on slow phones otherwise); compile shaders off the critical path */
+   b.root.traverse(o=>{if(o.isMesh)for(const t of [o.material.map,o.material.lightMap])if(t&&!uploads.includes(t))uploads.push(t);});
+   if(r.compileAsync)r.compileAsync(b.root,camera,scene).catch(()=>{});
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_foyer')inn.shell.visible=false;
      if(n==='interior_back'&&b.nodes.apparition)b.nodes.apparition.visible=false;
@@ -88,12 +104,13 @@ export function makeWorld(parent,cfg){
  const pt=(c,i,d,x,y,z)=>{const l=new T.PointLight(c,i,d,1.75);l.position.set(x,y,z);scene.add(l);return l;};
  const warm=pt(0xffbf7b,18,8,-1.15,2.1,.68),porch=pt(0xe9a56c,9,6,4.1,2.4,.85),foyer=pt(0xf9bc7a,12.5,6.2,-1.34,1.88,-2.92),hall=pt(0xffb370,9.2,4.8,-1.19,1.97,-6.17),room=pt(0xdfab74,8.5,5.1,-1.67,1.76,-9.6),fill=pt(0xc0ccd9,1.7,4,0,1,0);
  let budget=1.35,lastFrame=0,mean=16.7,slowFrames=0;
- function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=cfg.walk.lens*(w>h?.83:1);camera.updateProjectionMatrix();r.setPixelRatio(Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget));r.setSize(w,h,false);}
+ function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget));r.setSize(w,h,false);}
  size();addEventListener('resize',size);cfg.on('walk.lens',size);cfg.on('storm.pixel',size);
  let isCar=false,light=0;
  const flashTint=new T.Color(0x72869b),offset=new T.Vector3();
  function draw(s,yaw,pitch,bob,brightness){
   const frame=performance.now(), gap=frame-lastFrame;lastFrame=frame;
+  for(let i=0;i<2&&uploads.length;i++)r.initTexture(uploads.shift());
   if(gap>5&&gap<370){mean+=(gap-mean)*.075;if(mean>39&&budget>.76&&++slowFrames>21){budget=Math.max(.76,budget-.22);slowFrames=0;size();}else if(mean<30)slowFrames=0;}
   const age=s.age, rev=s.phase==='reveal'?s.t:s.phase==='done'?5.2:0;
   isCar=['ride','parked'].includes(s.phase);let f=isCar?T.MathUtils.clamp(s.phase==='ride'?s.t/cfg.story.drive:1,0,1):1;
@@ -106,19 +123,21 @@ export function makeWorld(parent,cfg){
   else {const push=rev?T.MathUtils.smoothstep(rev,0,1.45)*Math.min(.59,Math.max(0,s.z+11.13)) :0;camera.position.set(s.x-Math.sin(yaw)*push,cfg.walk.eye+bob+(s.z<2.62?.07:0)+lift*.036,s.z-Math.cos(yaw)*push);camera.rotation.set(pitch+lift*.09,yaw+lift*.09,lift*.10+bob*.09);}
   camera.updateMatrixWorld();
   fog.color.copy(sky.set(cfg.storm.sky)).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
-  insideGroup.visible=!isCar&&(s.frontOpen||s.z<4.5);exterior.visible=s.z>-7.15;houseGroup.visible=s.z>-8.0;vault.visible=s.z>-7.15;
+  insideGroup.visible=!isCar&&(s.frontOpen||s.z<4.5);exterior.visible=houseGroup.visible=vault.visible=true;
   moon.intensity=(indoor?.27:1.0)+light*(indoor?.25:1.28);hemi.intensity=(indoor?.38:.77)+light*(indoor?.11:.34);moon.color.set(indoor?0x77929d:0xa8c2e5);
   warm.intensity=17.4+Math.sin(age*12.6)*.42;porch.intensity=indoor?1.5:8.2;
   foyer.intensity=(s.frontOpen?13:1.2)*(1+Math.sin(age*14)*.035);hall.intensity=s.photo?8.2:3.35;room.intensity=s.roomOpen?(rev>1.35&&rev<3.3?3.2+3.4*Math.abs(Math.cos(rev*19)):8.1):.60;
   fill.position.copy(camera.position).addScaledVector(new T.Vector3(Math.sin(yaw),-.11,Math.cos(yaw)),.36);fill.intensity=indoor?2.3:0;
   house.frontGlow.material.opacity=.60+Math.sin(age*15.6)*.04;inn.foyerGlow.material.opacity=s.frontOpen?.58:0;inn.hallGlow.material.opacity=s.photo?.50:.28;inn.roomGlow.material.opacity=s.roomOpen?.60:0;
-  yard.gateParts.forEach((o,i)=>{const dest=s.gateOpen?(i===0?1:-1)*1.45:0;o.rotation.y=T.MathUtils.lerp(o.rotation.y,dest,.14);});
-  inn.front.rotation.y=T.MathUtils.lerp(inn.front.rotation.y,s.frontOpen?1.55:0,.10);inn.room.rotation.y=T.MathUtils.lerp(inn.room.rotation.y,s.roomOpen?1.55:0,.10);
+  const kf=Math.min(1,Math.max(gap,1)/16.7),k14=1-Math.pow(.86,kf),k10=1-Math.pow(.9,kf);
+  yard.gateParts.forEach((o,i)=>{const dest=s.gateOpen?(i===0?1:-1)*1.45:0;o.rotation.y=T.MathUtils.lerp(o.rotation.y,dest,k14);});
+  inn.front.rotation.y=T.MathUtils.lerp(inn.front.rotation.y,s.frontOpen?1.55:0,k10);inn.room.rotation.y=T.MathUtils.lerp(inn.room.rotation.y,s.roomOpen?1.55:0,k10);
   house.dad.visible=!isCar&&!s.frontOpen;house.dad.rotation.y=s.phase==='ring'?2.98:2.63;house.arm.visible=s.phase==='ring';house.arm.rotation.set(s.phase==='ring'?-1.66:0,0,-.32);
   inn.sheet.visible=rev<.95;inn.sheet.position.y=rev>0?-rev*1.15:0;inn.sheet.rotation.x=rev>0?-rev*.72:0;
   inn.apparition.visible=rev>1.06&&rev<3.9;inn.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;
   rain.g.setDrawRange(0,2*cfg.storm.drops);rain.mat.uniforms.uTime.value=age;rain.mat.uniforms.uFlash.value=light;
-  zones.want(isCar?['road','yard']:s.z>6?['road','yard','foyer']:s.z>-1.2?['road','yard','foyer','back']:s.z>-5.4?['yard','foyer','back']:['foyer','back']);
+  /* once the front door is open the outside stays visible through it, so everything stays resident */
+  zones.want(isCar?['road','yard']:s.frontOpen?['road','yard','foyer','back']:['road','yard','foyer']);
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
@@ -128,6 +147,7 @@ export function makeWorld(parent,cfg){
    if(n.door_room)n.door_room.rotation.y=inn.room.rotation.y;
    if(n.sheet){n.sheet.visible=rev<.95;n.sheet.position.y=rev>0?-rev*1.15:0;n.sheet.rotation.x=rev>0?-rev*.72:0;}
    if(n.apparition){n.apparition.visible=rev>1.06&&rev<3.9;n.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;}}
+  const bcc=baked.characters_car;if(bcc&&bcc.nodes.driver)bcc.nodes.driver.visible=isCar;
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   const bd=baked.characters_dad;
   if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=s.phase==='ring';}
@@ -138,6 +158,6 @@ export function makeWorld(parent,cfg){
  function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;}
  /** resolves once every scene of these zones is loaded (or failed), max 20 s */
  function preload(list){zones.want(list);const names=list.flatMap(z=>ZONES[z]||[]).filter(n=>AVAILABLE.has(n));const t0=performance.now();
-  return new Promise(res=>{const chk=()=>{if(names.every(n=>zones.state[n]!==undefined&&zones.state[n]!=='loading')||performance.now()-t0>20000)res();else setTimeout(chk,80);};chk();});}
+  return new Promise(res=>{const chk=()=>{if(names.every(n=>zones.state[n]!==undefined&&zones.state[n]!=='loading')||performance.now()-t0>20000){while(uploads.length)r.initTexture(uploads.shift());res();}else setTimeout(chk,80);};chk();});}
  return {camera,draw,reset,preload,canvas:r.domElement};
 }

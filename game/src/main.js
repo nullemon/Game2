@@ -37,10 +37,10 @@ function syncSettings(){for(const e of ui.settings){const k=e.dataset.trSetting;
 function score(){if(s.score===lastScore)return;lastScore=s.score;[...tiles.children].forEach((e,i)=>e.classList.toggle('tr-lit',i<s.score));if(s.score)PF.report('score',{score:s.score});}
 function start(){
  audio.unlock();audio.play('tap');HAPTICS.tap();
- try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='3D needs WebGL 2. Try opening in Chrome.';console.warn(String(e));return;}
+ try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='This phone can\'t run WebGL 2 graphics. Updating "Android System WebView" in the Play Store may help.';console.warn(String(e));return;}
  if(loading)return;loading=true;
- const btn=q('[data-tr-action=start]'),label=btn.textContent;btn.textContent='Loading…';btn.disabled=true;
- world.preload(['road','yard']).then(()=>{loading=false;btn.textContent=label;btn.disabled=false;begin();});
+ const btns=[...ui.el.querySelectorAll('[data-tr-action=start]')],labels=btns.map(b=>b.textContent);for(const b of btns){b.textContent='Loading…';b.disabled=true;}
+ world.preload(['road','yard']).then(()=>{loading=false;btns.forEach((b,i)=>{b.textContent=labels[i];b.disabled=false;});if(page==='menu'||page==='end')begin();});
 }
 let loading=false;
 function begin(){
@@ -75,7 +75,7 @@ function attempt(){
  if(page!=='game'||loop.paused)return;
  const id=findTarget(s,yaw,CONFIG.walk.reach);const act=use(s,id,yaw,CONFIG.walk.reach);
  if(act){HAPTICS.tap();event(act);score();refresh();}
- else if(s.phase!=='ride'&&s.phase!=='reveal'){audio.play('tap');if(!dialog||dialog.until-s.age<.55)say('You','I need to get closer and face it.',1.5);}
+ else if(s.phase!=='ride'&&s.phase!=='reveal'){audio.play('tap');if(!dialog||dialog.until-s.age<.55){const g=guides[s.phase],t=g&&targets[g],far=t&&Math.hypot(t.x-s.x,t.z-s.z)>CONFIG.walk.reach+1;say('You',far?`${objectives[s.phase]}.`:'I need to get closer and face it.',1.6);}}
 }
 function action(name){
  if(name==='use'){attempt();return;}
@@ -109,7 +109,7 @@ addEventListener('keydown',e=>{
  if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){e.preventDefault();attempt();}
 });
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',resetInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();audio.bed('quiet',s.age);lastAudio='';}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';}});
 PF.on('restart',start);PF.on('pause',()=>{resetInput();audio.bed('quiet',s.age);lastAudio='';});PF.on('mute',v=>audio.quiet(typeof v==='object'&&v!==null?!!v.muted:!!v));
 function refresh(){
  const phase=s.phase;
@@ -163,7 +163,7 @@ function render(){
  if(world&&page==='game'&&(!loop.paused||needsFrame)){world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}
  if(page==='end'&&endAnim){const v=Math.min(1,(performance.now()-endAnim)/620);q('.tr-number').textContent=`${Math.round((1-(1-v)*(1-v))*s.score)} / 5`;if(v===1)endAnim=0;}
 }
-const loop=startLoop({update,render});surface('menu');
+const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
 PF.on('before-shot',()=>{needsFrame=true;render();});
 if(PF.inDashboard)Object.assign(window,{__studio:{
  state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings}}),

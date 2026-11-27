@@ -1,24 +1,4 @@
 {
-  "screenshot_2026_11_26_10_24_54_27_96b26121e545231a3c5693": {
-    "file": "screenshot_2026_11_26_10_24_54_27_96b26121e545231a3c5693.jpg",
-    "type": "image",
-    "facts": {
-      "size": [
-        1080,
-        512
-      ]
-    }
-  },
-  "screenshot_2026_11_26_10_24_45_44_96b26121e545231a3c5693": {
-    "file": "screenshot_2026_11_26_10_24_45_44_96b26121e545231a3c5693.jpg",
-    "type": "image",
-    "facts": {
-      "size": [
-        1079,
-        572
-      ]
-    }
-  },
   "title": {
     "file": "title.png",
     "type": "image",

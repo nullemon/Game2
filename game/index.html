@@ -8,6 +8,19 @@
 <!-- Pixelfork platform file: the libraries this game was built with (pinned in game.json). -->
 <link rel="stylesheet" href="./packs/fonts/pixelfork-fonts@0.1.0-A/files/fonts.css">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#game{position:fixed;inset:0}</style>
+<script>
+/* Readable message instead of a black screen on an old WebView / a failed boot */
+(function(){
+  var MSG='This game needs an up-to-date Android System WebView with WebGL 2. Please update "Android System WebView" and "Chrome" in the Play Store, then reopen the game.';
+  function fail(extra){ if(window.__gameReady||document.getElementById('pf-unsupported'))return; var d=document.createElement('div'); d.id='pf-unsupported';
+    d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:#0c0c0c;color:#d8c8b4;font:16px/1.45 sans-serif;text-align:center';
+    d.textContent=(extra?extra+' ':'')+MSG; (document.body||document.documentElement).appendChild(d); }
+  window.__bootFail=fail;
+  var ok=typeof HTMLScriptElement!=='undefined'&&typeof HTMLScriptElement.supports==='function'&&HTMLScriptElement.supports('importmap');
+  if(!ok){ document.addEventListener('DOMContentLoaded',function(){fail('');}); return; }
+  setTimeout(function(){ fail('The game could not start.'); },20000);
+})();
+</script>
 <script type="importmap">{
   "imports": {
     "three": "./packs/render-3d/three@0.186.0/files/three.module.js",
