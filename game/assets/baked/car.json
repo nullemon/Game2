@@ -1,0 +1,8 @@
+{
+ "scene": "car",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {
+  "car": "car_lm_car.webp"
+ }
+}

@@ -25,7 +25,7 @@ function carBuild(scene,m,gl){
  rod(g,m.dark,0,1.846,-.945,0,1.731,-.987,.024);box(g,m.dark,0,1.734,-.985,.36,.119,.046);box(g,m.glass,0,1.736,-.953,.32,.085,.018);
  const mom=person(g,0x76624f,0x221c19,0x986e52,true);mom.position.set(-.48,.246,-.366);const driver=person(g,0x8a8670,0x211e1c,0x987053,true);driver.position.set(.48,.246,-.366);
  box(g,pipe,.205,.723,-.465,.055,.171,.058);rod(g,dash,.20,.735,-.47,.19,.925,-.55,.022);orb(g,rubber,.19,.932,-.551,.056,.037,.047);
- bake(g,root);
+ const carBody=bake(g,root);
  const windshield=unlit(0x9ab0bd,{transparent:true,opacity:.08,depthWrite:false,side:T.DoubleSide});
  quad(root,windshield,[-.942,.993,-1.32],[.942,.993,-1.32],[.879,2.18,-.893],[-.879,2.18,-.893]);
  const wiper=group(root,-.64,1.006,-1.305);wiper.rotation.x=.345;
@@ -36,7 +36,7 @@ function carBuild(scene,m,gl){
  const head=new T.SpotLight(0xffddae,255,27,.52,.76,1.52);head.position.set(0,.71,-2.18);head.target.position.set(0,.54,-16);root.add(head,head.target);
  const cab=new T.PointLight(0xce9a64,2.1,4,1.55);cab.position.set(.10,1.03,-.95);root.add(cab);
  function apply(t,ride){wi.rotation.z=.10+1.38*Math.pow(.5-.5*Math.cos(t*4.8),1.34);lines.visible=ride;for(let i=0;i<n&&ride;i++){const [a,b,v]=seed[i], yy=.04+((b-t*(.14+v*.20))%.90+.90)%.90,xx=a+.011*Math.sin(t*2+i),l=.035+v*.044;st.set([xx,1+yy,-1.322+yy*.449,xx+.021,1+yy+l,-1.323+(yy+l)*.449],i*6);}gb.attributes.position.needsUpdate=true;}
- return {root,head,cab,apply};
+ return {root,head,cab,apply,body:carBody,wi};
 }
 function storm(scene,max){
  const r=rng(765),g=new T.BufferGeometry(), N=Math.max(max,1800),p=new Float32Array(N*6),s=new Float32Array(N*2);
@@ -67,13 +67,15 @@ export function makeWorld(parent,cfg){
  houseGroup.add(inn.front);
  /* Blender-baked scenery streams in by zone; anything not baked yet falls back to the procedural doodle. */
  const baked={};
- const zones=makeZones({road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']},
-  (n,b)=>{baked[n]=b;
+ const ZONES={road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']};
+ const zones=makeZones(ZONES,
+  (n,b)=>{baked[n]=b;console.info('[baked] loaded',n);
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_foyer')inn.shell.visible=false;
      if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
    else if(n==='characters_dad'){const d=b.nodes.dad,a=b.nodes.dad_arm;if(d&&a)d.attach(a);scene.add(b.root);house.dad.visible=false;}
    else if(n==='characters_car'){car.root.add(b.root);}
+   else if(n==='car'){car.root.add(b.root);car.body.visible=false;car.wi.visible=false;}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
@@ -120,6 +122,7 @@ export function makeWorld(parent,cfg){
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
   const bf=baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
+  const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   const bd=baked.characters_dad;
   if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=s.phase==='ring';}
   LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
@@ -127,5 +130,8 @@ export function makeWorld(parent,cfg){
   r.render(scene,camera);
  }
  function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;}
- return {camera,draw,reset,canvas:r.domElement};
+ /** resolves once every scene of these zones is loaded (or failed), max 20 s */
+ function preload(list){zones.want(list);const names=list.flatMap(z=>ZONES[z]||[]).filter(n=>AVAILABLE.has(n));const t0=performance.now();
+  return new Promise(res=>{const chk=()=>{if(names.every(n=>zones.state[n]!==undefined&&zones.state[n]!=='loading')||performance.now()-t0>20000)res();else setTimeout(chk,80);};chk();});}
+ return {camera,draw,reset,preload,canvas:r.domElement};
 }

@@ -38,6 +38,12 @@ function score(){if(s.score===lastScore)return;lastScore=s.score;[...tiles.child
 function start(){
  audio.unlock();audio.play('tap');HAPTICS.tap();
  try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='3D needs WebGL 2. Try opening in Chrome.';console.warn(String(e));return;}
+ if(loading)return;loading=true;
+ const btn=q('[data-tr-action=start]'),label=btn.textContent;btn.textContent='Loading…';btn.disabled=true;
+ world.preload(['road','yard']).then(()=>{loading=false;btn.textContent=label;btn.disabled=false;begin();});
+}
+let loading=false;
+function begin(){
  world.reset();s=newRun();yaw=pitch=bob=travel=foot=0;lastScore=-1;lastTarget=lastPhase='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
  surface('game');refresh();score();PF.report('started');
 }
