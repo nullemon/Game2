@@ -23,6 +23,9 @@ def materials(atlas, line):
     M['bark'] = bl.material('ls_bark', 'ls_bark', meters=1.6, kind='vc')
     M['leaf'] = L.leaf_material('ls_leaves', atlas)
     M['line'] = L.leaf_material('ls_treeline', line)
+    M['croton'] = L.leaf_material('ls_croton', L.make_croton())
+    M['pot'] = bl.material('ls_pot', color=(.42, .2, .11), kind='vc')
+    M['soil'] = bl.material('ls_pot_soil', color=(.1, .08, .06), kind='vc')
     return M
 
 
@@ -113,6 +116,93 @@ def vegetation(M):
         o.build()
 
 
+# ---------------------------------------------------------------- inside the walled yard
+BLOCKERS = []     # (name, x, z, radius) for game collision
+
+
+def yard_plants(M):
+    """Plants inside the compound (yard zone). The yard ground itself belongs to exterior.py;
+    everything here sits on y~0. Keeps clear of the path, veranda, tulsi, clothes line, Dad."""
+    leaves = L.Acc('yard_leaves', M['leaf'], custom_uv=True)
+    croton = L.Acc('yard_croton', M['croton'], custom_uv=True)
+    stems = L.Acc('yard_stems', M['bark'])
+    pot = L.Acc('yard_pots', M['pot'])
+    soil = L.Acc('yard_soil', M['soil'])
+    r = np.random.default_rng(716)
+
+    def clear(x, z, m=0.0):
+        if not (-9.0 + m < x < 9.0 - m and .6 + m < z < 7.8 - m):
+            return False
+        if abs(x) < 1.9 + m and 2.6 - m < z < 8.2:
+            return False
+        if abs(x) < 5.9 + m and z < 2.75 + m:
+            return False
+        if math.hypot(x + 4.3, z - 5.4) < .8 + m:
+            return False
+        if 4.4 - m < x < 8.5 + m and 3.6 - m < z < 4.4 + m:
+            return False
+        if math.hypot(x - 1.45, z - 1.84) < .6 + m:
+            return False
+        return True
+
+    # big mango in the left-back corner, canopy spilling over the side wall
+    mx, mz = -7.45, 2.1
+    L.tree('mango', mx, mz, 1.05, 2201, M['bark'], leaves, y0=0.0, subdiv=1)
+    BLOCKERS.append(('mango', mx, mz, .34))
+    # young coconut palm, front-left
+    px, pz = -6.4, 7.0
+    L.palm(stems, leaves, px, pz, 6.2, 2210, 'coconut', y0=0.0, nuts=stems)
+    BLOCKERS.append(('coconut', px, pz, .3))
+    # banana clump, right-back corner
+    for i, (bx, bz, h) in enumerate([(8.25, 1.35, 2.4), (7.65, .95, 1.9), (8.55, 2.15, 1.7), (7.85, 1.9, 1.3)]):
+        L.banana(stems, leaves, bx, bz, 2220 + i, y0=0.0, h=h)
+        BLOCKERS.append((f'banana{i}', bx, bz, .2))
+    # crotons / low shrubs along the inner side of the front wall and the side walls
+    spots = [(-8.4, 7.2, .8), (-3.0, 7.25, .75), (-2.35, 7.35, .6), (3.0, 7.2, .8), (4.3, 7.25, .7),
+             (6.4, 7.15, .85), (8.4, 7.2, .75), (8.4, 5.6, .8), (8.45, 6.5, .7), (-8.45, 4.3, .75), (-8.45, 5.2, .65)]
+    for k, (x, z, sz) in enumerate(spots):
+        if not clear(x, z):
+            continue
+        key = 'bush'
+        if k % 3 != 2:
+            rr = np.random.default_rng(2240 + k)
+            L.canopy(croton, rr, (x, sz * .45, z), (sz * .85, sz * .5, sz * .85), int(8 + sz * 7), (sz * .8, sz * 1.25),
+                     'all', up_bias=.6, flat=.3)
+        else:
+            L.bush(leaves, x, z, sz, 2240 + k, key=key)
+    # clay pots with small plants
+    for k, (x, z, h) in enumerate([(-2.3, 7.05, .42), (2.3, 7.05, .42), (-5.4, 7.45, .5), (5.4, 7.45, .36),
+                                   (8.6, 2.9, .45), (-2.4, 3.05, .38)]):
+        if not clear(x, z):
+            continue
+        rad = h * .55
+        pot.tube([(x, -.02, z), (x, .03, z), (x, h * .45, z), (x, h * .9, z), (x, h, z)],
+                 [rad * .62, rad * .7, rad, rad * .9, rad * .98], sides=10, cap_end=False)
+        soil.tube([(x, h * .86, z), (x, h * .87, z)], rad * .86, sides=10)
+        rr = np.random.default_rng(2260 + k)
+        if k % 2 == 0:
+            L.canopy(croton, rr, (x, h + .22, z), (.3, .2, .3), 7, (.35, .5), 'all', up_bias=.8, flat=.4)
+        else:
+            L.canopy(leaves, rr, (x, h + .25, z), (.32, .22, .32), 7, (.4, .55), 'bush', up_bias=.8, flat=.4)
+        BLOCKERS.append((f'pot{k}', x, z, round(rad + .03, 2)))
+    # tall grass at the wall bases
+    n = 0
+    tries = 0
+    while n < 46 and tries < 2000:
+        tries += 1
+        side = r.integers(3)
+        if side == 0:
+            x, z = r.uniform(-8.95, 8.95), r.uniform(7.55, 7.8)
+        else:
+            x, z = (1 if side == 1 else -1) * r.uniform(8.7, 8.95), r.uniform(.7, 7.8)
+        if not clear(x, z, -.25):
+            continue
+        L.grass_clump(leaves, x, z, r.uniform(.45, .85), 2300 + n)
+        n += 1
+    for o in (leaves, croton, stems, pot, soil):
+        o.build()
+
+
 def lights():
     L.base_lights()
     bl.point((0, 2.5, 1.5), (1, .6, .3), 25, .1, 'house_spill')
@@ -131,6 +221,8 @@ if __name__ == '__main__':
     M = materials(atlas, line)
     ground(M)
     vegetation(M)
+    yard_plants(M)
+    print('[blockers]', BLOCKERS, flush=True)
     L.proxies()
     lights()
     n, per = L.tri_count()
@@ -138,6 +230,7 @@ if __name__ == '__main__':
     if os.environ.get('PREVIEW', '1') == '1':
         ctx = L.context_glb(['exterior', 'landscape_road'])
         L.preview('landscape_house_1', (0, 1.62, 12), (0, 4.5, -6), lens=20)
+        L.preview('landscape_house_3', (0, 1.62, 6), (-8.2, 1.9, 1.6), lens=20)
         L.preview('landscape_house_2', (-24, 4.0, 14), (-2, 5.0, -8), lens=22, res=(960, 540))
         L.drop(ctx)
     if os.environ.get('BAKE', '1') == '1':

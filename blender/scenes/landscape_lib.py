@@ -49,6 +49,8 @@ RECTS = {
 
 
 def uvrect(key):
+    if key == 'all':
+        return (.004, .004, .996, .996)
     x0, y0, x1, y1 = RECTS[key]
     n = ATLAS_N
     pad = 1.5 / n
@@ -332,6 +334,25 @@ def make_textures():
     img = np.concatenate([np.clip(lrgb, 0, 1), al[..., None]], -1)
     Image.fromarray((img * 255 + .5).astype(np.uint8), 'RGBA').save(line, optimize=True)
     return atlas, line
+
+
+def make_croton():
+    """256px RGBA cluster of variegated croton leaves (red / ochre / green)."""
+    path = os.path.join(TEX, 'ls_croton.png')
+    if os.path.exists(path) and not os.environ.get('RETEX'):
+        return path
+    rgb, a = _cluster(256, 29, 150, (18, 30), (5.5, 8.5), (60, 60, 30), twig=False, curve=.2)
+    lum = rgb.mean(-1, keepdims=True) / max(rgb.mean(), 1e-3)
+    t = TX.fbm(256, 31, 1.6)
+    pal = np.stack([np.array([.42, .10, .06]), np.array([.55, .40, .08]), np.array([.16, .24, .09]), np.array([.36, .16, .05])])
+    idx = np.clip((t * 4).astype(int), 0, 3)
+    col = pal[idx] * lum
+    vein = TX.fbm(256, 33, .6) > .7
+    col[vein] = col[vein] * .6 + np.array([.6, .5, .12]) * .4 * lum[vein]
+    col = _bleed(np.clip(col, 0, 1).astype(np.float32), a)
+    img = np.concatenate([col, a[..., None]], -1)
+    Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path, optimize=True)
+    return path
 
 
 # ------------------------------------------------------------------ materials
