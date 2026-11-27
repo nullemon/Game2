@@ -54,3 +54,21 @@ edges, door panels, mouldings, frames, trims, props, clutter) and baked light
   files produced, triangle count, node names (dyn objects + pivots), lights you baked
   (positions/colours, so the runtime can match glows/flicker), and anything the game
   code must change (e.g. a moved collision box).
+
+## HD pass (two tiers: LIGHT + HD) — read this for the HD rebuild
+* Every `bl.bake_and_export` now writes BOTH tiers: `<scene>_hd.glb` (+ `_hd` lightmaps at the full bake
+  size) and `<scene>.glb` (LIGHT: normal/roughness maps and normals stripped, textures ≤512, lightmaps ≤1024),
+  via `blender/glbtool.py`. The game picks one per device. Bake lightmaps at **2048** for HD (lm_size 2048) —
+  the LIGHT copy is downsized automatically. Samples 128–160, threads=2.
+* Use photo-scanned CC0 materials: `bl.material(name, pbr='<key>', tint=..., meters=...)` with keys from
+  `blender/pbr.py` (library in blender/assets_pbr, contact sheet blender/out/previews/pbr_library.png).
+  Albedo+normal+roughness are wired into the Blender material (they also improve the bake) and exported as
+  1k maps in the HD glb. Tint to match the art direction (night, damp, Indian farmhouse). Keep the old
+  numpy textures only where no photo material fits (signs, decals, painted art).
+* HD budget per scene: ≤ 120k tris, ≤ 12 PBR materials (1k maps), lightmaps 2048 (one or two atlases),
+  HD glb ≤ 12 MB. LIGHT budget is derived automatically, but keep LIGHT tris ≤ 60k: put purely decorative
+  extra-detail meshes (extra mouldings, bolts, small clutter) in objects with `hd_only=True` custom prop
+  (`ob['hd_only']=True`) — the game hides them in LIGHT.
+* More geometric detail where the camera gets close: bevels everywhere, real mouldings/cornices, door and
+  window joinery, carved brackets, roof tile rows with real thickness at the eaves, cracked/chipped plaster
+  edges, worn steps, puddle rims, furniture with proper turned legs and handles, clutter that tells the story.

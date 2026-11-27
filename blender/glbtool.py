@@ -81,6 +81,14 @@ def lighten(src, dst, max_px=512):
         else:
             pil.convert('RGB').save(out, 'JPEG', quality=86, optimize=True, progressive=True); mime = 'image/jpeg'
         new_imgs[ii] = (out.getvalue(), mime)
+    # decorative HD-only detail is not shipped in LIGHT at all
+    for nd in js.get('nodes', []):
+        if (nd.get('extras') or {}).get('hd_only'):
+            nd.pop('mesh', None)
+    used_mesh = {nd['mesh'] for nd in js.get('nodes', []) if 'mesh' in nd}
+    for mi, me in enumerate(js.get('meshes', [])):
+        if mi not in used_mesh:
+            me['primitives'] = [{'attributes': {}}]
     # LIGHT tier draws unlit (MeshBasicMaterial): normals/tangents are dead weight
     for me in js.get('meshes', []):
         for pr in me['primitives']:

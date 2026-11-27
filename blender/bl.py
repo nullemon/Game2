@@ -535,9 +535,11 @@ def bake_and_export(scene_name, lm_size=2048, samples=None, denoise=2, margin=0.
     for o in meshes:
         if o.get('dyn'):
             continue
-        buckets.setdefault((o['kind'], o.get('lm', 'main')), []).append(o)
-    for (kind, grp), objs in buckets.items():
-        join(objs, f'{kind}_{grp}')
+        buckets.setdefault((o['kind'], o.get('lm', 'main'), bool(o.get('hd_only'))), []).append(o)
+    for (kind, grp, hdo), objs in buckets.items():
+        j = join(objs, f'{kind}_{grp}' + ('_hdonly' if hdo else ''))
+        if hdo:
+            j['hd_only'] = True
     meshes = [o for o in sc.objects if o.type == 'MESH']
     manifest = {'scene': scene_name, 'lm_scale': LM_SCALE, 'vc_scale': VC_SCALE, 'lightmaps': {}}
     sc.render.bake.use_pass_direct = True
