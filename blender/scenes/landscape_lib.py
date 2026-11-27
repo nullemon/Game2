@@ -351,7 +351,7 @@ def make_croton():
     col = pal[idx] * lum
     vein = TX.fbm(256, 33, .6) > .7
     col[vein] = col[vein] * .6 + np.array([.6, .5, .12]) * .4 * lum[vein]
-    col = _bleed(np.clip(col * .65, 0, 1).astype(np.float32), a)
+    col = _bleed(np.clip(col * .45, 0, 1).astype(np.float32), a)
     img = np.concatenate([col, a[..., None]], -1)
     Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path, optimize=True)
     return path

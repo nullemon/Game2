@@ -95,7 +95,7 @@ export function makeWorld(parent,cfg){
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_foyer')inn.shell.visible=false;
      if(n==='interior_back'&&b.nodes.apparition)b.nodes.apparition.visible=false;
      if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
-   else if(n==='characters_dad'){const d=b.nodes.dad,a=b.nodes.dad_arm;if(d&&a)d.attach(a);scene.add(b.root);house.dad.visible=false;}
+   else if(n==='characters_dad'){const d=b.nodes.dad;for(const k of ['dad_arm','dad_arm_down'])if(d&&b.nodes[k])d.attach(b.nodes[k]);scene.add(b.root);house.dad.visible=false;}
    else if(n==='characters_car'){car.root.add(b.root);}
    else if(n==='car'){car.root.add(b.root);car.body.visible=false;car.wi.visible=false;}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
@@ -155,7 +155,7 @@ export function makeWorld(parent,cfg){
   const bcc=baked.characters_car;if(bcc&&bcc.nodes.driver)bcc.nodes.driver.visible=isCar;
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   const bd=baked.characters_dad;
-  if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=s.phase==='ring';}
+  if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;const phone=s.phase==='ring';if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=phone;if(bd.nodes.dad_arm_down)bd.nodes.dad_arm_down.visible=!phone;}
   LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
   r.toneMappingExposure=.74+brightness*.63;
   r.render(scene,camera);
