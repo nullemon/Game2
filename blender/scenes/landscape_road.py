@@ -80,6 +80,8 @@ def ground(M):
             faces.append(_orient(verts, (a, a + nu, a + nu + 1, a + 1)))
     ob = bl.mesh('road_strip', M['road'], verts, faces, lm='ground')
     bl.set_uv(ob, lambda x, y, z: ((x - L.road_center(z)) / L.HT.ROAD_W + .5, z / L.HT.ROAD_L))
+    for p in ob.data.polygons:
+        p.use_smooth = True
     # fields, one per side
     zc = list(np.linspace(Z0, Z1, int(round(Z1 - Z0)) + 1))
     for s in (-1, 1):
@@ -112,7 +114,9 @@ def ground(M):
             else:
                 ff.append(_orient(fv, (A[i], B[k + 1], B[k])))
                 k += 1
-        bl.mesh(f'field{s}', M['field'], fv, ff, lm='ground')
+        fo = bl.mesh(f'field{s}', M['field'], fv, ff, lm='ground')
+        for p in fo.data.polygons:
+            p.use_smooth = True
 
 
 def puddles(M):
@@ -541,7 +545,7 @@ def vegetation(M):
         if 1.4 < x < 4.6 and 12.0 < z < 18.0:
             continue
         L.weeds(hd, x, z, rh.uniform(.6, 1.3), rh.uniform(.2, .4), rh.uniform(-.3, .3) + math.pi / 2, 6000 + k, y0=gh(x, z))
-    for k in range(240):
+    for k in range(150):
         z = rh.uniform(9.0, 61)
         u = rh.choice([-1, 1]) * rh.uniform(1.6, 2.7) if rh.uniform() < .8 else rh.uniform(-1.4, 1.4)
         x = L.road_center(z) + u

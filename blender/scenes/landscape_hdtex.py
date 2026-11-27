@@ -463,9 +463,7 @@ def leaf_atlas(path, croton_path=None):
         a[y0:y1, x0:x1] = al
     rgb = np.clip(rgb, 0, 1)
     img = np.concatenate([rgb, a[..., None]], -1)
-    img = (img * 255 + .5).astype(np.uint8)
-    img[..., 3] = np.where(img[..., 3] > 127, 255, 0)      # hard cut-out alpha compresses better
-    Image.fromarray(img, 'RGBA').save(path, optimize=True)
+    _save_rgba((img * 255 + .5).astype(np.uint8), path)
     return path
 
 
@@ -490,9 +488,7 @@ def croton_tex(path, S=512):
              curve=r.uniform(-.25, .25), rib=1.6, shadow=.4, spots=.06)
     col = bleed(np.clip(rgb * .45, 0, 1).astype(np.float32), a)      # QA: crotons darkened
     img = np.concatenate([col, a[..., None]], -1)
-    img = (np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)
-    img[..., 3] = np.where(img[..., 3] > 127, 255, 0)
-    Image.fromarray(img, 'RGBA').save(path, optimize=True)
+    _save_rgba((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), path)
     return path
 
 
@@ -548,9 +544,7 @@ def treeline_tex(path, W=2048, H=512, seed=21):
                     line(rgb, a, p, (p[0] + s * 6 + math.cos(ang) * 4, p[1] + 12), 1.4, .4, (.09, .12, .1))
     rgb = bleed(rgb, a)
     img = np.concatenate([np.clip(rgb, 0, 1), a[..., None]], -1)
-    img = (img * 255 + .5).astype(np.uint8)
-    img[..., 3] = np.where(img[..., 3] > 127, 255, 0)
-    Image.fromarray(img, 'RGBA').save(path, optimize=True)
+    _save_rgba((img * 255 + .5).astype(np.uint8), path)
     return path
 
 
@@ -613,14 +607,25 @@ def _mix(layers, weights):
 
 
 def _save_maps(d, prefix):
+    """albedo at full size (q86); normal + roughness at half size (1k) to keep the HD glb small."""
     a = np.clip(d['albedo'], 0, 1)
     n = np.clip(d['normal'] * .5 + .5, 0, 1)
     r = np.clip(d['rough'], 0, 1)
     pa, pn, pr = prefix + '_albedo.jpg', prefix + '_normal.jpg', prefix + '_rough.jpg'
-    Image.fromarray((a * 255 + .5).astype(np.uint8)).save(pa, quality=90, optimize=True)
-    Image.fromarray((n * 255 + .5).astype(np.uint8)).save(pn, quality=92, optimize=True)
-    Image.fromarray((r * 255 + .5).astype(np.uint8)).save(pr, quality=90, optimize=True)
+    H, W = a.shape[:2]
+    Image.fromarray((a * 255 + .5).astype(np.uint8)).save(pa, quality=86, optimize=True)
+    Image.fromarray((n * 255 + .5).astype(np.uint8)).resize((W // 2, H // 2), Image.LANCZOS).save(pn, quality=88, optimize=True)
+    Image.fromarray((r * 255 + .5).astype(np.uint8)).resize((W // 2, H // 2), Image.LANCZOS).save(pr, quality=86, optimize=True)
     return {'albedo': pa, 'normal': pn, 'rough': pr}
+
+
+def _save_rgba(img, path):
+    """RGBA uint8 -> png with hard alpha and 5-bit colour (foliage hides it; ~half the bytes)."""
+    img = img.copy()
+    img[..., 3] = np.where(img[..., 3] > 127, 255, 0)
+    img[..., :3] = (img[..., :3] // 8) * 8 + 4
+    img[img[..., 3] == 0, :3] = (img[img[..., 3] == 0, :3] // 32) * 32 + 16
+    Image.fromarray(img, 'RGBA').save(path, optimize=True)
 
 
 def _ss(a, b, x):

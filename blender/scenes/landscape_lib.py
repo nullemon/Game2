@@ -253,6 +253,7 @@ class Acc:
         self.name, self.mat, self.custom, self.lm, self.hd = name, mat, custom_uv, lm, hd
         self.v, self.f, self.uv = [], [], []
         self.step = None      # max spacing between tube rings (so vertex lighting can vary along it)
+        self.smooth = not custom_uv   # tubes/boxes smooth-shaded (fewer exported vertices); cards flat
 
     def add(self, verts, faces, uvs=None):
         o = len(self.v)
@@ -314,7 +315,7 @@ class Acc:
         else:
             bl.world_uv(ob)
         for p in me.polygons:
-            p.use_smooth = False
+            p.use_smooth = self.smooth
         return ob
 
     # ---- primitives

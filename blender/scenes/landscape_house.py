@@ -70,7 +70,9 @@ def ground(M):
         remap = {k: n for n, k in enumerate(used)}
         return [verts[k] for k in used], [tuple(remap[k] for k in f) for f in faces]
     v, f = compact(near + far)
-    bl.mesh('ground', M['field'], v, f, lm='ground')
+    ob = bl.mesh('ground', M['field'], v, f, lm='ground')
+    for p in ob.data.polygons:
+        p.use_smooth = True
 
 
 def vegetation(M):
