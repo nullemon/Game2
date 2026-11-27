@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,person,surfaces,rng} from './scenery.js';
+import {group,mat,unlit,box,orb,cyl,rod,quad,mesh,bake,tex,glowTex,halo,person,surfaces,rng} from './scenery.js';
 import {landscape,manor} from './outdoors.js';
 import {interior} from './indoors.js';
 import {AVAILABLE,makeZones,applyLook,LOOK,RAIN} from './baked.js';
@@ -70,6 +70,8 @@ export function makeWorld(parent,cfg){
  const zones=makeZones({road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']},
   (n,b)=>{baked[n]=b;
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
+   else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_foyer')inn.shell.visible=false;
+     if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
    else if(n==='characters_dad'){const d=b.nodes.dad,a=b.nodes.dad_arm;if(d&&a)d.attach(a);scene.add(b.root);house.dad.visible=false;}
    else if(n==='characters_car'){car.root.add(b.root);}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
@@ -117,6 +119,7 @@ export function makeWorld(parent,cfg){
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
+  const bf=baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
   const bd=baked.characters_dad;
   if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=s.phase==='ring';}
   LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;

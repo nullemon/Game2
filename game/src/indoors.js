@@ -67,7 +67,7 @@ export function interior(scene,m,gl){
   box(g,m.wood,x,.65,z,w,1.19,x<0?2.7:1.9);box(g,m.faded,x,1.27,z,w+.06,.13,x<0?2.74:1.98);
  }
  const subdued=unlit(0x766b4d);box(g,subdued,.348,1.552,-11.458,.034,1.07,.005,0,0,.11);box(g,subdued,0,2.102,-11.458,.78,.027,.005,0,0,.02);
- bake(g,scene);
+ const shell=bake(g,scene);
  const cloth=group(null,0,0,-11.45);
  const N=13;
  for(let i=0;i<N;i++){
@@ -98,5 +98,5 @@ export function interior(scene,m,gl){
  });
  const apparition=bake(vision,scene);apparition.visible=false;
  const front=door(scene,m,-.75,.08,.015,1.50,2.28),room=door(scene,m,-.671,.09,-7.62,1.342,2.21,true);
- return {front,room,sheet,apparition,foyerGlow,hallGlow,roomGlow};
+ return {front,room,sheet,apparition,foyerGlow,hallGlow,roomGlow,shell};
 }
