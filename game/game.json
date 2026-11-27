@@ -1,0 +1,17 @@
+{
+  "name": "The Room I Never Should Have",
+  "kind": "3d",
+  "skeleton": 1,
+  "look": "own",
+  "packs": {
+    "render-3d": "three@0.186.0",
+    "physics-3d": "crashcat@0.0.5",
+    "sfx": "pixelfork-sfx@0.9.0-A",
+    "fonts": "pixelfork-fonts@0.1.0-A"
+  },
+  "unused": {
+    "audio": "howler@2.2.4",
+    "vfx": "pixelfork-vfx@0.8.2-A",
+    "ui": "super-casual@0.46.0-A"
+  }
+}

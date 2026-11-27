@@ -1,0 +1,104 @@
+{
+  "screenshot_2026_11_26_10_24_54_27_96b26121e545231a3c5693": {
+    "file": "screenshot_2026_11_26_10_24_54_27_96b26121e545231a3c5693.jpg",
+    "type": "image",
+    "facts": {
+      "size": [
+        1080,
+        512
+      ]
+    }
+  },
+  "screenshot_2026_11_26_10_24_45_44_96b26121e545231a3c5693": {
+    "file": "screenshot_2026_11_26_10_24_45_44_96b26121e545231a3c5693.jpg",
+    "type": "image",
+    "facts": {
+      "size": [
+        1079,
+        572
+      ]
+    }
+  },
+  "title": {
+    "file": "title.png",
+    "type": "image",
+    "facts": {
+      "size": [
+        972,
+        640
+      ],
+      "bbox": [
+        1,
+        1,
+        971,
+        637
+      ],
+      "center": [
+        486,
+        319
+      ],
+      "bottomCenter": [
+        295,
+        637
+      ]
+    }
+  },
+  "menu_farmhouse": {
+    "file": "menu_farmhouse.jpg",
+    "type": "image",
+    "facts": {
+      "size": [
+        768,
+        1152
+      ]
+    }
+  },
+  "lantern": {
+    "file": "lantern.png",
+    "type": "image",
+    "facts": {
+      "size": [
+        486,
+        1024
+      ],
+      "bbox": [
+        0,
+        1,
+        486,
+        1023
+      ],
+      "center": [
+        243,
+        512
+      ],
+      "bottomCenter": [
+        243,
+        1023
+      ]
+    }
+  },
+  "use_hand": {
+    "file": "use_hand.png",
+    "type": "image",
+    "facts": {
+      "size": [
+        413,
+        640
+      ],
+      "bbox": [
+        0,
+        0,
+        413,
+        639
+      ],
+      "center": [
+        207,
+        320
+      ],
+      "bottomCenter": [
+        170,
+        639
+      ]
+    }
+  }
+}

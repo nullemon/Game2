@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="pf-game" content="dfc88218-bb22-4467-960d-3674f9f12b5c">
+<title>The Room I Never Should Have</title>
+<!-- Pixelfork platform file: the libraries this game was built with (pinned in game.json). -->
+<link rel="stylesheet" href="./packs/fonts/pixelfork-fonts@0.1.0-A/files/fonts.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#game{position:fixed;inset:0}</style>
+<script type="importmap">{
+  "imports": {
+    "three": "./packs/render-3d/three@0.186.0/files/three.module.js",
+    "three/addons/": "./packs/render-3d/three@0.186.0/files/addons/",
+    "crashcat": "./packs/physics-3d/crashcat@0.0.5/files/crashcat.js",
+    "crashcat/three": "./packs/physics-3d/crashcat@0.0.5/files/crashcat-three.js"
+  }
+}</script>
+<script src="pixelfork/bridge.js"></script>
+<script src="./packs/sfx/pixelfork-sfx@0.9.0-A/files/sfx.js"></script>
+</head>
+<body>
+<div id="game"></div>
+<script type="module" src="src/main.js"></script>
+<script>
+/* Made with Pixelfork: a short card while the game loads (exported Android apps; android/build.mjs adds it).
+   Its own shadow root, so the game's CSS can't change it, and taps on it never reach the game. */
+(()=>{
+  const url='https://pixelfork.ai/?utm_source=app&utm_medium=android&utm_campaign=dfc88218';
+  const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});
+  root.innerHTML=`<style>
+.c{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#0c0c0c;color:#a3a3a3;font:500 14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;text-align:center;transition:opacity .35s}
+.c.out{opacity:0}svg{width:min(190px,52vw);height:auto;margin-bottom:6px}
+a{padding:12px 24px;border-radius:99px;background:#ececec;color:#141414;font-weight:600;text-decoration:none}
+small{position:absolute;bottom:22px;font-size:12px;color:#6f6f6f}
+@media (prefers-reduced-motion:reduce){.c{transition:none}}
+</style><div class="c" role="dialog" aria-label="Made with Pixelfork">Made with
+<svg viewBox="0 0 939 155" aria-hidden="true"><path fill="#F26207" d="M28.4141 8.8046C37.5125 18.0524 30.8167 37.3614 40.2674 42.9448C51.0901 49.3413 58.0071 35.4225 60.8121 27.3646C62.9535 21.2062 64.547 8.1104 67.2565 3.49393C70.7551 -2.46138 77.2851 -0.269663 79.0646 6.04761C81.7591 15.6177 80.8893 41.8735 92.6121 45.7017C115.866 53.3033 105.657 8.71039 122.683 5.26911C135.456 2.68568 136.833 16.0244 138.698 24.9003C142.101 41.0752 146.771 66.632 145.892 82.7821C144.826 102.359 130.243 119.089 113.629 128.218C105.933 132.448 94.4469 134.183 92.064 143.575C91.0687 147.502 92.5341 153.775 87.7636 155C73.5375 155 72.8924 155 58.9096 155C52.0579 154.375 54.3576 147.933 53.4327 143.481C51.618 134.744 38.4778 131.992 31.4551 128.04C17.7571 120.334 5.79815 107.347 1.67612 92.0499C-2.09402 78.0714 1.34937 56.7048 3.68184 42.2505C4.75758 35.5911 8.12056 14.3384 11.3377 9.65748C15.5201 3.56831 23.4576 3.76665 28.419 8.80956L28.4141 8.8046ZM43.022 62.7841C29.3189 63.8452 29.2333 93.4135 43.8817 93.4234C53.121 93.4283 56.1119 80.769 54.433 73.5641C53.2667 68.5757 48.8231 62.3329 43.022 62.7841ZM100.132 62.799C88.5703 64.6783 87.4344 86.2383 97.4026 92.0399C106.506 97.3358 113.423 86.4168 113.338 78.3045C113.267 71.5807 108.22 61.485 100.132 62.8038V62.799Z"/><g fill="#fff"><path d="M912.246 141.51L883.239 99.6052L868.441 115.034V141.51H848V11.986H868.441V88.9386L906.99 46.2718H933.857L896.866 85.3195L937.556 141.51H912.246Z"/><path d="M779.74 141.511V46.2721H796.29L799.21 60.1771C803.883 47.0342 819.457 40.7483 834.837 45.8912L832.89 68.5579C817.704 61.3199 800.184 67.2246 800.184 86.8438V141.511H779.74Z"/><path d="M714.029 143.796C685.41 143.796 665.163 123.034 665.163 93.8911C665.163 64.7481 685.41 43.986 714.029 43.986C742.648 43.986 763.091 64.7481 763.091 93.8911C763.091 123.034 742.648 143.796 714.029 143.796ZM714.029 124.177C730.188 124.177 741.868 111.605 741.868 93.8911C741.868 75.7958 730.188 63.0338 714.029 63.0338C697.87 63.0338 686.383 75.7958 686.383 93.8911C686.383 111.605 697.87 124.177 714.029 124.177Z"/><path d="M616.193 39.9865C616.193 12.5578 645.591 3.4149 664.671 14.2721L659.024 32.9387C649.681 27.034 636.637 29.8913 636.637 40.9388V51.6056H659.998V70.0818H636.637V141.511H616.193V70.0818H601.398V51.6056H616.193V39.9865Z"/><path d="M566.997 141.51V11.986H587.438V141.51H566.997Z"/><path d="M504.889 143.796C476.27 143.796 456.217 123.034 456.217 93.8911C456.217 64.7481 475.879 43.986 503.525 43.986C534.481 43.986 552.393 69.8909 549.667 100.177H478.023C480.552 114.653 491.065 124.367 505.083 124.367C516.181 124.367 525.136 118.272 527.473 109.32L548.303 116.558C543.242 132.748 525.915 143.796 504.889 143.796ZM478.217 85.3196H528.25C526.303 71.9862 516.181 63.0338 503.525 63.0338C490.677 63.0338 480.943 71.9862 478.217 85.3196Z"/><path d="M356.649 141.51L393.251 92.9388L358.013 46.2721H384.1L405.32 76.9389L425.373 46.2721H451.268L417.392 92.9388L453.994 141.51H427.905L405.126 108.558L383.517 141.51H356.649Z"/><path d="M324.775 46.2721H345.216V141.511H324.775V46.2721ZM335.091 35.415C327.11 35.415 321.464 29.5103 321.464 21.5103C321.464 13.5102 327.11 7.79588 335.091 7.79588C343.075 7.79588 348.721 13.5102 348.721 21.5103C348.721 29.5103 343.075 35.415 335.091 35.415Z"/><path d="M213.556 141.51V17.7005H269.821C293.379 17.7005 310.12 34.2721 310.12 57.5102C310.12 80.9387 292.794 97.7007 268.847 97.7007H235.166V141.51H213.556ZM235.166 79.6055H267.483C279.166 79.6055 287.538 70.8435 287.538 58.4625C287.538 46.0815 279.166 37.1291 267.483 37.1291H235.166V79.6055Z"/></g></svg>
+<a href="${url}" target="_blank" rel="noopener">Make your own game</a><small>Tap to play</small></div>`;
+  const card=root.firstElementChild.nextElementSibling;
+  const close=()=>{if(card.classList.contains('out'))return;card.classList.add('out');setTimeout(()=>host.remove(),400)};
+  /* the game never sees a tap meant for the card (a "tap to start" would start it behind the card) */
+  for(const t of['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','click'])host.addEventListener(t,e=>{e.stopPropagation();if(t==='click')close()});
+  (document.body||document.documentElement).appendChild(host);
+  setTimeout(close,2500);
+})();
+</script>
+</body>
+</html>
