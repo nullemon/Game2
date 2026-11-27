@@ -941,7 +941,7 @@ def _aces(x):
     return np.clip((x * (a * x + b)) / (x * (c * x + d) + e), 0, 1)
 
 
-def preview(name, eye, look, lens=24, exposure=2.2, samples=None, fog=FOG_DENSITY):
+def preview(name, eye, look, lens=24, exposure=2.0, samples=None, fog=FOG_DENSITY, res=(540, 960)):
     """Cycles render + exp2 fog from the depth pass (like three.js FogExp2) + ACES tonemap."""
     import OpenEXR
     os.makedirs(PREV, exist_ok=True)
@@ -953,7 +953,7 @@ def preview(name, eye, look, lens=24, exposure=2.2, samples=None, fog=FOG_DENSIT
     sc.render.image_settings.file_format = 'OPEN_EXR_MULTILAYER'
     sc.render.image_settings.color_depth = '32'
     exr = os.path.join(bl.WORK, f'_{name}.exr')
-    bl.preview(exr, eye, look, lens=lens, samples=samples)
+    bl.preview(exr, eye, look, lens=lens, samples=samples, res=res)
     f = OpenEXR.File(exr)
     rgb = z = None
     for p in f.parts:
@@ -963,7 +963,7 @@ def preview(name, eye, look, lens=24, exposure=2.2, samples=None, fog=FOG_DENSIT
             elif k.endswith('Depth.Z'):
                 z = v.pixels.astype(np.float32)
     os.remove(exr)
-    fogc = np.array([c ** 2.2 for c in FOG_COLOR], np.float32) / exposure
+    fogc = np.array([c ** 2.2 for c in FOG_COLOR], np.float32)
     z = np.where(np.isfinite(z) & (z < 1e9), z, 1e4)
     ff = 1 - np.exp(-(z * fog) ** 2)
     rgb = rgb * (1 - ff[..., None]) + fogc * ff[..., None]
@@ -976,6 +976,27 @@ def preview(name, eye, look, lens=24, exposure=2.2, samples=None, fog=FOG_DENSIT
     leaf_mode('bake')
     print('[preview]', path, flush=True)
     return path
+
+
+def context_glb(names):
+    """Import other scenes' baked .glb files for preview context only; returns the objects
+    (delete them with drop() before baking)."""
+    objs = []
+    for n in names:
+        path = os.path.join(bl.GAME_DIR, n + '.glb')
+        if not os.path.exists(path):
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        objs += [o for o in bpy.data.objects if o not in before]
+    for o in objs:
+        o['kind'] = 'context'
+    return objs
+
+
+def drop(objs):
+    for o in objs:
+        bpy.data.objects.remove(o, do_unlink=True)
 
 
 def tri_count():

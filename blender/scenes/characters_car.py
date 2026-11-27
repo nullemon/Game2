@@ -27,7 +27,7 @@ def mum_palette():
         blouse=P.M('blouse', 0x5b3a30),
         skin=P.M('skin_f', 0x986e52),
         lip=P.M('lip_f', 0x6a3b33),
-        hair=P.M('hair_f', 0x221c19),
+        hair=P.M('hair_f', 0x2b2421),
         iris=P.M('iris', 0x120d0b),
         white=P.M('eyewhite', 0xb8ab98, .7),
         gold=P.M('gold', 0xa8823e),
@@ -48,7 +48,7 @@ FEM_TORSO = [
 def build_mum():
     pal = mum_palette()
     parts = []
-    pelvis, lean = (0, .565, .17), .15
+    pelvis, lean = (0, .572, .11), .08
     torso = P.loft('mum_torso', pal['blouse'], FEM_TORSO, pelvis, lean, seg=24, subdiv=1)
     sp = P.spine(pelvis, lean)
     cl, sl = math.cos(lean), math.sin(lean)
@@ -98,7 +98,7 @@ def build_mum():
             parts.append(P.ring_band(f'mum_bng{s}{k}', pal['bangle'] if k == 0 else pal['gold'],
                                      wr - (wr - el).normalized() * (.018 + .011 * k), wr - el, .029, thick=.0035, sides=4))
     # lap: the saree wraps both thighs, then falls in pleats to the feet
-    lap = [(0, .555, .17), (0, .575, .0), (0, .585, -.24), (0, .55, -.36), (0, .40, -.41), (0, .20, -.425), (0, .045, -.41)]
+    lap = [(0, .56, .12), (0, .575, -.02), (0, .585, -.24), (0, .55, -.36), (0, .40, -.41), (0, .20, -.425), (0, .045, -.41)]
     ups = [vert_up(t) for t in (0, 0, 0, .5, 1, 1, 1)]
     lr = [(.19, .11), (.20, .095), (.19, .085), (.18, .08), (.165, .072), (.168, .068), (.18, .06)]
     skirt = P.tube('mum_lap', pal['saree'], lap, lr, sides=14, up=ups, subdiv=1, cap_round=.2)
@@ -243,11 +243,11 @@ def main():
     P.occluder('occ_dash', (0, .922, -1.215), (1.84, .225, .409), trim)
     P.occluder('occ_wheel', (.486, 1.116, -.854), (.38, .38, .03), trim, rot=(-.32, 0, 0))
     # ---- light rig: dim warm dome light above-front, faint cool light through the windows
-    bl.point((0, 2.06, -.62), color=(1.0, .72, .42), power=float(os.environ.get('CP', 9)), radius=.05, name='cabin_dome')
+    bl.point((0, 2.06, -.62), color=(1.0, .72, .42), power=float(os.environ.get('CP', 13)), radius=.05, name='cabin_dome')
     for x in (-1, 1):
-        bl.area((x * 1.35, 1.6, -.25), (1.4, .6), (0, 1.35, -.25), color=(.5, .6, .85), power=float(os.environ.get('WP', 9)), name=f'window{x}')
+        bl.area((x * 1.35, 1.6, -.25), (1.4, .6), (0, 1.35, -.25), color=(.5, .6, .85), power=float(os.environ.get('WP', 12)), name=f'window{x}')
     bl.area((0, 1.65, -1.7), (1.6, .6), (0, 1.3, 0), color=(.45, .55, .8), power=5, name='windshield')
-    bl.area((0, 1.75, 1.9), (1.4, .5), (0, 1.3, 0), color=(.45, .55, .8), power=6, name='rear_window')
+    bl.area((0, 1.75, 1.9), (1.4, .5), (0, 1.3, 0), color=(.45, .55, .8), power=9, name='rear_window')
     if os.environ.get('NOPREV') != '1':
         bl.preview(os.path.join(PREV, 'characters_2.png'), (-.055, 1.58, .78), (0, 1.22, -.6), lens=19)
         bl.preview(os.path.join(PREV, 'characters_4.png'), (-.20, 1.56, .62), (-.47, 1.3, -.32), lens=30, res=(540, 540))

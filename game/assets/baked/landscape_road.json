@@ -1,0 +1,8 @@
+{
+ "scene": "landscape_road",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {
+  "ground": "landscape_road_lm_ground.webp"
+ }
+}

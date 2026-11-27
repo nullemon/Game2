@@ -354,12 +354,7 @@ gl_ob = MESH('mirror_glass', glass, [(-.45, .935, -11.4625), (.45, .935, -11.462
 orient(gl_ob, lambda c: (0, 0, 1))
 bl.set_uv(gl_ob, lambda x, y, z: ((x + .45) / .90, (y - .935) / 1.235))
 # small things on the table ends
-CY('dt_lota', brass, (-.745, TOP + .07, -11.36), .03, .06, seg=12, r2=.022)
-S('dt_lota_belly', brass, (-.745, TOP + .04, -11.36), (.045, .04, .045), seg=12, rings=6)
-CY('dt_bottle1', bottle, (.745, TOP + .06, -11.36), .022, .12, seg=8)
-CY('dt_bottle1_neck', bottle, (.745, TOP + .135, -11.36), .008, .04, seg=6)
-CY('dt_bottle2', bottle, (.755, TOP + .04, -11.55), .03, .08, seg=8)
-B('dt_comb', M('horn', color=(.10, .07, .05), kind='vc'), (-.70, TOP + .006, -11.33), (.14, .012, .04), rot=(0, .4, 0))
+B('dt_comb', M('horn', color=(.10, .07, .05), kind='vc'), (-.72, TOP + .006, -11.58), (.14, .012, .04), rot=(0, .4, 0))
 
 # ------------------------------------------------------------------ dyn: apparition (unlit painted plane in the glass)
 AP = bl.mesh('apparition', appar, [(-.44, .944, -11.446), (.44, .944, -11.446), (.44, 2.162, -11.446), (-.44, 2.162, -11.446)], [(0, 1, 2, 3)],
@@ -378,7 +373,7 @@ def chaikin(pts, it=3):
     return pts
 
 
-NU, NS = 46, 72
+NU, NS = 64, 84
 rows = []
 u_s = np.linspace(0, 1, NU)
 prof_cache = []
@@ -387,14 +382,14 @@ for u in u_s:
     ax = abs(xn)
     ytop = 2.47 - .10 * ax ** 2 - (.22 * (ax - .97) / .03 if ax > .97 else 0) + .05 * math.exp(-(xn * .65 / .07) ** 2) + .03 * math.exp(-((ax * .65 - .6) / .05) ** 2)
     yb = 1.92 + .10 * math.sin(u * 9.1) - .25 * ax ** 3
-    spill = .02 + .26 * math.exp(-((u - .42) / .13) ** 2) + .10 * math.exp(-((u - .80) / .06) ** 2)
+    spill = .03 + .24 * math.exp(-((u - .40) / .20) ** 2) + .13 * math.exp(-((u - .84) / .09) ** 2) + .02 * math.sin(u * 23)
     pts = [(yb, -11.632), (ytop - .07, -11.632), (ytop, -11.585), (ytop + .002, -11.47), (ytop - .08, -11.412),
-           (.95, -11.405), (.906, -11.365), (.903, -11.30), (.885, -11.258), (.40, -11.25)]
+           (1.45, -11.40), (1.02, -11.375), (.914, -11.345), (.912, -11.29), (.905, -11.236), (.86, -11.230), (.40, -11.230)]
     pts = chaikin(pts, 3)
     seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts[:-1], pts[1:])]
     cum = np.concatenate([[0], np.cumsum(seg)])
     # length up to the table front edge
-    i_edge = min(range(len(pts)), key=lambda i: abs(pts[i][1] + 11.262) + abs(pts[i][0] - .89))
+    i_edge = min(range(len(pts)), key=lambda i: abs(pts[i][1] + 11.236) + abs(pts[i][0] - .90))
     Lend = cum[i_edge] + spill
     ss = np.linspace(0, Lend, NS)
     ys = np.interp(ss, cum, [p[0] for p in pts])
@@ -403,6 +398,7 @@ for u in u_s:
 verts = []
 for iu, u in enumerate(u_s):
     ss, ys, zs, cum, pts = prof_cache[iu]
+    ax = abs((u - .5) * 2)
     for k in range(NS):
         s_ = ss[k]
         k0, k1 = max(k - 1, 0), min(k + 1, NS - 1)
@@ -416,18 +412,22 @@ for iu, u in enumerate(u_s):
         elif y > 2.30 and z < -11.44:
             region, amp = 'top', .006
         elif z < -11.39:
-            region, amp = 'front', .012 + .045 * min(1, max(0, (2.35 - y) / 1.35))
+            region, amp = 'front', .012 + .07 * min(1, max(0, (2.35 - y) / 1.35)) ** .8
         elif y > .89:
-            region, amp = 'table', .030
+            region, amp = 'table', .045
         else:
             region, amp = 'edge', .040
-        g = (.55 * math.sin(2 * math.pi * 3.2 * u + 1.3 + 1.2 * s_) + .30 * math.sin(2 * math.pi * 7.1 * u + 2.0 + 3.1 * s_)
-             + .15 * math.sin(2 * math.pi * 13.3 * u + 5.0 * s_))
+        uw = u + .05 * math.sin(s_ * 2.3 + u * 4.0) + .03 * math.sin(s_ * 5.1 - u * 7.0)   # folds wander and merge
+        g = (.50 * math.sin(2 * math.pi * 2.3 * uw + 1.3 + .8 * s_) + .32 * math.sin(2 * math.pi * 5.2 * uw + 2.0 + 2.1 * s_)
+             + .18 * math.sin(2 * math.pi * 11.3 * uw + 4.0 * s_))
+        if region == 'front':   # tension folds radiating down from the two top corners
+            corner = math.exp(-((ax - .85) / .18) ** 2) * math.exp(-((2.40 - y) / .35) ** 2)
+            g = g * (1 - corner) + corner * math.sin((ax * 6 + (2.4 - y) * 8))
         if region == 'table':
             g = .6 * g + .4 * math.sin(s_ * 38 + u * 6)
-        f = ((g + 1) / 2) ** 1.4
+        f = ((g + 1) / 2) ** 1.7
         disp = amp * f
-        W = 1.30 + .08 * min(1, max(0, (2.3 - y) / 1.3)) if region in ('front', 'table', 'edge') else 1.30
+        W = 1.31 + .17 * min(1, max(0, (2.3 - y) / 1.3)) ** 1.5 if region in ('front', 'table', 'edge') else 1.31
         x = (u - .5) * W
         # side edges wrap back around the posts on the front fall
         verts.append((x, y + ny * disp, z + nz * disp))
@@ -458,6 +458,9 @@ for k in range(6):
 for k, (z, r, h) in enumerate(((-9.55, .09, .20), (-9.85, .065, .14), (-11.70, .075, .26))):
     S(f'alm_pot{k}', brass, (AX - .02, 1.34 + h * .45, z), (r, h * .45, r), seg=12, rings=7)
     CY(f'alm_pot_neck{k}', brass, (AX - .02, 1.34 + h * .95, z), r * .5, h * .14, seg=10, r2=r * .62)
+CY('alm_bottle1', bottle, (AX + .08, 1.40, -11.38), .022, .12, seg=8)
+CY('alm_bottle1_neck', bottle, (AX + .08, 1.475, -11.38), .008, .04, seg=6)
+CY('alm_bottle2', bottle, (AX - .06, 1.38, -11.45), .03, .08, seg=8)
 for k in range(4):
     B(f'alm_book{k}', M('ledger', color=(.20 - .03 * k, .10, .07), kind='vc'), (AX + .03 * math.sin(k), 1.36 + k * .045, -10.55 + .02 * k), (.26 - .02 * k, .045, .36 - .03 * k), rot=(0, .15 * k - .2, 0), bevel=.006)
 B('alm_cloth', sheet_m, (AX, 1.37, -11.15), (.38, .06, .34), bevel=.02)
@@ -597,17 +600,18 @@ web('web_mirror', (.62, 2.33, -11.55), (.62, 2.33, -12.32), (1.30, 1.30, -12.32)
 web('web_alm', (-2.34, 1.34, -11.90), (-2.34, 1.95, -11.90), (-1.80, 1.34, -11.90))
 
 # ------------------------------------------------------------------ lights (all baked)
-LH = bl.point((HX, HY - .045 * HS, HZ), color=(1.0, .60, .30), power=26, radius=.04, name='hall_lamp')
-LR = bl.point((RX, RY - .045 * RS, RZ), color=(1.0, .54, .26), power=13, radius=.04, name='room_lamp')
-WIN = bl.spot((-3.9, 3.6, -10.75), (.9, 0.0, -10.25), color=(.55, .68, 1.0), power=320, angle=.42, blend=.35, radius=.03, name='window_moon')
-WFILL = bl.area((-2.62, 2.37, -10.6), (.5, .45), (1.0, 1.0, -10.6), color=(.5, .62, .9), power=6, name='window_fill')
+LH = bl.point((HX, HY - .045 * HS, HZ), color=(1.0, .60, .30), power=32, radius=.04, name='hall_lamp')
+LR = bl.point((RX, RY - .045 * RS, RZ), color=(1.0, .54, .26), power=40, radius=.04, name='room_lamp')
+WIN = bl.spot((-3.9, 3.6, -10.75), (1.6, .95, -10.75), color=(.55, .68, 1.0), power=480, angle=.5, blend=.35, radius=.03, name='window_moon')
+WFILL = bl.area((-2.62, 2.37, -10.6), (.5, .45), (1.0, 1.0, -10.6), color=(.5, .62, .9), power=14, name='window_fill')
 
 # ------------------------------------------------------------------ previews
 OUT = os.path.join(bl.WORK, 'previews')
 os.makedirs(OUT, exist_ok=True)
 AP.hide_render = True
-bl.preview(os.path.join(OUT, 'interior_back_1.png'), (0, 1.62, -5.2), (0, 1.45, -7.62), lens=20)
+bl.preview(os.path.join(OUT, 'interior_back_1.png'), (0, 1.62, -5.2), (-.75, 1.75, -7.62), lens=17)
 bl.preview(os.path.join(OUT, 'interior_back_2.png'), (0, 1.62, -8.4), (0, 1.45, -11.45), lens=20)
+bl.preview(os.path.join(OUT, 'interior_back_4.png'), (-1.2, 1.75, -8.05), (1.2, 1.05, -11.3), lens=16, res=(960, 540))
 AP.hide_render = False
 sheet.hide_render = True
 bl.preview(os.path.join(OUT, 'interior_back_3.png'), (0, 1.553, -10.30), (0, 1.553, -11.456), lens=30)

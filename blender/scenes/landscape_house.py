@@ -136,7 +136,9 @@ if __name__ == '__main__':
     n, per = L.tri_count()
     print('[tris]', n, per, flush=True)
     if os.environ.get('PREVIEW', '1') == '1':
+        ctx = L.context_glb(['exterior', 'landscape_road'])
         L.preview('landscape_house_1', (0, 1.62, 12), (0, 4.5, -6), lens=20)
         L.preview('landscape_house_2', (-24, 4.0, 14), (-2, 5.0, -8), lens=22, res=(960, 540))
+        L.drop(ctx)
     if os.environ.get('BAKE', '1') == '1':
-        bl.bake_and_export('landscape_house', lm_size={'ground': 2048}, samples=None if bl.QUICK else 128)
+        bl.bake_and_export('landscape_house', lm_size={'ground': 2048}, samples=None if bl.QUICK else 96)

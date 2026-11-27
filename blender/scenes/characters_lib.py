@@ -438,7 +438,7 @@ def hand(name, mat, wrist, fwd, palm_n, grip=0.0, thumb_side=1, spread=1.0, size
         q1 = p1 + o_ - f * .004 * abs(o) / .026
         q2 = q1 + d1 * .042 * L
         q3 = q2 + d2 * .032 * L
-        parts.append(tube(f'{name}_f{i}', mat, [q1, q2, q3], [.0088 * S, .0080 * S, .0066 * S], sides=6, subdiv=0, cap_round=.9))
+        parts.append(tube(f'{name}_f{i}', mat, [q1, q2, q3], [.0094 * S, .0086 * S, .0070 * S], sides=6, subdiv=0, cap_round=.9))
     t0 = w + f * .022 * S + side * .022 * S + pn * .008 * S
     t1 = t0 + (f * .6 + side * .55 + pn * (.4 + .5 * k)).normalized() * .038 * S
     t2 = t1 + (f * .8 + pn * (.35 + .5 * k) - side * .25 * k).normalized() * .030 * S
@@ -575,7 +575,7 @@ def man_palette():
         trousers=M('trousers', 0x47433c),
         skin=M('skin_m', 0x987053),
         lip=M('lip_m', 0x6e4636),
-        hair=M('hair_m', 0x211e1c),
+        hair=M('hair_m', 0x28231f),
         iris=M('iris', 0x120d0b),
         white=M('eyewhite', 0xb8ab98, .7),
         sole=M('sole', 0x2a221c),
@@ -586,7 +586,7 @@ def man_palette():
 
 
 MAN_TORSO = [  # h, half width, depth front, depth back, z offset
-    (-.085, .180, .126, .120, 0), (0, .173, .122, .112, 0), (.10, .166, .128, .108, -.004),
+    (-.085, .173, .121, .116, 0), (0, .168, .120, .111, 0), (.10, .163, .126, .107, -.004),
     (.20, .166, .125, .110, -.004), (.29, .174, .117, .114, -.002), (.36, .184, .107, .110, 0),
     (.415, .190, .096, .100, .004), (.448, .172, .082, .088, .006), (.466, .140, .070, .076, .008),
     (.481, .100, .060, .066, .010), (.491, .072, .054, .059, .010), (.496, .063, .050, .055, .010)]
@@ -628,8 +628,8 @@ def man_shirt_details(name, pal, torso, sp, xs_y=(.40, .31, .22, .13, .04, -.05)
         c = c + Vector((0, -.022 * fr ** 2, -.006 * fr))
         ring.append(c)
         ups.append(Vector((math.cos(a), 0, math.sin(a))))
-    parts.append(tube(name + '_collar', pal['shirt'], ring, [(.0055, .02)] * (n + 1), sides=4,
-                      up=[Vector((0, 1, 0))] * (n + 1), subdiv=1))
+    parts.append(tube(name + '_collar', pal['shirt'], ring, [(.0055, .02)] * (n + 1), sides=6,
+                      up=[Vector((0, 1, 0))] * (n + 1), subdiv=0))
     # placket + buttons
     pts = []
     for h in xs_y:
@@ -641,7 +641,7 @@ def man_shirt_details(name, pal, torso, sp, xs_y=(.40, .31, .22, .13, .04, -.05)
         parts.append(ribbon(name + '_plk', pal['shirt_d'], pts, [Vector((.0115, 0, 0))] * len(pts), cols=1, thick=.0025, subdiv=0))
         for i, p in enumerate(pts[:-1]):
             q = lerp(p, pts[i + 1], .5) + Vector((0, 0, -.0025))
-            parts.append(ellip(f'{name}_btn{i}', pal['button'], q, (.0052, 0, 0), (0, .0052, 0), (0, 0, .0022), 8, 4))
+            parts.append(ellip(f'{name}_btn{i}', pal['button'], q, (.0052, 0, 0), (0, .0052, 0), (0, 0, .0022), 6, 4))
     # back yoke seam and centre box pleat
     yk = []
     for x in (-.17, -.11, -.05, 0, .05, .11, .17):
@@ -683,7 +683,7 @@ def sleeve(name, mat, sh, el, frac=.56, r0=.056, r1=.060):
     return tube(name, mat, pts, [r0 * .85, r0, r1, r1 * .9], sides=8, subdiv=1, cap_round=.4)
 
 
-def arm(name, skin_m, sh, el, wr, r=(.046, .041, .034, .028), up=None):
+def arm(name, skin_m, sh, el, wr, r=(.048, .043, .037, .029), up=None):
     sh, el, wr = V(sh), V(el), V(wr)
     pts = [sh, lerp(sh, el, .5), el, lerp(el, wr, .3), lerp(el, wr, .7), wr]
     rr = [r[0], r[1], r[2], r[2] * 1.12, r[3] * 1.12, (r[3] * 1.12, r[3] * .82)]

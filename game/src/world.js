@@ -70,6 +70,8 @@ export function makeWorld(parent,cfg){
  const zones=makeZones({road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad'],foyer:['interior_foyer'],back:['interior_back']},
   (n,b)=>{baked[n]=b;
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
+   else if(n==='characters_dad'){const d=b.nodes.dad,a=b.nodes.dad_arm;if(d&&a)d.attach(a);scene.add(b.root);house.dad.visible=false;}
+   else if(n==='characters_car'){car.root.add(b.root);}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
@@ -115,6 +117,8 @@ export function makeWorld(parent,cfg){
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
+  const bd=baked.characters_dad;
+  if(bd&&bd.nodes.dad){const d=bd.nodes.dad;d.position.set(1.45,.1,1.84);d.rotation.y=house.dad.rotation.y;d.visible=!isCar&&!s.frontOpen;house.dad.visible=false;if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=s.phase==='ring';}
   LOOK.flash=light;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
   r.toneMappingExposure=.74+brightness*.63;
   r.render(scene,camera);

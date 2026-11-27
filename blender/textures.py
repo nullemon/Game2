@@ -377,7 +377,7 @@ LIBRARY = {
 
 # ------------------------------------------------------------------ car (scene 'car')
 
-def car_paint(n=512, seed=301, base=(64, 86, 92)):
+def car_paint(n=512, seed=301, base=(88, 112, 118)):
     """Old wet car enamel: faded blotches, fine orange-peel, rain beads and run streaks."""
     r = rng(seed)
     t = fbm(n, seed, 3.0) * .6 + fbm(n, seed + 1, 1.2) * .4
@@ -482,10 +482,16 @@ def car_plate(w=512, h=128, text='MH 12 KW 4471', seed=361):
     from PIL import ImageDraw, ImageFont
     im = Image.new('RGB', (w, h), (214, 210, 196))
     d = ImageDraw.Draw(im)
-    try:
-        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(h * .62))
-    except Exception:
-        font = ImageFont.load_default()
+    font = None
+    for fs in range(int(h * .62), 8, -2):
+        try:
+            font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', fs)
+        except Exception:
+            font = ImageFont.load_default()
+            break
+        bb = d.textbbox((0, 0), text, font=font)
+        if bb[2] - bb[0] < w * .9:
+            break
     bb = d.textbbox((0, 0), text, font=font)
     d.text(((w - (bb[2] - bb[0])) / 2 - bb[0], (h - (bb[3] - bb[1])) / 2 - bb[1]), text, fill=(22, 22, 24), font=font)
     d.rectangle([3, 3, w - 4, h - 4], outline=(30, 30, 30), width=4)

@@ -308,6 +308,7 @@ def skin(name, mat, verts, edges, radii, subdiv=2, **kw):
         sb = ob.modifiers.new('sub', 'SUBSURF')
         sb.levels = sb.render_levels = subdiv
     apply_mods(ob)
+    me = ob.data   # apply_mods replaced the mesh datablock
     if mat is not None:
         me.materials.append(mat)
     for f in me.polygons:

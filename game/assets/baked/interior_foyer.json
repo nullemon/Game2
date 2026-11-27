@@ -1,0 +1,8 @@
+{
+ "scene": "interior_foyer",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {
+  "foyer": "interior_foyer_lm_foyer.webp"
+ }
+}

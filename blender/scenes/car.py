@@ -21,7 +21,7 @@ from mathutils import Vector, Matrix
 pi = math.pi
 LM = 'car'
 sc = bl.reset(threads=2)
-bl.world(color=(0.018, 0.026, 0.040), strength=1.0)
+bl.world(color=(0.018, 0.026, 0.040), strength=1.4)
 
 # ------------------------------------------------------------------ materials
 def M(name, **k):
@@ -44,7 +44,7 @@ WOOD = M('wood', tex='wood_dark', meters=.45)
 PLATE = M('plate', tex='car_plate', meters=1.0)
 CARPET = M('carpet', color=(.075, .062, .05))
 TRIM = M('trim_dark', color=(.085, .062, .05))      # dark brown vinyl piping / pads
-VISOR = M('visor', color=(.50, .45, .37))
+VISOR = M('visor', color=(.34, .30, .25))
 AMBER = M('amber', color=(.55, .24, .04))
 BRASS = M('brass', color=(.56, .40, .15))
 REDT = M('red_thread', color=(.50, .035, .03))
@@ -55,10 +55,11 @@ NEEDLE = M('needle', color=(.80, .22, .06))
 LENS = M('lens_pale', color=(.66, .62, .52))
 G_HEAD = M('g_head', emit=(1.0, .88, .68), strength=6.0)
 G_TAIL = M('g_tail', emit=(.85, .06, .035), strength=3.0)
-G_DIAL = M('g_dial', emit=(1.0, .66, .36), strength=1.1)
+G_DIAL = M('g_dial', emit=(1.0, .62, .30), strength=.8)
 G_RADIO = M('g_radio', emit=(1.0, .52, .22), strength=.8)
 G_MIRR = M('g_mirror', emit=(.055, .065, .08), strength=1.0)
-G_GLASS = M('g_glass', emit=(.040, .052, .068), strength=1.0, double=True)
+G_GLASS = M('g_glass', emit=(.008, .011, .016), strength=1.0, double=True)
+G_DOME = M('g_dome', emit=(1.0, .78, .5), strength=1.5)
 
 
 # ------------------------------------------------------------------ helpers
@@ -251,11 +252,16 @@ def boolean(ob, cutter, op='DIFFERENCE'):
 
 # ------------------------------------------------------------------ body shell (lofted solid)
 W, ZF, ZR, RF, RR, YM, NB = .975, -2.20, 2.19, .16, .18, .62, 5.0
-YT = [(-2.20, .80), (-2.0, .84), (-1.7, .89), (-1.45, .94), (-1.34, .952), (-1.24, .935),
-      (1.50, .95), (1.66, .965), (1.95, .955), (2.19, .905)]
+BELT, BELT_R, TOPG = 1.06, 1.085, 2.07     # side window sill (front / rear) and glass top
+YT = [(-2.20, .90), (-2.0, .925), (-1.7, .948), (-1.45, .958), (-1.36, .96), (-1.24, BELT),
+      (1.48, BELT_R), (1.72, .975), (1.95, .962), (2.19, .91)]
 YB = [(-2.20, .36), (-1.85, .33), (-1.45, .30), (1.55, .30), (1.95, .33), (2.19, .36)]
-NT = [(-2.2, 4.0), (-1.42, 4.0), (-1.26, 9.0), (1.52, 9.0), (1.70, 5.0), (2.2, 5.0)]
-CR = [(-2.2, .02), (-1.42, .032), (-1.26, 0.0), (1.52, 0.0), (1.70, .022), (2.2, .018)]
+NT = [(-2.2, 4.0), (-1.40, 4.0), (-1.26, 9.0), (1.50, 9.0), (1.72, 5.0), (2.2, 5.0)]
+CR = [(-2.2, .02), (-1.40, .025), (-1.26, 0.0), (1.50, 0.0), (1.72, .022), (2.2, .018)]
+
+
+def belt(z):
+    return BELT + (BELT_R - BELT) * min(max((z + 1.24) / 2.72, 0), 1)
 
 
 def ip(tab, z):
@@ -418,18 +424,18 @@ def arc(zc, yc, r, a0, a1, n=12):
 # panel gaps, chrome side moulding
 for s in (-1, 1):
     a0 = math.asin((-1.27 + 1.36) / .5)
-    fd = [(-1.27, .925)] + arc(-1.36, .36, .5, a0, pi / 2) + [(-.86, .345), (.445, .345), (.445, .925)]
+    fd = [(-1.27, belt(-1.27) - .01), (-1.27, .9)] + arc(-1.36, .36, .5, a0, pi / 2) + [(-.86, .345), (.445, .345), (.445, belt(.445) - .01)]
     side_path(s, fd, .006, BLACK, 'gap_fdoor')
     a1 = math.asin((1.60 - 1.43) / .5)
-    rd = [(.46, .345), (.93, .345)] + arc(1.43, .36, .5, -pi / 2, a1) + [(1.60, .925)]
+    rd = [(.46, .345), (.93, .345)] + arc(1.43, .36, .5, -pi / 2, a1) + [(1.60, .95), (1.56, belt(1.5) - .01)]
     side_path(s, rd, .006, BLACK, 'gap_rdoor')
     for z0, z1 in ((-2.06, -1.75), (-0.97, 1.04), (1.82, 2.08)):
         side_path(s, [(z0, .60), (z1, .60)], .016, CHROME, 'side_chrome', lift=.003)
     # door handles
     for zc in (.30, 1.44):
-        x = side_x(.86, zc)
-        B('door_handle', CHROME, (s * (x + .012), .86, zc), (.022, .026, .13), bevel=.009, kind='vc')
-        B('door_handle_bk', BLACK, (s * (x + .002), .86, zc), (.008, .036, .15), kind='vc')
+        x = side_x(.93, zc)
+        B('door_handle', CHROME, (s * (x + .012), .93, zc), (.022, .026, .13), bevel=.009, kind='vc')
+        B('door_handle_bk', BLACK, (s * (x + .002), .93, zc), (.008, .036, .15), kind='vc')
     # rocker shadow strip
     side_path(s, [(-.84, .37), (.92, .37)], .025, UNDER, 'rocker')
 
@@ -446,7 +452,10 @@ SPH('ornament_ball', CHROME, (0, yo + .006, -1.997), .013, seg=10, rings=6)
 
 # ------------------------------------------------------------------ greenhouse
 def gx(y, s, base=.95):
-    return s * (base - .065 * (y - .93) / 1.25)
+    return s * (base - .06 * (y - BELT) / (TOPG - BELT))
+
+
+RW0 = .985     # rear window bottom
 
 
 def zA(y):
@@ -455,27 +464,29 @@ def zA(y):
 
 for s in (-1, 1):
     beam('a_pillar', PAINT, (s * .948, .90, -1.30), (s * .88, 2.215, -.885), .085, .06, bevel=.012)
-    beam('b_pillar', PAINT, (s * .955, .90, .445), (s * .905, 2.205, .48), .10, .07, bevel=.012)
+    beam('b_pillar', PAINT, (s * .955, BELT - .03, .445), (s * .905, 2.205, .48), .10, .07, bevel=.012)
     # C pillar side panel + wrap to the rear window
-    panel('c_pillar', PAINT, [(s * .955, .93, 1.50), (s * .955, .93, 1.665), (s * .886, 2.19, 1.46),
+    yc = top_y(.95, 1.665) - .012
+    panel('c_pillar', PAINT, [(s * .955, BELT_R, 1.50), (s * .955, yc, 1.665), (s * .886, 2.19, 1.46),
                               (s * .886, 2.19, 1.24)], .04 * s, bevel=.008)
-    panel('c_wrap', PAINT, [(s * .955, .93, 1.665), (s * .90, .95, 1.672), (s * .84, 2.17, 1.462),
+    panel('c_wrap', PAINT, [(s * .955, yc, 1.665), (s * .90, RW0, 1.672), (s * .84, 2.17, 1.462),
                             (s * .886, 2.19, 1.46)], .03, bevel=.006)
+    B('roof_side', PAINT, (s * .912, 2.125, .27), (.06, .12, 2.42), bevel=.015, smooth=True)
     # side glass
-    fw = [(zA(.94) + .05, .94), (zA(2.16) + .05, 2.16), (.40, 2.16), (.40, .94)]
-    rw = [(.50, .94), (.50, 2.16), (1.24, 2.16), (1.49, .94)]
+    fw = [(zA(BELT + .01) + .05, BELT + .01), (zA(TOPG) + .05, TOPG), (.40, TOPG), (.40, BELT + .01)]
+    rw = [(.50, BELT_R), (.50, TOPG), (1.24, TOPG), (1.49, BELT_R)]
     for nm, win in (('glass_f', fw), ('glass_r', rw)):
-        g = mk(nm, G_GLASS, [(gx(y, s, .943), y, z) for z, y in win], [(0, 1, 2, 3)], lm='glass')
+        g = mk(nm, G_GLASS, [(gx(y, s, .943), y, z) for z, y in win], [(0, 1, 2, 3)], lm='glass', kind='glow')
         sweep('win_frame', CHROME, [(gx(y, s, .948), y, z) for z, y in win], circle(.008, 6), closed=True)
     # quarter vent bar (front door)
-    ROD('vent_bar', CHROME, (gx(.94, s, .948), .94, -.99), (gx(2.16, s, .948), 2.16, -.74), .009)
+    ROD('vent_bar', CHROME, (gx(BELT, s, .948), BELT, -.99), (gx(TOPG, s, .948), TOPG, -.76), .009)
     # rain gutter
-    ROD('drip_rail', CHROME, (s * .952, 2.19, -.93), (s * .952, 2.19, 1.45), .009, seg=6)
+    ROD('drip_rail', CHROME, (s * .945, 2.19, -.93), (s * .945, 2.19, 1.45), .009, seg=6)
 
 # rear glass, windshield gasket + chrome
-mk('glass_back', G_GLASS, [(-.90, .95, 1.665), (.90, .95, 1.665), (.84, 2.17, 1.458), (-.84, 2.17, 1.458)],
-   [(0, 1, 2, 3)], lm='glass')
-sweep('rear_frame', CHROME, [(-.90, .95, 1.668), (.90, .95, 1.668), (.84, 2.17, 1.461), (-.84, 2.17, 1.461)],
+mk('glass_back', G_GLASS, [(-.90, RW0, 1.665), (.90, RW0, 1.665), (.84, 2.17, 1.458), (-.84, 2.17, 1.458)],
+   [(0, 1, 2, 3)], lm='glass', kind='glow')
+sweep('rear_frame', CHROME, [(-.90, RW0, 1.668), (.90, RW0, 1.668), (.84, 2.17, 1.461), (-.84, 2.17, 1.461)],
       circle(.009, 6), closed=True)
 WS = [(-.942, .993, -1.32), (.942, .993, -1.32), (.879, 2.18, -.893), (-.879, 2.18, -.893)]
 sweep('ws_gasket', BLACK, WS, circle(.016, 6), closed=True)
@@ -494,7 +505,7 @@ def roof_ring(z, n=14):
     if z > 1.42:
         d = z - 1.42
         e = .06 - math.sqrt(max(.0036 - d * d, 0))
-    hw, yb, yt = .958 - e * .3, 2.172 + e * .5, 2.285 - e * .9
+    hw, yb, yt = .958 - e * .3, 2.15 + e * .5, 2.29 - e * .9
     th = np.linspace(0, pi / 2, 300)
     x = hw * np.cos(th) ** (2 / 3.2)
     y = yb + (yt - yb) * np.sin(th) ** (2 / 3.2)
@@ -621,23 +632,23 @@ for x in (.36, .52, .62):
     B('pedal', CHROME_D, (x, .60, -1.34), (.07, .09, .015), rot=(-.5, 0, 0), kind='vc')
 
 # dashboard: extruded profile
-DP = [(-1.46, .70), (-1.46, .96), (-1.31, .99), (-1.10, 1.033), (-1.03, 1.041), (-.992, 1.036), (-.97, 1.02),
-      (-.962, .995), (-.975, .95), (-.995, .88), (-1.03, .80), (-1.08, .745), (-1.20, .70)]
+DP = [(-1.46, .70), (-1.46, .95), (-1.31, .975), (-1.10, .998), (-1.03, 1.005), (-.992, 1.0), (-.97, .985),
+      (-.962, .962), (-.975, .92), (-.995, .86), (-1.03, .79), (-1.08, .74), (-1.20, .70)]
 verts = [(-.902, y, z) for z, y in DP] + [(.902, y, z) for z, y in DP]
 n = len(DP)
 faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n)), tuple(range(n, 2 * n))]
 dash = mk('dash', DASH, verts, faces, recalc=True)
 bl.bevel(dash, .008, 2)
 set_smooth(dash, 35)
-B('dash_wood', WOOD, (0, 1.005, -.9665), (1.78, .026, .008), rot=(.30, 0, 0), bevel=.003)
-B('dash_chrome', CHROME, (0, .9905, -.966), (1.78, .004, .006), kind='vc')
+B('dash_wood', WOOD, (0, .973, -.9645), (1.78, .026, .008), rot=(.30, 0, 0), bevel=.003)
+B('dash_chrome', CHROME, (0, .958, -.967), (1.78, .004, .006), kind='vc')
 for s in (-1, 1):
-    B('defrost', UNDER, (s * .42, 1.0, -1.27), (.34, .004, .03), rot=(.2, 0, 0), kind='vc')
-    lathe('vent', CHROME, (s * .80, .955, -.972), (0, 0, 1), [(.032, -.01), (.034, .006), (.024, .008)], seg=14)
-    disc('vent_in', BLACK, (s * .80, .955, -.969), (0, 0, 1), .025, seg=14)
+    B('defrost', UNDER, (s * .42, .982, -1.25), (.34, .004, .03), rot=(.2, 0, 0), kind='vc')
+    lathe('vent', CHROME, (s * .80, .93, -.976), (0, 0, 1), [(.032, -.01), (.034, .006), (.024, .008)], seg=14)
+    disc('vent_in', BLACK, (s * .80, .93, -.973), (0, 0, 1), .025, seg=14)
 
 # instrument binnacle (driver side) with dials
-BC = (.486, 1.035, -.995)
+BC = (.486, 1.025, -.995)
 BR = -.22
 B('binnacle', DASH, BC, (.46, .15, .10), rot=(BR, 0, 0), bevel=.025, smooth=True)
 B('binnacle_brow', DASH, TF(BC, BR, (0, .085, .03)), (.47, .03, .13), rot=(BR, 0, 0), bevel=.012)
@@ -653,24 +664,24 @@ for dx, r, ang in ((-.11, .056, -.6), (.11, .056, .9), (0, .032, .2)):
     U, X = Rx(BR) @ Vector((0, 1, 0)), Vector((1, 0, 0))
     tip = p0 + (X * math.cos(a) + U * math.sin(a)) * r * .82
     side = (X * -math.sin(a) + U * math.cos(a)) * .0025
-    mk('needle', NEEDLE, [tuple(p0 - side), tuple(p0 + side), tuple(tip)], [(0, 1, 2)], kind='vc')
+    mk('needle', NEEDLE, [tuple(p0 - side), tuple(p0 + side), tuple(tip)], [(2, 1, 0)], kind='vc')
     for k in range(9):
         t = pi * 1.25 - k * (pi * 1.5 / 8)
         d = X * math.cos(t) + U * math.sin(t)
         q0, q1 = p0 + d * r * .72, p0 + d * r * .9
         sd = (X * -math.sin(t) + U * math.cos(t)) * .0018
-        mk('tick', BLACK, [tuple(q0 - sd), tuple(q0 + sd), tuple(q1 + sd), tuple(q1 - sd)], [(0, 1, 2, 3)], kind='vc')
+        mk('tick', BLACK, [tuple(q0 - sd), tuple(q0 + sd), tuple(q1 + sd), tuple(q1 - sd)], [(3, 2, 1, 0)], kind='vc')
 # centre: radio, ashtray; glovebox (passenger side)
-B('radio', BLACK, (0, .925, -.982), (.22, .068, .02), bevel=.004)
-B('radio_dial', G_RADIO, (0, .935, -.971), (.13, .016, .004))
+B('radio', BLACK, (0, .90, -.987), (.22, .068, .02), bevel=.004)
+B('radio_dial', G_RADIO, (0, .91, -.976), (.13, .016, .004))
 for x in (-.088, .088):
-    lathe('radio_knob', CHROME, (x, .918, -.972), (0, 0, 1), [(.0, 0), (.014, .0), (.014, .012), (.0, .016)], seg=10)
-B('ashtray', CHROME_D, (0, .868, -.99), (.15, .035, .012), rot=(.3, 0, 0), kind='vc')
-B('glovebox', DASH, (-.47, .945, -.968), (.40, .075, .014), rot=(.3, 0, 0), bevel=.006)
-lathe('glove_lock', CHROME, (-.47, .958, -.958), (0, 0, 1), [(.0, 0), (.011, .0), (.011, .008), (.0, .009)], seg=10)
+    lathe('radio_knob', CHROME, (x, .893, -.977), (0, 0, 1), [(.0, 0), (.014, .0), (.014, .012), (.0, .016)], seg=10)
+B('ashtray', CHROME_D, (0, .845, -1.0), (.15, .035, .012), rot=(.3, 0, 0), kind='vc')
+B('glovebox', DASH, (-.47, .918, -.975), (.40, .075, .014), rot=(.3, 0, 0), bevel=.006)
+lathe('glove_lock', CHROME, (-.47, .93, -.966), (0, 0, 1), [(.0, 0), (.011, .0), (.011, .008), (.0, .009)], seg=10)
 # things lying on the dash top
-B('duster', CLOTH, (-.55, 1.04, -1.16), (.20, .022, .13), rot=(0, .35, 0), bevel=.009, kind='vc', smooth=True)
-B('cassette', BLACK, (-.18, 1.042, -1.08), (.105, .014, .068), rot=(0, -.25, 0), kind='vc')
+B('duster', CLOTH, (-.55, 1.004, -1.16), (.20, .022, .13), rot=(0, .35, 0), bevel=.009, kind='vc', smooth=True)
+B('cassette', BLACK, (-.18, 1.009, -1.08), (.105, .014, .068), rot=(0, -.25, 0), kind='vc')
 
 # steering wheel + column (driver right)
 SW = Vector((.486, 1.116, -.854))
@@ -692,7 +703,6 @@ ROD('stalk', CHROME_D, swp(.03, -.02, -.10), swp(.14, -.06, -.12), .005)
 lathe('gear_boot', BLACK, (.12, .60, -.64), (0, 1, 0), [(.0, -.002), (.055, 0), (.04, .03), (.014, .06), (0, .062)], seg=12)
 ROD('gear_lever', CHROME, (.12, .63, -.64), (.11, .89, -.71), .008)
 SPH('gear_knob', CREAM, (.11, .905, -.713), .026)
-ROD('handbrake', CHROME_D, (-.05, .61, -.20), (-.05, .66, .02), .012)
 
 # front seats (driver +X, Mum -X): cushion, reclined back, headrest, back pocket, piping
 for s in (-1, 1):
@@ -709,6 +719,10 @@ for s in (-1, 1):
     sweep('piping', TRIM, [TF(C, R, (xx, .296, .07)) for xx in (-.25, -.08, .08, .25)], circle(.0065, 6))
     for sx in (-1, 1):
         ROD('hr_post', CHROME, TF(C, R, (sx * .08, .27, 0)), TF(C, R, (sx * .08, .37, 0)), .0065, seg=6)
+    # chrome grab rail across the top of the seat back (for the rear passengers)
+    sweep('grab_rail', CHROME, [TF(C, R, (xx, yy, zz)) for xx, yy, zz in
+                                ((-.22, .20, .076), (-.21, .245, .10), (-.17, .262, .108), (.17, .262, .108),
+                                 (.21, .245, .10), (.22, .20, .076))], circle(.008, 8))
     B('headrest', SEAT, TF(C, R, (0, .43, 0)), (.26, .14, .095), rot=(R, 0, 0), bevel=.038, smooth=True)
     B('seat_rail', CHROME_D, (x + s * .24, .495, -.30), (.02, .02, .52), kind='vc')
 
@@ -725,9 +739,10 @@ DOORS = ((-1.25, .42), (.47, 1.585))
 for s in (-1, 1):
     for di, (z0, z1) in enumerate(DOORS):
         zc, ln = (z0 + z1) / 2, z1 - z0
-        B('door_card', VINYL, (s * .888, .695, zc), (.03, .43, ln - .01), bevel=.008)
-        B('door_top', DASH, (s * .88, .893, zc), (.045, .045, ln), bevel=.01)
-        B('sill_pad', TRIM, (s * .93, .927, zc), (.075, .022, ln + .02), bevel=.008)
+        bt = belt(zc)
+        B('door_card', VINYL, (s * .888, (.48 + bt - .05) / 2, zc), (.03, bt - .53, ln - .01), bevel=.008)
+        B('door_top', DASH, (s * .88, bt - .04, zc), (.045, .06, ln), bevel=.01)
+        B('sill_pad', TRIM, (s * .93, bt - .003, zc), (.075, .022, ln + .02), bevel=.008)
         B('door_kick', CHROME_D, (s * .872, .505, zc), (.006, .04, ln - .04), kind='vc')
         ar = (z0 + .14 + .19) if di == 0 else (z0 + .10 + .19)
         B('armrest', TRIM, (s * .845, .745, ar), (.07, .05, .38), bevel=.018, smooth=True)
@@ -740,12 +755,12 @@ for s in (-1, 1):
         # inner door lever
         ROD('door_lever', CHROME, (s * .87, .825, z0 + .10), (s * .862, .825, z0 + .19), .007, seg=6)
         # lock pin at the sill
-        ROD('lock_pin', CREAM, (s * .935, .93, z1 - .10), (s * .935, .965, z1 - .10), .005, seg=6)
+        ROD('lock_pin', CREAM, (s * .935, bt, z1 - .10), (s * .935, bt + .035, z1 - .10), .005, seg=6)
     # B pillar inner trim and grab handle above rear door
-    beam('b_trim', VINYL, (s * .915, .93, .445), (s * .875, 2.15, .48), .13, .025)
-    sweep('grab', TRIM, [(s * .86, 2.10, .78), (s * .82, 2.04, .80), (s * .82, 2.04, 1.0), (s * .86, 2.10, 1.02)],
+    beam('b_trim', VINYL, (s * .915, BELT, .445), (s * .875, 2.12, .48), .13, .025)
+    sweep('grab', TRIM, [(s * .86, 2.08, .78), (s * .82, 2.02, .80), (s * .82, 2.02, 1.0), (s * .86, 2.08, 1.02)],
           circle(.009, 6))
-    beam('a_trim', VINYL, (s * .925, .99, -1.25), (s * .862, 2.15, -.88), .10, .02)
+    beam('a_trim', VINYL, (s * .925, 1.02, -1.25), (s * .862, 2.12, -.90), .10, .02)
 
 # headliner (curved, faces down), header, roof rails, sun visors, dome light
 nx, nz = 12, 18
@@ -754,21 +769,22 @@ for j in range(nz + 1):
     z = -.93 + 2.36 * j / nz
     for i in range(nx + 1):
         x = -.89 + 1.78 * i / nx
-        hv.append((x, 2.162 - .05 * (abs(x) / .89) ** 4, z))
+        hv.append((x, 2.14 - .05 * (abs(x) / .89) ** 4, z))
 for j in range(nz):
     for i in range(nx):
         a = j * (nx + 1) + i
         hf.append((a, a + 1, a + nx + 2, a + nx + 1))
 set_smooth(mk('headliner', HEADL, hv, hf))
-B('header', HEADL, (0, 2.12, -.885), (1.80, .07, .07), rot=(-.35, 0, 0), bevel=.02, smooth=True)
+B('header', HEADL, (0, 2.105, -.885), (1.80, .07, .07), rot=(-.35, 0, 0), bevel=.02, smooth=True)
 for s in (-1, 1):
-    B('roof_rail', TRIM, (s * .89, 2.115, .25), (.04, .05, 2.36), bevel=.012)
-    B('visor', VISOR, (s * .45, 2.095, -.79), (.38, .022, .15), rot=(-.45, 0, 0), bevel=.01, smooth=True)
-    ROD('visor_hinge', CHROME_D, (s * .25, 2.13, -.85), (s * .64, 2.13, -.85), .006, seg=6)
-B('dome', LENS, (0, 2.148, .32), (.16, .014, .075), bevel=.005)
+    B('roof_rail', TRIM, (s * .875, 2.10, .25), (.04, .05, 2.36), bevel=.012)
+    B('visor', VISOR, (s * .45, 2.075, -.79), (.38, .022, .15), rot=(-.45, 0, 0), bevel=.01, smooth=True)
+    ROD('visor_hinge', CHROME_D, (s * .25, 2.11, -.85), (s * .64, 2.11, -.85), .006, seg=6)
+B('dome', G_DOME, (0, 2.115, .62), (.16, .014, .075), bevel=.005)
+B('dome_rim', CHROME_D, (0, 2.121, .62), (.18, .008, .09), kind='vc')
 
 # rear-view mirror + hanging charm
-ROD('rv_stem', BLACK, (0, 2.12, -.90), (0, 1.775, -.975), .011)
+ROD('rv_stem', BLACK, (0, 2.10, -.90), (0, 1.775, -.975), .011)
 B('rv_body', BLACK, (0, 1.734, -.985), (.30, .085, .042), bevel=.018, kind='vc', smooth=True)
 B('rv_glass', G_MIRR, (0, 1.734, -.9625), (.27, .062, .004))
 ax0 = (.105, 1.692, -.978)
@@ -819,10 +835,10 @@ GROUND = M('ground_tmp', color=(.05, .05, .052))
 gnd = B('ground_tmp', GROUND, (0, -.01, 0), (14, .02, 14), kind='glow', lm='tmpground')
 
 # ------------------------------------------------------------------ lights
-bl.sun(direction_to=(-3.5, 10, 2.5), color=(.60, .70, .92), strength=.30, angle=.25)
-bl.point((.10, 1.03, -.95), color=(1, .70, .42), power=5.0, radius=.08, name='cab')
+bl.sun(direction_to=(-3.5, 10, 2.5), color=(.60, .70, .92), strength=.42, angle=.25)
+bl.point((.10, 1.03, -.95), color=(1, .70, .42), power=5.0, radius=.16, name='cab')
 bl.area((.25, 1.07, -.94), (.6, .1), (.2, 1.5, .2), color=(1, .66, .36), power=3.0, name='dashglow')
-bl.area((0, 2.6, .4), (1.6, 2.2), (0, 0, .4), color=(.55, .65, .85), power=6.0, name='skyroof')
+bl.spot((0, 2.09, .62), (0, .5, .35), color=(1, .74, .46), power=7.0, angle=2.0, blend=.9, radius=.05, name='dome')
 
 tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' and o.name != 'ground_tmp'
            for p in o.data.polygons)

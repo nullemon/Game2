@@ -31,8 +31,8 @@ def materials(atlas, line):
     M['stone'] = bl.material('ls_stone', color=(.62, .6, .55), kind='vc')
     M['saffron'] = bl.material('ls_saffron', color=(.72, .36, .1), kind='vc')
     M['wire'] = bl.material('ls_wire', color=(.05, .05, .05), kind='vc')
-    M['puddle'] = bl.material('ls_puddle', emit=(.034, .046, .058), strength=1.0)
-    M['puddle_warm'] = bl.material('ls_puddle_warm', emit=(.2, .11, .045), strength=1.0)
+    M['puddle'] = bl.material('ls_puddle', emit=(.007, .012, .019), strength=1.0)
+    M['puddle_warm'] = bl.material('ls_puddle_warm', emit=(.04, .024, .012), strength=1.0)
     M['lamp'] = bl.material('ls_lamp_glass', emit=(1.0, .62, .3), strength=5.0)
     M['bulb'] = bl.material('ls_bulb', emit=(1.0, .78, .5), strength=9.0)
     return M
@@ -61,19 +61,24 @@ def puddles(M):
     acc = L.Acc('puddles', M['puddle'])
     warm = L.Acc('puddles_warm', M['puddle_warm'])
 
-    def flat(a, x, z, w, l, lvl, rot=0.0):
-        c, s = math.cos(rot), math.sin(rot)
+    def flat(a, x, z, w, l, fill=.01, channel=False):
+        """10-gon of water filled `fill` above the lowest ground inside it (never above its
+        rim), so the shoreline is mostly the terrain contour (ground hides the edges)."""
         pts = []
-        for k in range(8):           # octagon, slightly irregular
-            ang = k * math.pi / 4 + R.uniform(-.15, .15)
-            px, pz = math.cos(ang) * w * R.uniform(.85, 1.1), math.sin(ang) * l * R.uniform(.85, 1.1)
-            pts.append((x + px * c - pz * s, lvl, z + px * s + pz * c))
-        a.add(pts, [tuple(range(8))])
+        for k in range(10):
+            ang = k * math.pi / 5 + R.uniform(-.12, .12)
+            pts.append((x + math.cos(ang) * w * R.uniform(.9, 1.1), z + math.sin(ang) * l * R.uniform(.9, 1.1)))
+        rim = min(gh(px, pz) for px, pz in pts)
+        bottom = min(gh(x + dx * w, z + dz * l) for dx in (-.5, 0, .5) for dz in (-.5, 0, .5))
+        lvl = bottom + fill if channel else min(bottom + fill, rim - .004)
+        if lvl - bottom < .004:
+            return False
+        a.add([(px, lvl, pz) for px, pz in pts], [tuple(range(10))])
+        return True
     for (px, pz, pw, pl, pd) in L.POTHOLES:
         x = L.road_center(pz) + px
-        lvl = gh(x, pz) + pd * R.uniform(.35, .6)
         a = warm if abs(pz - 14) < 4.5 else acc
-        flat(a, x, pz, pw * 1.6, pl * 1.6, lvl)
+        flat(a, x, pz, pw * 1.2, pl * 1.2, fill=pd * R.uniform(.4, .7))
     # long thin puddles lying in the wheel ruts
     z = Z0 + 1.6
     while z < Z1 - 2:
@@ -82,9 +87,8 @@ def puddles(M):
             if R.uniform() < .55:
                 zc = z + R.uniform(0, 1.5)
                 x = L.road_center(zc) + side * .72
-                lvl = min(gh(x, zc - ln / 2), gh(x, zc), gh(x, zc + ln / 2)) + R.uniform(.014, .03)
                 a = warm if abs(zc - 14) < 4.5 else acc
-                flat(a, x, zc, .2, ln / 2, lvl)
+                flat(a, x, zc, .26, ln / 2, fill=R.uniform(.01, .02), channel=True)
         z += ln + R.uniform(.8, 3.5)
     # standing water in the roadside ditches
     for side in (-1, 1):
@@ -93,15 +97,14 @@ def puddles(M):
             ln = R.uniform(2.5, 6)
             zc = z + ln / 2
             x = L.road_center(zc) + side * 3.6
-            lvl = gh(x, zc) + R.uniform(.08, .13)
-            flat(acc, x, zc, .5, ln / 2, lvl)
+            flat(acc, x, zc, .75, ln / 2, fill=R.uniform(.06, .11), channel=True)
             z += ln + R.uniform(1.5, 5)
     acc.build()
     warm.build()
 
 
 # ---------------------------------------------------------------- poles, wires, lamps
-POLES = [14.0, 29.0, 44.0, 59.0, 74.0]
+POLES = [14.0, 29.0, 44.0, 59.0]
 PX = -3.1
 
 
@@ -244,6 +247,30 @@ def cart(M, cx, z0, yaw):
     iron.build()
 
 
+def fence(M):
+    """Leaning wooden stakes with two strands of slack wire along a field edge."""
+    wood = L.Acc('fence', M['wood'])
+    wire = L.Acc('fence_wire', M['wire'])
+    for side, z0, z1 in ((1, 30.0, 49.0), (-1, 49.5, 61.0)):
+        prev = None
+        z = z0
+        while z < z1:
+            x = L.road_center(z) + side * 5.3 + R.normal(0, .06)
+            y = gh(x, z)
+            h = R.uniform(1.0, 1.3)
+            top = (x + R.normal(0, .07), y + h, z + R.normal(0, .05))
+            wood.tube([(x, y - .2, z), top], [.045, .035], sides=4)
+            if prev is not None and R.uniform() > .12:
+                for f in (.45, .85):
+                    a = Vector(prev[0]).lerp(Vector(prev[1]), f)
+                    b = Vector((x, y - .2, z)).lerp(Vector(top), f)
+                    catenary(wire, a, b, R.uniform(.03, .12), n=4, r=.006)
+            prev = ((x, y - .2, z), top)
+            z += R.uniform(2.2, 2.8)
+    wood.build()
+    wire.build()
+
+
 def milestone(M, x, z):
     st = L.Acc('milestone', M['stone'])
     top = L.Acc('milestone_top', M['saffron'])
@@ -302,7 +329,7 @@ def vegetation(M):
         L.bush(leaves, x, z, R.uniform(1.0, 2.0), 700 + k, y0=gh(x, z))
     # grass clumps
     k = 0
-    while k < 420:
+    while k < 620:
         z = R.uniform(8.7, 61.5)
         x = R.uniform(-24, 24) if R.uniform() < .7 else L.road_center(z) + R.choice([-1, 1]) * R.uniform(1.9, 4.4)
         u = x - L.road_center(z)
@@ -346,6 +373,7 @@ if __name__ == '__main__':
     lamps = poles(M)
     cart(M, 6.1, 27.2, .5)
     milestone(M, L.road_center(36.5) + 2.95, 36.5)
+    fence(M)
     vegetation(M)
     L.proxies()
     lights(lamps)
@@ -354,5 +382,7 @@ if __name__ == '__main__':
     if os.environ.get('PREVIEW', '1') == '1':
         L.preview('landscape_road_1', (0, 1.58, 40), (0, 1.3, 20), lens=22)
         L.preview('landscape_road_2', (0, 1.62, 9), (0, 1.5, 30), lens=22)
+        if os.environ.get('WIDE'):
+            L.preview('landscape_road_3', (.6, 4.2, 12.5), (0, .6, 34), lens=22, res=(960, 540))
     if os.environ.get('BAKE', '1') == '1':
-        bl.bake_and_export('landscape_road', lm_size={'ground': 2048}, samples=None if bl.QUICK else 128)
+        bl.bake_and_export('landscape_road', lm_size={'ground': 2048}, samples=None if bl.QUICK else 96)

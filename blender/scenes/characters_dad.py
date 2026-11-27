@@ -19,7 +19,7 @@ def build_dad():
     parts.append(torso)
     parts += P.man_shirt_details('dad', pal, torso, sp)
     parts.append(P.tube('dad_neck', pal['skin'], [(0, 1.40, .014), (0, 1.47, .010), (0, 1.53, .0)], [.066, .062, .056], sides=10, subdiv=1))
-    h, hp = P.man_head((0, 1.584, -.004), pal, pitch=.04, seg=40, rings=28, name='dad')
+    h, hp = P.man_head((0, 1.584, -.004), pal, pitch=.04, seg=38, rings=26, name='dad')
     parts += hp
     for s in (1, -1):
         sh = (s * (SH - .02), SHY - .03, .006)
@@ -27,7 +27,7 @@ def build_dad():
         wr = (s * .243, .868, -.008)
         parts.append(P.arm(f'dad_arm{s}', pal['skin'], sh, el, wr, up=(0, 0, 1)))
         parts.append(P.sleeve(f'dad_slv{s}', pal['shirt'], (s * (SH - .006), SHY - .012, .006), el))
-        parts += P.hand(f'dad_hand{s}', pal['skin'], wr, (s * .03, -1, -.05), (-s, 0, .15), grip=.45, thumb_side=s, spread=.8)
+        parts += P.hand(f'dad_hand{s}', pal['skin'], wr, (s * .03, -1, -.05), (-s, 0, .15), grip=.45, thumb_side=s, spread=.62)
         if s < 0:
             parts.append(P.ring_band('dad_watch', pal['watch'], (s * .242, .893, -.008), (s * .06, -1, 0), .03))
     for s in (1, -1):
@@ -39,7 +39,7 @@ def build_dad():
             d += .003 * math.sin(y * 75) * P.gauss(0, y - .5, 1, .05) * (z > 0)
             d += .0025 * math.sin(y * 45 + z * 30 * s) * P.smooth(.92, .8, y) * P.smooth(.58, .72, y)
             return d
-        parts.append(P.leg(f'dad_leg{s}', pal['trousers'], pts, [.095, .084, .063, .057, .056, .058], folds))
+        parts.append(P.leg(f'dad_leg{s}', pal['trousers'], pts, [.098, .088, .067, .061, .059, .061], folds))
         parts += P.chappal(f'dad_ft{s}', pal, (s * .102, .085, .02), (s * .14, 0, -1))
     return parts, h
 
@@ -55,7 +55,7 @@ def build_phone_arm(pal):
     parts += P.hand('pa_hand', pal['skin'], wr, f, (1, 0, -.1), grip=.4, thumb_side=-1)
     parts.append(P.ring_band('pa_watch', pal['watch'], wr - (wr - el).normalized() * .022, wr - el, .03))
     phone = bl.material('phone', color=(.012, .013, .015), kind='vc')
-    screen = bl.material('phone_screen', emit=(.55, .78, 1.0), strength=1.6)
+    screen = bl.material('phone_screen', emit=(.55, .78, 1.0), strength=1.0)
     c = Vector((-.093, 1.588, -.022))
     th = .57
     parts.append(bl.box('pa_phone', phone, tuple(c), (.0095, .152, .072), rot=(th, 0, 0), bevel=.004, uv=False))
