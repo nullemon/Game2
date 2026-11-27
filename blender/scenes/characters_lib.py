@@ -377,7 +377,7 @@ def face_parts(h, name, pal, seg=48, rings=32, moustache=True, ears=True, eyes=T
         l = Ri @ (V(g) - h.c)
         yy = l.y / ry
         return l.z < -rz * .6 and -.63 < yy < -.46 and abs(l.x) < rx * (.27 - .25 * ((yy + .545) / .09) ** 2)
-    paint(sk, pal['lip'], lips)
+    # (lip colour painting removed: on this face resolution it read as a dark goatee)
     parts.append(sk)
     if ears:
         for s in (-1, 1):
@@ -393,7 +393,7 @@ def face_parts(h, name, pal, seg=48, rings=32, moustache=True, ears=True, eyes=T
             u = (s * .36, .08, -1)
             p = h.pt(u)
             n = h.nrm(u)
-            ec = p - n * .0088
+            ec = p - n * .0078
             parts.append(ellip(f'{name}_eye{s}', pal['white'], ec, (.0115, 0, 0), (0, .0098, 0), (0, 0, .0115), 10, 6))
             parts.append(ellip(f'{name}_iris{s}', pal['iris'], ec + h.R @ Vector((s * -.0012, -.0004, -.0102)),
                                (.0056, 0, 0), (0, .0058, 0), (0, 0, .0022), 8, 5))
@@ -419,7 +419,7 @@ def face_parts(h, name, pal, seg=48, rings=32, moustache=True, ears=True, eyes=T
 
 # ------------------------------------------------------------------ hands & feet
 
-def hand(name, mat, wrist, fwd, palm_n, grip=0.0, thumb_side=1, spread=1.0, size=1.0):
+def hand(name, mat, wrist, fwd, palm_n, grip=0.0, thumb_side=1, spread=1.0, size=1.0, thumb_in=.4, thumb_out=.55):
     """Hand from the wrist along fwd; palm_n = palm normal; grip 0..1 curls fingers;
     thumb_side=+1 puts the thumb on fwd x palm_n."""
     w, f = V(wrist), V(fwd).normalized()
@@ -440,13 +440,13 @@ def hand(name, mat, wrist, fwd, palm_n, grip=0.0, thumb_side=1, spread=1.0, size
         q3 = q2 + d2 * .032 * L
         parts.append(tube(f'{name}_f{i}', mat, [q1, q2, q3], [.0094 * S, .0086 * S, .0070 * S], sides=6, subdiv=0, cap_round=.9))
     t0 = w + f * .022 * S + side * .022 * S + pn * .008 * S
-    t1 = t0 + (f * .6 + side * .55 + pn * (.4 + .5 * k)).normalized() * .038 * S
+    t1 = t0 + (f * .6 + side * thumb_out + pn * (thumb_in + .5 * k)).normalized() * .038 * S
     t2 = t1 + (f * .8 + pn * (.35 + .5 * k) - side * .25 * k).normalized() * .030 * S
     parts.append(tube(name + '_th', mat, [t0, t1, t2], [.0125 * S, .0105 * S, .0082 * S], sides=6, subdiv=0, cap_round=.9))
     return parts
 
 
-def chappal(name, pal, ankle, toe_dir=(0, 0, -1), floor=0.0, length=.26, shoe=False):
+def chappal(name, pal, ankle, toe_dir=(0, 0, -1), floor=0.0, length=.305, shoe=False):
     """Bare foot in a leather chappal (or a closed shoe when shoe=True)."""
     a = V(ankle)
     d = V((toe_dir[0], 0, toe_dir[2])).normalized()
@@ -465,7 +465,7 @@ def chappal(name, pal, ankle, toe_dir=(0, 0, -1), floor=0.0, length=.26, shoe=Fa
             c = g + d * (.205 + L * .3 - abs(o) * .25) + side * o * (1 if True else -1) + Vector((0, .014, 0))
             parts.append(ellip(f'{name}_toe{i}', fm, c, side * (.0105 if i == 0 else .011), Vector((0, .0085, 0)), d * L * .55, 6, 4))
     ang = math.atan2(-d.x, -d.z)
-    c = g + d * (length / 2 - .07)
+    c = g + d * (.238 - length / 2)          # sole front just past the toes
     parts.append(bl.box(name + '_sole', pal['sole'], (c.x, floor + .009, c.z), (.10, .018, length), rot=(0, ang, 0), bevel=.007, uv=False))
     if not shoe:
         sp = g + d * .09
@@ -660,18 +660,28 @@ def man_shirt_details(name, pal, torso, sp, xs_y=(.40, .31, .22, .13, .04, -.05)
     if len(pl) > 1:
         parts.append(tube(name + '_bpleat', pal['shirt_d'], pl, [(.006, .0016)] * len(pl), sides=4, subdiv=0, up=(0, 0, 1)))
     if pocket:
-        cx = .082
-        top = sp(.33)
-        cs = []
-        for dy in (.0, -.06, -.115):
-            r = surf(torso, (cx, top.y + dy, top.z - 1), (0, 0, 1))
-            if r:
-                cs.append(r[0] + Vector((0, 0, -.0028)))
-        if len(cs) == 3:
-            parts.append(ribbon(name + '_pocket', pal['shirt'], cs, [Vector((.052, 0, 0))] * 3, cols=2, thick=.003, subdiv=0,
-                                border=None))
-            parts.append(tube(name + '_ptop', pal['shirt_d'], [cs[0] + Vector((-.052, 0, -.001)), cs[0] + Vector((.052, 0, -.001))],
-                              [.0028, .0028], sides=5, subdiv=0))
+        # patch conformed to the chest: every vertex ray-cast onto the shirt
+        cx, top = .082, sp(.33)
+        xs = [cx - .05, cx - .025, cx, cx + .025, cx + .05]
+        ys = [top.y, top.y - .04, top.y - .08, top.y - .115]
+        grid = []
+        for y in ys:
+            row = []
+            for x in xs:
+                r = surf(torso, (x, y, top.z - 1), (0, 0, 1))
+                row.append(r[0] + r[1] * .0022 if r else Vector((x, y, top.z - .12)))
+            grid.append(row)
+        nx = len(xs)
+        verts = [v for row in grid for v in row]
+        faces = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(ys) - 1) for i in range(nx - 1)]
+        pk = bl.mesh(name + '_pocket', pal['shirt'], [tuple(v) for v in verts], faces, uv=False)
+        sd = pk.modifiers.new('solid', 'SOLIDIFY')
+        sd.thickness = .0024
+        sd.offset = 0
+        bl.apply_mods(pk)
+        parts.append(pk)
+        parts.append(tube(name + '_ptop', pal['shirt_d'], [grid[0][0] + Vector((0, 0, -.0012)), grid[0][2] + Vector((0, 0, -.0016)),
+                                                         grid[0][-1] + Vector((0, 0, -.0012))], [.0026] * 3, sides=5, subdiv=0))
     return [set_smooth(p) for p in parts]
 
 
@@ -710,3 +720,55 @@ def man_head(c, pal, pitch=0.0, yaw=0.0, seg=48, rings=32, name='m'):
     parts = face_parts(h, name, pal, seg=seg, rings=rings)
     parts.append(h.shell(name + '_hair', pal['hair'], male_mask, male_thick, seg, rings))
     return h, parts
+
+
+# ------------------------------------------------------------------ QA helpers
+
+def qa_render(path, eye, look, hide=(), lens=35, res=(480, 640), samples=24):
+    """Neutral, evenly lit inspection render: brightens the world, hides objects in `hide`
+    (and every bake-only occluder), restores everything afterwards."""
+    sc = bpy.context.scene
+    w = sc.world.node_tree.nodes['Background']
+    old = tuple(w.inputs[0].default_value), w.inputs[1].default_value
+    w.inputs[0].default_value = (.35, .35, .38, 1)
+    w.inputs[1].default_value = 1.0
+    hidden = []
+    for o in sc.objects:
+        if o.name in hide or o.name.startswith('occ_') or o.type == 'LIGHT':
+            if not o.hide_render:
+                o.hide_render = True
+                hidden.append(o)
+    try:
+        bl.preview(path, eye, look, lens=lens, res=res, samples=samples)
+    finally:
+        for o in hidden:
+            o.hide_render = False
+        w.inputs[0].default_value = old[0]
+        w.inputs[1].default_value = old[1]
+
+
+def bake_only_ring(name, center, radius, tube_r, rot=(0, 0, 0)):
+    """Torus that Cycles renders/occludes but the glTF export skips (curve object)."""
+    cu = bpy.data.curves.new(name, 'CURVE')
+    cu.dimensions = '3D'
+    cu.bevel_depth = tube_r
+    cu.bevel_resolution = 2
+    sp = cu.splines.new('POLY')
+    n = 24
+    sp.points.add(n - 1)
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        sp.points[i].co = (radius * math.cos(a), radius * math.sin(a), 0, 1)
+    sp.use_cyclic_u = True
+    ob = bpy.data.objects.new(name, cu)
+    # torus lies in the game XY plane (axis along game z), then tilted like world.js
+    R = bl.grot(*rot)
+    ob.matrix_world = Matrix.Translation(bl.gv(*center)) @ R.to_4x4() @ bl.C.to_4x4()
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def bbox(ob):
+    vs = [ob.matrix_world @ v.co for v in ob.data.vertices]
+    g = [(v.x, v.z, -v.y) for v in vs]
+    return tuple(min(p[i] for p in g) for i in range(3)), tuple(max(p[i] for p in g) for i in range(3))

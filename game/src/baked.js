@@ -24,7 +24,8 @@ else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 
 
 /** shared tuning, changed live by world.js (lightning, story lighting) */
 export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75 };
-const all = new Set();   // every converted material, for global updates
+const all = new Set();
+const shared = new Map();   // name|size -> texture   // every converted material, for global updates
 
 function info(o) {
   const d = {};
@@ -35,7 +36,12 @@ function info(o) {
 function convert(mesh, lightmaps, man) {
   const src = mesh.material, ud = src.userData || {}, { kind: okind, lightmap } = info(mesh);
   const kind = ud.kind || okind || 'lm';
-  const map = src.map || null;
+  let map = src.map || null;
+  /* the same named image embedded in several scenes (e.g. the leaf atlas) is uploaded to the GPU once */
+  if (map && map.name && map.image) {
+    const key = `${map.name}|${map.image.width}x${map.image.height}`, have = shared.get(key);
+    if (have && have !== map) { map.dispose(); map = have; } else shared.set(key, map);
+  }
   if (map) { map.anisotropy = 4; map.colorSpace = T.SRGBColorSpace; }
   let m;
   const base = src.color ? src.color.clone() : new T.Color(1, 1, 1);

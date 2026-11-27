@@ -53,7 +53,7 @@ function storm(scene,max){
  const lines=new T.LineSegments(g,mat);lines.frustumCulled=false;scene.add(lines);return {g,mat};
 }
 export function makeWorld(parent,cfg){
- const r=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});r.domElement.className='tr-canvas';parent.append(r.domElement);
+ const r=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});r.domElement.className='tr-canvas';parent.append(r.domElement);
  r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.01;
  const scene=new T.Scene(),sky=new T.Color(cfg.storm.sky),backdrop=sky.clone(),fog=new T.FogExp2(sky.clone(),cfg.storm.fog);scene.background=backdrop;scene.fog=fog;
  const camera=new T.PerspectiveCamera(cfg.walk.lens,1,.044,104);camera.rotation.order='YXZ';
@@ -125,7 +125,7 @@ export function makeWorld(parent,cfg){
   const cycle=((age+4.9)%11.4);light=(cycle<.36?Math.sin(cycle/.36*Math.PI)*(.82+.18*Math.sin(cycle*85)):(cycle>.48&&cycle<.67?Math.sin((cycle-.48)/.19*Math.PI)*.43:0))*cfg.storm.flash;
   const lift=rev>0&&rev<2.4?Math.min(.22,rev*.16)*Math.sin(rev*45):0;
   if(isCar){camera.position.set(car.root.position.x-.055,1.58+(s.phase==='ride'?Math.sin(age*15)*.010:0),cc+1.28);camera.rotation.set(pitch-.035,yaw+car.root.rotation.y,car.root.rotation.y*.03);}
-  else {const push=rev?T.MathUtils.smoothstep(rev,0,1.45)*Math.min(.59,Math.max(0,s.z+11.13)) :0;camera.position.set(s.x-Math.sin(yaw)*push,cfg.walk.eye+bob+(s.z<2.62?.07:0)+lift*.036,s.z-Math.cos(yaw)*push);camera.rotation.set(pitch+lift*.09,yaw+lift*.09,lift*.10+bob*.09);}
+  else {const push=rev?T.MathUtils.smoothstep(rev,0,1.45)*Math.min(.59,Math.max(0,s.z+11.13)) :0;camera.position.set(s.x-Math.sin(yaw)*push,cfg.walk.eye+bob+(s.z<2.62?.07:0)+lift*.036,s.z-Math.cos(yaw)*push);camera.rotation.set(pitch+lift*.09+Math.sin(age*.93)*.0035,yaw+lift*.09+Math.sin(age*.61)*.003,lift*.10+bob*.09);}
   camera.updateMatrixWorld();
   fog.color.copy(sky.set(cfg.storm.sky)).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
   insideGroup.visible=!isCar&&(s.frontOpen||s.z<4.5);exterior.visible=houseGroup.visible=vault.visible=true;

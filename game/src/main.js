@@ -44,7 +44,7 @@ function start(){
 }
 let loading=false;
 function begin(){
- world.reset();s=newRun();yaw=pitch=bob=travel=foot=0;lastScore=-1;lastTarget=lastPhase='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
+ world.reset();s=newRun();yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastScore=-1;lastTarget=lastPhase='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
  surface('game');refresh();score();PF.report('started');
 }
 function finishChapter(){
@@ -56,7 +56,7 @@ function finishChapter(){
 function event(e){if(!e)return;
  switch(e){
  case 'parked':say('Dad','We’re here. Alka said to meet her at the door. Come with me.');break;
- case 'exit':yaw=0;pitch=0;intro=.30;audio.play('exit');say('You','The rain is warmer than the air in the car.',3.3);break;
+ case 'exit':yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('exit');say('You','The rain is warmer than the air in the car.',3.3);break;
  case 'gate':audio.play('gate');say('Dad','Over here, beta. Stay under the roof.',3.6);break;
  case 'call':audio.play('ring');say('Dad','Come on, Alka. Pick up.',4.4);break;
  case 'noanswer':say('Dad','No answer. Knock, will you? I’ll try her again from the car.',5.1);break;
@@ -86,12 +86,14 @@ function action(name){
 ui.el.addEventListener('click',e=>{if(!(e.target instanceof Element))return;const b=e.target.closest('[data-tr-action]');if(b instanceof HTMLButtonElement)action(b.dataset.trAction);});
 ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
 function lookDown(e){if(page!=='game'||s.phase==='reveal'||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(aimId);}
+let tyaw=0,tpitch=0,mvx=0,mvy=0;
 function lookMove(e){if(e.pointerId!==aimId||page!=='game')return;
  const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
  if(!didLook&&Math.abs(dx)+Math.abs(dy)>2){didLook=true;SAVE.set('look-taught',true);}
  const rate=.0026+settings.sensitivity*.0060;
- yaw-=dx*rate;pitch+=dy*rate*(settings.invert?1:-1);
- if(['ride','parked'].includes(s.phase)){yaw=T.MathUtils.clamp(yaw,-1.68,1.68);pitch=T.MathUtils.clamp(pitch,-.54,.58);}else{pitch=T.MathUtils.clamp(pitch,-1.15,1.20);}
+ /* drags move a look TARGET; the camera eases toward it every tick (smooth on jittery touch input) */
+ tyaw-=dx*rate;tpitch+=dy*rate*(settings.invert?1:-1);
+ if(['ride','parked'].includes(s.phase)){tyaw=T.MathUtils.clamp(tyaw,-1.68,1.68);tpitch=T.MathUtils.clamp(tpitch,-.54,.58);}else{tpitch=T.MathUtils.clamp(tpitch,-1.15,1.20);}
 }
 function lookUp(e){if(e.pointerId===aimId)aimId=null;}
 function setStick(e){
@@ -130,13 +132,17 @@ function update(dt){
  }
  const ride=['ride','parked'].includes(s.phase),rev=s.phase==='reveal';
  if(rev){
-   const goal=Math.atan2(s.x,Math.max(.1,s.z+11.46));let diff=goal-yaw;diff=Math.atan2(Math.sin(diff),Math.cos(diff));yaw+=diff*dt*5.6;pitch+=(Math.atan2(1.64-CONFIG.walk.eye,Math.max(.15,s.z+11.46))-pitch)*dt*5.2;
+   const goal=Math.atan2(s.x,Math.max(.1,s.z+11.46));let diff=goal-yaw;diff=Math.atan2(Math.sin(diff),Math.cos(diff));yaw+=diff*dt*5.6;pitch+=(Math.atan2(1.64-CONFIG.walk.eye,Math.max(.15,s.z+11.46))-pitch)*dt*5.2;tyaw=yaw;tpitch=pitch;
    if(s.t>=3.40&&s.t-dt<3.40)say('From behind you','“You’re late.”',1.4);
  }else{
-   yaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyR')))*dt*1.35;
-   const x=jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-   const y=jy+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
-   const speed=CONFIG.walk.speed*dt/Math.max(1,Math.hypot(x,y));
+   tyaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyR')))*dt*1.35;
+   {const k=1-Math.exp(-dt*20);yaw+=(tyaw-yaw)*k;pitch+=(tpitch-pitch)*k;}
+   const x0=jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+   const y0=jy+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+   /* gentle acceleration / braking instead of instant start-stop */
+   {const n=Math.max(1,Math.hypot(x0,y0)),moving=Math.hypot(x0,y0)>.01,k=1-Math.exp(-dt*(moving?9:13));mvx+=(x0/n-mvx)*k;mvy+=(y0/n-mvy)*k;if(!moving&&Math.hypot(mvx,mvy)<.02)mvx=mvy=0;}
+   const x=mvx,y=mvy;
+   const speed=CONFIG.walk.speed*dt;
    const stepped=move(s,(x*Math.cos(yaw)+y*Math.sin(yaw))*speed,(-x*Math.sin(yaw)+y*Math.cos(yaw))*speed);
    if(stepped>.0001){if(!didWalk){didWalk=true;SAVE.set('walk-taught',true);}travel+=stepped;foot+=stepped;if(foot>.77){foot-=.77;audio.play(s.z>2.68?'rainstep':'step');}}
    bob+=( (stepped>.0001?Math.sin(travel*8.15)*.029:0)-bob)*dt*13;
@@ -172,5 +178,5 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings}}),
  step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);needsFrame=true;stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
  hold(v){held=!!v;needsFrame=true;if(world)world.lockQuality(!!v);},alog,
- aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=y;pitch=p;refresh();}
+ aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=tyaw=y;pitch=tpitch=p;refresh();}
 }});

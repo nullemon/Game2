@@ -85,18 +85,6 @@ def build_mum():
     for s in (-1, 1):   # earrings below the hair
         e = h.pt((s, -.22, .1), out=.004)
         parts.append(P.ellip(f'mum_ear{s}', pal['gold'], e, (.007, 0, 0), (0, .011, 0), (0, 0, .007), 8, 5))
-    # arms: blouse sleeves to mid upper arm, hands folded in the lap
-    for s in (1, -1):
-        sh = sp(.375, .0, s * .135)
-        wr = Vector((s * .065, .675, -.115))
-        el = P.elbow(sh, wr, .27, .245, (s * .5, -.6, .6))
-        parts.append(P.arm(f'mum_arm{s}', pal['skin'], sh, el, wr, r=(.041, .036, .030, .024)))
-        parts.append(P.sleeve(f'mum_slv{s}', pal['blouse'], sh + Vector((s * .012, .012, 0)), el, frac=.55, r0=.048, r1=.046))
-        f = Vector((-s * .55, -.25, -.8)).normalized()
-        parts += P.hand(f'mum_hand{s}', pal['skin'], wr, f, (0, -1, 0), grip=.35, thumb_side=-s, size=.92)
-        for k in range(2):
-            parts.append(P.ring_band(f'mum_bng{s}{k}', pal['bangle'] if k == 0 else pal['gold'],
-                                     wr - (wr - el).normalized() * (.018 + .011 * k), wr - el, .029, thick=.0035, sides=4))
     # lap: the saree wraps both thighs, then falls in pleats to the feet
     lap = [(0, .56, .12), (0, .575, -.02), (0, .585, -.24), (0, .55, -.36), (0, .40, -.41), (0, .20, -.425), (0, .045, -.41)]
     ups = [vert_up(t) for t in (0, 0, 0, .5, 1, 1, 1)]
@@ -110,9 +98,40 @@ def build_mum():
         return d
     P.displace(skirt, pleats)
     parts.append(skirt)
+    # arms: blouse sleeves to mid upper arm, hands resting on the thighs (placed on the lap surface)
+    def lap_y(x, z):
+        r = P.surf(skirt, (x, 1.2, z), (0, -1, 0))
+        return r[0].y if r else .66
+    mum_hands = []
+    for s in (1, -1):
+        sh = sp(.375, .0, s * .135)
+        wx, wz = s * .10, -.085
+        fx, fz = -s * .25, -.96
+        y0 = lap_y(wx, wz)
+        y1 = lap_y(wx + fx * .13, wz + fz * .13)
+        wr = Vector((wx, y0 + .020, wz))
+        f = Vector((fx, (y1 - y0) / .13, fz)).normalized()
+        el = P.elbow(sh, wr, .27, .245, (s * .5, -.6, .6))
+        parts.append(P.arm(f'mum_arm{s}', pal['skin'], sh, el, wr, r=(.041, .036, .030, .024)))
+        parts.append(P.sleeve(f'mum_slv{s}', pal['blouse'], sh + Vector((s * .012, .012, 0)), el, frac=.55, r0=.048, r1=.046))
+        hp = P.hand(f'mum_hand{s}', pal['skin'], wr, f, (0, -1, 0), grip=.12, thumb_side=-s, size=.92, thumb_in=.1, thumb_out=.5)
+        mum_hands += hp
+        parts += hp
+        for k in range(2):
+            parts.append(P.ring_band(f'mum_bng{s}{k}', pal['bangle'] if k == 0 else pal['gold'],
+                                     wr - (wr - el).normalized() * (.018 + .011 * k), wr - el, .029, thick=.0035, sides=4))
+    if os.environ.get('QA') == '1':
+        below = tot = 0
+        for hp_ in mum_hands:
+            for v in hp_.data.vertices:
+                g = (v.co.x, v.co.z, -v.co.y)
+                tot += 1
+                if g[1] < lap_y(g[0], g[2]) - .002:
+                    below += 1
+        print(f'[qa] mum hand verts inside the lap: {below}/{tot}', flush=True)
     for s in (1, -1):
         parts += P.chappal(f'mum_ft{s}', {'skin': pal['skin'], 'sole': pal['sole'], 'strap': pal['strap']},
-                           (s * .085, .08, -.44), (s * .1, 0, -1), length=.24)
+                           (s * .085, .085, -.44), (s * .1, 0, -1), length=.285, floor=.006)
     # pallu: from the right hip across the chest, over the left shoulder, down the back
     parts += pallu(torso, sp, lean, pal)
     return parts, h
@@ -191,13 +210,30 @@ def build_driver():
     parts += hp
     for s in (1, -1):
         sh = sp(.40, .0, s * .152)
-        grip = WHEEL + Vector((s * .158, .087, -.029))
-        wr = grip + Vector((s * .012, -.035, .07))
+        radial = Vector((s * .866, .474, -.157))          # wheel-plane direction to the 10/2 o'clock grip
+        axis = Vector((0, .315, .949))                     # wheel axis, toward the driver
+        grip = WHEEL + radial * .183                       # = (+-.16, .96, -.52) node-local
+        f = (radial * .9 + axis * .25).normalized()
+        palm_c = grip - radial * .012 + axis * .044
+        wr = palm_c - f * .046
         el = P.elbow(sh, wr, .285, .262, (s * .7, -.7, .2))
         parts.append(P.arm(f'drv_arm{s}', pal['skin'], sh, el, wr))
         parts.append(P.sleeve(f'drv_slv{s}', pal['shirt'], sh + Vector((s * .014, .018, 0)), el))
-        f = (grip - wr + Vector((0, .02, 0))).normalized()
-        parts += P.hand(f'drv_hand{s}', pal['skin'], wr, f, (-s, -.1, -.2), grip=.75, thumb_side=s)
+        hp = P.hand(f'drv_hand{s}', pal['skin'], wr, f, -axis, grip=.85, thumb_side=s, thumb_in=.0, thumb_out=.9)
+        parts += hp
+        if os.environ.get('QA') == '1':
+            # rim clearance: distance of every hand vertex to the rim tube centre-line (tube r .027)
+            import math as _m
+            bad = tot = 0
+            for o in hp:
+                for v in o.data.vertices:
+                    g = Vector((v.co.x, v.co.z, -v.co.y)) - WHEEL
+                    hgt = g.dot(axis)
+                    inpl = g - axis * hgt
+                    d = _m.hypot(inpl.length - .183, hgt)
+                    tot += 1
+                    bad += d < .024
+            print(f'[qa] driver hand {s}: grip {tuple(round(c, 3) for c in grip)}, verts inside rim {bad}/{tot}', flush=True)
         if s < 0:
             parts.append(P.ring_band('drv_watch', pal['watch'], wr - (wr - el).normalized() * .022, wr - el, .03))
     for s in (1, -1):
@@ -214,7 +250,7 @@ def build_driver():
             return d
         P.displace(lg, folds)
         parts.append(lg)
-        parts += P.chappal(f'drv_ft{s}', pal, (s * .12, .085, -.44), (s * .08, 0, -1))
+        parts += P.chappal(f'drv_ft{s}', pal, (s * .12, .09, -.44), (s * .08, 0, -1), floor=.006)
     return parts, h
 
 
@@ -241,13 +277,30 @@ def main():
     P.occluder('occ_roof', (0, 2.2, 0), (1.95, .08, 3.6), trim)
     P.occluder('occ_floor', (0, .23, 0), (1.95, .04, 4.4), trim)
     P.occluder('occ_dash', (0, .922, -1.215), (1.84, .225, .409), trim)
-    P.occluder('occ_wheel', (.486, 1.116, -.854), (.38, .38, .03), trim, rot=(-.32, 0, 0))
+    P.bake_only_ring('occ_wheel_rim', (.486, 1.116, -.854), .183, .027, rot=(-.32, 0, 0)).data.materials.append(trim)
+    P.occluder('occ_wheel_hub', (.486, 1.115, -.853), (.10, .10, .04), trim, rot=(-.32, 0, 0))
     # ---- light rig: dim warm dome light above-front, faint cool light through the windows
     bl.point((0, 2.06, -.62), color=(1.0, .72, .42), power=float(os.environ.get('CP', 13)), radius=.05, name='cabin_dome')
     for x in (-1, 1):
         bl.area((x * 1.35, 1.6, -.25), (1.4, .6), (0, 1.35, -.25), color=(.5, .6, .85), power=float(os.environ.get('WP', 12)), name=f'window{x}')
     bl.area((0, 1.65, -1.7), (1.6, .6), (0, 1.3, 0), color=(.45, .55, .8), power=5, name='windshield')
     bl.area((0, 1.75, 1.9), (1.4, .5), (0, 1.3, 0), color=(.45, .55, .8), power=9, name='rear_window')
+    if os.environ.get('QA') == '1':
+        import bpy
+        qw = P.bake_only_ring('qa_wheel', (.486, 1.116, -.854), .183, .027, rot=(-.32, 0, 0))
+        for who, at, out in (('mum', MUM_AT, -1), ('driver', DRV_AT, 1)):
+            c = Vector(at) + Vector((0, .8, 0))
+            other = 'driver' if who == 'mum' else 'mum'
+            views = {'front': (c + Vector((0, .15, -1.7)), c), 'side': (c + Vector((out * 1.7, .1, -.1)), c),
+                     'inner': (c + Vector((-out * 1.7, .1, -.1)), c), 'back': (c + Vector((0, .45, 1.6)), c + Vector((0, .1, 0)))}
+            for v, (e, l) in views.items():
+                P.qa_render(os.path.join(PREV, f'char_qa_{who}_{v}.png'), tuple(e), tuple(l), hide=(other,), lens=35)
+            P.qa_render(os.path.join(PREV, f'char_qa_{who}_headback.png'), tuple(c + Vector((out * .25, .55, .6))),
+                        tuple(c + Vector((0, .42, 0))), hide=(other,), lens=45, res=(540, 540))
+        P.qa_render(os.path.join(PREV, 'char_qa_driver_hands.png'), (.75, 1.45, -.2), (.486, 1.12, -.80), hide=('mum',), lens=40, res=(540, 540))
+        P.qa_render(os.path.join(PREV, 'char_qa_driver_hands2.png'), (.30, 1.25, -1.45), (.486, 1.1, -.80), hide=('mum',), lens=40, res=(540, 540))
+        P.qa_render(os.path.join(PREV, 'char_qa_mum_hands.png'), (-.30, 1.35, -1.05), (-.48, .9, -.47), hide=('driver',), lens=40, res=(540, 540))
+        bpy.data.objects.remove(qw)
     if os.environ.get('NOPREV') != '1':
         bl.preview(os.path.join(PREV, 'characters_2.png'), (-.055, 1.58, .78), (0, 1.22, -.6), lens=19)
         bl.preview(os.path.join(PREV, 'characters_4.png'), (-.20, 1.56, .62), (-.47, 1.3, -.32), lens=30, res=(540, 540))
