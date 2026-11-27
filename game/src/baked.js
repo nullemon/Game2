@@ -39,7 +39,10 @@ function convert(mesh, lightmaps, man) {
   if (map) { map.anisotropy = 4; map.colorSpace = T.SRGBColorSpace; }
   let m;
   const base = src.color ? src.color.clone() : new T.Color(1, 1, 1);
-  if (kind === 'glow') {
+  if (ud.unlit_map && map) {
+    m = new T.MeshBasicMaterial({ map, color: 0xffffff, fog: false });
+    m.userData.glow = true;
+  } else if (kind === 'glow') {
     const e = src.emissive ? src.emissive.clone() : new T.Color(1, .7, .4);
     m = new T.MeshBasicMaterial({ color: e.multiplyScalar(Math.min(3, (src.emissiveIntensity || 1) * .32)), fog: true });
     m.userData.glow = true;

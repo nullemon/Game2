@@ -237,22 +237,22 @@ quad('drev_top', M['furn'], [(-DOOR, YD, ZF), (DOOR, YD, ZF), (DOOR, YD, -0.06),
 
 # ---- blockers (bake only): closes the box so only windows + door + corridor let light in
 T = 0.25
-blocker('bk_l', (X0 - T / 2, 1.5, -2.7), (T, 3.6, 6.0))
-blocker('bk_r', (X1 + T / 2, 1.5, -2.7), (T, 3.6, 6.0))
+blocker('bk_l', (X0 - T / 2 - 0.01, 1.5, -2.7), (T, 3.6, 6.0))
+blocker('bk_r', (X1 + T / 2 + 0.01, 1.5, -2.7), (T, 3.6, 6.0))
 blocker('bk_roof', (0, YC + T / 2 + 0.001, -4.0), (11.6, T, 9.0))
 blocker('bk_floor', (0, -T / 2 - 0.002, -4.0), (11.6, T, 9.0))
-blocker('bk_bl', ((X0 - XO) / 2, 1.5, ZB - .14), (X1 - XO + .3, 3.2, .26))
-blocker('bk_br', ((X1 + XO) / 2, 1.5, ZB - .14), (X1 - XO + .3, 3.2, .26))
-blocker('bk_bh', (0, (YO + YC) / 2 + .1, ZB - .14), (2 * XO + .1, YC - YO + .2, .26))
+blocker('bk_bl', (-(XO + 0.01 + (X1 - XO + .3) / 2), 1.5, ZB - .14), (X1 - XO + .3, 3.2, .26))
+blocker('bk_br', (XO + 0.01 + (X1 - XO + .3) / 2, 1.5, ZB - .14), (X1 - XO + .3, 3.2, .26))
+blocker('bk_bh', (0, (YO + YC) / 2 + .11, ZB - .14), (2 * XO + .1, YC - YO + .2, .26))
 blocker('bk_cl', (-XO - .12, 1.5, -7.0), (.22, 3.2, 3.0))     # corridor walls (dark tunnel)
 blocker('bk_cr', (XO + .12, 1.5, -7.0), (.22, 3.2, 3.0))
 blocker('bk_ce', (0, 1.5, -8.6), (3.2, 3.2, .2))
 for sgn in (-1, 1):
-    blocker(f'bk_f1{sgn}', (sgn * (X1 + WX1) / 2, 1.5, -0.02), (X1 - WX1 + .3, 3.2, .34))
-    blocker(f'bk_f2{sgn}', (sgn * (WX0 + DOOR) / 2, 1.5, -0.02), (WX0 - DOOR, 3.2, .34))
-    blocker(f'bk_f3{sgn}', (sgn * (WX0 + WX1) / 2, WY0 / 2, -0.02), (WX1 - WX0, WY0, .34))
-    blocker(f'bk_f4{sgn}', (sgn * (WX0 + WX1) / 2, (WY1 + 3.2) / 2, -0.02), (WX1 - WX0, 3.2 - WY1, .34))
-blocker('bk_f5', (0, (YD + 3.2) / 2, -0.02), (2 * DOOR, 3.2 - YD, .34))
+    blocker(f'bk_f1{sgn}', (sgn * (WX1 + 0.01 + (X1 - WX1 + .3) / 2), 1.5, -0.02), (X1 - WX1 + .3, 3.2, .34))
+    blocker(f'bk_f2{sgn}', (sgn * (WX0 + DOOR) / 2, 1.5, -0.02), (WX0 - DOOR - 0.02, 3.2, .34))
+    blocker(f'bk_f3{sgn}', (sgn * (WX0 + WX1) / 2, WY0 / 2 - 0.01, -0.02), (WX1 - WX0, WY0, .34))
+    blocker(f'bk_f4{sgn}', (sgn * (WX0 + WX1) / 2, (WY1 + 3.2) / 2 + 0.01, -0.02), (WX1 - WX0, 3.2 - WY1, .34))
+blocker('bk_f5', (0, (YD + 3.2) / 2 + 0.01, -0.02), (2 * DOOR - 0.02, 3.2 - YD, .34))
 
 # ---- skirting, dado rail, cornice along the walls
 def run_trim(tag, y, h, proud, mat, segs):
