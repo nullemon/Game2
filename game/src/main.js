@@ -9,6 +9,7 @@ import { makeWorld } from './world.js';
 import { sound } from './sound.js';
 import { makeUI } from './ui.js';
 import { detectTier } from './quality.js';
+import { HD_AVAILABLE } from './baked.js';
 
 document.title='The Room I Never Should Have Entered';
 const root=/** @type {HTMLElement} */ (document.getElementById('game'));
@@ -18,9 +19,10 @@ const ui=makeUI(root,images),q=ui.q;
 ui.el.style.setProperty('--tr-pause-art',`url("${images.cover.src}")`);
 const settings={master:.72,ambience:.61,effects:.73,sensitivity:.55,invert:false,vibration:HAPTICS.enabled,brightness:.60,...SAVE.get('settings',{})};
 /* graphics tier: auto-detected on first launch, then whatever the player chose */
-const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';console.info('[quality]',probe.tier,'·',probe.reason);
+const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';if(!HD_AVAILABLE)settings.hd=false;console.info('[quality]',probe.tier,'·',probe.reason);
 const audio=sound(settings);
 let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',settingsFrom='menu',dialog=null,lastScore=-1,lastPhase='',lastTarget='',knownUse='',lastThunder=-1,lastWipe=-1,intro=0,endAnim=0,curInput='',didLook=!!SAVE.get('look-taught',false),didWalk=!!SAVE.get('walk-taught',false),aimId=null,stickId=null,lx=0,ly=0,jx=0,jy=0,best=SAVE.get('best',0),lastAudio='',needsFrame=true;
+if(!HD_AVAILABLE){const hdRow=ui.el.querySelector('[data-tr-setting=hd]');if(hdRow)hdRow.closest('label').style.display='none';}
 const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),tiles=q('.tr-ticks'),hint=q('.tr-hint'),cinema=q('.tr-black');
 tiles.innerHTML='<i></i>'.repeat(5);
 const waypointH={gate:1.03,dad:1.70,front:1.22,photo:1.21,room:1.27,mirror:1.48};

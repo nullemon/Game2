@@ -15,6 +15,9 @@ const texLoader = new T.TextureLoader();
 
 /** Which baked scenes exist in this build (lets the game fall back while scenes are being made). */
 export const AVAILABLE = new Set();
+/** false in the LIGHT-only APK (built with android/build_apk.py --lite): no *_hd files shipped */
+export let HD_AVAILABLE = true;
+try { const r = await fetch(new URL('lite.json', BASE)); if (r.ok) HD_AVAILABLE = false; } catch (e) { /* full build */ }
 let listed = null;
 try { const r = await fetch(new URL('index.json', BASE)); if (r.ok) listed = await r.json(); } catch (e) { /* dev build: probe */ }
 if (listed) for (const n of listed) AVAILABLE.add(n);

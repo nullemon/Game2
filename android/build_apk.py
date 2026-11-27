@@ -31,6 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build-tools', required=True)
     ap.add_argument('--out', default=os.path.join(ROOT, 'the-room-i-never-should-have-v2.apk'))
+    ap.add_argument('--lite', action='store_true', help='LIGHT graphics only (no *_hd files): small APK for cheap phones')
     ap.add_argument('--keystore', default=os.path.join(ROOT, 'android', 'release.keystore'))
     a = ap.parse_args()
     pw = os.environ.get('APK_KS_PASS', 'changeit-room')
@@ -59,15 +60,25 @@ def main():
             for fn in sorted(files):
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, GAME).replace(os.sep, '/')
-                if excluded(rel):
+                if excluded(rel) or (a.lite and '_hd.' in fn):
                     continue
                 arc = 'assets/game/' + rel
                 zi = zipfile.ZipInfo(arc, date_time=(1981, 1, 1, 1, 1, 0))
                 zi.compress_type = zipfile.ZIP_STORED if fn.lower().endswith(STORED) else zipfile.ZIP_DEFLATED
                 with open(full, 'rb') as f:
-                    dst.writestr(zi, f.read())
+                    data = f.read()
+                if a.lite and rel.startswith('assets/baked/') and fn.endswith('.json') and fn != 'index.json':
+                    man = json.loads(data)
+                    man.pop('hd', None); man.pop('lightmaps_hd', None)
+                    data = json.dumps(man).encode()
+                dst.writestr(zi, data)
                 count += 1
-    print(f'packed {count} game files')
+    if a.lite:
+        with zipfile.ZipFile(tmp, 'a') as dst:
+            zi = zipfile.ZipInfo('assets/game/assets/baked/lite.json', date_time=(1981, 1, 1, 1, 1, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            dst.writestr(zi, '{"lite":true}')
+    print(f'packed {count} game files' + (' (LIGHT-only build)' if a.lite else ''))
 
     bt = a.build_tools
     aligned = a.out + '.aligned'
