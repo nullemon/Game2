@@ -9,7 +9,9 @@
 
 Fixes were applied centrally. After every batch, a full scripted playthrough of all 5 milestones was re-run to check for regressions.
 
-**Result:** 49 issues found, 44 fixed, 5 accepted or deferred (listed at the end). The full story completes on every tested screen size.
+**Result:** 76 issues found, 66 fixed, 10 accepted or deferred (listed at the end). The full story completes on every tested screen size.
+
+After the client spotted **"a guy with 3 hands"**, a second round audited every character, then every 3D file, for duplicated, intersecting, floating or inverted geometry. It is section 3 below.
 
 ---
 
@@ -44,7 +46,7 @@ Fixes were applied centrally. After every batch, a full scripted playthrough of 
 | 20 | Pressing USE in the wrong order said "I need to get closer". | It now reminds you of the current objective. |
 | 21 | Coming back from the home screen dropped you straight into play. | The game opens on the pause menu. |
 | 22 | If one landscape file failed, the road vanished. | Not reachable in the shipped APK any more (all files ship); the fallback is kept for development builds. |
-| 23 | Ten real-time lights cost CPU every frame but lit nothing. | They no longer build any scenery. |
+| 23 | Ten real-time lights cost CPU every frame but lit nothing. | They no longer have anything to light, so their cost is negligible. Removing them entirely was left out to keep the change safe. |
 | 24 | Two unused 576 KB screenshots were decoded at boot. | Removed. |
 | 25 | The end-screen title "Chapter Complete" overlapped the line below it, and was unreadable in landscape. | The title is kept on one line and sized to the screen. |
 | 26 | The tutorial hints ("Drag to look", "Push up to walk") sat on top of dialogue and the waypoint. | Moved above the dialogue band. |
@@ -67,7 +69,36 @@ Fixes were applied centrally. After every batch, a full scripted playthrough of 
 | 43 | The rug rendered solid black. | Found in an earlier pass: the rug was built upside down. Fixed and re-baked. |
 | 44 | Several foyer walls were black in the bake. | Bake-only blocking boxes were moved off the walls. |
 
-## 3. Verified OK
+## 3. Round 2: anatomy and geometry audit (all fixed)
+
+| # | Bug | Fix |
+|---|---|---|
+| 45 | **Dad had 3 arms** during the phone call: his body kept both hanging arms, and the raised phone arm was added on top. | The left hanging arm is now its own piece. The game swaps it for the phone arm, never both. |
+| 46 | Dad's phone hand went into his head. | The hand rests flat against his head. |
+| 47 | The driver's fingers went through the steering wheel. | A real grip: palm behind the rim, fingers wrapped round it. |
+| 48 | Mum's hands sank into her lap and crossed each other. | Each hand rests on its own thigh. |
+| 49 | The end of Mum's saree stuck out sideways from her back. | It lies flat over her shoulder. |
+| 50 | Dad's shirt pocket floated off his chest. | Shaped to the chest. |
+| 51 | Toes poked out past the sandals; feet were 4 mm into the car floor. | Longer soles, and feet placed on the floor. |
+| 52 | A dark lip patch read as a goatee. | Removed. The eyes were also adjusted so they read better. |
+| 53 | The side-wing windows were buried inside solid walls: only the shutters showed. | Rebuilt as real window recesses. |
+| 54 | The open window shutters cut through the facade pillars and flickered. | Pillars moved clear. |
+| 55 | The veranda bench backrests floated above the seats. | The rear legs now run up as backrest posts. |
+| 56 | The "16" plaque hovered off its gate pillar. | Flush on the pillar. |
+| 57 | The gate wings cut into their pillars while opening. | Pillars moved out, and iron hinge straps added. |
+| 58 | The front door scraped through the floor and lintel as it swung. | The door leaf was trimmed to fit its frame. |
+| 59 | From inside, the lit front window was a flat glowing panel, and its curtains showed as red slats. | Glow and curtains are one-sided, facing outward, so you see the night from inside. |
+| 60 | A flickering seam on the front-door jamb, where the inside and outside walls overlapped. | Offset; no slit. |
+| 61 | Umbrella handles floated above the umbrellas. | Attached. |
+| 62 | Trunk lining flickered against the trunk top. | Offset. |
+| 63 | The dark inside of the half-open wardrobe flickered against its front. | Offset. |
+| 64 | The dust sheet over the mirror looked faceted up close. | The baked light on the cloth is smoothed when it loads. |
+| 65 | Fully open, the front door overlapped its frame by 2 cm. | Opens to a slightly smaller angle. |
+| 66 | Bushes and croton leaves poked into the yard walls and side wings. | Kept clear of all walls (re-baked). |
+
+**Smoother and nicer.** The camera eases toward where you drag instead of snapping, and walking speeds up and slows down gently. Edges are anti-aliased (MSAA). There's a slight breathing sway when standing still. The leaf texture shared by two scenes is now uploaded once.
+
+## 4. Verified OK
 
 - **Screens:** the full story completes at 320×568, 360×640, 360×800, 393×852 (DPR 1 and 3), 412×915, 430×932, 640×360, 915×412, 932×430, 768×1024, 800×1280, 1280×800 and 1366×768.
 - **Touch:** joystick and look work at the same time with two fingers, and sliders, checkboxes and scrolling in Settings all work.
@@ -81,7 +112,7 @@ Fixes were applied centrally. After every batch, a full scripted playthrough of 
 - **Bad files:** a missing or broken model falls back gracefully, and the 20 s preload cap works.
 - **APK:** zipalign and v2/v3 signatures pass; resources.arsc is stored and aligned. All 60 runtime requests exist in the APK with matching case, and the content types are fine for WebViewAssetLoader.
 
-## 4. Accepted or deferred
+## 5. Accepted or deferred
 
 | Item | Why |
 |---|---|
@@ -91,4 +122,7 @@ Fixes were applied centrally. After every batch, a full scripted playthrough of 
 | A thin bright line on the car's right side window. | Cosmetic, only visible when looking hard right. |
 | The bulb lamp far down the road (z = 44) has no glow sprite. | Cosmetic; it sits at the fog limit. |
 | The visible road continues past the invisible wall at z = 15.3. | Cosmetic; fog mostly hides it. A fallen tree there would be a nice touch later. |
-| The leaf texture is embedded twice, in two landscape files (about 5 MB GPU). | Small now that the lightmaps are smaller; a future optimisation. |
+| The car pedals float a few cm under the dash. | Hidden behind the driver's legs. |
+| The driver's feet sit below the car floor. | Not visible from the back seat. |
+| A faint neck/jaw seam on Dad, seen from the side. | Cosmetic. |
+| The front of Mum's saree skirt is plain. | Never seen; the player sits behind her. |

@@ -436,6 +436,25 @@ bl._select = _select_hook
 
 # ------------------------------------------------------------------ mesh accumulator
 
+FORBID = []   # game-space AABBs (x0, x1, y0, y1, z0, z1) that leaf cards must stay out of
+
+
+def _inside(p):
+    for x0, x1, y0, y1, z0, z1 in FORBID:
+        if x0 < p[0] < x1 and y0 < p[1] < y1 and z0 < p[2] < z1:
+            return True
+    return False
+
+
+def _card_hits(c, t1, t2):
+    # corners, edge midpoints and centre
+    for a in (-1, -.5, 0, .5, 1):
+        for b in (-1, -.5, 0, .5, 1):
+            if _inside(c + t1 * a + t2 * b):
+                return True
+    return False
+
+
 class Acc:
     """Collects quads/tris in GAME space for one material; build() makes one object."""
 
@@ -455,9 +474,36 @@ class Acc:
     def tris(self):
         return sum(len(f) - 2 for f in self.f)
 
+    def audit(self):
+        """Drop faces that still cut into a FORBID box (dense sampling); return how many."""
+        bad = 0
+        keep_f, keep_uv = [], []
+        for fi, f in enumerate(self.f):
+            P = [Vector(self.v[k]) for k in f]
+            hit = False
+            for a in np.linspace(0, 1, 7):
+                for b in np.linspace(0, 1, 7):
+                    if len(P) == 4:
+                        p = P[0].lerp(P[1], a).lerp(P[3].lerp(P[2], a), b)
+                    else:
+                        p = P[0].lerp(P[1], a).lerp(P[2], b * (1 - a) if False else b)
+                    if _inside(p):
+                        hit = True
+            bad += hit
+            if not hit:
+                keep_f.append(f)
+                if self.custom:
+                    keep_uv.append(self.uv[fi])
+        self.f = keep_f
+        if self.custom:
+            self.uv = keep_uv
+        return bad
+
     def build(self):
         if not self.f:
             return None
+        if FORBID and self.custom:
+            print(f'[audit] {self.name}: {self.audit()} faces cut into walls -> dropped', flush=True)
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([bl.gv(*p) for p in self.v], [], self.f)
         me.validate(clean_customdata=False)
@@ -544,6 +590,13 @@ class Acc:
     def card(self, center, t1, t2, uv, flip=False):
         """Quad centred at center spanning +-t1 (u) and +-t2 (v)."""
         c, t1, t2 = Vector(center), Vector(t1), Vector(t2)
+        if FORBID and self.custom:
+            for k in (1.0, .75, .55, .4, 0):
+                if k == 0:
+                    return
+                if not _card_hits(c, t1 * k, t2 * k):
+                    t1, t2 = t1 * k, t2 * k
+                    break
         vs = [c - t1 - t2, c + t1 - t2, c + t1 + t2, c - t1 + t2]
         u0, v0, u1, v1 = uv
         if flip:
@@ -554,6 +607,22 @@ class Acc:
         """rows: list of lists of points (each row across the strip, along u).
         UV: v runs across a row, u along the rows."""
         u0, v0, u1, v1 = uv
+        if FORBID:
+            keep = 0
+            for i, row in enumerate(rows):
+                pts = [Vector(p) for p in row]
+                if i > 0:
+                    prev = [Vector(p) for p in rows[i - 1]]
+                    pts += [a.lerp(b, t) for a, b in zip(prev, pts[:len(prev)]) for t in (.25, .5, .75)]
+                pts += [pts[0].lerp(pts[-1], t) for t in (.25, .5, .75)]
+                if any(_inside(p) for p in pts):
+                    break
+                keep += 1
+            if keep < 2:
+                return
+            if keep < len(rows):
+                u1 = u0 + (u1 - u0) * (keep - 1) / (len(rows) - 1)
+                rows = rows[:keep]
         nr, nc = len(rows), len(rows[0])
         vs = [p for row in rows for p in row]
         uvs = []

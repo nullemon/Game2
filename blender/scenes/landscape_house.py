@@ -33,6 +33,16 @@ def excluded(x, z, m=0.0):
     return (abs(x) < 9.4 + m and .3 - m < z < L.SEAM_Z + m) or (abs(x) < 8.3 + m and -12.7 - m < z < .3 + m)
 
 
+# leaf cards must stay out of the house / compound walls (exterior.py geometry)
+L.FORBID[:] = [
+    (-8.6, -5.2, -1, 4.5, -3.0, .5), (5.2, 8.6, -1, 4.5, -3.0, .5),          # side wings (+0.3 m)
+    (-9.5, -8.95, -1, 2.4, -.2, 8.5), (8.95, 9.5, -1, 2.4, -.2, 8.5),        # compound side walls
+    (-9.5, -1.1, -1, 2.4, 7.8, 8.45), (1.1, 9.5, -1, 2.4, 7.8, 8.45),        # front wall, pillars, railing
+    (-5.92, 5.92, -1, 9.0, -13.05, .05),                                      # house body (back wall z=-12.75, sides x=+-5.62)
+    (-8.6, 8.6, -1, 4.5, -13.05, -12.45),                                     # back wall line incl. wing backs
+]
+
+
 def ground(M):
     xs = sorted(set(np.round(np.concatenate([
         np.linspace(-35, -9.4, 18), [-8.3], np.linspace(-9.4, 9.4, 15)[1:-1], [8.3], np.linspace(9.4, 35, 18)]), 4)))
@@ -90,11 +100,11 @@ def vegetation(M):
     spots = []
     for s in (-1, 1):
         for z in np.linspace(.8, 7.9, 6):
-            spots.append((s * R.uniform(9.9, 10.5), z + R.uniform(-.4, .4), R.uniform(.9, 1.5)))
+            spots.append((s * R.uniform(10.5, 11.0), z + R.uniform(-.4, .4), R.uniform(.9, 1.3)))
         for z in np.linspace(-11.8, -.5, 6):
-            spots.append((s * R.uniform(8.9, 9.6), z + R.uniform(-.5, .5), R.uniform(.8, 1.3)))
+            spots.append((s * R.uniform(10.2, 10.8), z + R.uniform(-.5, .5), R.uniform(.8, 1.2)))
     for x in np.linspace(-7.5, 7.5, 8):
-        spots.append((x + R.uniform(-.5, .5), R.uniform(-13.6, -13.1), R.uniform(.9, 1.5)))
+        spots.append((x + R.uniform(-.5, .5), R.uniform(-14.6, -14.2), R.uniform(.9, 1.3)))
     for k in range(18):
         x, z = R.uniform(-30, 30), R.uniform(-32, 6)
         if excluded(x, z, 1.5):
@@ -161,8 +171,8 @@ def yard_plants(M):
         L.banana(stems, leaves, bx, bz, 2220 + i, y0=0.0, h=h)
         BLOCKERS.append((f'banana{i}', bx, bz, .2))
     # crotons / low shrubs along the inner side of the front wall and the side walls
-    spots = [(-8.4, 7.2, .8), (-3.0, 7.25, .75), (-2.35, 7.35, .6), (3.0, 7.2, .8), (4.3, 7.25, .7),
-             (6.4, 7.15, .85), (8.4, 7.2, .75), (8.4, 5.6, .8), (8.45, 6.5, .7), (-8.45, 4.3, .75), (-8.45, 5.2, .65)]
+    spots = [(-8.0, 6.95, .8), (-3.0, 7.0, .75), (-2.35, 7.15, .6), (3.0, 6.95, .8), (4.3, 7.05, .7),
+             (6.4, 6.9, .85), (8.0, 6.95, .75), (8.05, 5.6, .8), (8.1, 6.4, .7), (-8.1, 4.3, .75), (-8.15, 5.2, .65)]
     for k, (x, z, sz) in enumerate(spots):
         if not clear(x, z):
             continue
@@ -174,7 +184,7 @@ def yard_plants(M):
         else:
             L.bush(leaves, x, z, sz, 2240 + k, key=key)
     # clay pots with small plants
-    for k, (x, z, h) in enumerate([(-2.3, 7.05, .42), (2.3, 7.05, .42), (-5.4, 7.45, .5), (5.4, 7.45, .36),
+    for k, (x, z, h) in enumerate([(-2.3, 7.05, .42), (2.3, 7.05, .42), (-5.4, 7.2, .5), (5.4, 7.25, .36),
                                    (8.6, 2.9, .45), (-2.4, 3.05, .38)]):
         if not clear(x, z):
             continue
@@ -195,9 +205,9 @@ def yard_plants(M):
         tries += 1
         side = r.integers(3)
         if side == 0:
-            x, z = r.uniform(-8.95, 8.95), r.uniform(7.55, 7.8)
+            x, z = r.uniform(-8.7, 8.7), r.uniform(7.3, 7.55)
         else:
-            x, z = (1 if side == 1 else -1) * r.uniform(8.7, 8.95), r.uniform(.7, 7.8)
+            x, z = (1 if side == 1 else -1) * r.uniform(8.45, 8.7), r.uniform(.7, 7.6)
         if not clear(x, z, -.25):
             continue
         L.grass_clump(leaves, x, z, r.uniform(.45, .85), 2300 + n)
