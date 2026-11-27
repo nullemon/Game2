@@ -620,7 +620,9 @@ def bake_and_export(scene_name, lm_size=2048, samples=None, denoise=2, margin=0.
         bpy.ops.export_scene.gltf(**kw)
     # LIGHT tier = HD file minus normal/roughness maps, textures <= 512
     import glbtool
-    glbtool.lighten(path_hd, path, LIGHT_TEX)
+    # lightmapped hd_only geometry is structural (e.g. brick behind chipped plaster): keep it in LIGHT too
+    keep = [o.name for o in meshes if o.get('hd_only') and o['kind'] == 'lm']
+    glbtool.lighten(path_hd, path, LIGHT_TEX, keep)
     manifest['hd'] = f'{scene_name}_hd.glb'
     with open(os.path.join(GAME_DIR, f'{scene_name}.json'), 'w') as f:
         json.dump(manifest, f, indent=1)

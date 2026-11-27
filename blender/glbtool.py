@@ -44,7 +44,7 @@ def view_bytes(js, bin_, i):
     return bin_[o:o + bv['byteLength']]
 
 
-def lighten(src, dst, max_px=512):
+def lighten(src, dst, max_px=512, keep_hd_only=()):
     js, bin_ = read_glb(src)
     for m in js.get('materials', []):
         m.pop('normalTexture', None)
@@ -83,7 +83,7 @@ def lighten(src, dst, max_px=512):
         new_imgs[ii] = (out.getvalue(), mime)
     # decorative HD-only detail is not shipped in LIGHT at all
     for nd in js.get('nodes', []):
-        if (nd.get('extras') or {}).get('hd_only'):
+        if (nd.get('extras') or {}).get('hd_only') and nd.get('name') not in keep_hd_only:
             nd.pop('mesh', None)
     used_mesh = {nd['mesh'] for nd in js.get('nodes', []) if 'mesh' in nd}
     for mi, me in enumerate(js.get('meshes', [])):
@@ -185,6 +185,9 @@ if __name__ == '__main__':
     mx = 512
     if '--max' in a:
         i = a.index('--max'); mx = int(a[i + 1]); del a[i:i + 2]
-    lighten(a[0], a[1], mx)
+    keep = []
+    if '--keep' in a:
+        i = a.index('--keep'); keep = a[i + 1].split(','); del a[i:i + 2]
+    lighten(a[0], a[1], mx, keep)
     import os
     print(a[1], os.path.getsize(a[0]) // 1024, 'KB ->', os.path.getsize(a[1]) // 1024, 'KB')
