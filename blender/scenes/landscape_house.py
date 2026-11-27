@@ -1,0 +1,142 @@
+"""landscape_house: everything around the compound that isn't the compound or the house.
+
+Ground z in [-35, 8.45], |x| <= 35 minus the walled yard (x in [-9.4, 9.4], z in [0.3, 8.45])
+and the house footprint (x in [-8.3, 8.3], z in [-12.7, 0.3]); big trees framing the house
+(tamarinds, banyan, mango, neem, rain tree), coconut / areca palms rising above the roof,
+banana groves, bushes along the outside of the compound walls, grass, tree-line silhouettes.
+Zone: streams with the yard/house (load while z < ~16).  No dyn nodes.
+"""
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..')); import bl
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import math
+import numpy as np
+import landscape_lib as L
+
+R = np.random.default_rng(1938)
+gh = L.ground_h
+
+
+def materials(atlas, line):
+    M = {}
+    M['verge'] = bl.material('ls_verge', 'ls_verge', meters=3.0, kind='lm')
+    M['grass'] = bl.material('ls_grass', 'grass', meters=4.0, kind='lm')
+    M['bark'] = bl.material('ls_bark', 'ls_bark', meters=1.6, kind='vc')
+    M['leaf'] = L.leaf_material('ls_leaves', atlas)
+    M['line'] = L.leaf_material('ls_treeline', line)
+    return M
+
+
+def excluded(x, z, m=0.0):
+    return (abs(x) < 9.4 + m and .3 - m < z < L.SEAM_Z + m) or (abs(x) < 8.3 + m and -12.7 - m < z < .3 + m)
+
+
+def ground(M):
+    xs = sorted(set(np.round(np.concatenate([
+        np.linspace(-35, -9.4, 18), [-8.3], np.linspace(-9.4, 9.4, 15)[1:-1], [8.3], np.linspace(9.4, 35, 18)]), 4)))
+    zs = sorted(set(np.round(np.concatenate([
+        np.linspace(-35, -12.7, 16), np.linspace(-12.7, .3, 11), np.linspace(.3, L.SEAM_Z, 7)]), 4)))
+    nx = len(xs)
+    verts = [(x, gh(x, z), z) for z in zs for x in xs]
+    near, far = [], []
+    for j in range(len(zs) - 1):
+        for i in range(nx - 1):
+            cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+            if excluded(cx, cz):
+                continue
+            a = j * nx + i
+            f = (a, a + nx, a + nx + 1, a + 1)
+            (near if excluded(cx, cz, 3.2) else far).append(f)
+
+    def compact(faces):
+        used = sorted({k for f in faces for k in f})
+        remap = {k: n for n, k in enumerate(used)}
+        return [verts[k] for k in used], [tuple(remap[k] for k in f) for f in faces]
+    v, f = compact(near)
+    bl.mesh('ground_near', M['verge'], v, f, lm='ground')
+    v, f = compact(far)
+    bl.mesh('ground_far', M['grass'], v, f, lm='ground')
+
+
+def vegetation(M):
+    leaves = L.Acc('leaves', M['leaf'], custom_uv=True)
+    trunks = L.Acc('trunks', M['bark'])
+    big = [('tamarind', -8.0, -18.5, 1.25), ('tamarind', 10.0, -21.0, 1.1), ('banyan', -17.0, -6.5, 1.15),
+           ('mango', 14.0, -2.5, 1.0), ('neem', -13.5, 3.5, 1.0), ('rain', 2.5, -27.5, 1.2),
+           ('mango', -2.5, -21.0, .85), ('neem', 16.0, 6.0, .95), ('mango', -21, -18, 1.0), ('neem', 20, -12, 1.0)]
+    for i, (k, x, z, s) in enumerate(big):
+        L.tree(k, x, z, s, 1100 + i, M['bark'], leaves, y0=gh(x, z), subdiv=1)
+    n = 0
+    while n < 26:
+        x, z = R.uniform(-33, 33), R.uniform(-33, 7)
+        if math.hypot(x, z + 4) < 19 or (abs(x) < 23 and z > -25):
+            continue
+        L.far_tree(trunks, leaves, x, z, R.uniform(.9, 1.4), 1300 + n, y0=gh(x, z), key=R.choice(['broad', 'fine']))
+        n += 1
+    # coconut palms that rise above the roof line (ridge ~7.6 m) and frame the silhouette
+    for i, (x, z, h) in enumerate([(-6.9, -14.6, 12.5), (3.6, -15.3, 13.5), (10.3, -9.0, 11.5), (-10.7, -2.6, 12.2),
+                                   (11.4, 1.6, 10.6), (-2.4, -16.8, 11.0), (-12.4, -11.5, 13.0), (7.5, -17.5, 12.0),
+                                   (-14.5, 7.2, 10.5)]):
+        L.palm(trunks, leaves, x, z, h, 1400 + i, 'coconut', y0=gh(x, z), nuts=trunks)
+    for i, (x, z, h) in enumerate([(13.2, -14.0, 9.0), (14.0, -15.1, 8.0), (12.6, -15.9, 9.6), (-11.5, -16.5, 8.4)]):
+        L.palm(trunks, leaves, x, z, h, 1450 + i, 'areca', y0=gh(x, z))
+    for i, (x, z) in enumerate([(-11.2, -4.6), (-12.1, -5.6), (-11.0, -6.6), (-12.4, -4.0),
+                                (10.8, -6.2), (11.6, -7.1), (10.6, -7.9), (-10.6, 1.4), (12.0, 5.0)]):
+        L.banana(trunks, leaves, x, z, 1500 + i, y0=gh(x, z))
+    # bushes hugging the outside of the compound walls and the back of the house
+    spots = []
+    for s in (-1, 1):
+        for z in np.linspace(.8, 7.9, 6):
+            spots.append((s * R.uniform(9.9, 10.5), z + R.uniform(-.4, .4), R.uniform(.9, 1.5)))
+        for z in np.linspace(-11.8, -.5, 6):
+            spots.append((s * R.uniform(8.9, 9.6), z + R.uniform(-.5, .5), R.uniform(.8, 1.3)))
+    for x in np.linspace(-7.5, 7.5, 8):
+        spots.append((x + R.uniform(-.5, .5), R.uniform(-13.6, -13.1), R.uniform(.9, 1.5)))
+    for k in range(18):
+        x, z = R.uniform(-30, 30), R.uniform(-32, 6)
+        if excluded(x, z, 1.5):
+            continue
+        spots.append((x, z, R.uniform(1.0, 2.0)))
+    for k, (x, z, sz) in enumerate(spots):
+        L.bush(leaves, x, z, sz, 1600 + k, y0=gh(x, z), key=R.choice(['bush', 'bush', 'broad']))
+    k = 0
+    while k < 300:
+        x, z = R.uniform(-26, 26), R.uniform(-30, 8.3)
+        if excluded(x, z, .35):
+            continue
+        L.grass_clump(leaves, x, z, R.uniform(.4, 1.0), 1800 + k, y0=gh(x, z))
+        k += 1
+    tl = L.Acc('treeline', M['line'], custom_uv=True)
+    L.treeline(tl, None, (-36, -34.5), (36, -34.5), 13, y0=-.2, segs=6, u0=.2)
+    for s in (-1, 1):
+        L.treeline(tl, None, (s * 34.5, -34.5), (s * 34.5, L.SEAM_Z + .2), 12, y0=-.2, segs=8, u0=.5 if s > 0 else .9)
+    for o in (leaves, trunks, tl):
+        o.build()
+
+
+def lights():
+    L.base_lights()
+    bl.point((0, 2.5, 1.5), (1, .6, .3), 25, .1, 'house_spill')
+    bl.point((-1.07, 2.22, .62), (1, .6, .28), 55, .05, 'door_lamp')
+    bl.point((4.2, 2.33, .6), (1, .6, .28), 30, .05, 'side_lamp')
+    # lit windows (just outside the glass; the house proxy blocks anything behind it)
+    bl.area((-3.29, 1.61, .42), (1.2, 1.4), (-3.29, 1.4, 3), (1, .55, .25), 45, 'win_g')
+    bl.area((1.23, 4.6, .4), (.8, 1.0), (1.23, 4.3, 3), (1, .55, .25), 25, 'win_u')
+    bl.point((-2.86, 3.3, 14.0), (1, .55, .25), 160, .1, 'street_lamp')
+
+
+if __name__ == '__main__':
+    bl.reset(threads=2)
+    L.setup_render()
+    atlas, line = L.make_textures()
+    M = materials(atlas, line)
+    ground(M)
+    vegetation(M)
+    L.proxies()
+    lights()
+    n, per = L.tri_count()
+    print('[tris]', n, per, flush=True)
+    if os.environ.get('PREVIEW', '1') == '1':
+        L.preview('landscape_house_1', (0, 1.62, 12), (0, 4.5, -6), lens=20)
+        L.preview('landscape_house_2', (-24, 4.0, 14), (-2, 5.0, -8), lens=22, res=(960, 540))
+    if os.environ.get('BAKE', '1') == '1':
+        bl.bake_and_export('landscape_house', lm_size={'ground': 2048}, samples=None if bl.QUICK else 128)

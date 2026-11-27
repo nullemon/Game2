@@ -439,7 +439,7 @@ def car_vinyl(n=512, seed=321, base=(104, 66, 52)):
     return np.clip(img, 0, 1)
 
 
-def car_dash(n=512, seed=331, base=(54, 50, 47)):
+def car_dash(n=512, seed=331, base=(72, 63, 56)):
     """Painted-metal / grained plastic for the dashboard and trim."""
     t = fbm(n, seed, .7) * .5 + fbm(n, seed + 1, 2.6) * .5
     img = colorize(t, (0, tuple(np.array(base) * .75)), (1, tuple(np.array(base) * 1.2)))
@@ -453,15 +453,15 @@ def car_headliner(n=512, seed=341):
     t = fbm(n, seed, 3.0)
     img = colorize(t, (0, (150, 136, 112)), (1, (190, 178, 152)))
     y, x = np.mgrid[0:n, 0:n]
-    holes = ((x % 8) < 2) & ((y % 8) < 2)
-    img[holes] *= .8
+    holes = ((x % 6) < 2) & ((y % 6) < 2)
+    img[holes] *= .9
     seam = (y % (n // 2)) < 4
     img[seam] *= .62
     img = img * (.9 + .1 * np.sin((y % (n // 2)) / (n // 2) * np.pi)[..., None])
-    st = fbm(n, seed + 1, 3.4)
-    ring = np.abs(st - .72) < .012
-    img[st > .72] *= np.array([.9, .86, .76])
-    img[ring] *= np.array([.75, .68, .55])
+    st = fbm(n, seed + 1, 2.6)
+    ring = np.abs(st - .80) < .008
+    img[st > .80] *= np.array([.93, .9, .82])
+    img[ring] *= np.array([.84, .79, .68])
     return np.clip(img, 0, 1)
 
 
