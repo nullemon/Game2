@@ -1145,6 +1145,7 @@ def moustache_texture(h, size, seed=7):
     col = np.array([.045, .036, .03]) * (.7 + .6 * strand[..., None])
     grey = (rng.random((size, size)) > .965) & (m > .3)
     col[grey] = [.32, .31, .3]
+    col[a <= 0] = [.045, .036, .03]          # flat where invisible: the png compresses far better
     return save_img(np.concatenate([col, a[..., None]], -1), f'moustache_{size}', fmt='png')
 
 
