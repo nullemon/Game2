@@ -1,0 +1,94 @@
+# Bug Hunt Report — "The Room I Never Should Have Entered" (v2, Blender rebuild)
+
+**Scope.** Four QA agents ran the game headless in Chromium (WebGL via SwiftShader), each on its own track:
+
+1. **Devices and screens.** 13 viewports plus a DPR-3 run, with real touch input and rotation mid-game.
+2. **Gameplay.** Collision against the new art, every interaction, pause/menu/restart flow, and zone streaming.
+3. **Visual sweep.** About 40 standing points × 10 view directions, lightning frames, and the reveal.
+4. **Cheap phones and packaging.** GPU/CPU cost per zone, a CPU throttled 4× and 6×, old-WebView and failed-asset handling, and an APK audit.
+
+Fixes were applied centrally. After every batch, a full scripted playthrough of all 5 milestones was re-run to check for regressions.
+
+**Result:** 49 issues found, 44 fixed, 5 accepted or deferred (listed at the end). The full story completes on every tested screen size.
+
+---
+
+## 1. Blockers and major bugs (all fixed)
+
+| # | Bug | Cause | Fix |
+|---|---|---|---|
+| 1 | Looking back from the corridor or back room, the whole outside and the open front door vanished. A flat grey rectangle filled the doorway. | Zone streaming unloaded the yard once you were deeper than z = -5.4. The outside groups were also hidden by z-depth. | Once the front door is open, every zone stays loaded, and there is no more hiding by depth. |
+| 2 | Road and yard scenery popped in and out at the doorway. Crossing that line repeatedly re-downloaded about 6 MB of models each time. | A single hard boundary with no margin. | Same fix as #1: zones no longer drop out mid-game. |
+| 3 | Dad appeared twice: standing on the veranda and still behind the wheel of the parked car. This also contradicted the line "There's nobody behind the wheel". | The baked driver node was never hidden. | The driver shows only during the drive. |
+| 4 | You could walk through the veranda pillars, railings, benches and planters, and the camera ended up inside a pillar. | The collision boxes were written for the old scenery. | 12 new collision boxes, measured from the new models. |
+| 5 | You could walk into the parked car and sit next to the driver. | No collision. | 3 boxes cover the parked car. |
+| 6 | Using the mirror from the side meant the reveal camera turned to a wall, and the player never saw the scare. | The mirror's use cone was too wide. | The mirror can only be used from in front of it. |
+| 7 | GPU memory was 157–227 MB for textures: too much for low-end phones and a likely crash. | Seven 2048² lightmaps (149 MB with mipmaps), some of them nearly empty. | All lightmaps are 1024², about 37 MB, roughly 4× less. Lighting quality is unchanged at phone resolution. |
+| 8 | Tapping PLAY froze the screen for 1.5–3.6 s on a desktop (an estimated 5–10 s on a cheap phone) before anything happened. | The old procedural scenery was still built at boot, then hidden. | The build skips the old scenery and creates only the small pieces still used: door and gate pivots, lantern glows, windshield and rain. |
+| 9 | A 1–2 s freeze the first time the house interior came into view (4× and 6× CPU throttling). | Every texture upload and shader compile happened in a single frame. | Textures upload 2 per frame and shaders compile asynchronously. What's needed at start is uploaded behind "Loading…". |
+| 10 | On an old Android WebView, or if anything failed at boot, the screen stayed black forever. | No fallback. | A readable "please update Android System WebView" screen. A 20 s boot watchdog also shows a message. |
+| 11 | The lit front window glowed solid cream from inside the foyer. | The exterior's glow panel poked through the foyer's window glass. | The glow panel moved outside the glass (re-baked). |
+| 12 | The "Look out · Window" view showed pure black, so "I can still see the headlights" played over a black hole. | An opaque black backing box and opaque glass. | The backing box was removed and the glass made see-through, so you can now see out. |
+| 13 | Puddles glowed pale blue-white like snow against the dark yard. | The puddle shader's sky reflection was about 3× too bright. | The reflection and ripples were toned down to match the baked lighting. |
+
+## 2. Minor bugs (all fixed)
+
+| # | Bug | Fix |
+|---|---|---|
+| 14 | Invisible wall where Dad had stood, after he disappears. | Dad's collision only exists while he is there. |
+| 15 | The window target sat 0.6 m inside the room, so it vanished as you walked up to it. | The target moved to the window. |
+| 16 | The photo could be examined from behind its stand. | Front only. |
+| 17 | Opening Settings while PLAY was loading threw you into the game. | The game only starts if you are still on the menu or end screen. |
+| 18 | "Play Again" gave no loading feedback for up to 8 s. | Every PLAY button shows "Loading…". |
+| 19 | Doors and the gate swung slower on slow phones while their collision was already gone. | The swing is now frame-rate independent. |
+| 20 | Pressing USE in the wrong order said "I need to get closer". | It now reminds you of the current objective. |
+| 21 | Coming back from the home screen dropped you straight into play. | The game opens on the pause menu. |
+| 22 | If one landscape file failed, the road vanished. | Not reachable in the shipped APK any more (all files ship); the fallback is kept for development builds. |
+| 23 | Ten real-time lights cost CPU every frame but lit nothing. | They no longer build any scenery. |
+| 24 | Two unused 576 KB screenshots were decoded at boot. | Removed. |
+| 25 | The end-screen title "Chapter Complete" overlapped the line below it, and was unreadable in landscape. | The title is kept on one line and sized to the screen. |
+| 26 | The tutorial hints ("Drag to look", "Push up to walk") sat on top of dialogue and the waypoint. | Moved above the dialogue band. |
+| 27 | The dialogue box overlapped the joystick by 8 px, and long USE tooltips ran over the joystick. | The box is positioned from the joystick size, and tooltips wrap. |
+| 28 | The "Step outside · Car door" tooltip touched the dialogue box. | Fixed by #27. |
+| 29 | The landscape field of view was 105–121° wide, stretching things at the edges. | The horizontal field of view is capped at about 90°. |
+| 30 | The pause-screen lantern touched the "Paused" title. | The lantern is smaller. |
+| 31 | No headlight beam on the road during the drive. Real-time lights don't affect baked surfaces. | A soft additive headlight pool on the road: brighter while driving, dim when parked. |
+| 32 | The car's side and rear windows were solid black from inside. | Tinted see-through glass, so the road and trees go by. |
+| 33 | Lamp glass read as a flat white box. | Glow brightness capped, so it reads as amber. |
+| 34 | Lightning lit up the covered veranda and the interiors as if they were outdoors. | Sheltered surfaces get only a faint flash. |
+| 35 | During the reveal, the dust sheet sank rigidly through the dresser and floor. | The sheet slides toward you and drops, then disappears sooner. |
+| 36 | White "X" lines showed between the path flagstones. | They were puddles under the stones; puddles are now kept off the path (re-baked). |
+| 37 | Ragged puddle edges where the ground poked through. | Puddles raised above the ground (re-baked). |
+| 38 | Blotchy orange spots on the foyer walls and ceiling. | The foyer was re-baked at 160 samples (was 64). |
+| 39 | The street-lamp poles were lit evenly from ground to top. | Finer pole geometry so the light falls off (re-baked). |
+| 40 | Yellow crotons glowed in dark corners. | Darker foliage (re-baked). |
+| 41 | About 4 MB of unused files in the APK: 77 font files, the sound pack, the physics engine, screenshots. | Left out of the APK build; the import map was cleaned up. |
+| 42 | The APK was built before the night-ambience change. | Rebuilt from the final source. |
+| 43 | The rug rendered solid black. | Found in an earlier pass: the rug was built upside down. Fixed and re-baked. |
+| 44 | Several foyer walls were black in the bake. | Bake-only blocking boxes were moved off the walls. |
+
+## 3. Verified OK
+
+- **Screens:** the full story completes at 320×568, 360×640, 360×800, 393×852 (DPR 1 and 3), 412×915, 430×932, 640×360, 915×412, 932×430, 768×1024, 800×1280, 1280×800 and 1366×768.
+- **Touch:** joystick and look work at the same time with two fingers, and sliders, checkboxes and scrolling in Settings all work.
+- **Rotation:** rotating mid-game re-lays out the screen with no stretching.
+- **Flow:** pause and resume via the button and Escape work in every phase, including the drive and the reveal. Settings opened from pause works, and Main Menu then PLAY fully resets the gate, doors, sheet and Dad.
+- **Memory:** Play Again ×4 in a row was stable, with no growth in GPU buffers or JS heap.
+- **Map edges:** a flood-fill of the collision shows no way out of the map and no way behind the house.
+- **Scene seams:** no flicker where the yard meets the road or where the foyer meets the corridor, and no flicker on the front wall.
+- **Lamp glows:** every lamp glow sits within 5 cm of its new lamp model.
+- **WebGL context:** a lost graphics context is restored correctly.
+- **Bad files:** a missing or broken model falls back gracefully, and the 20 s preload cap works.
+- **APK:** zipalign and v2/v3 signatures pass; resources.arsc is stored and aligned. All 60 runtime requests exist in the APK with matching case, and the content types are fine for WebViewAssetLoader.
+
+## 4. Accepted or deferred
+
+| Item | Why |
+|---|---|
+| The APK is signed with a new key, so the Pixelfork v1 must be uninstalled once. | We don't have Pixelfork's signing key. Every future update will be signed with **your** key. |
+| `versionCode` is still 1. | Copied from the v1 manifest. It only matters for a Play Store upload; I can bump it then. |
+| Brass pots on the cupboard look faceted, and there's a bright patch on the wall next to the back-room lamp. | Cosmetic; that lamp really is about half a metre from the wall. |
+| A thin bright line on the car's right side window. | Cosmetic, only visible when looking hard right. |
+| The bulb lamp far down the road (z = 44) has no glow sprite. | Cosmetic; it sits at the fog limit. |
+| The visible road continues past the invisible wall at z = 15.3. | Cosmetic; fog mostly hides it. A fallen tree there would be a nice touch later. |
+| The leaf texture is embedded twice, in two landscape files (about 5 MB GPU). | Small now that the lightmaps are smaller; a future optimisation. |
