@@ -13,6 +13,9 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(__file__))
 import foyer_decals as DEC
 import foyer_tex  # noqa: F401  registers foyer_lime / foyer_rug in textures.LIBRARY
+import hd_tex as HT          # HD texture sets (photo scans + procedural art direction)
+import hd_kit as K           # sweeps, lathe, planks, peeling plaster, cobwebs
+import textures as TX
 
 SCENE = 'interior_foyer'
 LM = 'foyer'
@@ -32,34 +35,50 @@ for t in ('foyer_lime', 'foyer_rug', 'foyer_decals'):
 DEC.build(os.path.join(bl.TEX_DIR, 'foyer_decals.jpg'))
 
 # ------------------------------------------------------------------ materials
+WALL_LO, WALL_UP = HT.foyer_walls()          # teal oil-paint dado / lime whitewash (plaster_interior scan)
+COBWEB_PNG = os.path.join(bl.TEX_DIR, 'fy_cobweb.png')
+TX.save(TX.cobweb(256, seed=73), COBWEB_PNG)
+WOOD = (0.62, 0.50, 0.42)                     # old teak, darkened for the night interior
 M = dict(
-    floor=bl.material('fy_floor', tex='floor_tiles', meters=1.2, tint=(0.78, 0.72, 0.66)),
-    wall=bl.material('fy_wall', tex='foyer_lime', meters=3.0),
-    ceil=bl.material('fy_ceiling', tex='wood', meters=1.6),
-    beam=bl.material('fy_beam', tex='wood_dark', meters=2.2),
-    furn=bl.material('fy_furniture', tex='wood_dark', meters=1.0),
-    furn_vc=bl.material('fy_furniture_vc', tex='wood_dark', meters=1.0, kind='vc'),
-    rug=bl.material('fy_rug', tex='foyer_rug', meters=1.2),
+    # HD: PBR (12 photo-scanned sets: floor, wall x2, teak, furniture wood, rug, green paint,
+    # upholstery, cotton cloth, tin, leather, brick)
+    floor=K.hdmat('fy_floor', HT.athangudi(variant='foyer'), meters=0.92),   # 4 x 23 cm Athangudi tiles
+    wall=K.hdmat('fy_wall', WALL_UP, meters=2.0),
+    wall_lo=K.hdmat('fy_wall_lo', WALL_LO, meters=2.0),
+    ceil=bl.material('fy_ceiling', color=(0.035, 0.025, 0.018)),               # backing seen between the boards
+    beam=bl.material('fy_beam', pbr='teak_wood_old', tint=WOOD, meters=1.8),
+    furn=bl.material('fy_furniture', pbr='mirror_frame_wood', tint=(0.85, 0.80, 0.78), meters=0.55),
+    furn_vc=bl.material('fy_furniture_vc', pbr='mirror_frame_wood', tint=(0.85, 0.80, 0.78), meters=0.55, kind='vc'),
+    rug=K.hdmat('fy_rug', HT.rug_set('foyer', foyer_tex.foyer_rug(1024), (5, 5)), meters=1.2),
     dec=bl.material('fy_decal', tex='foyer_decals', meters=1.0),
     dec_vc=bl.material('fy_decal_vc', tex='foyer_decals', meters=1.0, kind='vc'),
-    paint=bl.material('fy_paint', color=(0.15, 0.24, 0.23), kind='vc'),        # faded green window joinery
-    paint_lm=bl.material('fy_paint_lm', color=(0.15, 0.24, 0.23)),
+    photo=bl.material('fy_photo_glass', tex='foyer_decals', meters=1.0),     # pictures under glass (glossy)
+    paint=bl.material('fy_paint', pbr='wood_painted_green', tint=(0.55, 0.62, 0.58), meters=0.75, kind='vc'),
+    paint_lm=bl.material('fy_paint_lm', pbr='wood_painted_green', tint=(0.55, 0.62, 0.58), meters=0.75),
     iron=bl.material('fy_iron', color=(0.035, 0.034, 0.033), kind='vc'),
     brass=bl.material('fy_brass', color=(0.42, 0.28, 0.09), kind='vc'),
-    sofa=bl.material('fy_sofa', color=(0.22, 0.075, 0.06), kind='vc'),
-    cushion=bl.material('fy_cushion', color=(0.46, 0.30, 0.10), kind='vc'),
-    curtain=bl.material('fy_curtain', color=(0.42, 0.30, 0.22), kind='vc', double=True),
-    sheet=bl.material('fy_sheet', color=(0.50, 0.48, 0.42), kind='vc'),
+    sofa=bl.material('fy_sofa', pbr='fabric_upholstery', tint=(0.42, 0.24, 0.24), kind='vc'),
+    cushion=bl.material('fy_cushion', pbr='dust_sheet_cloth', tint=(0.80, 0.52, 0.22), kind='vc'),
+    curtain=bl.material('fy_curtain', pbr='dust_sheet_cloth', tint=(0.62, 0.42, 0.33), kind='vc', double=True),
+    sheet=bl.material('fy_sheet', pbr='dust_sheet_cloth', tint=(0.74, 0.72, 0.66), kind='vc'),
+    sheet_lm=bl.material('fy_sheet_lm', pbr='dust_sheet_cloth', tint=(0.74, 0.72, 0.66)),
+    leather=bl.material('fy_leather', pbr='leather_worn', tint=(0.48, 0.30, 0.22), kind='vc'),
+    trunk=bl.material('fy_trunk', pbr='metal_painted_car', tint=(0.70, 0.78, 0.72), kind='vc'),
+    brick=bl.material('fy_brick', pbr='red_brick', tint=(0.66, 0.54, 0.48)),
     paper=bl.material('fy_paper', color=(0.62, 0.56, 0.44), kind='vc'),
     ceramic=bl.material('fy_ceramic', color=(0.62, 0.60, 0.54), kind='vc'),
+    steel=bl.material('fy_steel', color=(0.30, 0.30, 0.29), kind='vc'),
     black=bl.material('fy_black', color=(0.02, 0.02, 0.022), kind='vc'),
-    marigold=bl.material('fy_marigold', color=(0.42, 0.17, 0.03), kind='vc'),
-    trunk=bl.material('fy_trunk', color=(0.10, 0.16, 0.12), kind='vc'),
+    marigold=bl.material('fy_marigold', color=(0.36, 0.13, 0.02), kind='vc'),
+    marigold2=bl.material('fy_marigold2', color=(0.30, 0.05, 0.02), kind='vc'),
     web=bl.material('fy_web', color=(0.55, 0.55, 0.52), kind='vc'),
+    cobweb=bl.material('fy_cobweb', alpha_tex=COBWEB_PNG, kind='vc', double=True),
     glass=bl.material('fy_window_glass', emit=(0.045, 0.06, 0.085), strength=1.0),
     globe=bl.material('fy_lantern_glass', emit=(1.0, 0.56, 0.22), strength=4.0),
     flame=bl.material('fy_lantern_flame', emit=(1.0, 0.72, 0.36), strength=18.0),
 )
+for _k, _r in (('photo', 0.10), ('brass', 0.35), ('steel', 0.3), ('ceramic', 0.25), ('black', 0.4)):
+    M[_k].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = _r
 
 objects_noshadow = []
 
@@ -117,8 +136,18 @@ def set_uv(ob, per_vertex):
         uvl[li].uv = per_vertex[lp.vertex_index]
 
 
+YS = 1.04          # wall material split (hidden behind the dado rail): oil-paint dado below, lime above
+
+
 def wall_rect(name, mat, axis, coord, a0, a1, y0, y1, facing, **kw):
-    """Axis-aligned wall rectangle. axis 'x': plane x=coord spanning z a0..a1; 'z': plane z=coord spanning x a0..a1."""
+    """Axis-aligned wall rectangle. axis 'x': plane x=coord spanning z a0..a1; 'z': plane z=coord spanning x a0..a1.
+    Plaster walls are split at YS into the dado / upper materials (height-aware textures)."""
+    if mat is M['wall']:
+        if y1 <= YS + 1e-6:
+            mat = M['wall_lo']
+        elif y0 < YS - 1e-6:
+            wall_rect(name + '_lo', M['wall_lo'], axis, coord, a0, a1, y0, YS, facing, **kw)
+            y0 = YS
     if axis == 'x':
         pts = [(coord, y0, a0), (coord, y0, a1), (coord, y1, a1), (coord, y1, a0)]
     else:
@@ -254,52 +283,90 @@ for sgn in (-1, 1):
     blocker(f'bk_f4{sgn}', (sgn * (WX0 + WX1) / 2, (WY1 + 3.2) / 2 + 0.01, -0.02), (WX1 - WX0, 3.2 - WY1, .34))
 blocker('bk_f5', (0, (YD + 3.2) / 2 + 0.01, -0.02), (2 * DOOR - 0.02, 3.2 - YD, .34))
 
-# ---- skirting, dado rail, cornice along the walls
-def run_trim(tag, y, h, proud, mat, segs):
-    """segs: list of (axis, coord, a0, a1, inward sign) wall runs."""
-    for i, (ax, co, a0, a1, sg) in enumerate(segs):
-        L = a1 - a0
+# ---- skirting, dado rail, plaster cornice: real swept profiles (mitred at the inside corners)
+def trim(tag, profile, y, runs, mat, ext=None, W=(0, 1, 0), **kw):
+    """runs: (axis, coord, a0, a1, inward sign); the profile is swept along each wall run and
+    extended by its depth into the corners so the runs meet like mitres."""
+    depth = max(p[0] for p in profile)
+    e = depth if ext is None else ext
+    for i, (ax, co, a0, a1, sg) in enumerate(runs):
         if ax == 'x':
-            B(f'{tag}{i}', mat, (co + sg * proud / 2, y, (a0 + a1) / 2), (proud, h, L), bevel=min(.008, proud * .3))
+            p0, p1, inward = (co, y, a0 - e), (co, y, a1 + e), np.array((sg, 0, 0.))
         else:
-            B(f'{tag}{i}', mat, ((a0 + a1) / 2, y, co + sg * proud / 2), (L, h, proud), bevel=min(.008, proud * .3))
+            p0, p1, inward = (a0 - e, y, co), (a1 + e, y, co), np.array((0, 0, sg * 1.))
+        T = K._n(np.array(p1) - np.array(p0))
+        flip = float(np.dot(np.cross(T, np.array(W, float)), inward)) < 0
+        K.sweep(f'{tag}{i}', mat, [p0, p1], profile, W, flip=flip, lm=LM, **kw)
 
 
 runs_full = [('x', X0, ZB, ZF, 1), ('x', X1, ZB, ZF, -1),
              ('z', ZB, X0, -XO, 1), ('z', ZB, XO, X1, 1),
              ('z', ZF, -X1, -WX1, -1), ('z', ZF, -WX0, -DOOR, -1), ('z', ZF, DOOR, WX0, -1), ('z', ZF, WX1, X1, -1)]
-runs_skirt = runs_full + [('z', ZF, -WX1, -WX0, -1), ('z', ZF, WX0, WX1, -1)]
-run_trim('skirt', 0.07, 0.14, 0.022, M['furn'], runs_skirt)
-run_trim('dado', 1.05, 0.045, 0.026, M['furn'], runs_full)
-run_trim('cornice', YC - 0.04, 0.08, 0.045, M['furn'], runs_full + [('z', ZB, -XO, XO, 1), ('z', ZF, -WX1, -WX0, -1), ('z', ZF, WX0, WX1, -1), ('z', ZF, -DOOR, DOOR, -1)])
+runs_skirt = [('x', X0, ZB, ZF, 1), ('x', X1, ZB, ZF, -1), ('z', ZB, X0, -XO - 0.12, 1), ('z', ZB, XO + 0.12, X1, 1),
+              ('z', ZF, -X1, -DOOR - 0.12, -1), ('z', ZF, DOOR + 0.12, X1, -1)]
+trim('skirt', K.SKIRTING, 0.0, runs_skirt, M['furn'], ext=0.02)
+# dado rail: stops against the window architraves (they are 13.5 cm wide)
+runs_dado = [('x', X0, ZB, ZF, 1), ('x', X1, ZB, ZF, -1), ('z', ZB, X0, -XO - 0.14, 1), ('z', ZB, XO + 0.14, X1, 1),
+             ('z', ZF, -X1, -WX1 - 0.13, -1), ('z', ZF, -WX0 + 0.13, -DOOR - 0.13, -1), ('z', ZF, DOOR + 0.13, WX0 - 0.13, -1),
+             ('z', ZF, WX1 + 0.13, X1, -1)]
+for i, (ax, co, a0, a1, sg) in enumerate(runs_dado):
+    trim(f'dado{i}_', K.DADO, 1.05, [(ax, co, a0, a1, sg)], M['furn'], ext=0.026 if (a0 in (ZB, X0, -X1) or a1 in (ZF, X1)) else 0.0)
+# plaster cornice along the front and back walls (the joists bear on timber wall plates at the sides)
+trim('cornice', K.CORNICE, YC, [('z', ZB, X0, X1, 1), ('z', ZF, X0, X1, -1)], M['wall'], ext=0.0)
 
-# ---- ceiling: two main beams along z, joists across x
+# ---- ceiling: two chamfered main beams along z on carved corbels, joists across x, boards above
 for bx in (-2.75, 2.75):
-    B(f'mainbeam{bx}', M['beam'], (bx, YC - 0.30, (ZF + ZB) / 2), (0.24, 0.26, ZF - ZB), bevel=0.02)
-    for zz in (ZF - 0.25, ZB + 0.25):
-        B(f'corbel{bx}{zz}', M['beam'], (bx, YC - 0.50, zz), (0.20, 0.16, 0.42), bevel=0.02)
+    B(f'mainbeam{bx}', M['beam'], (bx, YC - 0.30, (ZF + ZB) / 2), (0.24, 0.26, ZF - ZB), bevel=0.025)
+    for zz, sz in ((ZF, -1), (ZB, 1)):
+        # ogee corbel bracket under the beam end (u along z away from the wall, v up)
+        out = [(0, 0), (0.46, 0), (0.46, -0.035), (0.40, -0.05), (0.34, -0.07), (0.29, -0.11), (0.24, -0.16),
+               (0.17, -0.20), (0.10, -0.22), (0.04, -0.235), (0.0, -0.24)]
+        K.prism(f'corbel{bx}{zz}', M['beam'], out, (bx, YC - 0.43, zz), (0, 0, sz), (0, 1, 0), 0.20, lm=LM)
 JOISTS = [-0.70, -1.45, -2.20, -3.25, -4.00, -4.75]
+JY = YC - 0.022 - 0.08          # joists carry the boards (boards 22 mm)
 for i, jz in enumerate(JOISTS):
-    B(f'joist{i}', M['beam'], (0, YC - 0.085, jz), (X1 - X0, 0.17, 0.13), bevel=0.012)
+    B(f'joist{i}', M['beam'], (0, JY, jz), (X1 - X0, 0.16, 0.12), bevel=0.014)
 # wall plates
 for sgn in (-1, 1):
-    B(f'plate{sgn}', M['beam'], (sgn * (X1 - 0.07), YC - 0.12, (ZF + ZB) / 2), (0.14, 0.12, ZF - ZB), bevel=0.01)
+    B(f'plate{sgn}', M['beam'], (sgn * (X1 - 0.07), YC - 0.12, (ZF + ZB) / 2), (0.14, 0.18, ZF - ZB), bevel=0.012)
+K.planks('ceiling_boards', M['beam'], X0, X1, ZB, ZF, YC, board=0.17, along='z', joints=(-2.7,), seed=11, lm=LM)
+# a few iron nails / straps where the beams bear (HD detail)
+for bx in (-2.75, 2.75):
+    for zz in (-1.45, -2.2, -3.25, -4.0):
+        K.hd(B(f'strap{bx}{zz}', M['iron'], (bx, YC - 0.17 - 0.005, zz), (0.26, 0.01, 0.05), kind='vc'))
 
-# ---- door: inside architrave (the door leaf is the exterior scene's dyn 'door_front')
-AW = 0.13
-for sgn in (-1, 1):
-    B(f'arch_d{sgn}', M['furn'], (sgn * (DOOR + AW / 2 - 0.01), YD / 2 + 0.06, ZF - 0.018), (AW, YD + 0.12, 0.036), bevel=0.01)
-    B(f'plinth_d{sgn}', M['furn'], (sgn * (DOOR + AW / 2 - 0.01), 0.11, ZF - 0.026), (AW + .02, 0.22, 0.052), bevel=0.008)
-B('arch_dh', M['furn'], (0, YD + 0.12, ZF - 0.018), (2 * DOOR + 2 * AW + 0.04, 0.16, 0.036), bevel=0.01)
-B('arch_dcap', M['furn'], (0, YD + 0.215, ZF - 0.03), (2 * DOOR + 2 * AW + 0.12, 0.04, 0.06), bevel=0.01)
+
+# ---- architraves: profiled, mitred casing + plinth blocks + a little cornice head
+def architrave(tag, xa, xb, ytop, zw, wn, ybot=0.0, plinth=True, head=True, mat=None):
+    """Casing around an opening x xa..xb (inner edge), up to ytop, on the wall plane z=zw facing wn (+-1)."""
+    mat = mat or M['furn']
+    Wv = (0, 0, wn)
+    z = zw
+    path = [(xa, ybot, z), (xa, ytop, z), (xb, ytop, z), (xb, ybot, z)]
+    T = K._n(np.array(path[1]) - np.array(path[0]))
+    flip = float(np.dot(np.cross(T, np.array(Wv, float)), np.array((-1, 0, 0.)))) < 0
+    K.sweep(f'{tag}_casing', mat, path, K.ARCHITRAVE, Wv, flip=flip, lm=LM)
+    w = 0.135
+    if plinth:
+        for x, s in ((xa, -1), (xb, 1)):
+            B(f'{tag}_plinth{s}', mat, (x + s * (w / 2) - s * 0.0, 0.11, z + wn * 0.025), (w + 0.02, 0.22, 0.05), bevel=0.006)
+    if head:
+        yh = ytop + w
+        B(f'{tag}_frieze', mat, ((xa + xb) / 2, yh + 0.035, z + wn * 0.016), (xb - xa + 2 * w + 0.02, 0.07, 0.032), bevel=0.006)
+        K.sweep(f'{tag}_crown', mat, [(xa - w - 0.04, yh + 0.07, z), (xb + w + 0.04, yh + 0.07, z)],
+                [(0, 0), (0.05, 0), (0.05, 0.012), (0.035, 0.022), (0.02, 0.040), (0, 0.045)], (0, 1, 0),
+                flip=wn < 0, lm=LM)
+        # carved rosettes on the corner blocks (HD)
+        for x in (xa - w / 2, xb + w / 2):
+            K.hd(K.rosette(f'{tag}_ros{x:.2f}', M['furn_vc'], (x, ytop + w / 2, z + wn * 0.033), (0, 0, wn), (1, 0, 0), 0.042,
+                           petals=8, h=0.012, kind='vc', lm=LM))
+
+
+# front door (the leaf is the exterior scene's dyn 'door_front'); casing starts at the jamb lining
+architrave('arch_d', -DOOR - 0.01, DOOR + 0.01, YD, ZF, -1)
 B('door_stop_h', M['furn'], (0, YD - 0.02, -0.08), (2 * DOOR, 0.04, 0.04))
-
-# ---- corridor opening architrave (foyer side)
-for sgn in (-1, 1):
-    B(f'arch_c{sgn}', M['furn'], (sgn * (XO + 0.07), YO / 2 + 0.07, ZB + 0.018), (0.15, YO + 0.14, 0.036), bevel=0.01)
-    B(f'arch_cp{sgn}', M['furn'], (sgn * (XO + 0.075), 0.12, ZB + 0.026), (0.17, 0.24, 0.052), bevel=0.008)
-B('arch_ch', M['furn'], (0, YO + 0.1, ZB + 0.018), (2 * XO + 0.30, 0.17, 0.036), bevel=0.01)
-B('arch_ccap', M['furn'], (0, YO + 0.205, ZB + 0.03), (2 * XO + 0.38, 0.04, 0.06), bevel=0.01)
+# corridor opening (foyer side)
+architrave('arch_c', -XO, XO, YO, ZB, 1)
 
 # ------------------------------------------------------------------ windows (inside)
 def window(sgn):
@@ -336,11 +403,9 @@ def window(sgn):
     # window board + architrave
     B(f'wboard_{s}', M['furn'], (cx, WY0 - 0.02, ZF - 0.06), (W + 0.24, 0.04, 0.32), bevel=0.01)
     B(f'wapron_{s}', M['furn'], (cx, WY0 - 0.09, ZF - 0.012), (W + 0.12, 0.10, 0.024), bevel=0.006)
-    for xx in (cx - W / 2 - 0.055, cx + W / 2 + 0.055):
-        B(f'warch_{s}{xx:.2f}', M['paint_lm'], (xx, (WY0 + WY1) / 2 + 0.03, ZF - 0.015), (0.11, H + 0.06, 0.03), bevel=0.008)
-    B(f'warch_t{s}', M['paint_lm'], (cx, WY1 + 0.055, ZF - 0.015), (W + 0.22, 0.11, 0.03), bevel=0.008)
+    architrave(f'warch_{s}', cx - W / 2, cx + W / 2, WY1, ZF, -1, ybot=WY0, plinth=False, mat=M['paint_lm'])
     # curtain rod + brackets + finials
-    ry, rz = WY1 + 0.20, ZF - 0.13
+    ry, rz = WY1 + 0.30, ZF - 0.13
     ROD(f'crod_{s}', M['brass'], (cx - W / 2 - 0.28, ry, rz), (cx + W / 2 + 0.28, ry, rz), 0.012, seg=8, kind='vc')
     for xx in (cx - W / 2 - 0.18, cx + W / 2 + 0.18):
         ROD(f'cbr_{s}{xx:.2f}', M['brass'], (xx, ry, ZF), (xx, ry, rz), 0.008, kind='vc')
@@ -411,11 +476,13 @@ def table(tag, x, z, w, d, h, drawer=True, mat=None, shelf=True):
     for a in (-1, 1):
         for b in (-1, 1):
             lx, lz = x + a * (w / 2 - 0.06), z + b * (d / 2 - 0.06)
-            # turned leg: square top block + tapered round shaft + bulb + foot
-            B(f'{tag}_lb{a}{b}', M['furn_vc'], (lx, h - 0.16, lz), (0.065, 0.16, 0.065), kind='vc')
-            CY(f'{tag}_ls{a}{b}', M['furn_vc'], (lx, (h - 0.24) / 2 + 0.05, lz), 0.026, h - 0.34, seg=8, r2=0.03, kind='vc')
-            SPH(f'{tag}_lk{a}{b}', M['furn_vc'], (lx, h - 0.27, lz), (0.035, 0.03, 0.035), seg=8, rings=5, kind='vc')
-            CY(f'{tag}_lf{a}{b}', M['furn_vc'], (lx, 0.04, lz), 0.024, 0.08, seg=8, r2=0.02, kind='vc')
+            # turned leg: square block where the apron is tenoned in, lathe-turned below
+            B(f'{tag}_lb{a}{b}', M['furn_vc'], (lx, h - 0.13, lz), (0.062, 0.17, 0.062), kind='vc', bevel=0.004)
+            K.turned_leg(f'{tag}_leg{a}{b}', M['furn_vc'], (lx, 0, lz), h - 0.215, r=0.034, seg=10, style=(a + b) % 2 * 0, kind='vc', lm=LM)
+    # moulded edge under the top + bead along the apron bottom (HD)
+    K.hd(K.sweep(f'{tag}_edge', m, [(x - w / 2 + 0.03, h - 0.048, z - d / 2 + 0.03), (x + w / 2 - 0.03, h - 0.048, z - d / 2 + 0.03),
+                                    (x + w / 2 - 0.03, h - 0.048, z + d / 2 - 0.03), (x - w / 2 + 0.03, h - 0.048, z + d / 2 - 0.03)],
+                 [(0, 0), (0, -0.018), (0.008, -0.016), (0.014, -0.008), (0.016, 0)], (0, 1, 0), flip=True, closed=True, lm=LM))
     if shelf:
         B(f'{tag}_shelf', m, (x, 0.18, z), (w - 0.10, 0.025, d - 0.10))
     if drawer:
@@ -484,18 +551,21 @@ for nm, (dx, dy, w, h) in {'t': (0, fh_ / 2 - bw / 2, fw_, bw), 'b': (0, -fh_ / 
 B('pframe_back', M['furn'], tilted(0, 0, -0.012), (fw_ - 0.02, fh_ - 0.02, 0.012), rot=fr)
 pu = DEC.uv('portrait')
 iw, ih = fw_ - 2 * bw + 0.01, fh_ - 2 * bw + 0.01
-quad('portrait', M['dec'], [tilted(-iw / 2, -ih / 2, 0.006), tilted(iw / 2, -ih / 2, 0.006), tilted(iw / 2, ih / 2, 0.006), tilted(-iw / 2, ih / 2, 0.006)],
+quad('portrait', M['photo'], [tilted(-iw / 2, -ih / 2, 0.006), tilted(iw / 2, -ih / 2, 0.006), tilted(iw / 2, ih / 2, 0.006), tilted(-iw / 2, ih / 2, 0.006)],
      (0, math.sin(-TILT), math.cos(TILT)), uvrect=pu)
 ROD('pframe_stand', M['furn_vc'], tilted(0, 0.05, -0.02), (FX, PCH, FZ - 0.17), 0.008, kind='vc')
 # dried marigold garland on the frame (separate node so the game can hide it)
 gparts = []
-for i in range(29):
-    t = i / 28
+NG = 41
+for i in range(NG):
+    t = i / (NG - 1)
     ang = math.pi * (1.0 - t)
     dx = 0.19 * math.cos(ang)
-    dy = 0.17 - 0.28 * math.sin(math.pi * t) ** 1.2 + 0.0 * t
-    gparts.append(SPH(f'garland{i}', M['marigold'], tilted(dx, dy, 0.032 + 0.01 * math.sin(math.pi * t)), 0.018 + 0.004 * ((i * 7) % 3),
-                      seg=6, rings=4, kind='vc', dyn='photo_garland', pivot=(FX, FY, FZ)))
+    dy = 0.17 - 0.28 * math.sin(math.pi * t) ** 1.2
+    jit = 0.004 * math.sin(i * 2.7)
+    gparts.append(SPH(f'garland{i}', M['marigold'] if i % 3 else M['marigold2'], tilted(dx + jit, dy, 0.032 + 0.01 * math.sin(math.pi * t)),
+                      (0.017, 0.015, 0.017), seg=8, rings=6, rot=(0.6 * math.sin(i), i * 0.7, 0),
+                      kind='vc', dyn='photo_garland', pivot=(FX, FY, FZ)))
 garland = bl.join(gparts, 'photo_garland')
 garland['dyn'] = 'photo_garland'
 # brass plate with diya + ash, a matchbox
@@ -557,7 +627,7 @@ LGX, LGY, LGZ, LGY_ = -2.88, LDH, -4.26, -0.16
 LR = (0, LGY_, 0)
 uvbox('ledger_block', M['dec_vc'], (LGX, LGY + 0.017, LGZ), (0.44, 0.034, 0.30), rot=LR,
       faces={'+y': None, '-y': None}, default=DEC.uv('pages'), kind='vc')
-B('ledger_cover', M['sofa'], (LGX, LGY + 0.003, LGZ), (0.46, 0.006, 0.32), rot=LR, kind='vc')
+B('ledger_cover', M['leather'], (LGX, LGY + 0.003, LGZ), (0.46, 0.006, 0.32), rot=LR, kind='vc')
 uvbox('ledger_pages', M['dec'], (LGX, LGY + 0.036, LGZ), (0.44, 0.004, 0.30), rot=LR, faces={'+y': DEC.uv('ledger')}, default=None)
 ROD('ledger_pen', M['black'], (-2.60, LDH + 0.008, -4.33), (-2.70, LDH + 0.008, -4.18), 0.005, seg=6, kind='vc')
 CY('inkpot', M['black'], (-2.62, LDH + 0.03, -4.53), 0.03, 0.06, seg=10, r2=0.022, kind='vc')
@@ -593,8 +663,23 @@ for a in (-1, 1):
     ax = SX + a * (SW / 2 - 0.055)
     B(f'sofa_arm{a}', M['furn'], (ax, 0.64, SZ + 0.02), (0.10, 0.05, SD - 0.02), bevel=0.015)
     B(f'sofa_armp{a}', M['sofa'], (ax, 0.45, SZ + 0.0), (0.09, 0.30, SD - 0.12), bevel=0.02, kind='vc')
-    CY(f'sofa_armpost{a}', M['furn_vc'], (ax, 0.45, SZ + SD / 2 - 0.05), 0.03, 0.40, seg=8, kind='vc')
+    K.lathe(f'sofa_armpost{a}', M['furn_vc'], (ax, 0.25, SZ + SD / 2 - 0.05),
+            [(0.026, 0), (0.034, 0.03), (0.024, 0.07), (0.022, 0.20), (0.032, 0.27), (0.034, 0.31), (0.024, 0.34), (0.03, 0.38), (0.02, 0.40)],
+            seg=10, kind='vc', lm=LM)
     B(f'sofa_side{a}', M['furn'], (ax, 0.62, SZ - SD / 2 + 0.06), (0.08, 0.66, 0.08), bevel=0.012)
+# carved crest on the back rail + buttons in the upholstered back (HD)
+crest = [(-0.45, 0), (0.45, 0), (0.42, 0.03), (0.30, 0.05), (0.16, 0.06), (0.08, 0.10), (0.0, 0.13), (-0.08, 0.10),
+         (-0.16, 0.06), (-0.30, 0.05), (-0.42, 0.03)]
+K.hd(K.prism('sofa_crest', M['furn'], crest, (SX, 0.985, SZ - SD / 2 + 0.06), (1, 0, 0), (0, 1, 0), 0.03, lm=LM))
+K.hd(K.rosette('sofa_crest_ros', M['furn_vc'], (SX, 1.04, SZ - SD / 2 + 0.076), (0, 0, 1), (1, 0, 0), 0.035, petals=8, h=0.01, kind='vc', lm=LM))
+for i in range(5):
+    for j in range(2):
+        bx_ = SX - 0.64 + i * 0.32 + (0.16 if j else 0)
+        if bx_ > SX + 0.66:
+            continue
+        by_ = 0.58 + j * 0.2
+        bz_ = SZ - SD / 2 + 0.11 + 0.07 - math.sin(0.10) * (by_ - 0.66)
+        K.hd(SPH(f'sofa_btn{i}{j}', M['sofa'], (bx_, by_, bz_ - 0.003), (0.014, 0.014, 0.008), seg=6, rings=4, kind='vc'))
 # cushions: one squashed, one fallen on the floor
 SPH('cushion1', M['cushion'], (2.78, 0.58, -4.62), (0.21, 0.17, 0.07), seg=12, rings=8, rot=(-0.35, 0.15, 0.1), kind='vc')
 SPH('cushion2', M['cushion'], (3.66, 0.56, -4.60), (0.21, 0.16, 0.07), seg=12, rings=8, rot=(-0.45, -0.1, -0.25), kind='vc')
@@ -619,13 +704,16 @@ dfaces = [(j * 8 + i, j * 8 + i + 1, (j + 1) * 8 + i + 1, (j + 1) * 8 + i) for j
 bl.mesh('sheet_drape', M['sheet'], drape, dfaces, lm=LM, kind='vc')
 # farmhouse photo above the sofa
 def framed(tag, c, w, h, region, depth=0.03, mat=None):
+    """Picture frame with a real moulded profile (mitred), backing board, the print under glass."""
     x, y, z = c
-    bw = 0.04
+    bw = 0.05
     m = mat or M['furn']
-    for nm, (dx, dy, ww, hh) in {'t': (0, h / 2 - bw / 2, w, bw), 'b': (0, -h / 2 + bw / 2, w, bw), 'l': (-w / 2 + bw / 2, 0, bw, h - 2 * bw), 'r': (w / 2 - bw / 2, 0, bw, h - 2 * bw)}.items():
-        B(f'{tag}_{nm}', m, (x + dx, y + dy, z + depth / 2), (ww, hh, depth), bevel=0.008)
-    iw, ih = w - 2 * bw + 0.005, h - 2 * bw + 0.005
-    quad(f'{tag}_pic', M['dec'], [(x - iw / 2, y - ih / 2, z + 0.01), (x + iw / 2, y - ih / 2, z + 0.01), (x + iw / 2, y + ih / 2, z + 0.01), (x - iw / 2, y + ih / 2, z + 0.01)], (0, 0, 1), uvrect=DEC.uv(region))
+    ix, iy = w / 2 - bw, h / 2 - bw
+    K.sweep(f'{tag}_frame', m, [(x - ix, y - iy, z + 0.004), (x + ix, y - iy, z + 0.004), (x + ix, y + iy, z + 0.004), (x - ix, y + iy, z + 0.004)],
+            K.FRAME, (0, 0, 1), closed=True, lm=LM)
+    B(f'{tag}_board', m, (x, y, z + 0.006), (2 * ix + 0.02, 2 * iy + 0.02, 0.008))
+    iw, ih = 2 * ix + 0.004, 2 * iy + 0.004
+    quad(f'{tag}_pic', M['photo'], [(x - iw / 2, y - ih / 2, z + 0.0105), (x + iw / 2, y - ih / 2, z + 0.0105), (x + iw / 2, y + ih / 2, z + 0.0105), (x - iw / 2, y + ih / 2, z + 0.0105)], (0, 0, 1), uvrect=DEC.uv(region))
 
 
 framed('house_photo', (3.30, 1.70, ZB), 0.44, 0.55, 'house')
@@ -752,7 +840,7 @@ bl.mesh('umb_open', M['black'], [(3.7, 0.30, -0.75)] + [(3.7 + 0.48 * math.cos(a
         [(0, i + 1, (i + 1) % 16 + 1) for i in range(16)], lm=LM, kind='vc')
 for k, (x, z, a) in enumerate(((0.98, -0.62, .3), (1.12, -0.70, .1), (-1.12, -0.60, -.4), (-0.98, -0.72, 2.6))):
     B(f'chappal{k}', M['furn_vc'], (x, 0.008, z), (0.10, 0.016, 0.26), rot=(0, a, 0), bevel=0.004, kind='vc')
-    B(f'chappal_s{k}', M['sofa'], (x, 0.022, z), (0.105, 0.012, 0.03), rot=(0, a, 0), kind='vc')
+    B(f'chappal_s{k}', M['leather'], (x, 0.022, z), (0.105, 0.012, 0.03), rot=(0, a, 0), kind='vc')
 
 # ------------------------------------------------------------------ chair by the left window, shawl over it
 def chair(tag, x, z, yaw):
@@ -808,13 +896,57 @@ bl.grid('trunk_clothes', M['curtain'], TX - 0.32, TZ - 0.16, TX + 0.32, TZ + 0.1
 spill = [(TX + 0.15 + 0.35 * u, 0.33 * (1 - u) ** 2 + 0.01 + 0.02 * math.sin(v * 7), TZ + 0.2 + 0.25 * u * u + (v - .5) * 0.3) for u in np.linspace(0, 1, 6) for v in np.linspace(0, 1, 4)]
 bl.mesh('trunk_spill', M['sheet'], spill, [(j * 4 + i, j * 4 + i + 1, (j + 1) * 4 + i + 1, (j + 1) * 4 + i) for j in range(5) for i in range(3)], lm=LM, kind='vc')
 
-# ------------------------------------------------------------------ cobwebs in the upper corners
-web_r = np.random.default_rng(3)
+# ------------------------------------------------------------------ cobwebs (alpha cut-out sheets + loose strands)
+TOPW = YC - 0.16           # under the cornice / joists
 for k, (cx_, cz_, sx_, sz_) in enumerate(((X0, ZF, 1, -1), (X1, ZB, -1, 1), (X0, ZB, 1, 1), (X1, ZF, -1, -1))):
-    for i in range(7):
-        a = web_r.uniform(0.2, 1.3)
-        b = web_r.uniform(0.15, 0.6)
-        ROD(f'web{k}_{i}', M['web'], (cx_ + sx_ * a * 0.5, YC - 0.09, cz_ + sz_ * 0.02), (cx_ + sx_ * 0.02, YC - 0.09 - b * 0.6, cz_ + sz_ * a * 0.4), 0.0012, seg=3, kind='vc')
+    o = (cx_ + sx_ * 0.13, TOPW, cz_ + sz_ * 0.13)
+    K.web(f'web{k}', M['cobweb'], o, (cx_ + sx_ * 0.13, TOPW, cz_ + sz_ * 0.75), (cx_ + sx_ * 0.6, TOPW - 0.55, cz_ + sz_ * 0.13), lm=LM)
+    K.web(f'webb{k}', M['cobweb'], (cx_ + sx_ * 0.02, TOPW - 0.02, cz_ + sz_ * 0.02), (cx_ + sx_ * 0.02, TOPW - 0.5, cz_ + sz_ * 0.02),
+          (cx_ + sx_ * 0.45, TOPW - 0.02, cz_ + sz_ * 0.45), lm=LM)
+# between the joists and the main beams (HD)
+wr = np.random.default_rng(5)
+for k, (bx, jz) in enumerate(((-2.75, -1.45), (2.75, -3.25), (-2.75, -4.0), (2.75, -0.70), (-2.75, -2.2))):
+    sx_ = 1 if k % 2 else -1
+    O = (bx + sx_ * 0.12, JY - 0.08, jz - 0.06)
+    K.hd(K.web(f'webj{k}', M['cobweb'], O, (bx + sx_ * 0.12, JY - 0.08, jz - 0.06 - wr.uniform(.4, .7)),
+               (bx + sx_ * wr.uniform(.4, .8), JY - 0.08, jz - 0.06), lm=LM))
+# under the tables / desk, between chair legs and the wall
+for k, (O, A, C_) in enumerate((
+        ((PCX - PCW / 2 + 0.07, 0.17, PCZ - PCD / 2 + 0.07), (PCX - PCW / 2 + 0.07, 0.75, PCZ - PCD / 2 + 0.07), (PCX + PCW / 2 - 0.07, 0.17, PCZ - PCD / 2 + 0.07)),
+        ((-3.45, 0.17, -4.6), (-3.45, 0.9, -4.6), (-3.45, 0.17, -4.2)),
+        ((3.40, 0.85, -3.6), (2.6, 0.85, -3.6), (3.4, 0.2, -3.6)),
+        ((X0 + 0.02, 0.15, -1.6), (X0 + 0.02, 0.85, -1.53), (-5.0, 0.15, -1.2)))):
+    K.hd(K.web(f'webt{k}', M['cobweb'], O, A, C_, lm=LM))
+# loose dusty strands
+for k, (a, b) in enumerate((((LANT_A[0], YC - 0.2, LANT_A[2]), (-2.75, YC - 0.45, -2.9)), ((X0 + .05, 2.2, -2.0), (BX1, 2.25, -2.3)),
+                            ((2.66, YC - 0.29, -3.32), (2.75, YC - 0.43, -3.0)), ((X1 - .05, 2.6, -1.0), (4.62, YC - 0.19, -1.45)))):
+    K.hd(K.strand(f'strand{k}', M['web'], a, b, sag=0.05, kind='vc', lm=LM))
+
+# ------------------------------------------------------------------ chipped plaster patches showing brick (HD)
+for k, (c, N, R) in enumerate((((X0, 0.62, -0.95), (1, 0, 0), 0.26), ((X1, 0.55, -2.55), (-1, 0, 0), 0.22),
+                                ((4.75, 2.45, ZB), (0, 0, 1), 0.20), ((-1.85, 0.48, ZF), (0, 0, -1), 0.17))):
+    K.hd(K.peel(f'peel{k}', M['wall_lo'] if c[1] < YS else M['wall'], M['brick'], c, N, R, seed=40 + k, lm=LM))
+
+# ------------------------------------------------------------------ the hurry, 2016: things dropped and left (HD)
+# a torch dropped by the door, its batteries rolled out
+K.hd(K.lathe('torch', M['black'], (0.0, 0.0, 0.0), [(0.0, 0), (0.019, 0), (0.019, 0.17), (0.026, 0.19), (0.026, 0.23), (0.0, 0.23)], seg=10, kind='vc', lm=LM))
+_t = bpy.data.objects['torch']
+_t.rotation_euler = (math.pi / 2, 0, 0.7); _t.location = bl.gv(0.62, 0.026, -1.25)
+for k in range(2):
+    K.hd(CY(f'battery{k}', M['brass'], (0.80 + 0.07 * k, 0.017, -1.12 - 0.05 * k), 0.016, 0.06, seg=8, rot=(math.pi / 2, 0.4 + k, 0), kind='vc'))
+# a steel tumbler knocked over near the sofa
+K.hd(K.lathe('tumbler', M['steel'], (0, 0, 0), [(0.0, 0), (0.032, 0), (0.036, 0.004), (0.040, 0.10), (0.038, 0.10), (0.03, 0.006)], seg=12, kind='vc', lm=LM))
+_t = bpy.data.objects['tumbler']
+_t.rotation_euler = (math.pi / 2 - 0.05, 0, 2.2); _t.location = bl.gv(2.25, 0.04, -3.88)
+# glass bangle pieces near the trunk
+for k in range(4):
+    a0 = k * 1.3
+    K.hd(ROD(f'bangle{k}', M['marigold'], (-1.62 + 0.05 * k, 0.004, -4.55 + 0.03 * math.sin(k)), (-1.62 + 0.05 * k + 0.03 * math.cos(a0), 0.004, -4.55 + 0.03 * math.sin(a0)),
+             0.0025, seg=4, kind='vc'))
+# a cloth bag, half packed, slumped against the back wall
+K.hd(SPH('bag', M['curtain'], (-2.62, 0.14, -5.06), (0.17, 0.14, 0.11), seg=12, rings=8, rot=(0.15, 0.3, 0.1), kind='vc'))
+K.hd(ROD('bag_strap', M['curtain'], (-2.75, 0.22, -5.04), (-2.62, 0.42, -5.10), 0.012, seg=5, kind='vc'))
+K.hd(ROD('bag_strap2', M['curtain'], (-2.62, 0.42, -5.10), (-2.48, 0.24, -5.06), 0.012, seg=5, kind='vc'))
 
 # ------------------------------------------------------------------ lights (lights ON state)
 LIGHTS = []
@@ -844,17 +976,24 @@ for o in sc.objects:
         o.visible_shadow = False
 print('[foyer] objects:', len([o for o in sc.objects if o.type == 'MESH']), flush=True)
 shots = [
-    ('1', (0.3, 1.62, -0.3), (-1.0, 1.1, -3.2), 24, (540, 960)),
-    ('2', (0.4, 1.62, -0.8), (3.1, 0.95, -4.0), 24, (540, 960)),
-    ('3', (0.0, 2.45, -0.45), (0.0, 0.7, -4.6), 14, (960, 540)),
+    # (name, eye, look, lens, res)
+    ('door', (0.05, 1.62, -0.28), (-0.55, 1.15, -3.6), 22, (540, 960)),        # front door, looking in
+    ('radio', (0.4, 1.62, -0.8), (3.1, 0.95, -4.0), 22, (540, 960)),           # toward the radio / sofa
+    ('ledger', (0.2, 1.62, -1.6), (-3.2, 1.05, -4.2), 22, (540, 960)),        # ledger desk, bookshelf, trunk
+    ('photo', (-0.75, 1.62, -2.25), (-1.15, 1.15, -3.35), 26, (540, 960)),     # the photograph close up
+    ('jhoola', (1.6, 1.62, -2.6), (4.6, 1.2, -1.2), 22, (540, 960)),           # jhoola, window, clock
+    ('wide', (0.0, 2.45, -0.45), (0.0, 0.7, -4.6), 14, (960, 540)),
 ]
 for n, eye, look, lens, res in shots:
     if ONLY and n not in ONLY.split(','):
         continue
-    bl.preview(os.path.join(PREV, f'{SCENE}_{n}.png'), eye, look, lens=lens, res=res)
+    bl.preview(os.path.join(PREV, f'hd_foyer_{n}.png'), eye, look, lens=lens, res=res,
+               samples=int(os.environ.get('PREVIEW_SPP', '0')) or None)
+_all = [o for o in sc.objects if o.type == 'MESH']
+print('[foyer] triangles HD:', K.tris(_all), ' LIGHT:', K.tris([o for o in _all if not o.get('hd_only')]), flush=True)
 if os.environ.get('NOBAKE') == '1':
     sys.exit(0)
-bl.bake_and_export(SCENE, lm_size={LM: int(os.environ.get('LM_SIZE', '1024'))}, samples=int(os.environ.get('BAKE_SPP', '64')), denoise=3)
+bl.bake_and_export(SCENE, lm_size={LM: int(os.environ.get('LM_SIZE', '2048'))}, samples=int(os.environ.get('BAKE_SPP', '160')), denoise=3)
 
 tris = 0
 for o in sc.objects:

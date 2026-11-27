@@ -34,18 +34,11 @@ def gauss(x, s):
     return math.exp(-(x / s) ** 2)
 
 
-# ------------------------------------------------------------------ textures
+# ------------------------------------------------------------------ textures (HD pass: see landscape_hdtex.py)
 
-# atlas rects in pixels (x0, y0, x1, y1), y from the top of the png
-ATLAS_N = 1024
-RECTS = {
-    'broad': (0, 0, 512, 512),       # mango / banyan / bush leaf cluster
-    'fine': (512, 0, 1024, 512),     # neem / tamarind / rain-tree feathery cluster
-    'frond': (0, 512, 1024, 768),    # coconut frond, base at left
-    'banana': (0, 768, 512, 1024),   # banana leaf, base at left
-    'grass': (512, 768, 768, 1024),  # grass clump, roots at the bottom
-    'bush': (768, 768, 1024, 1024),  # small-leaf shrub cluster
-}
+import landscape_hdtex as HT
+ATLAS_N = HT.ATLAS_N
+RECTS = HT.RECTS
 
 
 def uvrect(key):
@@ -53,308 +46,106 @@ def uvrect(key):
         return (.004, .004, .996, .996)
     x0, y0, x1, y1 = RECTS[key]
     n = ATLAS_N
-    pad = 1.5 / n
+    pad = 2.0 / n
     return (x0 / n + pad, 1 - y1 / n + pad, x1 / n - pad, 1 - y0 / n - pad)
 
 
-def _leaf_stamp(rgb, a, cx, cy, ln, wd, ang, col, mid=1.12, curve=0.0):
-    """Pointed leaf from (cx,cy) along angle ang, length ln, max half-width wd."""
-    H, W = a.shape
-    r = ln + wd + 2
-    x0, x1 = int(max(cx - r, 0)), int(min(cx + r + 1, W))
-    y0, y1 = int(max(cy - r, 0)), int(min(cy + r + 1, H))
-    if x1 <= x0 or y1 <= y0:
-        return
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    dx, dy = xx - cx, yy - cy
-    ca, sa = math.cos(ang), math.sin(ang)
-    u = dx * ca + dy * sa
-    v = -dx * sa + dy * ca
-    t = u / ln
-    v = v - curve * ln * t * t
-    prof = wd * np.clip(np.sin(np.clip(t, 0, 1) * math.pi), 0, 1) ** .75
-    inside = np.clip(prof - np.abs(v) + .5, 0, 1) * ((t > 0) & (t < 1))
-    shade = (.82 + .3 * t) * (1 - .25 * (np.abs(v) / (wd + 1e-3)))
-    c = np.array(col, np.float32)[None, None] * shade[..., None]
-    c = np.where((np.abs(v) < .9)[..., None] & (t < .9)[..., None], c * mid, c)
-    m = inside[..., None]
-    rgb[y0:y1, x0:x1] = rgb[y0:y1, x0:x1] * (1 - m) + c * m
-    a[y0:y1, x0:x1] = np.maximum(a[y0:y1, x0:x1], inside)
-
-
-def _line(rgb, a, p0, p1, w0, w1, col):
-    H, W = a.shape
-    x0, x1 = int(max(min(p0[0], p1[0]) - w0 - 2, 0)), int(min(max(p0[0], p1[0]) + w0 + 3, W))
-    y0, y1 = int(max(min(p0[1], p1[1]) - w0 - 2, 0)), int(min(max(p0[1], p1[1]) + w0 + 3, H))
-    if x1 <= x0 or y1 <= y0:
-        return
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    d = np.array(p1, np.float32) - np.array(p0, np.float32)
-    L2 = float(d @ d) + 1e-6
-    t = np.clip(((xx - p0[0]) * d[0] + (yy - p0[1]) * d[1]) / L2, 0, 1)
-    px, py = p0[0] + t * d[0], p0[1] + t * d[1]
-    dist = np.hypot(xx - px, yy - py)
-    w = w0 + (w1 - w0) * t
-    inside = np.clip(w - dist + .5, 0, 1)
-    m = inside[..., None]
-    rgb[y0:y1, x0:x1] = rgb[y0:y1, x0:x1] * (1 - m) + np.array(col, np.float32) * m
-    a[y0:y1, x0:x1] = np.maximum(a[y0:y1, x0:x1], inside)
-
-
-def _greens(r, n, base=(46, 70, 34), var=.28, yellow=.15):
-    out = []
-    for _ in range(n):
-        k = r.uniform(1 - var, 1 + var)
-        y = r.uniform(0, yellow)
-        c = np.array(base, np.float32) / 255 * k
-        c = c + np.array([.10, .07, -.02]) * y
-        out.append(np.clip(c, 0, 1))
-    return out
-
-
-def _cluster(S, seed, leaves=260, ln=(26, 46), wd=(6, 10), base=(46, 70, 34), twig=True, curve=.15):
-    r = np.random.default_rng(seed)
-    rgb = np.zeros((S, S, 3), np.float32)
-    a = np.zeros((S, S), np.float32)
-    c = S / 2
-    rad = S * .44
-    cols = _greens(r, 24, base)
-    # twigs radiating from below-centre
-    tips = []
-    for i in range(14):
-        ang = r.uniform(0, 2 * math.pi)
-        L = rad * r.uniform(.55, .95)
-        p1 = (c + math.cos(ang) * L, c + math.sin(ang) * L * .9)
-        if twig:
-            _line(rgb, a, (c + r.uniform(-8, 8), c + S * .12), p1, 2.2, .8, (.16, .12, .09))
-        tips.append((ang, L))
-    order = []
-    for i in range(leaves):
-        ang = r.uniform(0, 2 * math.pi)
-        d = rad * math.sqrt(r.uniform(0, 1))
-        # ragged silhouette: radius modulated by angle
-        lim = rad * (.78 + .22 * math.sin(ang * 3 + seed) * math.sin(ang * 5 + 1.3))
-        if d > lim:
-            d = lim * r.uniform(.6, 1)
-        order.append((d, ang))
-    order.sort()
-    for d, ang in order:
-        x, y = c + math.cos(ang) * d, c + math.sin(ang) * d
-        la = ang + r.uniform(-.9, .9)
-        dark = .55 + .45 * (d / rad)          # inner leaves darker (self shadow)
-        col = cols[r.integers(len(cols))] * dark
-        _leaf_stamp(rgb, a, x, y, r.uniform(*ln), r.uniform(*wd), la, col, curve=r.uniform(-curve, curve))
-    return rgb, a
-
-
-def _fine_cluster(S, seed, base=(40, 64, 32)):
-    r = np.random.default_rng(seed)
-    rgb = np.zeros((S, S, 3), np.float32)
-    a = np.zeros((S, S), np.float32)
-    c = S / 2
-    rad = S * .45
-    cols = _greens(r, 16, base, .25, .2)
-    stems = []
-    for i in range(46):
-        ang = r.uniform(0, 2 * math.pi)
-        d0 = rad * r.uniform(0, .6)
-        p0 = (c + math.cos(ang) * d0, c + math.sin(ang) * d0)
-        L = r.uniform(70, 130)
-        da = ang + r.uniform(-.7, .7)
-        stems.append((d0, p0, L, da))
-    stems.sort(key=lambda s: s[0])
-    for d0, p0, L, da in stems:
-        p1 = (p0[0] + math.cos(da) * L, p0[1] + math.sin(da) * L)
-        if math.hypot(p1[0] - c, p1[1] - c) > rad:
-            k = rad / math.hypot(p1[0] - c, p1[1] - c)
-            p1 = (c + (p1[0] - c) * k, c + (p1[1] - c) * k)
-            L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-        dark = .6 + .4 * (d0 / rad)
-        _line(rgb, a, p0, p1, 1.2, .6, (.14, .16, .08))
-        col = cols[r.integers(len(cols))] * dark
-        n = int(L / 7)
-        for k in range(1, n):
-            t = k / n
-            px, py = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
-            ll = 15 * (1 - .4 * t) * r.uniform(.8, 1.1)
-            for s in (-1, 1):
-                _leaf_stamp(rgb, a, px, py, ll, 3.4, da + s * 1.05, col * r.uniform(.85, 1.1), curve=.25 * s)
-    return rgb, a
-
-
-def _frond(W, H, seed, base=(58, 76, 34)):
-    r = np.random.default_rng(seed)
-    rgb = np.zeros((H, W, 3), np.float32)
-    a = np.zeros((H, W), np.float32)
-    cy = H / 2
-    cols = _greens(r, 10, base, .2, .35)
-    x0, x1 = 10, W - 8
-    n = 110
-    for i in range(n):
-        t = i / n
-        x = x0 + (x1 - x0) * t
-        Lmax = (H / 2 - 6) * (math.sin(math.pi * (.08 + .92 * t)) ** .55)
-        for s in (-1, 1):
-            if r.uniform() < .06:
-                continue                  # missing leaflet (storm damage)
-            L = Lmax * r.uniform(.82, 1.0)
-            if r.uniform() < .08:
-                L *= r.uniform(.3, .6)    # broken
-            ang = s * (math.pi / 2 - .62 - .25 * t) + r.uniform(-.06, .06)
-            col = cols[r.integers(len(cols))] * (.8 + .25 * t)
-            _leaf_stamp(rgb, a, x, cy, L / max(math.sin(abs(ang)), .3), 5.2 - 2 * t, ang, col, mid=1.2, curve=s * .05)
-    _line(rgb, a, (x0 - 8, cy), (x1, cy), 5, 1.2, (.30, .30, .16))
-    return rgb, a
-
-
-def _banana(W, H, seed):
-    r = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    t = (xx - 6) / (W - 14)
-    cy = H / 2
-    prof = (H / 2 - 5) * np.clip(np.sin(np.clip(t, 0, 1) * math.pi), 0, 1) ** .32
-    v = yy - cy
-    inside = np.clip(prof - np.abs(v) + .5, 0, 1) * ((t > 0) & (t < 1))
-    veins = .9 + .1 * np.sin((xx + np.abs(v) * 1.6) * .55)
-    tone = TX.fbm(512, seed, 2.6)[:H, :W]
-    base = np.array([66, 98, 38], np.float32) / 255
-    rgb = base[None, None] * (veins * (.78 + .35 * tone))[..., None]
-    rgb[np.abs(v) < 3.5] = np.array([.42, .50, .26])
-    dry = (np.abs(v) > prof * (.7 + .25 * tone)) & (tone > .55)
-    rgb[dry] = rgb[dry] * .4 + np.array([.36, .28, .14]) * .6
-    a = inside.copy()
-    # tears from the edge toward the midrib along the vein direction
-    for i in range(16):
-        x = r.uniform(.15, .95) * W
-        s = r.choice([-1, 1])
-        depth = r.uniform(.4, .98)
-        for k in range(int(H / 2)):
-            yv = s * (H / 2 - k)
-            if abs(yv) < (H / 2) * (1 - depth):
-                break
-            xv = x + abs(yv) * .62
-            ix, iy = int(xv), int(cy + yv)
-            if 0 <= ix < W - 1 and 0 <= iy < H:
-                a[iy, ix:ix + 2] = 0
-    return rgb, a
-
-
-def _grass(S, seed):
-    r = np.random.default_rng(seed)
-    rgb = np.zeros((S, S, 3), np.float32)
-    a = np.zeros((S, S), np.float32)
-    for i in range(46):
-        bx = S / 2 + r.normal(0, S * .1)
-        h = r.uniform(.45, .97) * S
-        lean = r.normal(0, S * .18)
-        col = np.array([r.uniform(.14, .26), r.uniform(.22, .34), r.uniform(.08, .14)])
-        if r.uniform() < .2:
-            col = np.array([.36, .32, .18])     # dry blade
-        pts = []
-        for k in range(7):
-            t = k / 6
-            pts.append((bx + lean * t * t, S - 2 - h * t))
-        for k in range(6):
-            t = k / 6
-            _line(rgb, a, pts[k], pts[k + 1], 2.6 * (1 - t) + .6, 2.6 * (1 - (k + 1) / 6) + .5, col * (.7 + .5 * t))
-    return rgb, a
-
-
-def _bleed(rgb, a):
-    """Fill transparent texels with nearby leaf colour so mipmaps don't fringe dark."""
-    m = a > .3
-    mean = rgb[m].mean(0) if m.any() else np.array([.15, .2, .1])
-    out = rgb.copy()
-    out[~m] = mean
-    v = m.copy()
-    for _ in range(6):
-        acc = np.zeros_like(out)
-        cnt = np.zeros(v.shape, np.float32)
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            acc += np.roll(np.roll(out * v[..., None], dy, 0), dx, 1)
-            cnt += np.roll(np.roll(v.astype(np.float32), dy, 0), dx, 1)
-        g = (~v) & (cnt > 0)
-        out[g] = acc[g] / cnt[g][:, None]
-        v = v | g
-    return out
-
-
 def make_textures():
+    """2048 leaf atlas + 2048x512 two-layer tree line (cached in out/tex; RETEX=1 rebuilds)."""
     os.makedirs(TEX, exist_ok=True)
-    atlas = os.path.join(TEX, 'ls_leaves.png')
-    line = os.path.join(TEX, 'ls_treeline.png')
-    if os.path.exists(atlas) and os.path.exists(line) and not os.environ.get('RETEX'):
-        return atlas, line
-    N = ATLAS_N
-    rgb = np.zeros((N, N, 3), np.float32)
-    a = np.zeros((N, N), np.float32)
-    parts = {
-        'broad': _cluster(512, 3, 300, (30, 50), (7, 11), (40, 64, 30)),
-        'fine': _fine_cluster(512, 5),
-        'frond': _frond(1024, 256, 7),
-        'banana': _banana(512, 256, 9),
-        'grass': _grass(256, 11),
-        'bush': _cluster(256, 13, 220, (13, 22), (4, 6.5), (44, 62, 32), twig=False),
-    }
-    for k, (c, al) in parts.items():
-        x0, y0, x1, y1 = RECTS[k]
-        if k == 'bush':
-            c = c * .65          # shrubs sit in dark corners: keep their vc-lit leaves below the ground
-        rgb[y0:y1, x0:x1] = _bleed(c, al)
-        a[y0:y1, x0:x1] = al
-    img = np.concatenate([np.clip(rgb, 0, 1), a[..., None]], -1)
-    Image.fromarray((img * 255 + .5).astype(np.uint8), 'RGBA').save(atlas, optimize=True)
-    # distant tree line: crowns + the odd palm, horizontally tileable
-    W, H = 1024, 256
-    r = np.random.default_rng(21)
-    top = np.full(W, H * .82)
-    xs = np.arange(W)
-    for i in range(70):
-        cx, rad = r.uniform(0, W), r.uniform(14, 46)
-        hgt = H * r.uniform(.25, .6)
-        d = np.minimum(np.abs(xs - cx), W - np.abs(xs - cx))
-        cap = H - hgt - np.sqrt(np.clip(rad * rad - d * d, 0, None)) * .9
-        top = np.where(d < rad, np.minimum(top, cap), top)
-    ry = np.arange(H)[:, None]
-    al = (ry > top[None, :]).astype(np.float32)
-    lrgb = np.zeros((H, W, 3), np.float32)
-    lrgb[:] = np.array([.11, .15, .12])
-    tone = TX.fbm(1024, 23, 2.2)[:H, :W]
-    lrgb *= (.8 + .4 * tone)[..., None]
-    for i in range(6):          # palms
-        cx = r.uniform(0, W)
-        hgt = r.uniform(.55, .9) * H
-        lean = r.uniform(-14, 14)
-        _line(lrgb, al, (cx, H), (cx + lean, H - hgt), 2.4, 1.6, (.1, .12, .1))
-        for k in range(9):
-            ang = -math.pi / 2 + (k - 4) * .38 + r.uniform(-.1, .1)
-            L = r.uniform(22, 36)
-            p0 = (cx + lean, H - hgt)
-            p1 = (p0[0] + math.cos(ang) * L, p0[1] + math.sin(ang) * L * .5 + L * .35)
-            _line(lrgb, al, p0, p1, 2.0, .6, (.1, .13, .1))
-    lrgb = _bleed(lrgb, al)
-    img = np.concatenate([np.clip(lrgb, 0, 1), al[..., None]], -1)
-    Image.fromarray((img * 255 + .5).astype(np.uint8), 'RGBA').save(line, optimize=True)
+    atlas = os.path.join(TEX, 'ls_hd_leaves.png')
+    line = os.path.join(TEX, 'ls_hd_treeline.png')
+    if not os.path.exists(atlas) or os.environ.get('RETEX'):
+        HT.leaf_atlas(atlas)
+    if not os.path.exists(line) or os.environ.get('RETEX'):
+        HT.treeline_tex(line)
     return atlas, line
 
 
 def make_croton():
-    """256px RGBA cluster of variegated croton leaves (red / ochre / green)."""
-    path = os.path.join(TEX, 'ls_croton.png')
-    if os.path.exists(path) and not os.environ.get('RETEX'):
-        return path
-    rgb, a = _cluster(256, 29, 150, (18, 30), (5.5, 8.5), (60, 60, 30), twig=False, curve=.2)
-    lum = rgb.mean(-1, keepdims=True) / max(rgb.mean(), 1e-3)
-    t = TX.fbm(256, 31, 1.6)
-    pal = np.stack([np.array([.42, .10, .06]), np.array([.55, .40, .08]), np.array([.16, .24, .09]), np.array([.36, .16, .05])])
-    idx = np.clip((t * 4).astype(int), 0, 3)
-    col = pal[idx] * lum
-    vein = TX.fbm(256, 33, .6) > .7
-    col[vein] = col[vein] * .6 + np.array([.6, .5, .12]) * .4 * lum[vein]
-    col = _bleed(np.clip(col * .45, 0, 1).astype(np.float32), a)
-    img = np.concatenate([col, a[..., None]], -1)
-    Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path, optimize=True)
+    """512px RGBA cluster of variegated croton leaves (red / ochre / green), darkened (QA)."""
+    path = os.path.join(TEX, 'ls_hd_croton.png')
+    if not os.path.exists(path) or os.environ.get('RETEX'):
+        HT.croton_tex(path)
     return path
+
+
+def pbr_vc(name, key, tint=None, meters=None, color=None):
+    """Photo-scanned albedo for vertex-lit (vc) things. Normal/roughness maps are dropped: the
+    runtime draws vc meshes unlit (texture x baked vertex light) in both tiers, so they would only
+    add file size."""
+    m = bl.material(name, pbr=key, tint=tint, meters=meters, kind='vc')
+    nt = m.node_tree
+    p = nt.nodes['Principled BSDF']
+    for n in list(nt.nodes):
+        if n.type in ('NORMAL_MAP',) or (n.type == 'TEX_IMAGE' and n.name != 'BaseTex'):
+            nt.nodes.remove(n)
+    p.inputs['Roughness'].default_value = .8
+    return m
+
+
+def albedo_vc(name, key, tint=(1, 1, 1), meters=None, rot90=False):
+    """vc material from a photo albedo (optionally rotated 90 deg, e.g. vertical wood grain on poles)."""
+    if name in bl._mats:
+        return bl._mats[name]
+    import pbr as PBR
+    src = PBR.paths(key, '1k')['albedo']
+    out = os.path.join(TEX, f"pbr_{key}_{'r' if rot90 else ''}{'%02x%02x%02x' % tuple(int(c * 255) for c in tint)}.jpg")
+    if not os.path.exists(out) or os.environ.get('RETEX'):
+        a = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
+        if rot90:
+            a = np.rot90(a)
+        TX.save(np.clip(a * np.array(tint, np.float32)[None, None], 0, 1), out)
+    m = bl.image_material(name, out, kind='vc')
+    m['meters'] = meters or PBR.PBR[key]['meters']
+    return m
+
+
+def map_material(name, maps, meters, kind='lm', normal_strength=1.0):
+    """Like bl.material(pbr=...) but from our own composite maps (dict albedo/normal/rough paths)."""
+    if name in bl._mats:
+        return bl._mats[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    p = nt.nodes['Principled BSDF']
+    uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
+
+    def img(path, srgb):
+        n = nt.nodes.new('ShaderNodeTexImage')
+        n.image = bpy.data.images.load(path, check_existing=True)
+        if not srgb:
+            n.image.colorspace_settings.name = 'Non-Color'
+        nt.links.new(uv.outputs['UV'], n.inputs['Vector'])
+        return n
+    a = img(maps['albedo'], True); a.name = 'BaseTex'
+    nt.links.new(a.outputs['Color'], p.inputs['Base Color'])
+    nt.links.new(img(maps['rough'], False).outputs['Color'], p.inputs['Roughness'])
+    nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = normal_strength
+    nt.links.new(img(maps['normal'], False).outputs['Color'], nm.inputs['Color'])
+    nt.links.new(nm.outputs['Normal'], p.inputs['Normal'])
+    m.use_backface_culling = True
+    m['kind'] = kind
+    m['meters'] = meters
+    m['double'] = False
+    bl._mats[name] = m
+    return m
+
+
+def ground_materials():
+    """Composite PBR ground: road strip (mud ruts / gravel / verge) + tileable field."""
+    road = HT.road_maps(os.path.join(TEX, 'ls_hd_road'))
+    field = HT.field_maps(os.path.join(TEX, 'ls_hd_field'))
+    return (map_material('ls_road', road, HT.ROAD_L, normal_strength=.8),
+            map_material('ls_field', field, 8.0, normal_strength=.8))
+
+
+def puddle_material(name='ls_puddle'):
+    """Runtime puddle shader (kind 'puddle', like exterior.py); glossy dark water in the previews."""
+    m = bl.material(name, color=(.04, .055, .07), kind='puddle')
+    p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Roughness'].default_value = .04
+    return m
 
 
 # ------------------------------------------------------------------ materials
@@ -458,8 +249,8 @@ def _card_hits(c, t1, t2):
 class Acc:
     """Collects quads/tris in GAME space for one material; build() makes one object."""
 
-    def __init__(self, name, mat, custom_uv=False, lm='main'):
-        self.name, self.mat, self.custom, self.lm = name, mat, custom_uv, lm
+    def __init__(self, name, mat, custom_uv=False, lm='main', hd=False):
+        self.name, self.mat, self.custom, self.lm, self.hd = name, mat, custom_uv, lm, hd
         self.v, self.f, self.uv = [], [], []
         self.step = None      # max spacing between tube rings (so vertex lighting can vary along it)
 
@@ -512,6 +303,8 @@ class Acc:
         me.materials.append(self.mat)
         ob['kind'] = self.mat['kind']
         ob['lm'] = self.lm
+        if self.hd:
+            ob['hd_only'] = True     # decorative extra detail: hidden by the game in the LIGHT tier
         if self.custom:
             uvl = me.uv_layers.new(name='UVMap')
             k = 0
@@ -647,19 +440,21 @@ def _basis(n):
     return a, b
 
 
-def canopy(acc, r, center, radii, n, size, key, up_bias=.35, center_of_tree=None, flat=0.0):
-    """Cloud of alpha leaf cards on/inside an ellipsoid."""
+def canopy(acc, r, center, radii, n, size, key, up_bias=.35, center_of_tree=None, flat=0.0, hd=None, hd_n=0):
+    """Cloud of alpha leaf cards on/inside an ellipsoid. hd/hd_n: extra (smaller, deeper) cards
+    that only the HD tier shows."""
     c = Vector(center)
     rx, ry, rz = radii
     uv = uvrect(key)
     toc = Vector(center_of_tree) if center_of_tree is not None else c
-    for i in range(n):
+    for i in range(n + (hd_n if hd is not None else 0)):
+        extra = i >= n
         while True:
             d = Vector((r.normal(), r.normal() + up_bias, r.normal()))
             if d.length > 1e-3:
                 break
         d.normalize()
-        k = r.uniform(.45, 1.0) ** .6
+        k = r.uniform(.45, 1.0) ** .6 if not extra else r.uniform(.25, 1.0) ** .5
         p = c + Vector((d.x * rx, d.y * ry, d.z * rz)) * k
         out = (p - toc)
         out = out.normalized() if out.length > 1e-3 else d
@@ -668,8 +463,8 @@ def canopy(acc, r, center, radii, n, size, key, up_bias=.35, center_of_tree=None
         ang = r.uniform(0, 2 * math.pi)
         t1 = a * math.cos(ang) + b * math.sin(ang)
         t2 = nrm.cross(t1).normalized()
-        s = r.uniform(*size) / 2
-        acc.card(p, t1 * s, t2 * s, uv, flip=r.uniform() < .5)
+        s = r.uniform(*size) / 2 * (.75 if extra else 1)
+        (hd if extra else acc).card(p, t1 * s, t2 * s, uv, flip=r.uniform() < .5)
 
 
 def _grow(r, V, E, RAD, tips, parent, p, d, L, rad, lvl, cfg):
@@ -746,8 +541,9 @@ def skin(name, mat, verts, edges, radii, subdiv=1):
     return ob
 
 
-def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None):
-    """Skin-modifier trunk/limbs (bark, vc) + leaf-card canopy clusters at the branch tips."""
+def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None, hd=None, twigs=None):
+    """Tapered-tube trunk/limbs (bark PBR, vc) + leaf-card canopy clusters at the branch tips.
+    hd: Acc (hd_only) for extra canopy cards; twigs: Acc (hd_only, bark) for fine end twigs."""
     cfg = TREES[kind]
     r = np.random.default_rng(seed)
     s = scale
@@ -755,14 +551,13 @@ def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None):
     RAD = [cfg['r'] * s * 1.15]
     E = []
     lean = Vector((r.normal() * .08, 1, r.normal() * .08)).normalized()
-    # trunk
     cur = 0
     pos = Vector(V[0])
-    nseg = 3
+    nseg = 4
     for i in range(nseg):
         pos = pos + lean * ((cfg['h'] * s + .3) / nseg) + Vector((r.normal() * .05, 0, r.normal() * .05)) * s
         V.append(tuple(pos))
-        RAD.append(cfg['r'] * s * (1 - .18 * (i + 1) / nseg))
+        RAD.append(cfg['r'] * s * (1 - .2 * (i + 1) / nseg) * (1.12 if i == 0 else 1))
         E.append((cur, len(V) - 1))
         cur = len(V) - 1
     tips = []
@@ -775,167 +570,247 @@ def tree(kind, x, z, scale, seed, bark, leaves, y0=0.0, subdiv=1, stats=None):
         side = Vector((math.cos(az), 0, math.sin(az)))
         nd = (lean * math.cos(sp) + side * math.sin(sp)).normalized()
         _grow(r, V, E, RAD, tips, cur, pos, nd, cfg['L1'] * s * r.uniform(.85, 1.15), cfg['r'] * s * .62, 0, sub)
-    # buttress roots
+    # buttress roots: flare out from the trunk base and dive into the ground
     for k in range(cfg['roots']):
         az = r.uniform(0, 2 * math.pi)
-        rp = Vector((x + math.cos(az) * cfg['r'] * s * 2.6, y0 - .12, z + math.sin(az) * cfg['r'] * s * 2.6))
-        V.append(tuple(rp))
-        RAD.append(cfg['r'] * s * .22)
+        R0 = cfg['r'] * s
+        rp = Vector((x + math.cos(az) * R0 * 2.8, y0 - .16, z + math.sin(az) * R0 * 2.8))
+        rm = Vector((x + math.cos(az) * R0 * 1.5, y0 + .05, z + math.sin(az) * R0 * 1.5))
+        V.append(tuple(rm))
+        RAD.append(R0 * .4)
         E.append((1, len(V) - 1))
-    # trunk + limbs as tapered tubes along branch chains (much cheaper than a skin modifier)
+        V.append(tuple(rp))
+        RAD.append(R0 * .16)
+        E.append((len(V) - 2, len(V) - 1))
     acc_b = Acc(f'trunk_{kind}_{seed}', bark)
-    kids = {}
+    kidsd = {}
     for a, b in E:
-        kids.setdefault(a, []).append(b)
+        kidsd.setdefault(a, []).append(b)
     starts = [(0, None)]
     while starts:
         v, parent = starts.pop()
         chain = [v] if parent is None else [parent, v]
         cur = v
-        while cur in kids:
-            ks = kids[cur]
+        while cur in kidsd:
+            ks = kidsd[cur]
             for extra in ks[1:]:
                 starts.append((extra, cur))
             cur = ks[0]
             chain.append(cur)
         rmax = RAD[chain[0]] if parent is None else RAD[chain[1]] * 1.08
-        sides = 8 if rmax > .25 else 6 if rmax > .1 else 4
+        sides = 9 if rmax > .25 else 6 if rmax > .12 else 4 if rmax > .05 else 3
         rads = [RAD[i] for i in chain]
         if parent is not None:
             rads[0] = rads[1]
-        acc_b.tube([V[i] for i in chain], rads, sides=sides, step=.75 if rmax > .12 else 0)
+        acc_b.tube([V[i] for i in chain], rads, sides=sides, step=1.0 if rmax > .2 else 0)
     ob = acc_b.build()
     # aerial roots (banyan): thin rods dropping from the limbs
-    acc_roots = None
     if kind == 'banyan':
         acc_roots = Acc(f'aerial_{seed}', bark)
         acc_roots.step = 1.2
         cands = [v for v, rr in zip(V, RAD) if v[1] > 3.0 and rr < cfg['r'] * s * .4]
-        for i in range(min(18, len(cands))):
+        for i in range(min(22, len(cands))):
             v = cands[r.integers(len(cands))]
             top = Vector(v)
             bot = Vector((top.x + r.normal() * .1, y0 - .05 if r.uniform() < .6 else top.y * r.uniform(.2, .6), top.z + r.normal() * .1))
             acc_roots.tube([top, (top + bot) / 2 + Vector((r.normal() * .08, 0, r.normal() * .08)), bot],
                            [.05 * s, .04 * s, .035 * s], sides=4)
-        acc_roots = acc_roots.build()
-    # canopy clusters at tips
+        acc_roots.build()
+    # fine twigs from each tip into its leaf cluster (HD only)
+    if twigs is not None:
+        for (tp, L) in tips:
+            t = Vector(tp)
+            for k in range(3):
+                d = Vector((r.normal(), r.uniform(.2, 1.0), r.normal())).normalized()
+                twigs.tube([t, t + d * L * .35 * s, t + d * L * .6 * s + Vector((0, -.1, 0))], [.025 * s, .015 * s, .006], sides=3)
     centre = Vector((x, y0 + cfg['h'] * s + cfg['L1'] * s * .7, z))
     clx, cly = cfg['cl']
     for (tp, L) in tips:
         p = Vector(tp) + Vector((0, cly * s * .35, 0))
         canopy(leaves, r, p, (clx * s, cly * s, clx * s), cfg['cards'], (cfg['size'][0] * s, cfg['size'][1] * s),
-               cfg['leaf'], center_of_tree=centre, flat=cfg['flat'])
-    # a few inner cards to close the crown
+               cfg['leaf'], center_of_tree=centre, flat=cfg['flat'], hd=hd, hd_n=int(cfg['cards'] * .7))
     if tips:
         tp = np.array([t[0] for t in tips])
         cm = Vector(tp.mean(0))
         ext = np.abs(tp - tp.mean(0)).max(0)
         canopy(leaves, r, cm, (ext[0] * .8 + 1, ext[1] * .5 + 1, ext[2] * .8 + 1), int(len(tips) * 2.5),
-               (cfg['size'][0] * s * 1.1, cfg['size'][1] * s * 1.2), cfg['leaf'], up_bias=.2, center_of_tree=centre, flat=.3)
+               (cfg['size'][0] * s * 1.1, cfg['size'][1] * s * 1.2), cfg['leaf'], up_bias=.2, center_of_tree=centre, flat=.3,
+               hd=hd, hd_n=int(len(tips) * 2))
     return ob
 
 
-def far_tree(acc_trunk, leaves, x, z, scale, seed, y0=0.0, key='broad'):
+def far_tree(acc_trunk, leaves, x, z, scale, seed, y0=0.0, key='broad', hd=None):
     """Cheap distant tree: 5-sided trunk + a lollipop of big cards."""
     r = np.random.default_rng(seed)
     h = r.uniform(2.6, 3.8) * scale
     acc_trunk.tube([(x, y0 - .2, z), (x + r.normal() * .2, y0 + h * .6, z), (x + r.normal() * .3, y0 + h, z + r.normal() * .2)],
                    [.25 * scale, .2 * scale, .13 * scale], sides=5, step=0)
     c = Vector((x, y0 + h + 1.4 * scale, z))
-    canopy(leaves, r, c, (2.6 * scale, 1.9 * scale, 2.6 * scale), 16, (2.6 * scale, 3.6 * scale), key, flat=.2)
+    canopy(leaves, r, c, (2.6 * scale, 1.9 * scale, 2.6 * scale), 16, (2.6 * scale, 3.6 * scale), key, flat=.2,
+           hd=hd, hd_n=8)
 
 
-def palm(acc_trunk, leaves, x, z, height, seed, kind='coconut', y0=0.0, nuts=None):
-    """Curved ringed trunk + arching V-folded frond strips."""
+def _frond(leaves, r, base, az, elev, L, droop, w, key='frond', rows=8, fold=None):
+    hd_ = Vector((math.cos(az), 0, math.sin(az)))
+    sd = Vector((-math.sin(az), 0, math.cos(az)))
+    fold = r.uniform(.35, .6) if fold is None else fold
+    pts = []
+    for i in range(rows):
+        t = i / (rows - 1)
+        p = base + hd_ * (L * t * math.cos(elev)) + Vector((0, L * t * math.sin(elev) - droop * L * t * t, 0))
+        tang = (hd_ * math.cos(elev) + Vector((0, math.sin(elev) - 2 * droop * t, 0))).normalized()
+        upn = tang.cross(sd).normalized()
+        if upn.y < 0:
+            upn = -upn
+        ww = w * (.4 + .6 * math.sin(math.pi * (.12 + .88 * t)))
+        f = fold * (1 + .6 * t)          # leaflets hang more toward the tip
+        pts.append([p - sd * ww * math.cos(f) - upn * ww * math.sin(f) * .3, p + upn * ww * .08,
+                    p + sd * ww * math.cos(f) - upn * ww * math.sin(f) * .3])
+    leaves.strip(pts, uvrect(key))
+
+
+def palm(acc_trunk, leaves, x, z, height, seed, kind='coconut', y0=0.0, nuts=None, hd=None):
+    """Curved ringed trunk (bark_palm) + arching folded frond strips, dead fronds hanging (HD)."""
     r = np.random.default_rng(seed)
     lean_dir = r.uniform(0, 2 * math.pi)
     lean = (r.uniform(.6, 1.8) if kind == 'coconut' else r.uniform(0, .3))
     pts, rad = [], []
-    n = 7
+    n = 9
     for i in range(n + 1):
         t = i / n
         off = lean * (t ** 1.6)
         pts.append((x + math.cos(lean_dir) * off, y0 - .2 + (height + .2) * t, z + math.sin(lean_dir) * off))
-        rad.append((.2 - .07 * t + (.08 if i == 0 else 0)) if kind == 'coconut' else (.11 - .03 * t + (.04 if i == 0 else 0)))
-    acc_trunk.tube(pts, rad, sides=7 if kind == 'coconut' else 5)
+        if kind == 'coconut':
+            rad.append(.2 - .07 * t + (.1 if i == 0 else .03 if i == 1 else 0))
+        else:
+            rad.append(.11 - .03 * t + (.05 if i == 0 else 0))
+    acc_trunk.tube(pts, rad, sides=8 if kind == 'coconut' else 6, step=1.6)
     top = Vector(pts[-1])
-    # crown shaft / boss
-    acc_trunk.tube([top - Vector((0, .3, 0)), top + Vector((0, .25, 0)), top + Vector((0, .5, 0))],
-                   [.2 if kind == 'coconut' else .13, .17 if kind == 'coconut' else .12, .05], sides=6)
+    acc_trunk.tube([top - Vector((0, .3, 0)), top + Vector((0, .2, 0)), top + Vector((0, .45, 0)), top + Vector((0, .6, 0))],
+                   [.21 if kind == 'coconut' else .13, .2 if kind == 'coconut' else .125, .13, .04], sides=7, step=0)
     if nuts is not None and kind == 'coconut':
         for k in range(r.integers(3, 7)):
             a = r.uniform(0, 2 * math.pi)
-            c = top + Vector((math.cos(a) * .25, -.15 + r.uniform(-.1, .05), math.sin(a) * .25))
-            nuts.box(tuple(c), (.2, .22, .2), rot=(r.uniform(0, 1), r.uniform(0, 3), 0))
-    nf = r.integers(13, 18) if kind == 'coconut' else r.integers(8, 11)
-    L0 = 4.3 if kind == 'coconut' else 2.9
-    uv = uvrect('frond')
+            c = top + Vector((math.cos(a) * .24, -.12 + r.uniform(-.12, .05), math.sin(a) * .24))
+            nuts.tube([c + Vector((0, -.12, 0)), c + Vector((0, -.02, 0)), c + Vector((0, .12, 0))],
+                      [.03, .11, .05], sides=5, step=0)
+    nf = r.integers(15, 20) if kind == 'coconut' else r.integers(9, 12)
+    L0 = 4.4 if kind == 'coconut' else 2.9
     for k in range(nf):
         az = 2 * math.pi * k / nf + r.uniform(-.2, .2)
         old = r.uniform()
-        elev = (.9 - 1.5 * old) if kind == 'coconut' else (1.1 - 1.0 * old)
+        elev = (.95 - 1.55 * old) if kind == 'coconut' else (1.15 - 1.0 * old)
         L = L0 * r.uniform(.8, 1.1) * (.8 if old < .15 else 1)
         droop = (.55 + .7 * old) if kind == 'coconut' else (.35 + .5 * old)
-        hd = Vector((math.cos(az), 0, math.sin(az)))
-        sd = Vector((-math.sin(az), 0, math.cos(az)))
-        w = L * .26
-        fold = r.uniform(.35, .6)
-        rows = []
-        for i in range(6):
-            t = i / 5
-            p = top + Vector((0, .3, 0)) + hd * (L * t * math.cos(elev)) + Vector((0, L * t * math.sin(elev) - droop * L * t * t, 0))
-            # local tangent for the fold direction
-            tang = (hd * math.cos(elev) + Vector((0, math.sin(elev) - 2 * droop * t, 0))).normalized()
-            upn = tang.cross(sd).normalized()
-            if upn.y < 0:
-                upn = -upn
-            ww = w * (.45 + .55 * math.sin(math.pi * (.15 + .85 * t)))
-            rows.append([p - sd * ww * math.cos(fold) + upn * ww * math.sin(fold), p, p + sd * ww * math.cos(fold) + upn * ww * math.sin(fold)])
-        leaves.strip(rows, uv)
+        _frond(leaves, r, top + Vector((0, .35, 0)), az, elev, L, droop, L * .26)
+    if hd is not None:
+        # dead brown fronds hanging against the trunk + spathes
+        for k in range(r.integers(2, 5) if kind == 'coconut' else r.integers(1, 3)):
+            az = r.uniform(0, 2 * math.pi)
+            _frond(hd, r, top + Vector((0, .05, 0)), az, -1.25 + r.uniform(-.15, .15), L0 * r.uniform(.6, .85), .05,
+                   L0 * .12, key='dry', rows=5, fold=.2)
 
 
-def banana(acc_stem, leaves, x, z, seed, y0=0.0, h=None):
+def banana(acc_stem, leaves, x, z, seed, y0=0.0, h=None, hd=None):
+    """Pseudostem + torn, drooping leaves (midrib fold); a dead leaf hanging down the stem (HD)."""
     r = np.random.default_rng(seed)
     h = h or r.uniform(1.6, 2.5)
     lean = Vector((r.normal() * .12, 1, r.normal() * .12)).normalized()
     top = Vector((x, y0, z)) + lean * h
-    acc_stem.tube([(x, y0 - .1, z), tuple(Vector((x, y0, z)) + lean * h * .5), tuple(top)], [.17, .13, .1], sides=6)
+    acc_stem.tube([(x, y0 - .1, z), (x, y0 + .15, z), tuple(Vector((x, y0, z)) + lean * h * .5), tuple(top),
+                   tuple(top + lean * .15)], [.19, .17, .13, .1, .06], sides=7)
     uv = uvrect('banana')
-    nl = r.integers(6, 9)
+    nl = r.integers(6, 10)
     for k in range(nl):
         az = 2 * math.pi * k / nl + r.uniform(-.3, .3)
-        dead = r.uniform() < .2
-        elev = r.uniform(.5, 1.2) if not dead else r.uniform(-1.2, -.7)
-        L = r.uniform(1.5, 2.2)
-        droop = r.uniform(.15, .45) if not dead else .1
-        hd = Vector((math.cos(az), 0, math.sin(az)))
+        dead = r.uniform() < .18
+        elev = r.uniform(.5, 1.25) if not dead else r.uniform(-1.2, -.7)
+        L = r.uniform(1.5, 2.3)
+        droop = r.uniform(.2, .5) if not dead else .1
+        hd_ = Vector((math.cos(az), 0, math.sin(az)))
         sd = Vector((-math.sin(az), 0, math.cos(az)))
         w = L * .25
         rows = []
-        base = top + Vector((0, r.uniform(-.25, .25), 0)) + hd * .1
-        for i in range(5):
-            t = i / 4
-            p = base + hd * (L * t * math.cos(elev)) + Vector((0, L * t * math.sin(elev) - droop * L * t * t, 0))
-            sag = Vector((0, -w * .25, 0))
-            rows.append([p - sd * w + sag, p, p + sd * w + sag])
+        base = top + Vector((0, r.uniform(-.25, .2), 0)) + hd_ * .1
+        twist = r.normal(0, .25)
+        for i in range(7):
+            t = i / 6
+            p = base + hd_ * (L * t * math.cos(elev)) + Vector((0, L * t * math.sin(elev) - droop * L * t * t, 0))
+            fold = .35 + .25 * t                                   # halves droop either side of the midrib
+            tw = twist * t
+            e1 = sd * math.cos(tw) + Vector((0, math.sin(tw), 0))
+            down = Vector((0, -1, 0))
+            rows.append([p - e1 * w * math.cos(fold) + down * w * math.sin(fold), p,
+                         p + e1 * w * math.cos(fold) + down * w * math.sin(fold)])
         leaves.strip(rows, uv)
+    if hd is not None:
+        for k in range(r.integers(1, 3)):
+            az = r.uniform(0, 2 * math.pi)
+            _frond(hd, r, top - Vector((0, .1, 0)), az, -1.35, h * .7, .02, .22, key='dry', rows=4, fold=.1)
 
 
-def bush(leaves, x, z, size, seed, y0=0.0, key='bush'):
+def bush(leaves, x, z, size, seed, y0=0.0, key='bush', hd=None):
     r = np.random.default_rng(seed)
     canopy(leaves, r, (x, y0 + size * .45, z), (size * .9, size * .5, size * .9), int(8 + size * 6),
-           (size * .9, size * 1.4), key, up_bias=.5, flat=.3)
+           (size * .9, size * 1.4), key, up_bias=.5, flat=.3, hd=hd, hd_n=int(4 + size * 5))
 
 
-def grass_clump(leaves, x, z, h, seed, y0=0.0):
+def grass_clump(leaves, x, z, h, seed, y0=0.0, n=3):
     r = np.random.default_rng(seed)
     uv = uvrect('grass')
     a0 = r.uniform(0, math.pi)
-    for k in range(3):
-        a = a0 + k * math.pi / 3
+    for k in range(n):
+        a = a0 + k * math.pi / n
         t1 = Vector((math.cos(a), 0, math.sin(a))) * h * .55
         lean = Vector((r.normal() * .15, 1, r.normal() * .15)).normalized() * h / 2
         leaves.card((x, y0 - .04 + h / 2, z), t1, lean, uv, flip=r.uniform() < .5)
+
+
+def weeds(acc, x, z, length, h, ang, seed, y0=0.0):
+    """Low undergrowth band (fern rect): a bent vertical strip along the ground."""
+    r = np.random.default_rng(seed)
+    d = Vector((math.cos(ang), 0, math.sin(ang)))
+    rows = []
+    for i in range(4):
+        t = i / 3 - .5
+        p = Vector((x, y0 - .03, z)) + d * length * t + Vector((r.normal() * .08, 0, r.normal() * .08))
+        lean = Vector((r.normal() * .2, 1, r.normal() * .2)).normalized() * h
+        rows.append([p + lean, p])
+    acc.strip(rows, uvrect('fern'))
+
+
+def litter(acc, x, z, w, seed, gh=None, y0=0.0):
+    """Fallen-leaf decal card lying on the ground (litter rect, 4:1)."""
+    r = np.random.default_rng(seed)
+    a = r.uniform(0, math.pi)
+    t1 = Vector((math.cos(a), 0, math.sin(a))) * w / 2
+    t2 = Vector((-math.sin(a), 0, math.cos(a))) * w / 8
+    rows = []
+    for i in range(3):
+        t = i / 2 - .5
+        row = []
+        for j in (-1, 1):
+            p = Vector((x, 0, z)) + t1 * 2 * t + t2 * j
+            p.y = (gh(p.x, p.z) if gh else y0) + .012
+            row.append(p)
+        rows.append(row)
+    acc.strip(rows, uvrect('litter'))
+
+
+def rock(acc, r, x, y, z, s):
+    """Small irregular stone (jittered, squashed box: 12 tris)."""
+    rx, ry, rz = s * r.uniform(.7, 1.3), s * r.uniform(.4, .7), s * r.uniform(.7, 1.3)
+    a = r.uniform(0, math.pi)
+    ca, sa = math.cos(a), math.sin(a)
+    vs = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                k = 1 if sy < 0 else r.uniform(.55, .85)
+                px, pz = sx * rx * k * r.uniform(.8, 1.1), sz * rz * k * r.uniform(.8, 1.1)
+                vs.append(Vector((x + px * ca - pz * sa, y + sy * ry + r.uniform(-.2, .2) * ry, z + px * sa + pz * ca)))
+    f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    acc.add(vs, f)
 
 
 def treeline(acc, path_uv_key, a, b, height, y0=-.5, segs=4, u0=0.0):
@@ -994,13 +869,19 @@ def ground_h(x, z):
         u = x - rc
         k = sstep(8.6, 10.5, z)
         # crown, ruts, edge berms
-        h += k * (.025 * gauss(u, .35) - .045 * (gauss(u - .72, .17) + gauss(u + .72, .17))
+        # (HD) deeper ruts with the displaced mud pushed up into little ridges either side
+        rw = 1 + .25 * math.sin(z * .37 + 1.1)
+        h += k * (.03 * gauss(u, .3) - .065 * rw * (gauss(u - .72, .16) + gauss(u + .72, .16))
+                  + .018 * (gauss(abs(u) - .42, .09) + gauss(abs(u) - 1.02, .1))
                   + .03 * (gauss(u - 1.8, .25) + gauss(u + 1.8, .25)))
-        h += k * .006 * math.sin(z * 3.1 + x * 5.3)
+        h += k * (.006 * math.sin(z * 3.1 + x * 5.3) + .004 * math.sin(z * 7.3 - x * 2.1))
         # roadside ditches (only beyond where the car parks / player walks)
         h -= .26 * sstep(16.5, 20, z) * (gauss(u - 3.15, .45) + gauss(u + 3.15, .45))
         for (px, pz, pw, pl, pd) in POTHOLES:
-            h -= pd * k * math.exp(-((u - px) / pw) ** 2 - ((z - pz) / pl) ** 2)
+            q = ((u - px) / pw) ** 2 + ((z - pz) / pl) ** 2
+            if q < 9:
+                h -= pd * k * math.exp(-q)
+                h += .35 * pd * k * math.exp(-((math.sqrt(q) - 1.35) / .35) ** 2)     # squeezed-up mud rim
     return h
 
 
@@ -1016,7 +897,7 @@ def proxies():
         acc.box((s * 5.3, .45, 8.12), (8.0, .9, .46))   # front low wall (+ railing base)
         acc.box((s * 9.23, .35, 4.3), (.35, .7, 7.9))   # side walls
         acc.box((s * 7.48, .35, .42), (3.55, .7, .32))  # back corners
-        acc.box((s * 1.24, 1.0, 8.12), (.5, 2.0, .55))  # gate pillars
+        acc.box((s * 1.40, 1.0, 8.12), (.5, 2.0, .55))  # gate pillars (QA: moved to x=+-1.40)
     ob = acc.build()
     ob['kind'] = 'proxy'
     ob.visible_camera = False
@@ -1106,12 +987,15 @@ def drop(objs):
 
 
 def tri_count():
-    n = 0
+    """(total, per-name-prefix, hd_only tris) of the exportable meshes."""
+    n = hd = 0
     per = {}
     for o in bpy.context.scene.objects:
-        if o.type == 'MESH' and o.get('kind') != 'proxy':
+        if o.type == 'MESH' and o.get('kind') not in ('proxy', 'context'):
             t = sum(len(p.vertices) - 2 for p in o.data.polygons)
             n += t
-            k = o.name.split('_')[0]
+            if o.get('hd_only'):
+                hd += t
+            k = o.name.split('_')[0] + ('*' if o.get('hd_only') else '')
             per[k] = per.get(k, 0) + t
-    return n, per
+    return n, per, hd

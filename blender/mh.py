@@ -122,7 +122,8 @@ def load_mhclo(rel):
                         out['delete'].add(int(toks[i]))
                         i += 1
                 continue
-            mode = None
+            if k in ('verts', 'delete_verts', 'weights', 'shapekeys'):
+                mode = None
             if k == 'verts':
                 mode = 'verts'
             elif k == 'delete_verts':
@@ -264,7 +265,13 @@ def fit(rel, human):
     if len(v) != n:
         print(f'[mh] warning {rel}: {len(v)} fit verts vs {n} obj verts', flush=True)
         v = v[:n]
-    return Asset(v, ob['faces'], ob['fuv'], ob['vt'], c['refs'][:n], c['w'][:n], name=c['name'], mhclo=c)
+    a = Asset(v, ob['faces'], ob['fuv'], ob['vt'], c['refs'][:n], c['w'][:n], name=c['name'], mhclo=c)
+    bc = human.base['v']   # canonical (target-free) positions: masks are defined on these
+    sc0 = np.ones(3)
+    for ax, (ia, ib, s_) in c['scale'].items():
+        sc0[ax] = abs(bc[ia, ax] - bc[ib, ax]) / s_
+    a.canon = ((bc[c['refs']] * c['w'][..., None]).sum(1) + c['off'] * sc0)[:n]
+    return a
 
 
 def body_asset(human, faces=None):
@@ -273,8 +280,10 @@ def body_asset(human, faces=None):
     fids = human.body_faces if faces is None else faces
     n = len(b['v'])
     ids = np.arange(n)
-    return Asset(human.co.copy(), [b['faces'][i] for i in fids], [b['fuv'][i] for i in fids], b['vt'],
-                 np.stack([ids] * 3, 1), np.tile([1., 0, 0], (n, 1)), name='body')
+    a = Asset(human.co.copy(), [b['faces'][i] for i in fids], [b['fuv'][i] for i in fids], b['vt'],
+              np.stack([ids] * 3, 1), np.tile([1., 0, 0], (n, 1)), name='body')
+    a.canon = b['v'].copy()
+    return a
 
 
 # ------------------------------------------------------------------ rig + skinning
@@ -577,3 +586,1171 @@ def flat_material(name, color, kind='vc', rough=.6, emit=None, strength=1.0):
 
 def reset_cache():
     _matcache.clear()
+
+
+# ------------------------------------------------------------------ textures (numpy)
+
+TEX_OUT = os.path.join(HERE, 'out', 'tex_mh')
+
+
+def load_img(path, size=None):
+    from PIL import Image
+    im = Image.open(path)
+    im = im.convert('RGBA')
+    if size:
+        im = im.resize((size, size), Image.LANCZOS)
+    return np.asarray(im, np.float32) / 255.0
+
+
+def save_img(a, name, size=None, fmt=None):
+    """a: float (H,W,3|4) sRGB 0..1 -> png/jpg in out/tex_mh; returns path."""
+    from PIL import Image
+    os.makedirs(TEX_OUT, exist_ok=True)
+    a = np.clip(a, 0, 1)
+    im = Image.fromarray((a * 255 + .5).astype(np.uint8))
+    if size and im.size[0] != size:
+        im = im.resize((size, size), Image.LANCZOS)
+    if fmt is None:
+        fmt = 'png' if a.shape[2] == 4 else 'jpg'
+    p = os.path.join(TEX_OUT, f'{name}.{fmt}')
+    if fmt == 'jpg':
+        im.convert('RGB').save(p, quality=90)
+    else:
+        im.save(p)
+    return p
+
+
+def s2l(x):
+    return np.where(x <= .04045, x / 12.92, ((x + .055) / 1.055) ** 2.4)
+
+
+def l2s(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - .055)
+
+
+def blur(a, r):
+    """box blur (separable, repeated 2x ~ gaussian) with wrap-free edge clamping"""
+    if r < 1:
+        return a
+    out = a.astype(np.float32)
+    for _ in range(2):
+        for ax in (0, 1):
+            c = np.cumsum(np.pad(out, [(r + 1, r) if i == ax else (0, 0) for i in range(out.ndim)], mode='edge'), axis=ax)
+            hi = np.take(c, np.arange(2 * r + 1, c.shape[ax]), axis=ax)
+            lo = np.take(c, np.arange(0, c.shape[ax] - 2 * r - 1), axis=ax)
+            out = (hi - lo) / (2 * r + 1)
+    return out
+
+
+def raster(faces, fuv, vt, attr, size, tris_only=False):
+    """Rasterize a per-vertex attribute (V,C) of a mesh into its UV layout.
+    -> (size,size,C) image (row 0 = top, v=1) and a validity mask."""
+    C = attr.shape[1]
+    img = np.zeros((size, size, C), np.float32)
+    msk = np.zeros((size, size), bool)
+    for f, fu in zip(faces, fuv):
+        for k in range(1, len(f) - 1):
+            ids = (0, k, k + 1)
+            P = np.array([vt[fu[i]] for i in ids]) * [size, size]
+            P[:, 1] = size - P[:, 1]
+            A = np.array([attr[f[i]] for i in ids])
+            x0, y0 = np.floor(P.min(0)).astype(int)
+            x1, y1 = np.ceil(P.max(0)).astype(int)
+            x0, y0 = max(x0, 0), max(y0, 0)
+            x1, y1 = min(x1, size - 1), min(y1, size - 1)
+            if x1 < x0 or y1 < y0:
+                continue
+            xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
+            (ax, ay), (bx, by), (cx, cy) = P
+            den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+            if abs(den) < 1e-12:
+                continue
+            l0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / den
+            l1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / den
+            l2 = 1 - l0 - l1
+            e = -.02
+            ins = (l0 >= e) & (l1 >= e) & (l2 >= e)
+            if not ins.any():
+                continue
+            val = l0[..., None] * A[0] + l1[..., None] * A[1] + l2[..., None] * A[2]
+            sub = img[y0:y1 + 1, x0:x1 + 1]
+            sub[ins] = val[ins]
+            msk[y0:y1 + 1, x0:x1 + 1] |= ins
+    return img, msk
+
+
+def dilate(img, msk, iters=8):
+    out = img.copy()
+    v = msk.copy()
+    for _ in range(iters):
+        acc = np.zeros_like(out)
+        cnt = np.zeros(v.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            acc += np.roll(np.roll(out * v[..., None], dy, 0), dx, 1)
+            cnt += np.roll(np.roll(v.astype(np.float32), dy, 0), dx, 1)
+        grow = (~v) & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        v = v | grow
+    return out
+
+
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def noise2(shape, scale, seed=0, octaves=3):
+    """cheap value noise (H,W) in 0..1"""
+    rng = np.random.default_rng(seed)
+    H, W = shape
+    out = np.zeros(shape, np.float32)
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        s = max(1, int(scale * 2 ** o))
+        g = rng.random((s + 1, s + 1)).astype(np.float32)
+        from PIL import Image
+        im = Image.fromarray(g).resize((W, H), Image.BICUBIC)
+        out += np.asarray(im) * amp
+        tot += amp
+        amp *= .5
+    return out / tot
+
+
+# ------------------------------------------------------------------ posing helpers (MH space)
+
+FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky')
+
+
+def hand_rest(rig, s):
+    """rest hand frame: (wrist, hand_dir, palm_normal) - palm normal points out of the palm."""
+    H = rig.head['hand_' + s]
+    hd = nrm(rig.head['middle_01_' + s] - H)
+    c = rig.tail['middle_03_' + s] - rig.head['middle_01_' + s]
+    d = nrm(rig.tail['middle_01_' + s] - rig.head['middle_01_' + s])
+    pn = nrm(c - d * c.dot(d))
+    pn = nrm(pn - hd * pn.dot(hd))
+    return H, hd, pn
+
+
+def two_bone(s, w, a, b, pole, maxext=.985):
+    s, w, pole = (np.asarray(x, float) for x in (s, w, pole))
+    d = w - s
+    L = min(np.linalg.norm(d), (a + b) * maxext)
+    n = nrm(d)
+    x = (a * a - b * b + L * L) / (2 * L)
+    hh = math.sqrt(max(a * a - x * x, 0))
+    p = nrm(pole - n * pole.dot(n))
+    return s + n * x + p * hh, s + n * L
+
+
+def twist_angle(R, axis):
+    q = mat2quat(R)
+    a = nrm(axis)
+    return 2 * math.atan2(float(np.dot(q[1:], a)), q[0])
+
+
+def ik_arm(rig, s, wrist, pole, hand_dir, palm_n, twist_share=.6):
+    """Place the arm (side s='l'/'r') so the wrist reaches `wrist` with the elbow toward `pole`
+    and the hand oriented by (hand_dir, palm_n). All MH space, posed."""
+    rig.fk()
+    S0, E0, W0 = rig.head['upperarm_' + s], rig.head['lowerarm_' + s], rig.head['hand_' + s]
+    a, b = np.linalg.norm(E0 - S0), np.linalg.norm(W0 - E0)
+    sh = rig.gpos('upperarm_' + s)
+    el, wr = two_bone(sh, wrist, a, b, pole)
+    au0, af0 = E0 - S0, W0 - E0
+    h0 = nrm(np.cross(au0, af0))
+    au1, af1 = el - sh, wr - el
+    h1 = np.cross(au1, af1)
+    h1 = nrm(h1) if np.linalg.norm(h1) > 1e-6 else nrm(np.cross(au1, pole))
+    Ru = frame(au1, h1) @ frame(au0, h0).T
+    Rf = frame(af1, h1) @ frame(af0, h0).T
+    _, hd0, pn0 = hand_rest(rig, s)
+    Rh = frame(hand_dir, palm_n) @ frame(hd0, pn0).T
+    tw = twist_angle(Rf.T @ Rh, af0)
+    Rf = rotm(af1, twist_share * tw) @ Rf
+    rig.set_world('upperarm_' + s, Ru)
+    rig.set_world('lowerarm_' + s, Rf)
+    rig.set_world('hand_' + s, Rh)
+    return el
+
+
+def curl(rig, s, finger, angles, spread=0.0):
+    """bend a finger's three phalanges toward the palm (radians, rest frame)."""
+    _, hd0, pn0 = hand_rest(rig, s)
+    for k, ang in enumerate(angles):
+        b = f'{finger}_0{k + 1}_{s}'
+        d = nrm(rig.tail[b] - rig.head[b])
+        ax = nrm(np.cross(d, pn0))
+        R = rotm(ax, ang)
+        if k == 0 and spread:
+            R = rotm(pn0, spread) @ R
+        rig.R[b] = R
+    rig.fk()
+
+
+def palm_point(rig, s, W, verts, depth=1.0):
+    """rest-space palm surface centre of hand s (from the skin vertices) -> point"""
+    H, hd, pn = hand_rest(rig, s)
+    wi = W[:, rig.bi['hand_' + s]]
+    sel = verts[wi > .6]
+    rel = sel - H
+    along = rel @ hd
+    L = np.linalg.norm(rig.head['middle_01_' + s] - H)
+    m = (along > .25 * L) & (along < .95 * L)
+    c = sel[m].mean(0)
+    off = ((sel[m] - c) @ pn).max()
+    return c + pn * off * depth
+
+
+# ------------------------------------------------------------------ mesh utilities (asset level)
+
+def sub_asset(a, keep_faces, name=None):
+    """Asset with only the faces in keep_faces (bool mask or index list); verts compacted."""
+    if isinstance(keep_faces, np.ndarray) and keep_faces.dtype == bool:
+        keep_faces = np.nonzero(keep_faces)[0]
+    faces = [a.faces[i] for i in keep_faces]
+    fuv = [a.fuv[i] for i in keep_faces]
+    used = sorted({v for f in faces for v in f})
+    remap = -np.ones(len(a.v), np.int64)
+    remap[used] = np.arange(len(used))
+    out = Asset(a.v[used], [[int(remap[v]) for v in f] for f in faces], fuv, a.vt,
+                a.refs[used], a.w[used], name=name or a.name, mhclo=a.mhclo)
+    out.vmap = np.array(used)
+    for k in ('W', 'extra', 'canon'):
+        if hasattr(a, k):
+            setattr(out, k, getattr(a, k)[used])
+    return out
+
+
+def vertex_normals(v, faces):
+    n = np.zeros_like(v)
+    for f in faces:
+        p = v[f]
+        c = np.zeros(3)
+        for i in range(len(f)):
+            c += np.cross(p[i], p[(i + 1) % len(f)])
+        for i in f:
+            n[i] += c
+    l = np.linalg.norm(n, axis=1, keepdims=True)
+    l[l == 0] = 1
+    return n / l
+
+
+def face_centers(v, faces):
+    return np.array([v[f].mean(0) for f in faces])
+
+
+def boundary_verts(faces):
+    from collections import Counter
+    e = Counter()
+    for f in faces:
+        for i in range(len(f)):
+            a, b = f[i], f[(i + 1) % len(f)]
+            e[(min(a, b), max(a, b))] += 1
+    s = set()
+    for (a, b), c in e.items():
+        if c == 1:
+            s.add(a)
+            s.add(b)
+    return s
+
+
+def tri_count(faces):
+    return sum(len(f) - 2 for f in faces)
+
+
+# ------------------------------------------------------------------ people
+
+class Piece:
+    """one fitted/generated mesh of a person.
+    asset: Asset in MH rest space (with .W bone weights after Person.add)
+    mat: blender material; split: may be cut into body/left-arm parts (dad)."""
+
+    def __init__(self, name, asset, mat, split=False):
+        self.name, self.asset, self.mat, self.split = name, asset, mat, split
+
+
+class Person:
+    def __init__(self, human, rig):
+        self.h, self.rig = human, rig
+        self.pieces = []
+
+    def add(self, name, asset, mat, split=False):
+        if not hasattr(asset, 'W'):
+            asset.W = self.rig.asset_weights(asset)
+        p = Piece(name, asset, mat, split)
+        self.pieces.append(p)
+        return p
+
+    def posed(self):
+        """skin every piece with the rig's current pose -> {name: (N,3) MH-space}"""
+        self.rig.fk()
+        return {p.name: self.rig.skin(p.asset.v, p.asset.W) for p in self.pieces}
+
+
+def body_posmap(human, size, cache=True):
+    """CANONICAL (target-free base mesh) positions rasterized in the skin UV layout (H,W,3) + mask."""
+    key = os.path.join(HERE, 'out', 'tex_mh', f'posmap_canon_{size}.npz')
+    if cache and os.path.exists(key):
+        d = np.load(key)
+        return d['p'], d['m']
+    b = human.base
+    fids = human.body_faces
+    img, m = raster([b['faces'][i] for i in fids], [b['fuv'][i] for i in fids], b['vt'], b['v'], size)
+    img = dilate(img, m, 6)
+    os.makedirs(os.path.dirname(key), exist_ok=True)
+    np.savez_compressed(key, p=img, m=m)
+    return img, m
+
+
+# ------------------------------------------------------------------ texture recipes
+
+def tone_skin(src_rel, tone, size, posmap=None):
+    """Grade a MakeHuman skin albedo to `tone` (sRGB of the median skin). -> linear float image"""
+    img = load_img(asset(src_rel), size)[..., :3]
+    lin = s2l(img)
+    if posmap is not None:
+        p, m = posmap
+        sel = m & (p[..., 1] > -6) & (p[..., 1] < 6.5)
+        med = np.median(lin[sel], 0)
+    else:
+        med = np.median(lin.reshape(-1, 3), 0)
+    gain = s2l(np.array(tone, np.float32)) / med
+    out = lin * gain
+    # keep red-ish areas (lips, nails) a touch less saturated than a pure gain gives
+    lum = (out * [.2126, .7152, .0722]).sum(-1, keepdims=True)
+    out = lum + (out - lum) * .92
+    return out
+
+
+def mask_img(rel, size):
+    """grey UV mask (MPFB textures/*.jpg) as float (H,W)"""
+    return load_img(asset(rel), size)[..., 0]
+
+
+def recolor(lin_src, color, amount=1.0, hp=24, gamma=1.0, lo=.45, hi=1.7):
+    """Keep only the shading detail of a texture (luminance / blurred luminance) and tint it."""
+    lum = (lin_src * [.2126, .7152, .0722]).sum(-1)
+    base = blur(lum, hp) + 1e-4
+    d = np.clip(lum / base, lo, hi) ** gamma
+    d = 1 + (d - 1) * amount
+    return s2l(np.array(color, np.float32))[None, None] * d[..., None]
+
+
+# ------------------------------------------------------------------ blender-assisted helpers
+
+def decimate_asset(a, ratio, name='dec'):
+    """Collapse-decimate an Asset in rest space (UV seams kept). Weights come from the nearest
+    original vertex. Returns a new Asset with .W set when the source has .W."""
+    import bpy
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(a.v.tolist(), [], [list(f) for f in a.faces])
+    uvl = me.uv_layers.new(name='UVMap')
+    flat = np.array([i for f in a.fuv for i in f], np.int64)
+    uvl.data.foreach_set('uv', a.vt[np.clip(flat, 0, None)].astype(np.float32).ravel())
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    md = ob.modifiers.new('dec', 'DECIMATE')
+    md.ratio = ratio
+    md.use_collapse_triangulate = False
+    dg = bpy.context.evaluated_depsgraph_get()
+    m2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    nv = len(m2.vertices)
+    v = np.zeros(nv * 3)
+    m2.vertices.foreach_get('co', v)
+    v = v.reshape(-1, 3)
+    faces = [list(p.vertices) for p in m2.polygons]
+    luv = np.zeros(len(m2.loops) * 2, np.float32)
+    m2.uv_layers['UVMap'].data.foreach_get('uv', luv)
+    luv = luv.reshape(-1, 2).astype(np.float64)
+    fuv = [list(p.loop_indices) for p in m2.polygons]
+    bpy.data.meshes.remove(m2)
+    # nearest original vertex
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(a.v))
+    for i, p in enumerate(a.v):
+        kd.insert(p, i)
+    kd.balance()
+    near = np.array([kd.find(p)[1] for p in v])
+    out = Asset(v, faces, fuv, luv, a.refs[near], a.w[near], name=a.name, mhclo=a.mhclo)
+    if hasattr(a, 'W'):
+        out.W = a.W[near]
+    for k in ('extra', 'canon'):
+        if hasattr(a, k):
+            setattr(out, k, getattr(a, k)[near])
+    return out
+
+
+def join_node(objs, name, dyn, pivot):
+    """join Blender objects into one dyn node with origin at pivot (game coords)."""
+    import bl
+    from mathutils import Matrix
+    ob = bl.join(objs, name)
+    ob['kind'] = 'vc'
+    ob['lm'] = 'main'
+    ob['dyn'] = dyn
+    me = ob.data
+    me.transform(ob.matrix_world)
+    ob.matrix_world = Matrix()
+    pv = bl.gv(*pivot)
+    me.transform(Matrix.Translation(-pv))
+    ob.location = pv
+    return ob
+
+
+def ob_tris(ob):
+    return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+# ================================================================== the family
+
+RACE_IN = dict(african=.26, asian=.14, caucasian=.60)   # MakeHuman has no South-Asian preset: blend
+TIERS = {
+    'hd': dict(skin=2048, clo=2048, hair=1024, eye=512, card=512, eyes='high-poly', body='base', dec=None),
+    'light': dict(skin=512, clo=512, hair=512, eye=128, card=256, eyes='low-poly', body='proxy', dec=.34),
+}
+SOLE = .014     # chappal sole thickness (m): the body stands on it
+
+LEFT_ARM = ['upperarm_l', 'lowerarm_l', 'hand_l'] + [f'{f}_0{k}_l' for f in FINGERS for k in (1, 2, 3)]
+
+
+def arm_weight(rig, W, side='l'):
+    bones = [b.replace('_l', '_' + side) for b in LEFT_ARM]
+    return W[:, [rig.bi[b] for b in bones]].sum(1)
+
+
+def arm_t(rig, v, side='l'):
+    S, E = rig.head['upperarm_' + side], rig.head['lowerarm_' + side]
+    d = E - S
+    return (v - S) @ d / d.dot(d)
+
+
+def moustache_mask(p):
+    """Dad's moustache on CANONICAL base-mesh positions (dm). p (...,3) -> 0..1"""
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    top = 6.828 - 1.3 * x ** 2
+    bot = 6.712 - .9 * np.maximum(0, x - .10) ** 1.25
+    m = smoothstep(bot - .008, bot + .016, y) * smoothstep(top + .004, top - .026, y)
+    m *= smoothstep(.30, .25, x) * smoothstep(1.05, 1.2, z)
+    return m
+
+
+def stubble_mask(p):
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    m = smoothstep(7.0, 6.82, y + .2 * np.maximum(0, .4 - x)) * smoothstep(5.95, 6.15, y + .25 * (z < .9))
+    m *= smoothstep(-.2, .2, z) * smoothstep(.78, .68, x * (z < .5) + x * .8 * (z >= .5))
+    return m
+
+
+def lips_mask(p):
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    e = (x / .245) ** 2 + ((y - 6.648) / .072) ** 2
+    return smoothstep(1.0, .75, e) * smoothstep(1.36, 1.45, z)
+
+
+def bindi_mask(p):
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    d = np.sqrt(x ** 2 + (y - 7.56) ** 2)
+    return smoothstep(.062, .05, d) * (z > 1.0)
+
+
+def eye_texture(size, iris=(.16, .095, .06)):
+    img = load_img(asset('data/eyes/materials/brown_eye.png'), size)
+    rgb = s2l(img[..., :3])
+    # iris: the saturated reddish part -> darker brown; whites a touch warmer/darker
+    sat = rgb.max(-1) - rgb.min(-1)
+    lum = (rgb * [.2126, .7152, .0722]).sum(-1)
+    irism = smoothstep(.06, .16, sat)
+    newi = s2l(np.array(iris, np.float32)) * (lum / (np.median(lum[irism > .5]) + 1e-4))[..., None]
+    white = rgb * np.array([.78, .72, .66])
+    out = white * (1 - irism[..., None]) + newi * irism[..., None]
+    return save_img(np.concatenate([l2s(out), img[..., 3:4]], -1), f'eye_{size}', fmt='png')
+
+
+def card_texture(rel, size, color, name):
+    """alpha-card (brows/lashes/hair) recoloured to `color` (sRGB), alpha kept."""
+    img = load_img(asset(rel), size)
+    rgb = s2l(img[..., :3])
+    lum = (rgb * [.2126, .7152, .0722]).sum(-1)
+    d = np.clip(lum / (np.median(lum[img[..., 3] > .5]) + 1e-4), .3, 2.5) ** .5
+    out = s2l(np.array(color, np.float32))[None, None] * d[..., None]
+    a = img[..., 3:4]
+    return save_img(np.concatenate([l2s(out), a], -1), name, fmt='png')
+
+
+def hair_texture(asset_obj, rel, size, color, name, grey=0.0, grey_fn=None, seed=1):
+    img = load_img(asset(rel), size)
+    rgb = s2l(img[..., :3])
+    lum = (rgb * [.2126, .7152, .0722]).sum(-1)
+    a = img[..., 3]
+    d = np.clip(lum / (np.median(lum[a > .5]) + 1e-4), .25, 3.0) ** .7
+    out = s2l(np.array(color, np.float32))[None, None] * d[..., None]
+    if grey > 0 and grey_fn is not None:
+        P, M = raster(asset_obj.faces, asset_obj.fuv, asset_obj.vt, asset_obj.canon, size)
+        P = dilate(P, M, 6)
+        g = grey_fn(P) * grey
+        rng = np.random.default_rng(seed)
+        streak = blur((rng.random((size, size)) > .9).astype(np.float32), 1)
+        g = np.clip(g * streak * .7, 0, .45)[..., None]
+        out = out * (1 - g) + s2l(np.array((.55, .54, .52), np.float32)) * d[..., None] * g
+    return save_img(np.concatenate([l2s(out), a[..., None]], -1), name, fmt='png')
+
+
+def man_human():
+    return Human(gender=1, age_years=46, muscle=.46, weight=.62, height=.42, race=RACE_IN,
+                 details={'nose/nose-flaring-incr': .45, 'nose/nose-width1-incr': .25, 'nose/nose-volume-incr': .25,
+                          'nose/nose-hump-incr': .25, 'nose/nose-point-down': .2,
+                          'mouth/mouth-lowerlip-volume-incr': .35, 'mouth/mouth-upperlip-volume-incr': .15,
+                          'eyebrows/eyebrows-trans-down': .3, 'eyebrows/eyebrows-angle-down': .2,
+                          'eyes/l-eye-bag-incr': .35, 'eyes/r-eye-bag-incr': .35,
+                          'eyes/l-eye-height2-decr': .15, 'eyes/r-eye-height2-decr': .15,
+                          'cheek/l-cheek-bones-incr': .2, 'cheek/r-cheek-bones-incr': .2,
+                          'chin/chin-width-incr': .2, 'head/head-fat-incr': .25, 'neck/neck-double-incr': .2,
+                          'stomach/stomach-pregnant-incr': .28, 'head/head-age-incr': .2})
+
+
+def man_skin_texture(h, size, tone=(.545, .38, .275)):
+    pm = body_posmap(h, size)
+    P, M = pm
+    lin = tone_skin('data/skins/middleage_asian_male/middleage_lightskinned_male_diffuse2.png', tone, size, pm)
+    lips = lips_mask(P)
+    lum = (lin * [.2126, .7152, .0722]).sum(-1, keepdims=True)
+    lipc = lum * np.array([1.12, .86, .8]) * .92          # brownish, less pink
+    lin = lin * (1 - lips[..., None] * .7) + lipc * lips[..., None] * .7
+    n = noise2((size, size), size / 6, seed=3, octaves=2)
+    st = stubble_mask(P) * (1 - lips)
+    lin *= 1 - (.30 * st * (.55 + .45 * n))[..., None]
+    mm = moustache_mask(P)
+    lin *= 1 - (.55 * mm)[..., None]
+    return save_img(l2s(lin), f'man_skin_{size}')
+
+
+def moustache_texture(h, size, seed=7):
+    """RGBA in the body UV layout: dark hair where moustache_mask is set (alpha cut-out)."""
+    P, M = body_posmap(h, size)
+    m = moustache_mask(P)
+    x, y = P[..., 0], P[..., 1]
+    q = x * 1.0 - .55 * np.sign(x) * (y - 7.6)             # strands slant down and outwards
+    rng = np.random.default_rng(seed)
+    ph = rng.random(4096) * 6.283
+    k = np.floor(q / .0085).astype(np.int64) % 4096
+    strand = .5 + .5 * np.sin(q / .0085 * 6.283 + ph[k])
+    fine = noise2((size, size), size / 3, seed=seed, octaves=1)
+    a = m * (.72 + .28 * strand) * (.8 + .4 * fine)
+    a = np.clip((a - .18) * 1.6, 0, 1)
+    col = np.array([.045, .036, .03]) * (.7 + .6 * strand[..., None])
+    grey = (rng.random((size, size)) > .965) & (m > .3)
+    col[grey] = [.32, .31, .3]
+    return save_img(np.concatenate([col, a[..., None]], -1), f'moustache_{size}', fmt='png')
+
+
+def man_clothes_texture(clo, rig, size, cut):
+    src = load_img(asset('data/clothes/male_casualsuit01/male_casualsuit01_diffuse.png'), size)[..., :3]
+    lin = s2l(src)
+    P, M = raster(clo.faces, clo.fuv, clo.vt, clo.v, size)
+    P = dilate(P, M, 10)
+    u = (np.arange(size) + .5)[None, :] / size * np.ones((size, 1))
+    shirt = (u < .345) | (u > .71)
+    shirt_c = recolor(lin, (.505, .47, .345), amount=.85, hp=18)
+    n = noise2((size, size), size / 4, seed=11, octaves=2)
+    shirt_c *= (.94 + .12 * n)[..., None]
+    trs = recolor(lin, (.155, .145, .135), amount=.55, hp=8)
+    jy = P[..., 1][(~shirt) & M]
+    belt = (~shirt) & (P[..., 1] > jy.max() - .40)
+    belt_c = recolor(lin, (.13, .085, .06), amount=.8, hp=6)
+    buckle = belt & (np.abs(P[..., 0]) < .32) & (P[..., 2] > .6)
+    out = np.where(shirt[..., None], shirt_c, trs)
+    out = np.where(belt[..., None], belt_c, out)
+    out = np.where(buckle[..., None], s2l(np.array([.42, .40, .36]))[None, None] * np.ones_like(out), out)
+    # half-sleeve hem: a darker folded band and a stitch line just above the cut
+    for side in ('l', 'r'):
+        t = arm_t(rig, P, side)
+        onarm = shirt & (u > .71) & ((P[..., 0] > 1.5) if side == 'l' else (P[..., 0] < -1.5))
+        band = onarm & (t > cut - .09)
+        out = np.where(band[..., None], out * .82, out)
+        st = onarm & (np.abs(t - (cut - .085)) < .006)
+        out = np.where(st[..., None], out * .6, out)
+    return save_img(l2s(out), f'man_clothes_{size}')
+
+
+SLEEVE_CUT = .62     # half sleeve ends at this fraction of the upper arm (shoulder->elbow)
+
+
+def build_man(tier='hd', tag='dad'):
+    T = TIERS[tier]
+    h = man_human()
+    rig = Rig(h)
+    P = Person(h, rig)
+    P.tier = tier
+    clo = fit('data/clothes/male_casualsuit01/male_casualsuit01.mhclo', h)
+    clo.W = rig.asset_weights(clo)
+    # --- half sleeves: cut both sleeves, flare the hem a little
+    cut_f = np.zeros(len(clo.faces), bool)
+    for s in ('l', 'r'):
+        aw = arm_weight(rig, clo.W, s)
+        t = arm_t(rig, clo.v, s)
+        bad = (aw > .5) & (t > SLEEVE_CUT)
+        cut_f |= np.array([bad[f].any() for f in clo.faces])
+        S, E = rig.head['upperarm_' + s], rig.head['lowerarm_' + s]
+        ax = nrm(E - S)
+        fl = np.clip((t - (SLEEVE_CUT - .3)) / .3, 0, 1) * (aw > .5)
+        rel = clo.v - S
+        radial = rel - np.outer(rel @ ax, ax)
+        rl = np.linalg.norm(radial, axis=1, keepdims=True) + 1e-6
+        clo.v = clo.v + radial / rl * (fl * .07)[:, None]
+    clo = sub_asset(clo, ~cut_f)
+    dele = set(clo.mhclo['delete'])
+    bW = rig.W
+    for s in ('l', 'r'):
+        aw = arm_weight(rig, bW, s)
+        t = arm_t(rig, h.co, s)
+        keep = np.nonzero((aw > .5) & (t > SLEEVE_CUT - .14))[0]
+        dele -= set(keep.tolist())
+    sk = man_skin_texture(h, T['skin'])
+    skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
+    if T['body'] == 'base':
+        fids = [i for i in h.body_faces if not any(v in dele for v in h.base['faces'][i])]
+        body = body_asset(h, fids)
+        body = sub_asset(body, np.arange(len(body.faces)))
+        body.W = bW[body.vmap]
+    else:
+        body = fit('data/proxymeshes/male1591/male1591.proxy', h)
+        dmask = np.zeros(len(h.co), bool)
+        dmask[list(dele)] = True
+        vdel = dmask[body.refs].all(1)
+        body = sub_asset(body, np.array([not vdel[f].all() for f in body.faces]))
+    P.add('body', body, skin, split=True)
+    nmap = asset('data/clothes/male_casualsuit01/male_casualsuit01_normal.png') if tier == 'hd' else None
+    clotex = man_clothes_texture(clo, rig, T['clo'], SLEEVE_CUT)
+    if T['dec']:
+        clo = decimate_asset(clo, T['dec'], 'clo_dec')
+    P.add('clothes', clo, tex_material(f'{tag}_clothes_{tier}', clotex, normal=nmap, rough=.85, double=True, spec=.15), split=True)
+    hair = fit('data/hair/short04/short04.mhclo', h)
+    htex = hair_texture(hair, 'data/hair/short04/short04_diffuse.png', T['hair'], (.05, .042, .036), f'man_hair_{T["hair"]}',
+                        grey=1.0, grey_fn=lambda p: smoothstep(.6, .8, np.abs(p[..., 0])) * smoothstep(7.9, 7.4, p[..., 1]))
+    P.add('hair', hair, tex_material(f'{tag}_hair_{tier}', htex, alpha=True, double=True, rough=.5))
+    eyes = fit(f'data/eyes/{T["eyes"]}/{T["eyes"]}.mhclo', h)
+    P.add('eyes', eyes, tex_material(f'{tag}_eyes_{tier}', eye_texture(T['eye']), alpha=True, rough=.2, spec=.5))
+    brows = fit('data/eyebrows/eyebrow012/eyebrow012.mhclo', h)
+    P.add('brows', brows, tex_material(f'{tag}_brows_{tier}', card_texture('data/eyebrows/eyebrow012/eyebrow012.png', T['card'], (.06, .05, .045), f'man_brows_{T["card"]}'),
+                                      alpha=True, double=True))
+    lashes = fit('data/eyelashes/eyelashes02/eyelashes02.mhclo', h)
+    P.add('lashes', lashes, tex_material(f'{tag}_lashes_{tier}', card_texture('data/eyelashes/eyelashes02/eyelashes02.png', T['card'], (.04, .035, .03), f'man_lashes_{T["card"]}'),
+                                        alpha=True, double=True))
+    # --- moustache: a shell of the upper-lip skin faces, offset outwards, alpha-cut hair texture
+    src = body
+    mv = moustache_mask(src.canon)
+    fm = np.array([mv[f].max() > .02 for f in src.faces])
+    ms = sub_asset(src, fm, 'moustache')
+    vn = vertex_normals(ms.v, ms.faces)
+    mm = moustache_mask(ms.canon)
+    ms.v = ms.v + vn * (.005 + .013 * np.clip(mm * 1.4, 0, 1))[:, None]
+    P.add('moustache', ms, tex_material(f'{tag}_moustache_{tier}', moustache_texture(h, T['skin']), alpha=True, double=True, rough=.6))
+    return P
+
+
+def pose_man_idle(rig):
+    rig.reset()
+    rig.fk()
+    for s, sx in (('l', 1), ('r', -1)):
+        rig.rotate('clavicle_' + s, rotm((0, 0, 1), -sx * .10))
+        rig.fk()
+        S = rig.gpos('upperarm_' + s)
+        wr = S + np.array([sx * .62, -4.72, .32])
+        ik_arm(rig, s, wr, (sx * .3, 0, -1), nrm((sx * .06, -1, .14)), (-sx, 0, -.12))
+        for f, a in (('index', (.22, .3, .2)), ('middle', (.28, .38, .25)), ('ring', (.34, .42, .28)),
+                     ('pinky', (.42, .45, .3)), ('thumb', (.05, .25, .15))):
+            curl(rig, s, f, a)
+        rig.rotate('thigh_' + s, rotm((0, 0, 1), -sx * .035))
+        rig.rotate('foot_' + s, rotm((0, 0, 1), sx * .035))
+    rig.rotate('neck_01', rotm((1, 0, 0), .05))
+    rig.fk()
+
+
+# ------------------------------------------------------------------ phone pose (dad, left hand)
+
+PHONE = (.152, .072, .0095)    # length, width, thickness (m)
+
+
+def ear_point(P, pos, side='l'):
+    """outermost posed point of the ear (MH space) + head-surface normal there"""
+    b = P.pieces[0].asset
+    c = b.canon
+    sx = 1 if side == 'l' else -1
+    m = (c[:, 0] * sx > .55) & (c[:, 1] > 6.9) & (c[:, 1] < 7.5) & (c[:, 2] > -.4) & (c[:, 2] < .6)
+    idx = np.nonzero(m)[0]
+    p = pos['body'][idx]
+    i = np.argmax(p[:, 0] * sx)
+    return p[i], idx
+
+
+def pose_man_phone(P, phone_tilt=.85):
+    """idle pose + left hand flat on the left side of the head holding a phone.
+    returns phone frame (centre, L, Wd, N) in MH space (dm)."""
+    rig = P.rig
+    pose_man_idle(rig)
+    pos = P.posed()
+    ear, _ = ear_point(P, pos)
+    head_c = rig.gpos('head')
+    N = nrm(np.array([1.0, 0, .32]))                      # out of the head side, a bit forward
+    L = nrm(np.array([0, 1.0, -phone_tilt]))              # phone long axis, bottom -> top (speaker at the ear)
+    L = nrm(L - N * L.dot(N))
+    Wd = np.cross(N, L)
+    half_t = PHONE[2] * 10 / 2
+    c = ear + N * (half_t + .02) - L * .52
+    # push out until the phone's front face clears the head (skin + hair)
+    face_pts = np.concatenate([pos['body'], pos['hair']])
+    rel = face_pts - c
+    inside = (np.abs(rel @ L) < PHONE[0] * 5 + .05) & (np.abs(rel @ Wd) < PHONE[1] * 5 + .05)
+    pen = (rel[inside] @ N).max() + half_t if inside.any() else -1
+    if pen > -.03:
+        c = c + N * (pen + .03)
+    # hand: palm on the phone back, fingers along it toward the top
+    s = 'l'
+    body = P.pieces[0].asset
+    pr = palm_point(rig, s, body.W, body.v)
+    H0, hd0, pn0 = hand_rest(rig, s)
+    hand_dir = nrm(L * .92 - Wd * .15 + N * .05)
+    palm_n = -N
+    Rh = frame(hand_dir, palm_n) @ frame(hd0, pn0).T
+    palm_target = c + N * (half_t + .03)
+    wrist = palm_target - Rh @ (pr - H0)
+    for f, a in (('index', (.12, .2, .1)), ('middle', (.12, .2, .1)), ('ring', (.15, .22, .12)),
+                 ('pinky', (.2, .25, .15)), ('thumb', (.0, .1, .05))):
+        curl(rig, s, f, a)
+    # palm surface vertices (rest) -> where do they land? iterate the wrist target until the
+    # posed palm centre sits on the phone back
+    wi = body.W[:, rig.bi['hand_' + s]]
+    rel = body.v - H0
+    Lh = np.linalg.norm(rig.head['middle_01_' + s] - H0)
+    along = rel @ hd0
+    sel = (wi > .6) & (along > .25 * Lh) & (along < .95 * Lh) & ((rel @ pn0) > 0)
+    for it in range(4):
+        ik_arm(rig, s, wrist, (.55, -1, .45), hand_dir, palm_n, twist_share=.55)
+        rig.fk()
+        pv = rig.skin(body.v[sel], body.W[sel])
+        pc = pv.mean(0)
+        # palm surface height along N: the most head-ward palm verts
+        d = palm_target - pc
+        d_n = ((pv - palm_target) @ N).min()
+        corr = d - N * d.dot(N) - N * d_n
+        wrist = wrist + corr
+    ik_arm(rig, s, wrist, (.55, -1, .45), hand_dir, palm_n, twist_share=.55)
+    rig.fk()
+    pv = rig.skin(body.v[sel], body.W[sel])
+    pc = pv.mean(0)
+    print('[mh] phone: palm centre off target by', np.round(pc - palm_target, 3), flush=True)
+    # the phone sits under the palm (whatever the IK reached), shifted a bit toward the mouth
+    lowest = ((pv - pc) @ N).min()
+    c = pc + N * (lowest - half_t - .012) + L * .1
+    rel = face_pts - c
+    inside = (np.abs(rel @ L) < PHONE[0] * 5) & (np.abs(rel @ Wd) < PHONE[1] * 5)
+    pen = (rel[inside] @ N).max() + half_t if inside.any() else -1
+    print('[mh] phone vs head clearance (dm, <0 ok):', round(float(pen), 3), flush=True)
+    return c, L, Wd, N
+
+
+def box_mesh(c, ax, ay, az, size):
+    """box vertices/faces (MH space) centred at c with axes ax, ay, az and full sizes"""
+    hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
+    vs = []
+    for i in (-1, 1):
+        for j in (-1, 1):
+            for k in (-1, 1):
+                vs.append(c + ax * hx * i + ay * hy * j + az * hz * k)
+    f = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+    return np.array(vs), f
+
+
+# ------------------------------------------------------------------ chappals (game space, built on the posed feet)
+
+def _hull2(pts):
+    pts = sorted(set(map(tuple, np.round(pts, 5))))
+    if len(pts) < 3:
+        return np.array(pts)
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, up = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(up) >= 2 and cross(up[-2], up[-1], p) <= 0:
+            up.pop()
+        up.append(p)
+    return np.array(lo[:-1] + up[:-1])
+
+
+def flat_tube(path, nrms, w, t, sides=8):
+    """flattened tube along game-space path; nrms: surface normal per point (strap lies flat on it)"""
+    path = np.asarray(path)
+    vs, fs = [], []
+    n = len(path)
+    for i in range(n):
+        tg = nrm(path[min(i + 1, n - 1)] - path[max(i - 1, 0)])
+        up = nrm(nrms[i] - tg * np.dot(nrms[i], tg))
+        sd = np.cross(tg, up)
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            vs.append(path[i] + sd * math.cos(a) * w / 2 + up * math.sin(a) * t / 2)
+    for i in range(n - 1):
+        for k in range(sides):
+            a, b = i * sides + k, i * sides + (k + 1) % sides
+            fs.append([a, b, b + sides, a + sides])
+    fs.append(list(range(sides))[::-1])
+    fs.append([(n - 1) * sides + k for k in range(sides)])
+    return np.array(vs), fs
+
+
+def chappal(foot_pts, foot_nrm, floor=0.0, sole=SOLE, side=1, name='ch', sole_mat=None, strap_mat=None, heading=None):
+    """foot_pts/foot_nrm: posed game-space foot vertices/normals. Returns blender objects."""
+    lowy = foot_pts[:, 1].min()
+    contact = foot_pts[foot_pts[:, 1] < lowy + .03]
+    hull = _hull2(contact[:, [0, 2]])
+    c = hull.mean(0)
+    # offset the hull outward ~6 mm, smooth it
+    out = []
+    for i in range(len(hull)):
+        d = hull[i] - c
+        out.append(hull[i] + d / (np.linalg.norm(d) + 1e-9) * .006)
+    out = np.array(out)
+    # resample to a smooth outline (32 pts by angle)
+    ang = np.arctan2(out[:, 1] - c[1], out[:, 0] - c[0])
+    o = np.argsort(ang)
+    ang, out = ang[o], out[o]
+    A = np.linspace(-math.pi, math.pi, 33)[:-1]
+    rr = np.linalg.norm(out - c, axis=1)
+    rad = np.interp(A, ang, rr, period=2 * math.pi)
+    rad = np.convolve(np.r_[rad[-2:], rad, rad[:2]], np.ones(5) / 5, 'valid')
+    ring = np.stack([c[0] + np.cos(A) * rad, c[1] + np.sin(A) * rad], 1)
+    nr = len(ring)
+    vs = [[p[0], floor, p[1]] for p in ring] + [[p[0], floor + sole, p[1]] for p in ring]
+    vs += [[c[0], floor, c[1]], [c[0], floor + sole, c[1]]]
+    fs = []
+    for i in range(nr):
+        j = (i + 1) % nr
+        fs.append([i, j, nr + j, nr + i])
+        fs.append([2 * nr, j, i])
+        fs.append([2 * nr + 1, nr + i, nr + j])
+    objs = [make_mesh(name + '_sole', np.array(vs), fs, mat=sole_mat, smooth=False)]
+    _recalc(objs[-1])
+    # straps: V from the toe post to both sides of the forefoot
+    F = heading if heading is not None else nrm(np.r_[foot_pts[np.argmax(foot_pts @ [0, 0, -1])][[0, 2]] - c, ])
+    F3 = nrm(np.array([F[0], 0, F[1]])) if len(F) == 2 else nrm(F)
+    Sx = np.cross(F3, [0, 1, 0])           # to the foot's right
+    proj = (foot_pts - [c[0], 0, c[1]]) @ F3
+    Lf0, Lf1 = proj.min(), proj.max()
+    lat = (foot_pts - [c[0], 0, c[1]]) @ Sx
+    def onfoot(a, l):
+        """point on the foot top: along a (0 heel..1 toe), lateral l (-1..1, + = foot's right)"""
+        m = np.abs(proj - (Lf0 + (Lf1 - Lf0) * a)) < .012
+        cand = np.nonzero(m)[0]
+        lm = lat[cand]
+        x = lm.min() + (lm.max() - lm.min()) * (l + 1) / 2
+        d = np.abs(lm - x)
+        near = cand[d < max(.008, d.min() + .004)]
+        i = near[np.argmax(foot_pts[near, 1])]
+        return foot_pts[i], foot_nrm[i]
+    for k, a0 in enumerate((.66,)):
+        pts, ns = [], []
+        for l in np.linspace(-1, 1, 9):
+            p, n_ = onfoot(a0 - .03 * abs(l), l * .97)
+            pts.append(p + n_ * .004)
+            ns.append(n_)
+        P_ = np.array(pts)
+        # smooth the path, ends tucked into the sole
+        for _ in range(2):
+            P_[1:-1] = (P_[:-2] + 2 * P_[1:-1] + P_[2:]) / 4
+        for e in (0, -1):
+            P_[e][1] = floor + sole * .5
+        v, f = flat_tube(P_, ns, .026, .004)
+        objs.append(make_mesh(f'{name}_strap{k}', v, f, mat=strap_mat))
+    return objs
+
+
+def _recalc(ob):
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+# ------------------------------------------------------------------ node assembly
+
+def mk(name, a, verts, mask, mat):
+    """blender object from the faces of Asset a selected by mask, with GAME-space verts"""
+    idx = np.nonzero(mask)[0]
+    sub = sub_asset(Asset(verts, a.faces, a.fuv, a.vt, a.refs, a.w), idx)
+    return make_mesh(name, sub.v, sub.faces, sub.fuv, sub.vt, mat)
+
+
+def feet_chappals(P, pos_game, tag, floor=0.0):
+    body = P.pieces[0].asset
+    v = pos_game['body']
+    vn = vertex_normals(v, body.faces)
+    sole = flat_material('chappal_sole', (.045, .032, .024), rough=.7)
+    strap = flat_material('chappal_strap', (.075, .045, .028), rough=.55)
+    objs = []
+    for s, side in (('l', -1), ('r', 1)):     # game: left foot at -x
+        w = body.W[:, P.rig.bi['foot_' + s]] + body.W[:, P.rig.bi['ball_' + s]]
+        m = w > .5
+        rig = P.rig
+        hd = rig.gpos('ball_' + s, 'tail') - rig.gpos('foot_' + s)
+        hd = to_game(hd[None])[0] - to_game(np.zeros((1, 3)))[0]
+        objs += chappal(v[m], vn[m], floor=floor, side=side, name=f'{tag}_ch{s}', sole_mat=sole, strap_mat=strap,
+                        heading=nrm(np.array([hd[0], 0, hd[2]])))
+    return objs
+
+
+def phone_objs(c, L, Wd, N, off, name='phone'):
+    """phone in the left hand: body + screen (screen faces the head = -N). MH-space frame -> game"""
+    body_m = flat_material('phone', (.012, .013, .015), rough=.35)
+    scr_m = flat_material('phone_screen', (0, 0, 0), emit=(.55, .78, 1.0), strength=1.0)
+    v, f = box_mesh(c, L, Wd, N, (PHONE[0] * 10, PHONE[1] * 10, PHONE[2] * 10))
+    o1 = make_mesh(name, to_game(v, off=off), f, mat=body_m, smooth=False)
+    _recalc(o1)
+    sc = c - N * (PHONE[2] * 5 + .004)
+    v, f = box_mesh(sc, L, Wd, N, (PHONE[0] * 9.2, PHONE[1] * 8.8, .006))
+    o2 = make_mesh(name + '_screen', to_game(v, off=off), f, mat=scr_m, smooth=False)
+    _recalc(o2)
+    return [o1, o2]
+
+
+DAD_ARM_PIVOT = (-.172, 1.372, .006)
+
+
+def dad_nodes(tier, report=None):
+    """builds dad, dad_arm_down, dad_arm in the current blender scene. -> (dad, arm_down, arm_up, info)"""
+    P = build_man(tier, 'dad')
+    pose_man_idle(P.rig)
+    down = P.posed()
+    ymin = down['body'][:, 1].min()
+    off = np.array([0, -ymin * .1 + SOLE, 0])
+    sh_idle = to_game(P.rig.gpos('upperarm_l')[None], off=off)[0]
+    pc, L, Wd, N = pose_man_phone(P)
+    up = P.posed()
+    body_objs, ad, au = [], [], []
+    gdown = {}
+    for p in P.pieces:
+        a = p.asset
+        gd = to_game(down[p.name], off=off)
+        gdown[p.name] = gd
+        if p.split:
+            gu = to_game(up[p.name], off=off)
+            aw = arm_weight(P.rig, a.W, 'l')
+            farm = np.array([aw[f].mean() > .5 for f in a.faces])
+            if (~farm).any():
+                body_objs.append(mk(f'dad_{p.name}', a, gd, ~farm, p.mat))
+            if farm.any():
+                ad.append(mk(f'dad_ad_{p.name}', a, gd, farm, p.mat))
+                fb = smoothstep(.5, .92, aw)
+                ad_v = gd + (gu - gd) * fb[:, None]
+                au.append(mk(f'dad_au_{p.name}', a, ad_v, farm, p.mat))
+        else:
+            body_objs.append(make_mesh(f'dad_{p.name}', gd, a.faces, a.fuv, a.vt, p.mat))
+    body_objs += feet_chappals(P, gdown, 'dad')
+    au += phone_objs(pc, L, Wd, N, off)
+    dad = join_node(body_objs, 'dad', 'dad', (0, 0, 0))
+    armd = join_node(ad, 'dad_arm_down', 'dad_arm_down', DAD_ARM_PIVOT)
+    arm = join_node(au, 'dad_arm', 'dad_arm', DAD_ARM_PIVOT)
+    for o in (arm, armd):
+        o.visible_shadow = False
+        o.visible_diffuse = False
+        o.visible_glossy = False
+    info = dict(shoulder_idle=sh_idle.round(3).tolist(), tris=dict(dad=ob_tris(dad), dad_arm=ob_tris(arm), dad_arm_down=ob_tris(armd)),
+                height=float(to_game(down['body'], off=off)[:, 1].max()))
+    print('[mh] dad', tier, info, flush=True)
+    return dad, armd, arm, P, info
+
+
+def occluder(name, center, size, mat=None, rot=None):
+    """bake-only occluder: metaball cube (Cycles renders it, the glTF exporter skips it)"""
+    import bpy, bl
+    mb = bpy.data.metaballs.new(name)
+    mb.resolution = .05
+    mb.render_resolution = .04
+    el = mb.elements.new(type='CUBE')
+    el.radius = .03
+    el.size_x, el.size_y, el.size_z = size[0] / 2, size[2] / 2, size[1] / 2
+    ob = bpy.data.objects.new(name, mb)
+    ob.location = bl.gv(*center)
+    if rot is not None:
+        ob.rotation_euler = bl.grot(*rot).to_euler()
+    bpy.context.scene.collection.objects.link(ob)
+    if mat is not None:
+        mb.materials.append(mat)
+    return ob
+
+
+def qa_render(path, eye, look, hide=(), lens=35, res=(480, 640), samples=16, bright=True):
+    """evenly lit inspection render (hides lights/occluders and objects named in hide)"""
+    import bpy, bl
+    sc = bpy.context.scene
+    w = sc.world.node_tree.nodes['Background']
+    old = tuple(w.inputs[0].default_value), w.inputs[1].default_value
+    if bright:
+        w.inputs[0].default_value = (.4, .4, .42, 1)
+        w.inputs[1].default_value = 1.0
+    hidden = []
+    for o in sc.objects:
+        if o.name in hide or o.name.startswith('occ_') or (bright and o.type == 'LIGHT'):
+            if not o.hide_render:
+                o.hide_render = True
+                hidden.append(o)
+    try:
+        bl.preview(path, eye, look, lens=lens, res=res, samples=samples)
+    finally:
+        for o in hidden:
+            o.hide_render = False
+        w.inputs[0].default_value = old[0]
+        w.inputs[1].default_value = old[1]
+
+
+# ------------------------------------------------------------------ seated poses (car)
+
+def body_part_mask(P, bones, thr=.5):
+    b = P.pieces[0].asset
+    return b.W[:, [P.rig.bi[x] for x in bones]].sum(1) > thr
+
+
+def pose_seated_legs(rig, a, shin=.22, spread=.06, splay=.05):
+    """thighs pitched forward by a (rad), shins tilted forward by `shin` from vertical, feet flat"""
+    for s, sx in (('l', 1), ('r', -1)):
+        rig.R['thigh_' + s] = rotm((0, 0, 1), sx * spread) @ rotm((1, 0, 0), -a)
+        b = a - shin
+        rig.R['calf_' + s] = rotm((1, 0, 0), b)
+        rig.R['foot_' + s] = rotm((0, 1, 0), sx * splay) @ rotm((1, 0, 0), shin)
+    rig.fk()
+
+
+def fit_seat(P, seat_y, floor_y, hip_z, lean, shin=.22, spread=.06, extra=None):
+    """search the thigh pitch so the feet reach the floor while the buttocks rest on the seat.
+    returns game offset (node-local). extra(rig) applies the upper-body pose."""
+    rig = P.rig
+    body = P.pieces[0].asset
+    lower = body_part_mask(P, ['calf_l', 'calf_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r'], .3)
+    feet = body_part_mask(P, ['foot_l', 'foot_r', 'ball_l', 'ball_r'], .5)
+    best = None
+    for a in np.linspace(1.15, 1.75, 25):
+        rig.reset()
+        pose_seated_legs(rig, a, shin, spread)
+        rig.rotate('spine_01', rotm((1, 0, 0), -lean))
+        rig.fk()
+        v = rig.skin(body.v, body.W)
+        butt = v[~lower][:, 1].min()
+        foot = v[feet][:, 1].min()
+        err = abs((foot - butt) * .1 - (floor_y - seat_y))
+        if best is None or err < best[0]:
+            best = (err, a, butt)
+    err, a, butt = best
+    rig.reset()
+    pose_seated_legs(rig, a, shin, spread)
+    rig.rotate('spine_01', rotm((1, 0, 0), -lean))
+    rig.fk()
+    if extra:
+        extra(rig)
+    hip = (rig.gpos('thigh_l') + rig.gpos('thigh_r')) / 2
+    g0 = to_game(np.array([[0, butt, 0], hip]))
+    off = np.array([-g0[1, 0], seat_y - g0[0, 1], hip_z - g0[1, 2]])
+    print(f'[mh] seat fit: thigh pitch {a:.2f} rad, foot/floor err {err * 100:.1f} cm', flush=True)
+    return off, a
+
+
+def to_mh(g, off):
+    g = np.asarray(g, float) - off
+    return np.array([-g[0], g[1], -g[2]]) * 10
+
+
+WHEEL_C = np.array([.006, .870, -.488])        # driver-node-local wheel centre (car.py / world.js)
+WHEEL_AX = nrm(np.array([0, .315, .949]))      # wheel axis, toward the driver
+WHEEL_R, RIM_R = .183, .027
+
+
+def rim_dist(p):
+    """distance (m) of game points from the rim tube centre-line"""
+    g = p - WHEEL_C
+    h = g @ WHEEL_AX
+    inpl = g - np.outer(h, WHEEL_AX)
+    return np.hypot(np.linalg.norm(inpl, axis=1) - WHEEL_R, h)
+
+
+def pose_driver(P, lean=.12, hip_z=.10):
+    rig = P.rig
+    off, a = fit_seat(P, seat_y=.462, floor_y=.004, hip_z=hip_z, lean=lean, shin=.32, spread=.07)
+    body = P.pieces[0].asset
+    rig.rotate('neck_01', rotm((1, 0, 0), lean * .6))
+    rig.fk()
+    for s, sx in (('r', 1), ('l', -1)):         # game +x = person's right
+        radial = nrm(np.array([sx * .866, .474, -.157]))
+        grip = WHEEL_C + radial * WHEEL_R
+        tang = np.cross(WHEEL_AX, radial)
+        # palm on the outer side of the rim, fingers over the front, thumb inside
+        palm_t = grip + radial * (RIM_R + .004) + WHEEL_AX * .012
+        hd_g = nrm(-WHEEL_AX * 1.0 + radial * .25)
+        pn_g = nrm(-radial + WHEEL_AX * .2)
+        Mh = lambda v: np.array([-v[0], v[1], -v[2]])
+        hand_dir, palm_n = Mh(hd_g), Mh(pn_g)
+        H0, hd0, pn0 = hand_rest(rig, s)
+        pr = palm_point(rig, s, body.W, body.v)
+        Rh = frame(hand_dir, palm_n) @ frame(hd0, pn0).T
+        wrist = to_mh(palm_t, off) - Rh @ (pr - H0)
+        sel = (body.W[:, rig.bi['hand_' + s]] > .6)
+        for it in range(3):
+            ik_arm(rig, s, wrist, (sx * -.8 * -1, -1, -.3) if False else (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
+            ppos = rig.skin(np.array([pr]), body.W[sel][:1] * 0 + np.eye(len(rig.order))[rig.bi['hand_' + s]])[0]
+            err = to_mh(palm_t, off) - ppos
+            wrist = wrist + err
+        ik_arm(rig, s, wrist, (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
+        # curl the fingers as far as they go without entering the rim
+        fsel = body.W[:, [rig.bi[f'{f}_0{k}_{s}'] for f in FINGERS[1:] for k in (1, 2, 3)]].sum(1) > .4
+        best = 0
+        for k in np.linspace(.2, 1.6, 15):
+            for f in FINGERS[1:]:
+                curl(rig, s, f, (k * .8, k * 1.0, k * .7))
+            curl(rig, s, 'thumb', (.2, k * .5, k * .4))
+            fv = to_game(rig.skin(body.v[fsel], body.W[fsel]), off=off)
+            if rim_dist(fv).min() < RIM_R + .003:
+                break
+            best = k
+        for f in FINGERS[1:]:
+            curl(rig, s, f, (best * .8, best * 1.0, best * .7))
+        curl(rig, s, 'thumb', (.2, best * .5, best * .4))
+        hv = to_game(rig.skin(body.v[sel | fsel], body.W[sel | fsel]), off=off)
+        print(f'[mh] driver hand {s}: finger curl {best:.2f}, min rim dist {rim_dist(hv).min() * 100:.1f} cm '
+              f'(tube r {RIM_R * 100:.1f}), palm err {np.linalg.norm(err) * 10:.1f} cm', flush=True)
+    rig.fk()
+    return off
+
+
+MUM_AT = (-.48, .246, -.366)      # node positions inside the car group (world.js)
+DRV_AT = (.48, .246, -.366)
+
+
+def person_node(P, pos, off, name, pivot, extra_objs=()):
+    objs = []
+    gp = {}
+    for p in P.pieces:
+        a = p.asset
+        g = to_game(pos[p.name], off=off)
+        gp[p.name] = g
+        objs.append(make_mesh(f'{name}_{p.name}', g, a.faces, a.fuv, a.vt, p.mat))
+    objs += feet_chappals(P, gp, name, floor=min(gp['body'][:, 1].min() - SOLE, 1e9))
+    objs += list(extra_objs)
+    ob = join_node(objs, name, name, pivot)
+    return ob, gp
+
+
+def driver_node(tier):
+    P = build_man(tier, 'drv')
+    off = pose_driver(P)
+    pos = P.posed()
+    ob, gp = person_node(P, pos, off + np.array(DRV_AT), 'driver', DRV_AT)
+    print('[mh] driver', tier, 'tris', ob_tris(ob), flush=True)
+    return ob, P, off
