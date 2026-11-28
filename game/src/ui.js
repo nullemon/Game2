@@ -69,4 +69,7 @@ const style=`
 .tr-lamp{width:clamp(40px,14%,64px)}
 @media(max-height:720px){.tr-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 196px)}.tr-use-tooltip{max-width:min(270px,calc(100vw - 117px - 64px))}}
 @media(orientation:landscape) and (max-height:620px){.tr-end .tr-heading h1{font-size:min(4.6vw,40px)}.tr-hint{top:36%}.tr-dialog{bottom:22px}.tr-use-tooltip{max-width:calc(25vw - 24px)}}
+/* landscape phones: keep HUD and controls clear of the camera notch on the left/right edge */
+.tr-hud{position:absolute;top:0;bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+.tr-menu-nav,.tr-pause-nav,.tr-end-nav{margin-left:env(safe-area-inset-left,0px)}
 `;

@@ -24,6 +24,32 @@ def excluded(rel):
     if any(fnmatch.fnmatch(rel, pat) for pat in EXCLUDE):
         return True
     return rel.startswith('packs/fonts/') and rel.endswith('.woff2') and not KEEP_FONTS.search(rel)
+ORIENTATIONS = {'portrait': 1, 'landscape': 6, 'any': 4}   # 6 = sensorLandscape (either way up), 4 = sensor
+
+
+def patch_orientation(axml, value):
+    """Set android:screenOrientation (attr 0x0101001e) on every element of a binary AndroidManifest.xml."""
+    import struct
+    b = bytearray(axml)
+    off, res_ids, patched = 8, [], 0
+    while off < len(b):
+        ctype, hsize, csize = struct.unpack_from('<HHI', b, off)
+        if ctype == 0x0180:                                   # resource map: string index -> attr id
+            res_ids = list(struct.unpack_from('<%dI' % ((csize - hsize) // 4), b, off + hsize))
+        elif ctype == 0x0102:                                 # start element
+            ext = off + hsize
+            astart, asize, acount = struct.unpack_from('<HHH', b, ext + 8)
+            for i in range(acount):
+                a = ext + astart + i * asize
+                name = struct.unpack_from('<I', b, a + 4)[0]
+                if name < len(res_ids) and res_ids[name] == 0x0101001e:
+                    struct.pack_into('<I', b, a + 16, value)    # typedValue.data
+                    patched += 1
+        off += csize
+    assert patched, 'screenOrientation not found in manifest'
+    return bytes(b)
+
+
 STORED = ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.woff2', '.ogg', '.mp3', '.m4a', '.arsc')
 
 
@@ -32,6 +58,7 @@ def main():
     ap.add_argument('--build-tools', required=True)
     ap.add_argument('--out', default=os.path.join(ROOT, 'the-room-i-never-should-have-v2.apk'))
     ap.add_argument('--lite', action='store_true', help='LIGHT graphics only (no *_hd files): small APK for cheap phones')
+    ap.add_argument('--orientation', default='landscape', choices=list(ORIENTATIONS), help='screen orientation (default landscape)')
     ap.add_argument('--keystore', default=os.path.join(ROOT, 'android', 'release.keystore'))
     a = ap.parse_args()
     pw = os.environ.get('APK_KS_PASS', 'changeit-room')
@@ -51,6 +78,8 @@ def main():
             if info.filename.startswith('assets/game/') or info.filename.startswith('META-INF/') and info.filename.endswith(('.SF', '.RSA', '.MF')):
                 continue
             data = src.read(info.filename)
+            if info.filename == 'AndroidManifest.xml':
+                data = patch_orientation(data, ORIENTATIONS[a.orientation])
             zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr

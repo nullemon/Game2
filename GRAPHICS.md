@@ -25,11 +25,14 @@ The game ships two quality options. The **full APK** contains both; the **Lite A
 ## APKs
 | APK | Size | Contents |
 |---|---|---|
-| `the-room-i-never-should-have-v3.apk` | ~105 MB | LIGHT + HD (auto-detect, switch in Settings) |
-| `the-room-i-never-should-have-v3-lite.apk` | ~26 MB | LIGHT only, HD switch hidden. For cheap phones and small downloads. |
+| `the-room-i-never-should-have-v4.apk` | ~105 MB | LIGHT + HD (auto-detect, switch in Settings), landscape |
+| `the-room-i-never-should-have-v4-lite.apk` | ~26 MB | landscape, LIGHT only, HD switch hidden. For cheap phones and small downloads. |
 
 Build them with `python3 android/build_apk.py --build-tools <dir>`. Add `--lite` for the LIGHT-only APK.
 
 ## Credits
 - Photo-scanned materials: Poly Haven, CC0. See `blender/assets_pbr_CREDITS.md`.
 - Character bodies, skins, hair and clothes: MakeHuman, CC0. See `blender/assets_mh_CREDITS.md`.
+
+## Orientation
+The APKs run in **landscape** (either way up, `sensorLandscape`). `android/build_apk.py --orientation portrait|landscape|any` patches the Android manifest; landscape is the default.
