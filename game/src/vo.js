@@ -50,15 +50,25 @@ export function makeVO(audio,{onLine}={}){
  const loaded=(async()=>{try{const r=await fetch(new URL('index.json',BASE));if(r.ok){index=readIndex(await r.json());console.info('[vo] index',index.size,'lines');}}catch(e){/* no voice pack yet */}ready=true;})();
  function entry(id){const e=index.get(id),sc=SCRIPT[id]||['',''];
   const speaker=String((e&&e.speaker)||sc[0]||''),text=String((e&&(e.text??e.line))??sc[1]??'');return {e,speaker,text};}
- function fetchRaw(id){const {e}=entry(id);if(!e||bufs.has(id)||raw.has(id)||pending.has(id))return;
-  pending.set(id,fetch(new URL(e.file,BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{pending.delete(id);if(b){raw.set(id,b);decode();}}).catch(()=>pending.delete(id)));}
- function decode(){const a=audio.ctx;if(!a)return;for(const [id,b] of raw){raw.delete(id);a.decodeAudioData(b).then(buf=>bufs.set(id,buf)).catch(e=>console.warn('[vo] decode failed',id,String(e)));}}
- /** start fetching these lines now (decoded once audio is unlocked) */
- async function prefetch(ids){await loaded;for(const id of ids)fetchRaw(id);}
+ /* compressed files are fetched up front (small); PCM is decoded on demand and released after one-shot lines,
+    so a cheap phone never holds every line decoded at once */
+ let started=0;const decoding=new Set(),wanted=new Set(),late=new Map(),live=new Set();
+ const KEEP=new Set(['watcher_breath','watcher_pass','watcher_scream','name_whisper','child_giggle','late_behind','lock_wrong','ledger_you','window_you','note_alka']);
+ function fetchRaw(id){const {e}=entry(id);if(!e||raw.has(id)||pending.has(id))return;
+  pending.set(id,fetch(new URL(e.file,BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{pending.delete(id);if(b){raw.set(id,b);if(wanted.has(id)||late.has(id))decodeOne(id);}}).catch(()=>pending.delete(id)));}
+ function decodeOne(id){const a=audio.ctx,b=raw.get(id);if(!a||!b||bufs.has(id)||decoding.has(id))return;decoding.add(id);
+  a.decodeAudioData(b.slice(0)).then(buf=>{decoding.delete(id);bufs.set(id,buf);
+    /* asked for while still decoding: start now (from where it should be) if it's still within a second */
+    const L=late.get(id);if(L){late.delete(id);const el=(performance.now()-L.t0)/1000;if(el<1.0)start(id,buf,L.o,el);}})
+   .catch(e=>{decoding.delete(id);late.delete(id);console.warn('[vo] decode failed',id,String(e));});}
+ function decode(){for(const id of wanted)decodeOne(id);}
+ /** fetch every line's file now (compressed); nothing is decoded yet */
+ async function fetchAll(){await loaded;for(const id of index.keys())fetchRaw(id);}
+ /** fetch + decode these lines now (decoded once audio is unlocked) */
+ async function prefetch(ids){await loaded;for(const id of ids){wanted.add(id);fetchRaw(id);decodeOne(id);}}
  /** wait (max ms) until the given lines are decoded (or known missing): used before the drive so its timeline is exact */
  async function ready_(ids,ms=4000){await loaded;prefetch(ids);const t0=performance.now();
-  while(performance.now()-t0<ms){decode();if(ids.every(id=>bufs.has(id)||!index.has(id)||(!pending.has(id)&&!raw.has(id)&&!index.has(id))))break;
-   if(ids.every(id=>bufs.has(id)||!index.has(id)))break;await new Promise(r=>setTimeout(r,60));}}
+  while(performance.now()-t0<ms){decode();if(ids.every(id=>bufs.has(id)||!index.has(id)))break;await new Promise(r=>setTimeout(r,60));}}
  /** how long a line lasts (seconds): the recording, the index's duration, or an estimate from the text */
  function length(id){const b=bufs.get(id);if(b)return b.duration;const {e,text}=entry(id);const d=e&&(+e.duration||+e.dur);if(d)return d;
   if(SOUND_ONLY_LEN[id])return SOUND_ONLY_LEN[id];return Math.max(1.1,.45+text.length/17);}
@@ -69,27 +79,29 @@ export function makeVO(audio,{onLine}={}){
   const {speaker,text}=entry(id),dur=length(id),a=audio.ctx,buf=bufs.get(id);
   const lead=LEAD[id]||0;
   if(!silent(id)&&onLine)onLine(speaker,text,dur+.35-lead,id,lead);
-  if(!bufs.has(id))fetchRaw(id);
-  if(a&&buf){
-   if(!analyser){analyser=a.createAnalyser();analyser.fftSize=256;data=new Float32Array(analyser.fftSize);}
-   const src=a.createBufferSource();src.buffer=buf;const g=a.createGain();g.gain.value=o.gain??1;src.connect(g);
-   /* pre-panned stereo recordings (whispers, ghost lines) keep their own image: distance only, no extra pan */
-   const ent=index.get(id),stereo=!!(ent&&ent.stereo);
-   const node=stereo?(o.x!==undefined?audio.at({gain:audio.rel(o.x,o.z).d>3?.6:1},audio.voBus):audio.voBus):o.x!==undefined||o.pan!==undefined?audio.at(o,audio.voBus):audio.voBus;g.connect(node);g.connect(analyser);src.start();
-   if(o.owner!==false){cur=src;curUntil=performance.now()+buf.duration*1000;}
-   src.onended=()=>{if(cur===src)cur=null;};
-   if(!o.noDuck){audio.duck(.42);clearTimeout(duckTimer);duckTimer=setTimeout(()=>audio.duck(1),buf.duration*1000+150);}
-   return {dur,real:true,speaker,lead};
-  }
+  if(a&&buf){start(id,buf,o,0);return {dur,real:true,speaker,lead};}
+  /* not decoded yet: decode now and start late (≤1 s) instead of dropping it */
+  if(index.has(id)){late.set(id,{o,t0:performance.now()});if(raw.has(id))decodeOne(id);else fetchRaw(id);}
   fakeUntil=performance.now()+dur*1000;
   return {dur,real:false,speaker,lead};
  }
+ function start(id,buf,o,offset){
+  const a=audio.ctx;if(!a||offset>=buf.duration)return;
+  if(!analyser){analyser=a.createAnalyser();analyser.fftSize=256;data=new Float32Array(analyser.fftSize);}
+  const src=a.createBufferSource();src.buffer=buf;const g=a.createGain();g.gain.value=o.gain??1;src.connect(g);
+  /* pre-panned stereo recordings (whispers, ghost lines) keep their own image: distance only, no extra pan */
+  const ent=index.get(id),stereo=!!(ent&&ent.stereo),bus=o.bus||audio.voBus;
+  const node=stereo?(o.x!==undefined?audio.at({gain:audio.rel(o.x,o.z).d>3?.6:1},bus):bus):o.x!==undefined||o.pan!==undefined?audio.at(o,bus):bus;g.connect(node);g.connect(analyser);src.start(0,offset);
+  started++;live.add(src);if(o.owner!==false){cur=src;curUntil=performance.now()+(buf.duration-offset)*1000;fakeUntil=0;}
+  src.onended=()=>{live.delete(src);if(cur===src)cur=null;if(!KEEP.has(id)&&!wanted.has(id))bufs.delete(id);};
+  if(!o.noDuck){audio.duck(.42);clearTimeout(duckTimer);duckTimer=setTimeout(()=>audio.duck(1),(buf.duration-offset)*1000+150);}
+ }
  /** stop the current recording (a cut: caught, pause, restart) */
- function stop(){if(cur){try{cur.stop();}catch(e){}cur=null;}fakeUntil=0;audio.duck(1);}
+ function stop(){for(const src of live){try{src.stop();}catch(e){}}live.clear();cur=null;late.clear();fakeUntil=0;audio.duck(1);}
  /** mouth/head amplitude 0..1 of the line being spoken (synthetic syllable rhythm when the line has no recording) */
  function amp(){const now=performance.now();let v=0;
   if(cur&&analyser&&now<curUntil+80){analyser.getFloatTimeDomainData(data);let e=0;for(let i=0;i<data.length;i++)e+=data[i]*data[i];v=Math.min(1,Math.sqrt(e/data.length)*5.5);}
   else if(now<fakeUntil){const t=now/1000;v=Math.max(0,.55+.45*Math.sin(t*13.1)*Math.sin(t*4.3+1))*.8;}
   sm+=(v-sm)*.35;return sm;}
- return {play,stop,amp,prefetch,ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;},get decoded(){return bufs.size;}};
+ return {play,stop,amp,prefetch,fetchAll,release(ids){for(const id of ids){wanted.delete(id);if(!KEEP.has(id))bufs.delete(id);}},ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;},get decoded(){return bufs.size;},get started(){return started;}};
 }

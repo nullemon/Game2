@@ -79,7 +79,7 @@ export function makeProps(scene,glow){
   const figMat=new T.MeshBasicMaterial({map:wTex,transparent:true,alphaTest:.35,fog:true,color:0xb9c0c0,side:T.DoubleSide});
   const figGeo=new T.PlaneGeometry(.62,1.78);figGeo.translate(0,.89,0);
   const fig=new T.Mesh(figGeo,figMat);fig.visible=false;root.add(fig);
-  const winFig=new T.Mesh(figGeo,figMat);winFig.scale.setScalar(.55);winFig.position.set(1.23,3.62,.18);winFig.visible=false;root.add(winFig);
+  const winFig=new T.Mesh(figGeo,figMat);winFig.scale.setScalar(.7);winFig.position.set(1.23,3.36,.19);winFig.visible=false;root.add(winFig);
   const runner=new T.Mesh(figGeo,new T.MeshBasicMaterial({map:wTex,transparent:true,alphaTest:.35,fog:true,color:0x4c5050}));runner.visible=false;root.add(runner);
   let glb=null;const base=new Map();
   const P={post,flap,key,chain,crow,lock,wheels,altPivot};
@@ -104,9 +104,11 @@ export function makeProps(scene,glow){
     const kn=node('key')||key,kb=base.get('key');
     const kt=f.keyT>=0?Math.min(1,f.keyT/.35):1;
     kn.visible=s.key===1;
-    if(node('key')){keyGlow.visible=s.key===1;if(keyGlow.parent!==root){root.add(keyGlow);keyGlow.scale.setScalar(.36);}keyGlow.position.copy(kn.position);keyGlow.position.y+=.05;keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
+    /* the faint glow follows whichever key is shown and is gone once it is picked up (also across reloads) */
+    if(keyGlow.parent!==root){root.add(keyGlow);keyGlow.scale.setScalar(.36);}keyGlow.visible=s.key===1&&kn.visible;
+    if(keyGlow.visible){kn.getWorldPosition(keyGlow.position);keyGlow.position.y+=.05;keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
     if(s.key===1){const y=(1-kt*kt)*.95;if(kb){kn.position.copy(kb.p);kn.position.y+=y;}else key.position.y=.03+y;kn.rotation.y=(1-kt)*6;
-      if(!node('key'))keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
+}
     /* chain: drops when the gate is unlocked */
     const cn=node('gate_chain')||chain,cb=base.get('gate_chain');
     if(s.gateOpen){if(chainT<0)chainT=0;chainT+=dt;chainY=Math.min(.95,chainT*chainT*4.9);cn.visible=chainT<.55;}else{chainT=-1;chainY=0;cn.visible=true;}
@@ -139,7 +141,7 @@ export function makeProps(scene,glow){
     const pa=node('photo_alt');if(pa)pa.visible=s.photoAlt;else altPivot.visible=s.photoAlt;
     /* window figure (0.4 s), corridor runner (0.3 s) */
     winFig.visible=f.winT>=0&&f.winT<.4;if(winFig.visible){camera.getWorldPosition(cam);winFig.rotation.y=Math.atan2(cam.x-winFig.position.x,cam.z-winFig.position.z);}
-    runner.visible=f.runT>=0&&f.runT<.3;if(runner.visible){const t=f.runT/.3;runner.position.set(-1.25+2.5*t,0,-7.2);runner.rotation.y=0;}
+    runner.visible=f.runT>=0&&f.runT<.3&&!f.runnerModel;if(runner.visible){const t=f.runT/.3;runner.position.set(-1.25+2.5*t,0,-7.2);runner.rotation.y=0;}
     if(gl&&!node('postbox'))post.visible=true;
   }
   return {root,attach,release,apply,fig,figMat,P};

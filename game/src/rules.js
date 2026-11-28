@@ -14,7 +14,9 @@ export const targets = {
   mirror:{x:0,z:-10.9,label:'Covered mirror',action:'Lift the cloth'},
   radio:{x:2.82,z:-3.2,label:'Old radio',action:'Tune the dial'},
   note:{x:-2.85,z:-4.23,label:'House ledger',action:'Read'},
-  window:{x:3.05,z:-.32,label:'Window',action:'Look out'}
+  window:{x:3.05,z:-.32,label:'Window',action:'Look out'},
+  sign:{x:0,z:.26,label:'House sign',action:'Read',high:true},
+  housephoto:{x:3.30,z:-5.245,label:'Old photo of the house',action:'Examine'}
 };
 /** the tooltip verb can depend on the puzzle state */
 export function actionFor(s,id){
@@ -55,13 +57,15 @@ export function guide(s){
 /* checkpoints ◆: where a lost life puts you back (puzzle state is kept) */
 export const checkpoints={drive:{x:0,z:14.25,yaw:0},walk:{x:0,z:7.2,yaw:0},foyer:{x:0,z:-1.7,yaw:0},back:{x:0,z:-8.35,yaw:0}};
 /* Dad's walk: from beside the car, through the gate, to the veranda (and back the same way) */
-export const DAD_PATH=[[1.6,12.4],[0.5,9.3],[0.35,7.4],[0.65,4.4],[1.25,2.7],[1.45,1.95]];
+export const DAD_PATH=[[1.6,12.4],[0.85,9.3],[0.8,7.4],[0.85,4.4],[1.25,2.7],[1.45,1.95]];
+/* the walk back ends at the driver's door (car parked at 2.87,14.95, turned .31) */
+export const DAD_BACK=[[1.45,1.95],[1.25,2.7],[0.85,4.4],[0.8,7.4],[0.85,9.3],[2.4,12.3],[3.75,13.85]];
 const DAD_SPEED=1.3;
 export const MILESTONES=8;
 export function newRun(){
   return {phase:'ride',t:0,age:0,score:0,x:0,z:14.25,lives:3,cp:'drive',rideLen:14,waitLen:0,
     gateOpen:false,gateTried:false,key:0,frontOpen:false,entered:false,slammed:false,roomOpen:false,photo:false,photoAlt:false,
-    radioDone:false,ledger:false,lockDone:false,lockWrong:0,
+    keyReady:false,radioDone:false,ledger:false,lockDone:false,lockWrong:0,
     dad:{x:DAD_PATH[0][0],z:DAD_PATH[0][1],yaw:.25,anim:'idle',vis:false,mode:'car',seg:0,arrived:false}};
 }
 function phase(s,p){s.phase=p;s.t=0;}
@@ -72,7 +76,7 @@ export function tick(s,dt,c){
   if(s.phase==='walk'&&s.dad.arrived&&Math.hypot(s.x-s.dad.x,s.z-s.dad.z)<3.3){phase(s,'ring');s.dad.mode='phone';return 'call';}
   if(s.phase==='ring'&&s.t>=c.ring){phase(s,'knock');s.dad.mode='stand';return 'noanswer';}
   if(s.phase==='waiting'&&s.t>=Math.max(c.wait,s.waitLen)){s.frontOpen=s.entered=true;s.score=Math.max(s.score,3);s.cp='foyer';phase(s,'foyer');return 'frontopen';}
-  if(s.phase==='foyer'&&s.t>2.4&&s.z<-1.7){s.frontOpen=false;s.slammed=true;phase(s,'photo');return 'slam';}
+  if(s.phase==='foyer'&&s.t>Math.max(2.4,s.slamAfter||0)&&s.z<-1.7){s.frontOpen=false;s.slammed=true;phase(s,'photo');return 'slam';}
   if(s.roomOpen&&s.z<-7.95&&s.cp!=='back'){s.cp='back';return 'backroom';}
   if(s.phase==='reveal'&&s.t>=5.2){phase(s,'done');return 'done';}
   return '';
@@ -82,9 +86,11 @@ function dadTick(s,dt){
   const d=s.dad;
   d.vis=!['ride','parked'].includes(s.phase)&&!s.slammed&&d.mode!=='gone';
   if(d.mode==='in'||d.mode==='out'){
-    const back=d.mode==='out',n=DAD_PATH.length,i=back?n-2-d.seg:d.seg+1;
-    if(i<0||i>=n){d.mode=back?'gone':'stand';d.arrived=!back;d.anim='idle';return;}
-    const [tx,tz]=DAD_PATH[i],dx=tx-d.x,dz=tz-d.z,len=Math.hypot(dx,dz),stp=DAD_SPEED*dt;
+    const back=d.mode==='out',P=back?DAD_BACK:DAD_PATH,i=d.seg+1;
+    if(i>=P.length){d.mode=back?'gone':'stand';d.arrived=!back;d.anim='idle';return;}
+    /* never walk into the player: wait while they're in the way */
+    if(Math.hypot(s.x-d.x,s.z-d.z)<.8){d.anim='idle';return;}
+    const [tx,tz]=P[i],dx=tx-d.x,dz=tz-d.z,len=Math.hypot(dx,dz),stp=DAD_SPEED*dt;
     const goal=Math.atan2(-dx,-dz);let dy=goal-d.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));d.yaw+=dy*Math.min(1,dt*6);
     d.anim='walk';
     if(len<=stp){d.x=tx;d.z=tz;d.seg++;}else{d.x+=dx/len*stp;d.z+=dz/len*stp;}
@@ -116,14 +122,15 @@ export function move(s,dx,dz){
 export function available(s){
   switch(s.phase){
     case 'parked':return ['exit'];
-    case 'gate':return ['gate',s.key===0?'postbox':'',s.key===1?'key':''].filter(Boolean);
-    case 'walk':return s.dad.arrived?['dad']:[];
-    case 'knock':return ['front'];
-    case 'ride':case 'ring':case 'waiting':case 'reveal':case 'done':return [];
+    case 'gate':return ['gate',s.key===0?'postbox':'',s.key===1&&s.keyReady?'key':''].filter(Boolean);
+    case 'walk':return s.dad.arrived?['dad','sign']:['sign'];
+    case 'knock':return ['front','sign'];
+    case 'ring':case 'waiting':return ['sign'];
+    case 'ride':case 'reveal':case 'done':return [];
   }
-  const list=['radio','note','window','photo'];
+  const list=['radio','note','window','photo','housephoto'];
   if(s.slammed&&!s.roomOpen)list.push('room');
-  if(s.phase==='mirror')list.push('mirror');
+  if(s.phase==='mirror'&&!(s.w&&s.w.state!=='idle'))list.push('mirror');
   return list;
 }
 function sight(s,x,z,id){
@@ -136,23 +143,27 @@ function sight(s,x,z,id){
   if(id==='room'&&(s.z>-5.3||s.z<-7.7))return false;
   if(id==='mirror'&&(Math.abs(s.x)>.7||s.z<-10.5||s.z>-7.7))return false;
   if(id==='photo'&&s.z<-3.3)return false;
-  if(['photo','radio','note','window'].includes(id)&&(s.z>.10||s.z<-5.3))return false;
+  if(['photo','radio','note','window','housephoto'].includes(id)&&(s.z>.10||s.z<-5.3))return false;
+  if(id==='sign'&&(s.z<.3||s.z>5))return false;
   if((id==='postbox'||id==='key'||id==='gate')&&s.z<8.15)return false;
   return true;
 }
-export function findTarget(s,yaw,reach){
+export function findTarget(s,yaw,reach,pitch=0){
   if(s.phase==='parked')return 'exit';
   let best='',value=99;const g=guide(s);
   for(const id of available(s)){
+    /* the sign over the door is looked UP at; the door itself is not */
+    if(id==='sign'?pitch<.28:(id==='front'&&pitch>.4))continue;
+    const r=id==='sign'?reach+2.2:reach;
     const a=id==='dad'?s.dad:targets[id], dx=a.x-s.x,dz=a.z-s.z,d=Math.hypot(dx,dz),dot=d<.001?1:(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;
     const quality=d-.92*dot-(id===g?.14:0);
-    if(d<=reach&&dot>(d<.75?-.62:.52)&&quality<value&&sight(s,a.x,a.z,id)){best=id;value=quality;}
+    if(d<=r&&dot>(d<.75?-.62:.52)&&quality<value&&sight(s,a.x,a.z,id)){best=id;value=quality;}
   }
   return best;
 }
 /** USE on a target; returns the story action ('' = nothing happened). Puzzle overlays report back via solveRadio / openLock. */
-export function use(s,id,yaw,reach){
-  if(!id||id!==findTarget(s,yaw,reach))return '';
+export function use(s,id,yaw,reach,pitch=0){
+  if(!id||id!==findTarget(s,yaw,reach,pitch))return '';
   switch(id){
     case 'exit': phase(s,'gate');s.score=1;s.dad.vis=true;s.dad.mode='stand';return 'exit';
     case 'postbox': s.key=1;s.gateTried=true;return 'crow';

@@ -26,7 +26,7 @@ export function sound(settings){
  function volume(){if(a){const t=a.currentTime;master.gain.setTargetAtTime(AUDIO.muted||muted?0:settings.master*.79,t,.10);amb.gain.setTargetAtTime(settings.ambience*duck,t,.12);fx.gain.setTargetAtTime(settings.effects,t,.1);vo.gain.setTargetAtTime(Math.min(1,.45+settings.effects*.75),t,.1);}}
  AUDIO.onChange(volume);
  /* persistent loops */
- let radioNoise=null,radioLoop=null,heartUntil=0,radioGain,radioBand,whistle,whistleGain,breathGain,bufGain,breathFilter,breathPan,breathSrc=null,breathBuf=null,heartNext=0,heartRate=0,breathPhase=0;
+ let tb=null,radioNoise=null,radioLoop=null,heartUntil=0,radioGain,radioBand,whistle,whistleGain,breathGain,bufGain,breathFilter,breathPan,breathSrc=null,breathBuf=null,heartNext=0,heartRate=0,breathPhase=0;
  function unlock(){
   if(!a){
    try{a=new AudioContext();}catch{return;}
@@ -48,6 +48,7 @@ export function sound(settings){
    breathFilter=cut('band',1.3);breathFilter.frequency.value=900;breathGain=a.createGain();breathGain.gain.value=0;
    breathPan=a.createStereoPanner?a.createStereoPanner():a.createGain();
    const bs=a.createBufferSource();bs.buffer=noise;bs.loop=true;bs.connect(breathFilter).connect(breathGain).connect(breathPan).connect(fx);bs.start();bufGain=a.createGain();bufGain.gain.value=0;bufGain.connect(breathPan);
+   tb=a.createGain();tb.connect(fx);
    decodeAll();
   }
   if(a.state==='suspended')void a.resume().catch(()=>{});volume();
@@ -74,7 +75,7 @@ export function sound(settings){
  function rel(x,z){const dx=x-lx,dz=z-lz,d=Math.hypot(dx,dz)||1e-3,fx_=-Math.sin(lyaw),fz=-Math.cos(lyaw),rx=Math.cos(lyaw),rz=-Math.sin(lyaw);
   return {pan:Math.max(-1,Math.min(1,(dx*rx+dz*rz)/d)),behind:Math.max(0,-(dx*fx_+dz*fz)/d),d};}
  /** a node chain for one sound at a world point (or a fixed pan): gain → (low-pass when behind) → panner → out */
- function at(o,out=fx){
+ function at(o,out=tb){
   if(!o)return out;
   let p=o.pan??0,behind=o.behind??0,g=o.gain??1;
   if(o.x!==undefined){const r=rel(o.x,o.z);p=r.pan;behind=r.behind;g*=1/(1+Math.max(0,r.d-1)*(o.falloff??.32));}
@@ -89,7 +90,7 @@ export function sound(settings){
   lockrattle:['lock_rattle'],lockopen:['lock_open','lock_click'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],knock:['door_knock','knock_door'],
   unlock:['chain_unlock','padlock_unlock'],chain:['chain_rattle'],radio_on:['radio_static','static_burst'],key:['key_drop','key_pickup'],runner:['footsteps_run','running_steps'],pass:['watcher_pass'],coldbreath:['cold_breath'],frontopen:['door_open'],gate:['gate_creak','gate_open']};
  function has(name){if(samples.has(name))return true;if(ALIAS[name])for(const n of ALIAS[name])if(samples.has(n))return true;return false;}
- function sample(name,o,out=fx,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
+ function sample(name,o,out=tb,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
  let last=null;
  /** play a recorded sound and get a handle to fade it out ({stop(fade)}), or null when only the procedural one exists */
  function handle(name,o){last=null;if(!a||!sample(name,o))return null;const h=last;return {stop(f=.3){try{const t=a.currentTime;h.g.gain.setTargetAtTime(0,t,f/3);h.src.stop(t+f+.05);}catch(e){}}};}
@@ -105,7 +106,7 @@ export function sound(settings){
  /** play a named sound; o = {x,z} world point or {pan,behind,gain} */
  function play(name,o){if(!a)return;
  if(sample(name,o))return;
- const out=o?at(o):fx;
+ const out=o?at(o):tb;
  switch(name){
  case 'tap': tone(280,159,.071,.041);break;
  case 'thunder': hiss(1.86,.78,207,0,51,'low',amb);hiss(.38,.25,916,.04,161,'low',amb);tone(59,33,1.51,.145,.09,'sine',amb);break;
@@ -132,7 +133,7 @@ export function sound(settings){
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.2);g.gain.exponentialRampToValueAtTime(.0001,t+1.45);o2.start(t);o2.stop(t+1.5);break;}
  case 'slam': hiss(1.3,.95,900,0,70,'low',out);tone(58,28,.7,.55,0,'sine',out);hiss(.25,.4,2600,0,600,'band',out);for(const t of [.12,.2,.31])tone(2100,1600,.06,.04,t,'triangle',out);break;
  case 'wallknock': {const lp=cut('low',.7);lp.frequency.value=260;lp.connect(out);for(const t of [0,.52,1.04])thump(t,.32,lp,90);break;}
- case 'above': {/* footsteps crossing the ceiling */const lp=cut('low',.7);lp.frequency.value=320;lp.connect(fx);
+ case 'above': {/* footsteps crossing the ceiling */const lp=cut('low',.7);lp.frequency.value=320;lp.connect(tb);
   for(let i=0;i<7;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.7+i*.23;p.connect(lp);thump(i*.58,.3,p,70);}
   play('creak',{pan:.2,gain:.4});break;}
  case 'giggle': {const lp=cut('low',.7);lp.frequency.value=2400;lp.connect(out);
@@ -151,7 +152,7 @@ export function sound(settings){
   const bp=cut('band',1.2);bp.frequency.value=1200;bp.connect(out);const notes=[523,587,523,440,392,440,523,0,523,587,659,587,523];
   notes.forEach((f,i)=>{if(f){tone(f,f*.99,.36,.07,.2+i*.34,'triangle',bp);}});hiss(4.8,.05,2200,0,1800,'band',bp);break;}
  case 'lockrattle': for(const t of [0,.06,.13,.2,.27])tone(1500+Math.random()*900,1100,.07,.07,t,'triangle',out);thump(.02,.1,out,180);hiss(.35,.12,3000,0,1500,'band',out);break;
- case 'wheel': tone(2300,2100,.03,.035,0,'triangle',out);break;
+ case 'wheel': tone(2300,2100,.03,.14,0,'triangle',out);hiss(.04,.08,4200,0,2500,'band',out);break;
  case 'lockopen': tone(1500,1400,.05,.1,0,'square',out);thump(.04,.18,out,160);tone(800,600,.18,.06,.1,'triangle',out);break;
  case 'sting': for(const f of [220,233,311,466,494])tone(f*1.01,f*.92,1.1,.09,0,'sawtooth',out);hiss(.6,.5,3200,0,700,'band',out);tone(55,30,.9,.4,0,'sine',out);break;
  case 'scream': {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',2.2),t=a.currentTime;o2.type='sawtooth';o2.frequency.setValueAtTime(700,t);o2.frequency.linearRampToValueAtTime(1350,t+.25);o2.frequency.linearRampToValueAtTime(900,t+1.1);
@@ -159,9 +160,9 @@ export function sound(settings){
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.45,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+1.2);o2.start(t);vib.start(t);o2.stop(t+1.25);vib.stop(t+1.25);
   hiss(1.1,.55,3500,0,900,'band',out);play('sting',{gain:.9});break;}
  case 'pass': {/* she walks past while your eyes are closed: wet steps left → right, whispers, a cold breath at the close point */
-  for(let i=0;i<7;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.9+i*.3;p.connect(fx);const g=1-Math.abs(i-3.5)/5;hiss(.16,.22*g,1100,i*.5,250,'band',p);thump(i*.5,.12*g,p,85);}
-  for(let i=0;i<8;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.8+i*.22;p.connect(fx);syllable(.2+i*.4,.3,.07+.05*(1-Math.abs(i-4)/4),800+Math.random()*500,2100+Math.random()*600,p);}
-  hiss(1.0,.32,700,1.55,200,'low',fx);break;}
+  for(let i=0;i<7;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.9+i*.3;p.connect(tb);const g=1-Math.abs(i-3.5)/5;hiss(.16,.22*g,1100,i*.5,250,'band',p);thump(i*.5,.12*g,p,85);}
+  for(let i=0;i<8;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.8+i*.22;p.connect(tb);syllable(.2+i*.4,.3,.07+.05*(1-Math.abs(i-4)/4),800+Math.random()*500,2100+Math.random()*600,p);}
+  hiss(1.0,.32,700,1.55,200,'low',tb);break;}
  case 'coldbreath': hiss(1.0,.32,700,0,200,'low',out);break;
  case 'snuff': hiss(.5,.18,1200,0,300,'band',out);tone(180,90,.4,.05,0,'sine',out);break;
  case 'reveal': hiss(.68,.56,1450,0,260,'band');tone(71,38,1.56,.28,.24);tone(208,151,.79,.085,1.05,'triangle');tone(71,34,.39,.24,2.2);tone(70,37,.41,.30,2.66);hiss(1.3,.32,445,2.65,74);break;
@@ -171,26 +172,28 @@ export function sound(settings){
  /* ---------- loops (call every frame; only AudioParam ramps, no allocations) ---------- */
  function radio(level,clear){if(!a)return;const t=a.currentTime;
   /* the recorded static loop replaces the synthetic hiss once it is decoded */
-  if(!radioLoop&&level>0&&samples.has('radio_static_loop')){radioLoop=a.createBufferSource();radioLoop.buffer=samples.get('radio_static_loop');radioLoop.loop=true;radioLoop.connect(radioGain);radioLoop.start();try{radioNoise.disconnect();}catch(e){}}radioGain.gain.setTargetAtTime(.32*level*(1-.92*clear),t,.06);radioBand.frequency.setTargetAtTime(1500+900*clear,t,.1);
-  whistleGain.gain.setTargetAtTime(level*.035*(clear>.05&&clear<.97?1:0),t,.06);whistle.frequency.setTargetAtTime(220+2600*(1-clear),t,.05);}
+  if(!radioLoop&&level>0&&samples.has('radio_static_loop')){radioLoop=a.createBufferSource();radioLoop.buffer=samples.get('radio_static_loop');radioLoop.loop=true;radioLoop.connect(radioGain);radioLoop.start();try{radioNoise.disconnect();}catch(e){}}radioGain.gain.setTargetAtTime(1.0*level*(1-.92*clear),t,.06);radioBand.frequency.setTargetAtTime(1500+900*clear,t,.1);
+  whistleGain.gain.setTargetAtTime(level*.08*(clear>.05&&clear<.97?1:0),t,.06);whistle.frequency.setTargetAtTime(220+2600*(1-clear),t,.05);}
  /** breathing at a world point (level 0 = silent); buf = a recorded loop (watcher_breath) when the voice pack ships one */
  function breath(level,x,z,buf){if(!a)return;const t=a.currentTime;
   if(buf&&buf!==breathBuf){if(breathSrc){try{breathSrc.stop();}catch(e){}}breathBuf=buf;breathSrc=a.createBufferSource();breathSrc.buffer=buf;breathSrc.loop=true;breathSrc.connect(bufGain);breathSrc.start();}
   const r=rel(x,z);if(breathPan.pan)breathPan.pan.setTargetAtTime(r.pan,t,.08);
   const near=1/(1+Math.max(0,r.d-1)*.25);
-  if(breathBuf){breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(level*near*.9,t,.08);return;}
+  if(breathBuf){breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(level*near*1.8,t,.08);return;}
   /* ragged procedural breath: ~2.4 s cycle (inhale .9, exhale 1.3), a wet rattle on the exhale */
   breathPhase=(t%2.4)/2.4;const inh=breathPhase<.38,k=inh?Math.sin(breathPhase/.38*Math.PI):Math.sin((breathPhase-.38)/.62*Math.PI);
-  breathGain.gain.setTargetAtTime(level*near*(inh?.10:.16)*k*(1+.35*Math.sin(t*41)),t,.03);breathFilter.frequency.setTargetAtTime(inh?1300:750,t,.1);}
+  breathGain.gain.setTargetAtTime(level*near*(inh?.20:.32)*k*(1+.35*Math.sin(t*41)),t,.03);breathFilter.frequency.setTargetAtTime(inh?1300:750,t,.1);}
  /** heartbeat: rate in beats per minute (0 = off) */
  function heart(rate,v=.5){if(!a)return;const now=a.currentTime;
   /* a recorded heartbeat (if shipped) plays once when the beat starts; the synthetic one carries on after it */
-  if(rate&&!heartRate&&samples.has('heartbeat')){const b=samples.get('heartbeat');sample('heartbeat',{gain:.9*v+.3});heartUntil=now+b.duration-.2;}
+  if(rate&&!heartRate&&samples.has('heartbeat')){const b=samples.get('heartbeat');sample('heartbeat',{gain:.55*v+.2});heartUntil=now+b.duration-.2;}
   heartRate=rate;if(!rate){heartNext=0;return;}if(now<heartUntil){heartNext=heartUntil;return;}if(heartNext<now)heartNext=now+.05;
-  while(heartNext<now+.15){const d=heartNext-now;thump(d,.3*v,fx,55);thump(d+.19,.2*v,fx,48);heartNext+=60/rate;}}
- function hush(){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
+  while(heartNext<now+.15){const d=heartNext-now;thump(d,.19*v,tb,55);thump(d+.13,.13*v,tb,48);heartNext+=60/rate;}}
+ function hush(){if(!a)return;const t=a.currentTime;
+  /* every scheduled one-shot (procedural pass-by, heartbeat thumps, recorded scare sfx) dies with the old transient bus */
+  try{tb.gain.setTargetAtTime(0,t,.02);const old=tb;setTimeout(()=>{try{old.disconnect();}catch(e){}},120);}catch(e){}tb=a.createGain();tb.connect(fx);radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
   if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
- return {unlock,bed,play,volume,has,handle,radio,breath,heart,hush,at,rel,
+ return {unlock,bed,play,volume,has,handle,suspend(){if(a&&a.state==='running')void a.suspend().catch(()=>{});},get tBus(){return tb;},radio,breath,heart,hush,at,rel,
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},

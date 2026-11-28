@@ -176,17 +176,18 @@ export function applyLook(indoor) {
 /** Zone streaming: zones = {zoneName: [sceneNames]}; place(name, loaded) attaches a loaded scene. */
 export function makeZones(zones, place, release) {
   const state = {}; // scene -> 'loading' | {loaded}
+  const tokens = {}; // scene -> the request that currently owns it (a reload after a tier switch wins over the stale one)
   return {
     state,
     want(list) {
       const keep = new Set(list.flatMap(z => zones[z] || []).filter(n => AVAILABLE.has(n)));
       for (const n of keep) if (!state[n]) {
-        state[n] = 'loading';
-        loadBaked(n).then(b => { if (state[n] !== 'loading') { b.dispose(); return; } state[n] = b; place(n, b); })
-          .catch(e => { console.warn('baked scene failed', n, String(e)); state[n] = 'failed'; });
+        state[n] = 'loading'; const tok = tokens[n] = {};
+        loadBaked(n).then(b => { if (tokens[n] !== tok || state[n] !== 'loading') { b.dispose(); return; } state[n] = b; place(n, b); })
+          .catch(e => { if (tokens[n] !== tok) return; console.warn('baked scene failed', n, String(e)); state[n] = 'failed'; });
       }
       for (const n of Object.keys(state)) if (!keep.has(n) && state[n] !== 'failed') {
-        const b = state[n]; delete state[n];
+        const b = state[n]; delete state[n]; delete tokens[n];
         if (b !== 'loading') { release && release(n, b); b.dispose(); }
       }
     },

@@ -33,7 +33,7 @@ export function makePuzzles(hud,get,cb){
  hud.insertAdjacentHTML('beforeend',html);
  const radioEl=hud.querySelector('.tr-pz-radio'),lockEl=hud.querySelector('.tr-pz-lock'),dial=radioEl.querySelector('.tr-dial'),needle=radioEl.querySelector('.tr-needle'),glow=radioEl.querySelector('.tr-dial-glow'),
   bars=[...radioEl.querySelectorAll('.tr-signal i')],freq=radioEl.querySelector('.tr-freq'),hint=radioEl.querySelector('.tr-pz-hint'),wheels=[...lockEl.querySelectorAll('.tr-wheel output')],card=lockEl.querySelector('.tr-pz-card');
- let open='',dragId=null,lastBars=-1,lastP=-1;
+ const arrows=new Map();let open='',dragId=null,lastBars=-1,lastP=-1;
  function show(which){open=which;radioEl.hidden=which!=='radio';lockEl.hidden=which!=='lock';if(which==='lock')drawLock();if(which==='radio'){lastP=-1;draw();}}
  function draw(){const s=get(),r=s.radio;if(!r)return;
   if(r.p!==lastP){lastP=r.p;needle.style.left=`${(r.p*100).toFixed(2)}%`;const f=Math.round(RADIO.MIN+r.p*(RADIO.MAX-RADIO.MIN));freq.textContent=String(f);dial.setAttribute('aria-valuenow',String(f));}
@@ -42,13 +42,14 @@ export function makePuzzles(hud,get,cb){
   hint.textContent=r.locked?'Signal locked.':c>.55?'A voice… hold it there.':'Find the voice in the static and hold it there.';}
  function drawLock(){const d=get().lockDigits;wheels.forEach((o,i)=>o.textContent=String(d[i]));}
  function setFromX(x){const b=dial.getBoundingClientRect(),s=get();if(!s.radio||s.radio.locked)return;s.radio.p=Math.max(0,Math.min(1,(x-b.left)/b.width));cb.tuned&&cb.tuned();}
- dial.addEventListener('pointerdown',e=>{if(cb.blocked())return;e.preventDefault();dragId=e.pointerId;dial.setPointerCapture(e.pointerId);setFromX(e.clientX);});
+ dial.addEventListener('pointerdown',e=>{if(cb.blocked())return;e.preventDefault();dragId=e.pointerId;try{dial.setPointerCapture(e.pointerId);}catch(x){}setFromX(e.clientX);});
  dial.addEventListener('pointermove',e=>{if(e.pointerId===dragId&&!cb.blocked())setFromX(e.clientX);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(ev,e=>{if(e.pointerId===dragId)dragId=null;});
  dial.addEventListener('keydown',e=>{const s=get();if(!s.radio||cb.blocked())return;if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();s.radio.p=Math.max(0,Math.min(1,s.radio.p+(e.code==='ArrowRight'?1:-1)*RADIO.NUDGE));}});
  for(const b of radioEl.querySelectorAll('[data-tr-radio]')){const dir=+(/** @type {HTMLElement} */(b).dataset.trRadio);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(cb.blocked())return;const s=get();if(!s.radio||s.radio.locked)return;s.radio.dir=dir;s.radio.p=Math.max(0,Math.min(1,s.radio.p+dir*RADIO.NUDGE));b.setPointerCapture(e.pointerId);});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{const s=get();if(s.radio)s.radio.dir=0;});}
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(cb.blocked())return;const s=get();if(!s.radio||s.radio.locked)return;arrows.set(e.pointerId,dir);s.radio.dir=dir;s.radio.p=Math.max(0,Math.min(1,s.radio.p+dir*RADIO.NUDGE));try{b.setPointerCapture(e.pointerId);}catch(x){}});
+  /* each finger keeps its own arrow: lifting one leaves the other one tuning */
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>{if(!arrows.delete(e.pointerId))return;const s=get();if(s.radio){let d=0;for(const v of arrows.values())d=v;s.radio.dir=d;}});}
  lockEl.addEventListener('click',e=>{const t=/** @type {HTMLElement} */(e.target).closest('[data-tr-wheel]');if(!t||cb.blocked())return;const i=+t.dataset.trWheel,d=+t.dataset.trD,s=get();s.lockDigits[i]=(s.lockDigits[i]+d+10)%10;drawLock();cb.wheel&&cb.wheel(i);});
  hud.addEventListener('click',e=>{const t=/** @type {HTMLElement} */(e.target).closest('[data-tr-pz]');if(!t||!open)return;if(t.dataset.trPz==='close')cb.close();else if(t.dataset.trPz==='pull'&&!cb.blocked())cb.pull();});
  function rattle(){card.classList.remove('tr-rattle');void card.offsetWidth;card.classList.add('tr-rattle');}
