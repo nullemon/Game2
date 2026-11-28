@@ -66,15 +66,47 @@ export class Game {
     // terrain
     const addStatic = (b) => { this.staticBodies.push(b); Composite.add(this.world, b); };
     const terrainOpts = { isStatic: true, friction: 0.35, restitution: 0, label: 'terrain', collisionFilter: { category: CAT_TERRAIN } };
+    // Surface edges as mitered quads: neighbours share exact edges, so there are no
+    // internal ledges for box corners to catch on.
     const edges = (poly, outwardDown) => {
-      for (let i = 0; i < poly.length - 1; i++) {
-        const [x0, y0] = poly[i], [x1, y1] = poly[i + 1];
-        const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
-        if (len < 1) continue;
-        const ux = dx / len, uy = dy / len;
-        const nx = outwardDown ? -uy : uy, ny = outwardDown ? ux : -ux;
-        const cx = (x0 + x1) / 2 + nx * EDGE_T / 2, cy = (y0 + y1) / 2 + ny * EDGE_T / 2;
-        addStatic(Bodies.rectangle(cx, cy, len + 6, EDGE_T, { ...terrainOpts, angle: Math.atan2(dy, dx) }));
+      const n = poly.length, segN = [];
+      for (let i = 0; i < n - 1; i++) {
+        const dx = poly[i + 1][0] - poly[i][0], dy = poly[i + 1][1] - poly[i][1], l = Math.hypot(dx, dy) || 1;
+        segN.push(outwardDown ? [-dy / l, dx / l] : [dy / l, -dx / l]);
+      }
+      const vN = [];
+      for (let i = 0; i < n; i++) {
+        const a = segN[Math.max(0, i - 1)], b = segN[Math.min(n - 2, i)];
+        let mx = a[0] + b[0], my = a[1] + b[1];
+        const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+        const cosh = Math.max(0.5, mx * b[0] + my * b[1]); // miter length factor, clamped
+        vN.push([mx / cosh, my / cosh]);
+      }
+      const convex = (q) => {
+        let sg = 0;
+        for (let i = 0; i < 4; i++) {
+          const [ax, ay] = q[i], [bx, by] = q[(i + 1) % 4], [cx, cy] = q[(i + 2) % 4];
+          const cr = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+          if (Math.abs(cr) < 1e-6) continue;
+          if (!sg) sg = Math.sign(cr); else if (Math.sign(cr) !== sg) return false;
+        }
+        return true;
+      };
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = poly[i], p1 = poly[i + 1];
+        if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1) continue;
+        const q = [p0, p1, [p1[0] + vN[i + 1][0] * EDGE_T, p1[1] + vN[i + 1][1] * EDGE_T], [p0[0] + vN[i][0] * EDGE_T, p0[1] + vN[i][1] * EDGE_T]];
+        let body = null;
+        if (convex(q)) {
+          const [cx, cy] = centroid(q);
+          body = Bodies.fromVertices(cx, cy, [q.map(([x, y]) => ({ x, y }))], terrainOpts);
+          if (body) Body.setPosition(body, { x: cx, y: cy });
+        }
+        if (!body) {
+          const dx = p1[0] - p0[0], dy = p1[1] - p0[1], len = Math.hypot(dx, dy), [nx, ny] = segN[i];
+          body = Bodies.rectangle((p0[0] + p1[0]) / 2 + nx * EDGE_T / 2, (p0[1] + p1[1]) / 2 + ny * EDGE_T / 2, len + 2, EDGE_T, { ...terrainOpts, angle: Math.atan2(dy, dx) });
+        }
+        addStatic(body);
       }
     };
     edges(simplify(L.floor, 2.5), true);
@@ -212,7 +244,7 @@ export class Game {
       }
       case 'crate': {
         const b = Bodies.rectangle(e.x, e.y, e.size, e.size, {
-          density: 0.0006, friction: 0.3, frictionAir: 0.01, restitution: 0.05, label: 'crate',
+          density: 0.0006, friction: 0.22, frictionStatic: 0.35, frictionAir: 0.01, restitution: 0.05, label: 'crate', chamfer: { radius: e.size * 0.1 },
           collisionFilter: { category: CAT_PROP },
         });
         Composite.add(this.world, b);

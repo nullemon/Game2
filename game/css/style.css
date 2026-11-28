@@ -10,3 +10,28 @@ canvas#game {
   position: fixed; inset: 0; width: 100vw; height: 100vh;
   display: block; touch-action: none; cursor: pointer; outline: none;
 }
+
+/* cheat-code box */
+#mw-code {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(4, 3, 2, 0.55); z-index: 10;
+  font-family: "Cormorant Garamond", Georgia, serif; color: #e8dcc6;
+}
+#mw-code form {
+  display: flex; flex-direction: column; gap: 14px; align-items: center;
+  padding: 28px 34px; border: 1px solid rgba(232, 220, 198, 0.25);
+  background: rgba(12, 10, 8, 0.82); border-radius: 4px;
+}
+#mw-code label { font-size: 15px; letter-spacing: 5px; text-transform: uppercase; opacity: 0.7; }
+#mw-code input {
+  width: min(70vw, 300px); padding: 8px 10px; font: italic 24px "Cormorant Garamond", Georgia, serif;
+  color: #f2e8d6; background: transparent; border: 0; border-bottom: 1px solid rgba(232, 220, 198, 0.4);
+  text-align: center; outline: none;
+}
+#mw-code input::placeholder { color: rgba(232, 220, 198, 0.4); font-size: 16px; }
+#mw-code .mw-code-row { display: flex; gap: 12px; }
+#mw-code button {
+  font: 600 13px "Cormorant Garamond", Georgia, serif; letter-spacing: 4px; text-transform: uppercase;
+  color: #e8dcc6; background: transparent; border: 1px solid rgba(232, 220, 198, 0.35);
+  padding: 7px 16px; cursor: pointer;
+}
