@@ -49,6 +49,113 @@ def render(path):
     return dt
 
 
+# ============================================================================ SKY
+def build_sky():
+    pct, spp = cfg(64)
+    s = L.new_scene(1920, 1080, spp, False, pct)
+    s.cycles.volume_bounces = 1
+    s.cycles.volume_max_steps = 160
+    cd = bpy.data.cameras.new("SkyCam")
+    cd.lens = 24
+    cd.clip_end = 3000
+    cam = bpy.data.objects.new("SkyCam", cd)
+    s.collection.objects.link(cam)
+    cam.location = (0, 0, 2)
+    cam.rotation_euler = (math.radians(90 + 9), 0, 0)
+    s.camera = cam
+    to_sun = Vector((0.30, 1.0, 0.035)).normalized()
+    L.sun(-to_sun, 5.0, hexcol("#ffcf90"), 3.0)
+    # world: dusky teal-grey zenith -> warm cream-gold horizon + haze-diffused sun glow
+    w = s.world
+    w.use_nodes = True
+    nt = w.node_tree
+    nt.nodes.clear()
+    nb = L.NB.__new__(L.NB)
+    nb.nt = nt
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+    grad = nb.ramp(sep.outputs[2], [
+        (0.00, hexcol("#e7c18a")), (0.03, hexcol("#f2d6a0")), (0.09, hexcol("#d8b587")),
+        (0.20, hexcol("#9c917f")), (0.36, hexcol("#5f7078")), (0.6, hexcol("#3a4b5a")), (1.0, hexcol("#26313f"))])
+    dp = nt.nodes.new("ShaderNodeVectorMath")
+    dp.operation = "DOT_PRODUCT"
+    nt.links.new(tc.outputs["Generated"], dp.inputs[0])
+    dp.inputs[1].default_value = tuple(to_sun)
+    d = dp.outputs["Value"]
+    g1 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 600.0)    # tight core
+    g2 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 40.0)     # halo
+    g3 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 6.0)      # broad warm wash
+    glow = nb.math("ADD", nb.math("ADD", nb.math("MULTIPLY", g1, 5.0), nb.math("MULTIPLY", g2, 0.9)),
+                   nb.math("MULTIPLY", g3, 0.35))
+    col = nb.mix_rgb(nb.math("MINIMUM", glow, 1.0), grad, hexcol("#ffe2a8"), "ADD")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    nt.links.new(col, bg.inputs[0])
+    bg.inputs[1].default_value = 1.0
+    nt.links.new(bg.outputs[0], out.inputs[0])
+
+    # cloud deck: stratocumulus banks, lit from below by the low sun
+    m = bpy.data.materials.new("Clouds")
+    cb = L.NB(m)
+    g = cb.n("ShaderNodeNewGeometry")
+    sp = cb.n("ShaderNodeVectorMath", operation="MULTIPLY")
+    cb.l(g.outputs["Position"], sp.inputs[0])
+    sp.inputs[1].default_value = (0.010, 0.006, 0.03)
+    n1 = L._noise(cb, sp.outputs[0], 1.0, 8, 0.58, lac=2.2)
+    warp = cb.n("ShaderNodeVectorMath", operation="MULTIPLY")
+    cb.l(g.outputs["Position"], warp.inputs[0])
+    warp.inputs[1].default_value = (0.002, 0.0015, 0.0)
+    n0 = L._noise(cb, warp.outputs[0], 1.0, 2, 0.5)
+    sepz = cb.n("ShaderNodeSeparateXYZ")
+    cb.l(g.outputs["Position"], sepz.inputs[0])
+    # vertical profile inside the slab: flat-ish base, rounded tops
+    zp = cb.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    cb.l(sepz.outputs[2], zp.inputs["Value"])
+    zp.inputs["From Min"].default_value = 36
+    zp.inputs["From Max"].default_value = 62
+    prof = cb.math("MULTIPLY", cb.math("SUBTRACT", 1.0, zp.outputs[0]), 1.0)
+    cov = cb.math("ADD", cb.math("MULTIPLY", n0.outputs["Fac"], 0.7), 0.0)
+    dens = cb.math("SUBTRACT", cb.math("ADD", n1.outputs["Fac"], cb.math("MULTIPLY", cov, 0.55)),
+                   cb.math("ADD", 0.78, cb.math("MULTIPLY", cb.math("SUBTRACT", 1.0, prof), 0.45)))
+    dens = cb.math("MULTIPLY", cb.math("MAXIMUM", dens, 0.0), 2.2)
+    bottom = cb.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    cb.l(sepz.outputs[2], bottom.inputs["Value"])
+    bottom.inputs["From Min"].default_value = 30
+    bottom.inputs["From Max"].default_value = 37
+    dens = cb.math("MULTIPLY", dens, bottom.outputs[0])
+    pv = cb.n("ShaderNodeVolumePrincipled")
+    pv.inputs["Color"].default_value = hexcol("#f4ead8")
+    pv.inputs["Anisotropy"].default_value = 0.45
+    cb.l(dens, pv.inputs["Density"])
+    cb.l(pv.outputs[0], cb.out.inputs["Volume"])
+    me = bpy.data.meshes.new("CloudBox")
+    x0, x1, y0, y1, z0, z1 = -900, 900, 30, 1400, 30, 64
+    v = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    me.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    me.materials.append(m)
+    s.collection.objects.link(bpy.data.objects.new("Clouds", me))
+    # light atmospheric haze near the horizon (gives the sun a soft veil)
+    hz = L.mat_volume("SkyHaze", 0.0016, "#f6dcae", 0.75, zdecay=14.0)
+    me2 = bpy.data.meshes.new("HazeBox")
+    v = [(x, y, z) for x in (-900, 900) for y in (5, 1400) for z in (-5, 29)]
+    me2.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    me2.materials.append(hz)
+    s.collection.objects.link(bpy.data.objects.new("Haze", me2))
+    # a loose skein of distant birds
+    birds = Buf()
+    rb = random.Random(5)
+    for i in range(9):
+        p = Vector((-30 + i * 3.2 + rb.uniform(-1.5, 1.5), 160, 24 + i * 0.7 + rb.uniform(-1.5, 1.5)))
+        span = rb.uniform(0.6, 0.9)
+        flap = rb.uniform(-0.25, 0.35)
+        pts = [p + Vector((-span, 0, span * flap)), p + Vector((-span * 0.45, 0, span * 0.12)), p,
+               p + Vector((span * 0.45, 0, span * 0.12)), p + Vector((span, 0, span * flap))]
+        L.tube(birds, pts, [0.03, 0.06, 0.08, 0.06, 0.03], ring=4, bark=0, cap=False)
+    birds.obj("Birds", L.mat_simple("BirdM", "#2a2622", 0.9))
+    return render(f"{SCR}/sky.png")
+
+
 # ============================================================================ FAR
 # to-sun direction: high right and behind -> rim light on right-facing edges,
 # forward-scattered shafts toward camera
@@ -470,7 +577,7 @@ def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000)):
     print("[amber] composites:", shots)
 
 
-BUILDERS = {"far": build_far, "mid": build_mid, "near": build_near, "front": build_front}
+BUILDERS = {"sky": build_sky, "far": build_far, "mid": build_mid, "near": build_near, "front": build_front}
 
 
 def main():
