@@ -134,6 +134,8 @@ export function available(s){
   return list;
 }
 function sight(s,x,z,id){
+  /* the house photo hangs on the wall above the sofa: seen over it */
+  if(id==='housephoto')return s.z<-.4&&s.z>-5.1&&s.x>.6;
   const bs=barriers(s),d=Math.hypot(x-s.x,z-s.z),n=Math.ceil(d/.11);
   // Targets lying against their own prop or door remain reachable on the near side.
   for(let i=1;i<n;i++){
