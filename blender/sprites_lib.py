@@ -107,7 +107,7 @@ def rim_rig(c=(0, 0, 0), R=1.0, rim=1.0, fill=1.0, top=1.0, warm=RIM_COL, spread
     if top:
         out.append(area(c + Vector((0.2 * R, 1.6 * R, 2.6 * R)), c, 70 * k * top, size=1.2 * R, color=warm))
     if fill:
-        out.append(area(c + Vector((-1.6 * R, -3.2 * R, 2.4 * R)), c, 9 * k * fill, size=3 * R, color=FILL_COL))
+        out.append(area(c + Vector((-1.6 * R, -3.2 * R, 2.4 * R)), c, 220 * k * fill, size=3 * R, color=FILL_COL))
     return out
 
 
@@ -421,9 +421,24 @@ def mat_stone(name="stone", dark="#0c0c0d", mid="#24242a", moss="#1b2a12", moss_
     nb = NB(mat)
     oc = coord(nb, "Object")
     n1 = noise_tex(nb, scale * 2.5, 10, 0.62, oc, distortion=0.2)
-    v1 = voronoi(nb, scale * 1.4, oc, "DISTANCE_TO_EDGE")
-    cracks = nb.math("POWER", nb.math("MINIMUM", nb.math("MULTIPLY", v1.outputs["Distance"], 14), 1), 0.5)
-    h = nb.math("MULTIPLY", n1.outputs["Fac"], cracks)
+    # sparse, irregular cracks: distorted voronoi edges, only where a mask noise allows
+    nd = noise_tex(nb, scale * 0.8, 3, 0.5, oc)
+    mixv = nb.n("ShaderNodeMix", data_type="VECTOR", clamp_factor=True)
+    nb.l(oc, nb.sock(mixv.inputs, "A", "VECTOR"))
+    nb.l(nd.outputs["Color"], nb.sock(mixv.inputs, "B", "VECTOR"))
+    nb.sock(mixv.inputs, "Factor", "VALUE").default_value = 0.35
+    v1 = voronoi(nb, scale * 0.9, nb.sock(mixv.outputs, "Result", "VECTOR"), "DISTANCE_TO_EDGE")
+    cm = noise_tex(nb, scale * 0.7, 2, 0.5, oc)
+    cmask = nb.math("GREATER_THAN", cm.outputs["Fac"], 0.52)
+    cr = nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", v1.outputs["Distance"], 30), 1))
+    cracks = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", cr, cmask))
+    # strata/grain: stretched noise
+    mp = nb.n("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1, 1, 5)
+    nb.l(oc, mp.inputs["Vector"])
+    gr = noise_tex(nb, scale * 2, 6, 0.6, mp.outputs[0])
+    hh = nb.math("ADD", nb.math("MULTIPLY", n1.outputs["Fac"], 0.75), nb.math("MULTIPLY", gr.outputs["Fac"], 0.3))
+    h = nb.math("MULTIPLY", hh, cracks)
     col = nb.ramp(h, [(0.0, hexcol("#050505")), (0.4, hexcol(dark)), (0.85, hexcol(mid))])
     n2 = noise_tex(nb, scale * 1.2, 5, 0.6, oc)
     if lichen:

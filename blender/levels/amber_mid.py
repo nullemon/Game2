@@ -11,8 +11,8 @@ GIANT = dict(seg=0.28, wiggle=0.09, photo=0.035, droop=0.07, taper=0.45, depth=3
              children=(2, 3), child_from=0.35, spread=(0.35, 0.8), len_ratio=(0.5, 0.72), r_ratio=0.62)
 
 
-def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.6, R0=1.0, limbs=None, leaf_size=0.11,
-               leaf_n=2.2, ground=None):
+def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.0, R0=1.1, limbs=None, leaf_size=0.11,
+               leaf_n=2.6, ground=None):
     """Colossal ancient tree: twisted, fluted, root-buttressed trunk; a few
     massive limbs splitting into a broad layered crown of leaf clumps with
     gaps between masses (for god rays)."""
@@ -58,8 +58,8 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.6, R0=1.0, limbs=
             p = p + d * Lr / 11
         L.tube(wood, rp, rr, ring=8, bark=0.15, seed=la)
     # main limbs
-    limbs = limbs or [(-62, -0.15, 5.4, 0.55), (-32, 0.35, 5.0, 0.6), (-4, -0.35, 4.4, 0.5),
-                      (24, 0.25, 5.0, 0.58), (55, -0.2, 5.6, 0.55), (78, 0.4, 4.0, 0.4)]
+    limbs = limbs or [(-74, -0.15, 5.2, 0.55), (-48, 0.35, 4.4, 0.6), (-18, -0.35, 3.4, 0.5),
+                      (12, 0.3, 3.6, 0.55), (42, -0.2, 4.4, 0.58), (70, 0.35, 5.0, 0.5), (-2, 0.6, 3.0, 0.45)]
     branches, tips = [], []
     for ang, dy, ln, r in limbs:
         a = math.radians(ang)
@@ -76,28 +76,28 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.6, R0=1.0, limbs=
                                leaf_size=0.07, leafy=0.5, sway=0.08)
     # crown: clumps at tips, plus secondary clumps along outer branches
     for (p, d, r, lv) in tips:
-        cr = rnd.uniform(0.9, 1.6)
-        c = p + d * cr * 0.4 + Vector((0, 0, cr * 0.25))
-        L.clump(leaves, rnd, c, cr * rnd.uniform(1.05, 1.4), cr * rnd.uniform(0.55, 0.75),
-                int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.35, shell=0.3)
+        cr = rnd.uniform(1.0, 1.7)
+        c = p + d * cr * 0.3 + Vector((0, 0, cr * 0.2))
+        L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.45), cr * rnd.uniform(0.55, 0.75),
+                int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.35, shell=0.3, core=True)
     for pts_, rr, lv in branches:
         if lv >= 2 and rnd.random() < 0.6:
             p = pts_[len(pts_) // 2]
             cr = rnd.uniform(0.6, 1.0)
             L.clump(leaves, rnd, p + Vector((0, 0, cr * 0.3)), cr * 1.2, cr * 0.6,
-                    int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size, flat_bottom=0.35, shell=0.3)
+                    int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size, flat_bottom=0.35, shell=0.3, core=True)
     return tips
 
 
-def arch_ruin(stone, wood, leaves, vines, rnd, ax, ay, gz, R=1.55, broken_from=40):
+def arch_ruin(stone, wood, leaves, vines, rnd, ax, ay, gz, R=2.0, broken_from=40):
     """Broken round arch on two piers, a ruined wall stub, columns, a fallen
     column and a stair descending toward the camera, half swallowed by roots."""
-    zs = gz + 2.3
-    bs = 0.46
+    zs = gz + 3.0
+    bs = 0.5
     # piers
     for sx in (-1, 1):
         px = ax + sx * (R + 0.25)
-        levels = 5 if sx < 0 else 4
+        levels = 6 if sx < 0 else 6
         for k in range(levels):
             L.stone_block(stone, rnd, Vector((px + rnd.uniform(-0.03, 0.03), ay, gz + bs * 0.5 + k * bs)),
                           (0.62, 0.66, bs * 0.96), rot_y=rnd.uniform(-0.03, 0.03), chip=0.08)

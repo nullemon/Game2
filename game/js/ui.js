@@ -6,6 +6,8 @@ import { ORB_COLORS, SPR } from './assets.js';
 
 const TAU = Math.PI * 2;
 const SERIF = '"Cormorant Garamond", "Cormorant", Garamond, Georgia, serif';
+// Cormorant's old-style figures make "1" read like a roman numeral; numbers use lining figures.
+const NUM = 'Marcellus, "Cormorant Garamond", Georgia, serif';
 const TEXT = '#e6d6bd'; // warm, muted parchment
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const FX_ICON = ['grow', 'shrink', 'fast', 'slow'];
@@ -34,9 +36,9 @@ export class UI {
     return null;
   }
 
-  text(str, x, y, { size = 24, weight = 500, alpha = 1, color = TEXT, align = 'center', spacing = 0, italic = false, caps = false, base = 'middle' } = {}) {
+  text(str, x, y, { size = 24, weight = 500, alpha = 1, color = TEXT, align = 'center', spacing = 0, italic = false, caps = false, base = 'middle', num = false } = {}) {
     const ctx = this.ctx;
-    ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${SERIF}`;
+    ctx.font = `${italic ? 'italic ' : ''}${num ? 400 : weight} ${num ? Math.round(size * 0.82) : size}px ${num ? NUM : SERIF}`;
     ctx.textAlign = align; ctx.textBaseline = base;
     ctx.fillStyle = rgba(color, alpha);
     const s = caps ? str.toUpperCase() : str;
@@ -167,7 +169,7 @@ export class UI {
     ctx.globalAlpha = 0.95;
     ctx.drawImage(hero, 30, 22, 46, 46);
     ctx.globalAlpha = 1;
-    this.text(`${n}`, 82, 46, { size: 30, weight: 600, align: 'left', alpha: 0.92 });
+    this.text(`${n}`, 82, 46, { size: 30, weight: 600, align: 'left', alpha: 0.92, num: true });
     this.text('flock', 84 + (n > 9 ? 34 : 18), 48, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.45 });
     // effects
     let ex = 190;
@@ -208,7 +210,7 @@ export class UI {
     this.iconButton('mute', VIEW_W - 92, 44, 18, 'mute', muted);
 
     // level intro
-    if (game.stats.time < 4 && game.stats.retries === 0) {
+    if (game.stats.time < 4 && game.stats.retries === 0 && n > 0) {
       const t = game.stats.time, a = Math.min(1, t / 0.8) * Math.min(1, (4 - t) / 1.2);
       const idx = game.level.id - 1;
       this.text(ROMAN[idx] || '', 640, 250, { size: 20, weight: 600, spacing: 6, alpha: 0.7 * a, color: pal.rim });
@@ -252,11 +254,11 @@ export class UI {
       const k = Math.min(1, Math.max(0, (t - 0.5 - s * 0.35) * 3));
       this.star(580 + s * 60, 310, 20 * (0.7 + 0.3 * k), s < res.stars && k > 0, pal.rim, Math.max(0.3, k));
     }
-    this.text(`${res.saved}`, 530, 385, { size: 44, weight: 500 });
+    this.text(`${res.saved}`, 530, 385, { size: 44, weight: 500, num: true });
     this.text('saved', 530, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
-    this.text(`${res.max}`, 640, 385, { size: 44, weight: 500, alpha: 0.7 });
+    this.text(`${res.max}`, 640, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
     this.text('gathered', 640, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
-    this.text(fmtTime(res.time), 750, 385, { size: 44, weight: 500, alpha: 0.7 });
+    this.text(fmtTime(res.time), 750, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
     this.text('time', 750, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
     const next = level.stars.find((s) => res.saved < s);
     this.text(next ? `save ${next} for the next star` : best && best.isNew ? 'a new best' : 'every star is yours', 640, 462, { size: 17, italic: true, alpha: 0.6 });

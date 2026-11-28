@@ -250,7 +250,7 @@ window.__mw = {
 
 (async function boot() {
   requestAnimationFrame(frame);
-  try { document.fonts && document.fonts.load('500 40px "Cormorant Garamond"'); } catch (e) { /* ignore */ }
+  try { document.fonts && document.fonts.load('500 40px "Cormorant Garamond"'); document.fonts.load('400 30px Marcellus'); } catch (e) { /* ignore */ }
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;

@@ -276,10 +276,13 @@ def rand_unit(rnd):
 
 
 def clump(buf, rnd, center, rx, rz, n, size, ry=None, flat_bottom=0.45, droop=0.55, fine=False,
-          shell=0.35, aspect=0.42):
+          shell=0.35, aspect=0.42, core=False):
     """Leaf clump: leaves fill a domed ellipsoid, biased to its shell, cards point
     outward and droop -> reads as a mass with a leafy silhouette edge."""
     ry = ry or rx * 0.8
+    if core:
+        blob(buf, rnd, center - Vector((0, 0, rz * 0.12)), 1.0, sub=2, rough=0.25, freq=1.8,
+             scale=(rx * 0.72, ry * 0.72, rz * 0.66))
     for _ in range(n):
         d = rand_unit(rnd)
         if d.z < 0:
@@ -331,7 +334,7 @@ OAK = dict(seg=0.25, wiggle=0.14, photo=0.05, droop=0.08, taper=0.6, depth=3, mi
 
 def broadleaf(wood, leaves, rnd, base, height, lean=0.0, spread=1.0, leaf_n=1.0, leaf_size=0.1,
               crown_w=0.55, P=None, trunk_frac=0.45, roots=True, ring=10, clumpiness=1.0, fine=False,
-              bark=0.12):
+              bark=0.12, core=True, clump_r=(0.09, 0.15)):
     """Mature broadleaf tree: lofted trunk with root flare, branch system,
     and leaf clumps at branch tips (clumps sized so crown is varied/lumpy)."""
     P = dict(OAK, **(P or {}))
@@ -364,10 +367,10 @@ def broadleaf(wood, leaves, rnd, base, height, lean=0.0, spread=1.0, leaf_n=1.0,
             tube(wood, pts, rr, ring=6, bark=0.15, seed=i)
     if leaves is not None:
         for (p, dd, r, lv) in tips:
-            cr = height * rnd.uniform(0.09, 0.15) * crown_w * 2 * clumpiness
+            cr = height * rnd.uniform(*clump_r) * crown_w * 2 * clumpiness
             c = p + dd * cr * 0.35 + Vector((0, 0, cr * 0.15))
             clump(leaves, rnd, c, cr * rnd.uniform(1.0, 1.35), cr * rnd.uniform(0.6, 0.85),
-                  int(leaf_n * (cr / leaf_size) ** 2 * 2.2), leaf_size, fine=fine)
+                  int(leaf_n * (cr / leaf_size) ** 2 * 2.2), leaf_size, fine=fine, core=core)
     return tips
 
 

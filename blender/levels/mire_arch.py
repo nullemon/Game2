@@ -8,7 +8,7 @@ import bmesh
 from mathutils import Vector, Matrix, noise
 
 from mire_kit import (Bag, arch_pt, pointed_voussoirs, pinnacle, box, lathe, prism, arch_outline, tower_shell, stepped_top, column,
-                      voussoir_arch, jitter_verts, SurfaceBVH, ivy_crawl, swamp_tree, point, tube,
+                      jitter_verts, SurfaceBVH, ivy_crawl, swamp_tree, point, tube,
                       spanish_moss, card, rand_dir, LANCE)
 
 WARM = (1.0, 0.62, 0.26)
@@ -120,6 +120,43 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
                     p = Vector((C.x + math.cos(a) * (r + 0.06 * s), C.y + math.sin(a) * (r + 0.06 * s),
                                 zc - 0.12 * s))
                     box(tw, p, (0.09 * s, 0.14 * s, 0.2 * s), rot_z=a)
+    # stair turret on the right with a conical slate roof (partly broken)
+    ta = 0.12
+    tc = C + Vector((math.cos(ta) * 1.1 * s, math.sin(ta) * 1.1 * s, 0))
+    tr = 0.42 * s
+    tz0, tz1 = 0.9 * s, 7.05 * s
+    start = len(tw.verts)
+    tower_shell(tw, tc + Vector((0, 0, 0)), tr, 0.08 * s, C.z + tz0, C.z + tz1, segs=24, rnoise=0.015, seed=9.0)
+    # corbelled base (cone) under the turret
+    lathe(tw, (tc.x, tc.y, C.z + tz0), [(0.05 * s, -0.7 * s), (tr * 0.6, -0.4 * s), (tr * 1.02, 0.0)], segs=24)
+    # machicolation ring + roof
+    lathe(tw, (tc.x, tc.y, C.z + tz1), [(tr, -0.25 * s), (tr + 0.1 * s, -0.05 * s), (tr + 0.12 * s, 0.08 * s),
+                                         (tr * 0.9, 0.1 * s)], segs=24)
+    for k in range(14):
+        a = 2 * math.pi * k / 14
+        box(tw, (tc.x + math.cos(a) * (tr + 0.05 * s), tc.y + math.sin(a) * (tr + 0.05 * s), C.z + tz1 - 0.3 * s),
+            (0.07 * s, 0.09 * s, 0.14 * s), rot_z=a)
+    rb_ = bag.bm("roof")
+    hole0 = -math.pi / 2 - 1.2
+    lathe(rb_, (tc.x, tc.y, C.z + tz1 + 0.05 * s), [(tr + 0.2 * s, 0.0), (tr + 0.14 * s, 0.12 * s), (tr * 0.55, 0.75 * s),
+                                                  (0.07 * s, 1.45 * s), (0.0, 1.6 * s)],
+          segs=26, a0=hole0 + 0.9, a1=hole0 + 2 * math.pi, rfun=lambda a, z: 1 + 0.03 * math.sin(a * 5) * (1 - z))
+    lathe(tw, (tc.x + 0.02 * s, tc.y, C.z + tz1 + 1.55 * s), [(0.03 * s, 0), (0.06 * s, 0.1 * s), (0.02 * s, 0.35 * s),
+                                                            (0.0, 0.45 * s)], segs=6)
+    # rafters showing in the hole
+    for k in range(4):
+        a = hole0 + 0.12 + 0.22 * k
+        p0 = Vector((tc.x + math.cos(a) * (tr + 0.15 * s), tc.y + math.sin(a) * (tr + 0.15 * s), C.z + tz1 + 0.07 * s))
+        p1 = Vector((tc.x, tc.y, C.z + tz1 + 1.5 * s))
+        L = 1.0 if k in (0, 2) else rnd.uniform(0.4, 0.7)
+        tube(bag.bm("wood"), [p0, p0.lerp(p1, L * 0.5), p0.lerp(p1, L)], [0.025 * s] * 3, ring=4, bark=0.0)
+    # buttresses at the foot
+    for a in (-math.pi / 2 - 1.05, -math.pi / 2 + 0.55, math.pi - 0.2):
+        for j, (h, d, w) in enumerate(((1.5, 0.55, 0.36), (0.75, 0.85, 0.34))):
+            p = C + Vector((math.cos(a) * (1.4 * s + d * s * 0.5 - 0.1 * s), math.sin(a) * (1.4 * s + d * s * 0.5 - 0.1 * s),
+                            h * s / 2 - 0.3 * s))
+            vs = box(tw, p, (d * s, w * s, h * s + 0.6 * s), rot_z=a)
+            jitter_verts(vs, 0.02 * s, 2, a + j)
     # string course mouldings at the tower foot (plinth)
     lathe(tw, (C.x, C.y, C.z), [(1.55 * s, -0.4 * s), (1.55 * s, 0.25 * s), (1.47 * s, 0.32 * s),
                                 (1.42 * s, 0.35 * s)], segs=44)
@@ -135,11 +172,11 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
     wdefs = [
         # (tier index, angle, width, spring height above tier base, z off, lit)
         (1, -math.pi / 2 - 0.42, 0.34 * s, 0.42 * s, 0.38 * s, 1 in lit),
-        (1, -0.25, 0.3 * s, 0.38 * s, 0.45 * s, False),
+        (1, -0.62, 0.3 * s, 0.38 * s, 0.45 * s, False),
         (1, math.pi + 0.3, 0.3 * s, 0.38 * s, 0.45 * s, False),
         (2, -math.pi / 2 + 0.12, 0.42 * s, 0.5 * s, 0.32 * s, 2 in lit),
         (2, -math.pi / 2 - 1.2, 0.26 * s, 0.34 * s, 0.4 * s, False),
-        (2, 0.4, 0.26 * s, 0.34 * s, 0.4 * s, False),
+        (2, 0.95, 0.26 * s, 0.34 * s, 0.4 * s, False),
         (3, -math.pi / 2 - 0.55, 0.26 * s, 0.32 * s, 0.25 * s, False),
         (0, -math.pi / 2 + 0.75, 0.22 * s, 0.3 * s, 1.05 * s, 0 in lit),
     ]
@@ -179,7 +216,7 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
             fb.end("glow", rnd.random())
             lights.append(point(base + rd * (rb - wall * 3.2) + Vector((0, 0, hs * 0.6)), light_power,
                                 WARM, radius=0.12 * s, name="TowerLamp"))
-            lights.append(point(base + rd * (rb + 0.1 * s) + Vector((0, 0, hs * 0.5)), light_power * 0.08,
+            lights.append(point(base + rd * (rb + 0.1 * s) + Vector((0, 0, hs * 0.5)), light_power * 0.03,
                                 WARM, radius=0.2 * s, name="TowerSpill"))
     wobs = fb.build(mats)
 
@@ -193,7 +230,7 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
         L = rnd.uniform(0.8, 1.6) * s
         b = tb.begin("wood")
         pts = [p0 + d * L * t / 4 + Vector((0, 0, -0.05 * math.sin(t))) for t in range(5)]
-        tube(b, pts, [0.05 * s] * 4 + [0.035 * s], ring=4, bark=0.15, cap=True, seed=k)
+        tube(b, pts, [0.032 * s] * 4 + [0.022 * s], ring=4, bark=0.15, cap=True, seed=k)
         tb.end("wood", rnd.random())
     tobs = tb.build(mats)
 
@@ -206,7 +243,7 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
             a = rnd.uniform(-math.pi / 2 - 1.5, -math.pi / 2 + 0.9)
             st = C + Vector((math.cos(a) * 1.5 * s, math.sin(a) * 1.5 * s, rnd.uniform(0.0, 0.6) * s))
             ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(25, 70) * ivy_amt), step=0.07 * s, up_bias=0.7,
-                      leaf=0.085 * s, density=1.8, branch=0.1, wander=0.45, max_gap=0.5 * s)
+                      leaf=0.11 * s, density=2.6, branch=0.1, wander=0.45, max_gap=0.5 * s)
         # curtains from cornices and the broken top
         drops = []
         for i in range(3):
@@ -220,8 +257,8 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
             drops.append((a, f[1] + 0.05 * s, f[3] - 0.25 * s, rnd.uniform(1.0, 3.2) * s))
         for (a, r, z, L) in drops:
             st = C + Vector((math.cos(a) * r, math.sin(a) * r, z))
-            ivy_crawl(ib, rnd, surf, st, steps=int(L / (0.07 * s)), step=0.07 * s, leaf=0.085 * s, density=2.4,
-                      branch=0.05, hang=True, off=0.05 * s)
+            ivy_crawl(ib, rnd, surf, st, steps=int(L / (0.07 * s)), step=0.07 * s, leaf=0.115 * s, density=3.2,
+                      branch=0.12, hang=True, off=0.05 * s)
     iobs = ib.build(mats)
 
     # ----- small tree + moss crowning the ruin

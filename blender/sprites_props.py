@@ -149,6 +149,14 @@ def build_boulder(path):
         d = v.co.normalized()
         f = noise.noise(d * 3.2 + Vector((9, 1, 2)))
         v.co *= 1 + 0.045 * (abs(f) * -2 + 1) + 0.015 * noise.noise(d * 12)
+    # chisel: flatten the rock against a few random planes -> fractured facets
+    for k in range(16):
+        n = Vector((rnd.gauss(0, 1), rnd.gauss(0, 0.6), rnd.gauss(0, 1))).normalized()
+        dpl = rnd.uniform(0.93, 1.0)
+        for v in vs:
+            dd = v.co.dot(n)
+            if dd > dpl:
+                v.co -= n * (dd - dpl) * 0.92
     # rescale so max silhouette radius (XZ) == 1.16
     mx = max(math.hypot(v.co.x, v.co.z) for v in vs)
     for v in vs:
@@ -322,7 +330,7 @@ def build_stone(path):
         ex.sort()
         edge = ex[1]  # second largest -> near an edge
         corner = ex[0]
-        chip = max(0.0, noise.noise(c * 2.4 + off) + 0.15) * 0.18 * edge + 0.12 * corner * max(0.0, noise.noise(c * 5 + off))
+        chip = max(0.0, noise.noise(c * 2.0 + off) + 0.25) * 0.3 * edge ** 1.5 + 0.22 * corner * max(0.0, noise.noise(c * 4 + off) + 0.2)
         rough = 0.006 * noise.noise(c * 14)
         n = Vector([math.copysign(1, q) if abs(q) > H - 1e-4 else 0 for q in c])
         n = n.normalized() if n.length else c.normalized()
@@ -339,18 +347,21 @@ def build_stone(path):
         [(0, -0.45), (0.25, -0.62)], [(0, -0.45), (-0.25, -0.62)],
     ]
     ring_pts = [Vector((0.62 * math.cos(a), -H - 0.003, 0.72 * math.sin(a))) for a in [i * 2 * math.pi / 64 for i in range(65)]]
-    tube(rb, ring_pts, [0.018] * 65, ring=6, cap=False)
+    tube(rb, ring_pts, [0.012] * 65, ring=6, cap=False)
     for s in strokes:
         pts = [Vector((x, -H - 0.003, z)) for x, z in s]
         pts = [pts[0].lerp(pts[1], t / 6) for t in range(7)]
-        tube(rb, pts, [0.022] * 7, ring=6, cap=True, cap_base=True)
+        tube(rb, pts, [0.015] * 7, ring=6, cap=True, cap_base=True)
     for i in range(9):
         a = i * 2 * math.pi / 9
         p = Vector((0.82 * math.cos(a), -H - 0.003, 0.9 * math.sin(a)))
         bmesh.ops.create_icosphere(rb, subdivisions=1, radius=0.025, matrix=Matrix.Translation(p))
+    for v in rb.verts:
+        v.co.x *= 0.62
+        v.co.z *= 0.62
     mat = new_mat("rune")
     nb = NB(mat)
-    nb.finish(add_shader(nb, principled(nb, hexcol("#050505"), 0.9, 0.2), nb.emission(hexcol("#9fe0c8"), 0.55)))
+    nb.finish(add_shader(nb, principled(nb, hexcol("#050505"), 0.9, 0.2), nb.emission(hexcol("#9fe0c8"), 0.12)))
     obj("rune", rb, mat)
     hair("moss", moss_strands(samp, rnd, 0.07, 0.007, tuft=6, spread=0.016, lean=(0, -0.2, 0)),
          mat_moss_hair("sm", "#030402", "#1d2a10", "#7a8a48", 0.3, sheen=0.3))

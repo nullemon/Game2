@@ -177,6 +177,16 @@ export class Game {
         break;
       }
       case 'log': {
+        if (e.hinge) {
+          // hanging gate: pivot at (x,y), log hangs straight down and swings when pushed
+          const b = Bodies.rectangle(e.x, e.y + e.w / 2, e.w, e.h, {
+            density: 0.00012, friction: 0.2, frictionAir: 0.012, label: 'log', chamfer: { radius: e.h * 0.45 },
+            angle: Math.PI / 2, collisionFilter: { category: CAT_PROP, mask: CAT_MOSS | CAT_PROP },
+          });
+          Composite.add(this.world, [b, Constraint.create({ pointA: { x: e.x, y: e.y }, bodyB: b, pointB: { x: 0, y: -e.w / 2 }, stiffness: 1, length: 0 })]);
+          this.props.push({ kind: 'log', body: b, w: e.w, h: e.h, pin: { x: e.x, y: e.y } });
+          break;
+        }
         const b = Bodies.rectangle(e.x, e.y, e.w, e.h, {
           density: e.pin ? 0.00025 : 0.0012, friction: 0.4, frictionAir: e.pin ? 0.012 : 0.01, label: 'log', chamfer: { radius: e.h * 0.45 },
           angle: e.angle || 0, collisionFilter: { category: CAT_PROP, mask: e.pin ? CAT_MOSS | CAT_PROP : 0xffff },
@@ -356,6 +366,8 @@ export class Game {
       vx /= (1 - AIR);
       vx += ((camMoving ? camStep * 0.9 : 0.6) - vx) * 0.05;
       if (vy > 9) vy = 9;
+      const sp = Math.hypot(vx, vy);
+      if (sp > 13) { vx *= 13 / sp; vy *= 13 / sp; }
       const lim = rightLimit - m.r;
       if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;
       Body.setVelocity(b, { x: vx, y: vy });
