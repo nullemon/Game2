@@ -7,8 +7,8 @@ android {
         applicationId 'com.mosswing.game'
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName '0.6-preview'
+        versionCode 7
+        versionName '0.7-preview'
     }
     // The web game itself is packaged straight from ../../game as the APK's assets.
     sourceSets { main { assets.srcDirs = ['../../game'] } }

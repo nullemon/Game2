@@ -162,7 +162,23 @@ export class UI {
   star(x, y, r, filled, color, alpha = 1) {
     const ctx = this.ctx, seed = x * 0.3 + y;
     const simg = this.A.get(filled ? 'ui_star_full' : 'ui_star_empty');
-    if (simg) { const s = r * 2.6; ctx.globalAlpha *= alpha; ctx.drawImage(simg, x - s / 2, y - s / 2, s, s); ctx.globalAlpha /= alpha || 1; return; }
+    if (simg) {
+      const s = r * 2.6, prev = ctx.globalAlpha;
+      ctx.globalAlpha = prev * alpha;
+      if (filled) {
+        // earned: soft light pooling behind the black star
+        const pool = this.A.get('ui_glow_pool');
+        if (pool) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(pool, x - s * 1.1, y - s * 0.6, s * 2.2, s * 1.2); ctx.globalCompositeOperation = 'source-over'; }
+        ctx.drawImage(simg, x - s / 2, y - s / 2, s, s);
+      } else {
+        // empty: a faint pale ghost of the star, readable on black slabs
+        ctx.filter = 'brightness(6) grayscale(1)'; ctx.globalAlpha = prev * alpha * 0.28;
+        ctx.drawImage(simg, x - s / 2, y - s / 2, s, s);
+        ctx.filter = 'none';
+      }
+      ctx.globalAlpha = prev;
+      return;
+    }
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = (i % 2 ? r * 0.45 : r) * (1 + (hash(seed + i) - 0.5) * 0.12);
