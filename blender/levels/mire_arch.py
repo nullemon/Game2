@@ -334,8 +334,6 @@ def ruined_archway(mats, rnd, C, s=1.0, ivy_amt=1.0, key="stone2"):
     for q in range(3):
         a = math.pi / 2 + q * 2 * math.pi / 3
         cc = rc + Vector((math.cos(a) * rose_r * 0.45, 0, math.sin(a) * rose_r * 0.45))
-        if q == 2:
-            continue
         pts = []
         for j in range(14):
             aa = 2 * math.pi * j / 14
@@ -636,8 +634,7 @@ def aqueduct(bag, rnd, key, x0, x1, y, z, h, span=1.4, depth=0.5, tiers=2, gaps=
             # fill spandrels
             box(b, (xa + pw * 0.9, y, zz + th * 0.84), (pw * 1.4, depth * 0.95, th * 0.2))
             bag.end(key, rnd.random())
-    # ragged ends at gaps
-    for a, bb in gaps:
+    for a, bb in []:
         for xe, sgn in ((a, -1), (bb, 1)):
             b = bag.begin(key)
             for k in range(4):

@@ -16,9 +16,9 @@ W = 38.4          # strip width in units
 TILT = 0.0
 
 
-def fog(amount, mist=(3.2, 5.2), lo="#d496a0", hi="#8a80b4", strength=1.0):
+def fog(amount, mist=(3.2, 5.2), lo="#c08a9c", hi="#7a72a8", strength=0.95):
     return dict(fog_amt=amount, mist_z=mist, haze_lo=lo, haze_hi=hi, z_range=(3.0, 10.5),
-                strength=strength, mist_col="#e7a9a6")
+                strength=strength, mist_col="#d59a9e")
 
 
 def massif(name, y, zbase, hmax, seed, mat_, period_terms):
@@ -95,7 +95,7 @@ def build(samples=32, pct=100):
     bg.inputs[1].default_value = 0.9
     sb.finish(bg.outputs[0])
     L.strip_camera(W / 2, 25.6, tilt_deg=TILT)
-    L.add_sun(energy=5.0)
+    L.add_sun(energy=4.5)
     rnd = random.Random(31)
 
     # --- distant massif (two ranges) ---------------------------------------
@@ -103,14 +103,14 @@ def build(samples=32, pct=100):
                              fog=fog(0.78, mist=(3.0, 6.5), lo="#d79ea6", hi="#8f86b8"), scale=2.0)
     massif("massif_back", 30.0, 3.4, 4.2, 3, m_back, [(1, 1.0), (2, 0.7), (3, 0.5), (5, 0.35), (8, 0.2)])
     m_mid = R.rock_material("massif_mid", base="#a796a6", dark="#665878", moss_amt=0.4,
-                            fog=fog(0.6, mist=(3.0, 5.5), lo="#cf93a0", hi="#7f78ad"), scale=1.5)
+                            fog=fog(0.55, mist=(3.0, 5.8), lo="#cf93a0", hi="#7f78ad"), scale=1.5)
     massif("massif_mid", 20.0, 3.2, 2.6, 8, m_mid, [(2, 1.0), (3, 0.6), (4, 0.5), (7, 0.3), (11, 0.15)])
 
     # --- spire cluster A (left third): three colossal fluted spires -------------
-    mA = R.rock_material("spireA", base="#b3a1ad", dark="#5e5070", moss_amt=0.55,
-                         fog=fog(0.5, mist=(3.4, 6.0)), scale=1.0)
-    mA2 = R.rock_material("spireA2", base="#ab9aab", dark="#5c5070", moss_amt=0.5,
-                          fog=fog(0.64, mist=(3.4, 6.3), lo="#d39aa3"), scale=1.0)
+    mA = R.rock_material("spireA", base="#bfb0a6", dark="#5a5070", moss_amt=0.55,
+                         fog=fog(0.55, mist=(3.4, 6.8)), scale=1.0)
+    mA2 = R.rock_material("spireA2", base="#b5a8a4", dark="#5a5272", moss_amt=0.5,
+                          fog=fog(0.66, mist=(3.4, 7.0)), scale=1.0)
     spires = [
         # x, y, base_z, height, width, mat, lean
         (8.6, 10.0, 2.6, 7.6, 2.6, mA, 0.05),
@@ -150,22 +150,34 @@ def build(samples=32, pct=100):
     tmpl_coll = bpy.data.collections.new("tmpl_far")
     s.collection.children.link(tmpl_coll)
     pet = T.petal_material("petal_far", pink="#f0aac2", white="#ffe6ec", deep="#d77fa0",
-                           fog=fog(0.3, mist=(3.4, 5.0)), glow=0.15)
-    lf = T.leaf_material("leaf_far", green="#5e7c48", dark="#38503a", fog=fog(0.4, mist=(3.4, 5.0)))
+                           fog=fog(0.45, mist=(3.4, 5.6)), glow=0.1)
+    lf = T.leaf_material("leaf_far", green="#5e7c48", dark="#38503a", fog=fog(0.5, mist=(3.4, 5.6)))
     for k in range(4):
         o = T.blossom_cluster(f"bcl_far{k}", 0.16, rnd, flowers=6, petal_mat=pet, leaf_mat=lf, leaves=1)
         for c in o.users_collection:
             c.objects.unlink(o)
         tmpl_coll.objects.link(o)
     templates = {"coll": tmpl_coll, "unit": 0.16}
-    bark = T.bark_material("bark_far", base="#3d3040", fog=fog(0.45, mist=(3.4, 5.0)))
-    core = T.crown_core_material("core_far", col="#c27a98", dark="#7a4a6a", fog=fog(0.4, mist=(3.4, 5.0)))
+    bark = T.bark_material("bark_far", base="#3d3040", fog=fog(0.55, mist=(3.4, 5.6)))
+    core = T.crown_core_material("core_far", col="#c27a98", dark="#7a4a6a", fog=fog(0.5, mist=(3.4, 5.6)))
     mats = {"bark": bark, "core": core}
-    shrub_m = T.crown_core_material("shrub_far", col="#5b7a49", dark="#2f4434", fog=fog(0.45, mist=(3.4, 5.0)))
+    shrub_m = T.crown_core_material("shrub_far", col="#5b7a49", dark="#2f4434", fog=fog(0.55, mist=(3.4, 5.6)))
 
     def topz(ob):
         bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
         return max(v.z for v in bb)
+
+    # shrubs clinging to ledges and tops of every spire / the arch
+    shr_coll = bpy.data.collections.new("shrubs_far")
+    s.collection.children.link(shr_coll)
+    for k in range(3):
+        o = T.leaf_spray(f"shrub_far{k}", 0.2, rnd, n=14, leaf_mat=lf, droop=0.2)
+        for c in o.users_collection:
+            c.objects.unlink(o)
+        shr_coll.objects.link(o)
+    for ob in [o for o in s.objects if o.name.startswith("spire") or o.name == "arch"]:
+        L.scatter(ob, None, density=60.0, scale=(0.5, 1.3), offset=(-0.02, 0.03), seed=rnd.randint(0, 99),
+                  up_min=0.55, noise_mask=(1.5, 0.42), collection=shr_coll)
 
     # trees on a few spire tops
     for (i, dx, h, sp) in ((0, -0.2, 1.3, 1.0), (4, 0.1, 1.1, 0.9), (5, -0.15, 0.9, 1.1), (1, 0.0, 0.8, 1.0)):
@@ -176,9 +188,9 @@ def build(samples=32, pct=100):
                        lean=rnd.uniform(-0.2, 0.2), density=1.0, inst_scale=(0.6, 1.2))
 
     # --- floating islands -----------------------------------------------------
-    mI = R.rock_material("isle_far", base="#b8a4ad", dark="#5a4b6a", moss_amt=0.7,
-                         fog=fog(0.3, mist=(3.4, 5.0)), scale=0.6)
-    root_m = T.bark_material("roots_far", base="#4b3a48", moss="#5e7a48", fog=fog(0.35, mist=(3.4, 5.0)))
+    mI = R.rock_material("isle_far", base="#c0ada4", dark="#5a4b6a", moss_amt=0.7,
+                         fog=fog(0.42, mist=(3.4, 5.6)), scale=0.6)
+    root_m = T.bark_material("roots_far", base="#4b3a48", moss="#5e7a48", fog=fog(0.5, mist=(3.4, 5.6)))
     wf_m = R.waterfall_material("wf_far")
     isles = [
         # x, y, z(top), R, depth, trees, waterfall
@@ -190,6 +202,8 @@ def build(samples=32, pct=100):
     ]
     for k, (x, y, zt, r, dep, trees, wf) in enumerate(isles):
         ob = R.floating_island(f"isle{k}", x, y, zt, r, rnd, depth=dep, mat_=mI, lobes=rnd.randint(3, 6))
+        L.scatter(ob, None, density=140.0, scale=(0.5, 1.2), offset=(-0.02, 0.02), seed=k, up_min=0.4,
+                  collection=shr_coll)
         bm = bmesh.new()
         anchors = [Vector((x + rnd.uniform(-0.75, 0.75) * r, y - rnd.uniform(0.1, 0.6) * r,
                            zt - rnd.uniform(0.2, 0.7) * dep)) for _ in range(int(6 + 10 * r))]

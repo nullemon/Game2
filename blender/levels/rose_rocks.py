@@ -37,37 +37,36 @@ def aerial(sb, shader, fog_amt=0.0, mist_z=(None, None), haze_lo="#b48aa0", haze
 
 
 def rock_material(name, base="#a89aa4", dark="#5e5068", moss="#5f7d45", moss_amt=0.6, strata=True,
-                  fog=None, scale=1.0, lichen="#c7b49a"):
-    """Pale stone with strata, cavity darkening, lichen and up-facing moss."""
+                  fog=None, scale=1.0, lichen="#c9b39c"):
+    """Pale limestone: vertical rain streaks, faint strata, cavity darkening,
+    lichen blotches and moss on ledges/tops."""
     m, sb = mat(name)
     p = sb.coord("Object")
     ps = sb.vm("SCALE", p, scale=1.0 / scale)
-    n1 = sb.noise(ps, scale=0.6, detail=6, rough=0.6)
-    n2 = sb.noise(ps, scale=3.5, detail=4, rough=0.55)
-    vor = sb.voronoi(ps, scale=1.6, feature="DISTANCE_TO_EDGE")
-    crack = sb.mapr(vor, 0.0, 0.06, 1.0, 0.0)
-    col = sb.ramp(n1, [(0.3, dark), (0.55, base), (0.75, base), (0.9, lichen)])
+    n1 = sb.noise(ps, scale=0.7, detail=5, rough=0.6)
+    n2 = sb.noise(ps, scale=4.0, detail=4, rough=0.55)
+    streak = sb.noise(sb.mapv(ps, scale=(7.0, 7.0, 0.35)), scale=1.0, detail=5, rough=0.6)
+    col = sb.ramp(n1, [(0.25, dark), (0.5, base), (0.72, base), (0.88, lichen)])
+    col = sb.mix(sb.m("MULTIPLY", sb.mapr(streak, 0.45, 0.75), 0.55), col, dark, "MULTIPLY")
     if strata:
-        st = sb.wave(sb.mapv(ps, scale=(0.3, 0.3, 1.0)), scale=2.2, dist=6.0, detail=3, direction="Z")
-        col = sb.mix(sb.m("MULTIPLY", st, 0.35), col, dark, "MULTIPLY")
-    # cavity darkening (pointiness) -> crevices read
+        st = sb.wave(sb.mapv(ps, scale=(0.3, 0.3, 1.0)), scale=1.6, dist=5.0, detail=3, direction="Z")
+        stn = sb.noise(ps, scale=0.5, detail=2)
+        col = sb.mix(sb.m("MULTIPLY", sb.mapr(st, 0.75, 1.0), sb.mapr(stn, 0.45, 0.65, 0.0, 0.2)), col, dark,
+                     "MULTIPLY")
     pt = sb.n("ShaderNodeNewGeometry").outputs["Pointiness"]
-    cav = sb.mapr(pt, 0.42, 0.52, 1.0, 0.0)
-    col = sb.mix(sb.m("MULTIPLY", cav, 0.55), col, dark, "MULTIPLY")
-    col = sb.mix(sb.m("MULTIPLY", crack, 0.6), col, "#3a3044", "MULTIPLY")
-    # moss on top surfaces, broken by noise
-    up = sb.up_mask(0.25, 0.7)
-    mn = sb.noise(ps, scale=1.8, detail=5, rough=0.6)
-    mm = sb.m("MULTIPLY", up, sb.mapr(mn, 0.62 - moss_amt * 0.3, 0.66 - moss_amt * 0.25))
-    # moss also creeps down in streaks
-    streak = sb.noise(sb.mapv(ps, scale=(2.5, 2.5, 0.25)), scale=1.5, detail=3)
-    mm = sb.m("MAXIMUM", mm, sb.m("MULTIPLY", sb.mapr(streak, 0.62, 0.7), moss_amt * 0.6))
-    mcol = sb.ramp(n2, [(0.3, "#3e5a30"), (0.6, moss), (0.85, "#8aa25a")])
+    cav = sb.mapr(pt, 0.44, 0.53, 1.0, 0.0)
+    col = sb.mix(sb.m("MULTIPLY", cav, 0.7), col, "#3a3048", "MULTIPLY")
+    up = sb.up_mask(0.3, 0.75)
+    mn = sb.noise(ps, scale=2.2, detail=5, rough=0.6)
+    mm = sb.m("MULTIPLY", up, sb.mapr(mn, 0.58 - moss_amt * 0.3, 0.64 - moss_amt * 0.25))
+    hang = sb.noise(sb.mapv(ps, scale=(4.0, 4.0, 0.5)), scale=1.4, detail=3)
+    mm = sb.m("MAXIMUM", mm, sb.m("MULTIPLY", sb.mapr(hang, 0.66, 0.72), moss_amt * 0.7))
+    mcol = sb.ramp(n2, [(0.3, "#34502e"), (0.6, moss), (0.85, "#8ea860")])
     col = sb.mix(mm, col, mcol)
-    h = sb.m("ADD", sb.m("MULTIPLY", n2, 0.6), sb.m("MULTIPLY", crack, -0.5))
-    h = sb.m("ADD", h, sb.m("MULTIPLY", mm, 0.4))
-    nrm = sb.bump(h, 0.6, 0.06 * scale)
-    sh = sb.bsdf(col, rough=sb.mapr(mm, 0, 1, 0.75, 0.95), normal=nrm, spec=0.3)
+    h = sb.m("ADD", sb.m("MULTIPLY", n2, 0.5), sb.m("MULTIPLY", streak, 0.8))
+    h = sb.m("ADD", h, sb.m("MULTIPLY", mm, 0.5))
+    nrm = sb.bump(h, 0.55, 0.08 * scale)
+    sh = sb.bsdf(col, rough=sb.mapr(mm, 0, 1, 0.8, 0.95), normal=nrm, spec=0.3)
     if fog:
         sh = aerial(sb, sh, **fog)
     sb.finish(sh)
@@ -165,9 +164,9 @@ def spire(name, x, y, base_z, height, width, rnd, depth_ratio=0.7, lean=0.0, mat
         t = max(0.0, min(1.0, co.z / height))
         q = Vector((co.x / width, co.y / width, co.z / width))
         n_big = L.fbm(Vector((q.x * 1.2 + seed, q.y * 1.2, q.z * 0.6)), 3)
-        n_fl = L.ridged(Vector((q.x * 7.0 + seed, q.y * 7.0, q.z * 0.5)), 3)
+        n_fl = L.ridged(Vector((q.x * 9.0 + seed, q.y * 9.0, q.z * 0.35)), 3)
         n_fine = L.fbm(Vector((q.x * 6 + seed, q.y * 6, q.z * 6)), 3)
-        h = width * (0.10 * n_big + flute * (n_fl - 0.55) + 0.025 * n_fine)
+        h = width * (0.10 * n_big + flute * 1.8 * (n_fl - 0.55) + 0.025 * n_fine)
         horiz = Vector((nrm.x, nrm.y, 0.0))
         new = co + horiz * h
         new.x += lean * co.z * co.z / height
@@ -271,13 +270,15 @@ def waterfall_material(name, fog=None):
     streak2 = sb.noise(sb.mapv(p, scale=(25.0, 25.0, 0.8)), scale=2.0, detail=3)
     uv = sb.coord("UV")
     u = sb.sep(uv)
-    edge = sb.m("MULTIPLY", sb.mapr(u[0], 0.0, 0.25), sb.mapr(u[0], 1.0, 0.75))
+    en = sb.noise(sb.mapv(p, scale=(3.0, 3.0, 0.8)), scale=2.0, detail=3)
+    ue = sb.m("ADD", u[0], sb.m("MULTIPLY", sb.m("SUBTRACT", en, 0.5), 0.35))
+    edge = sb.m("MULTIPLY", sb.mapr(ue, 0.05, 0.3), sb.mapr(ue, 0.95, 0.7))
     fade = sb.mapr(u[1], 1.0, 0.65)  # fade at the bottom into mist (v=1 bottom)
     a = sb.m("MULTIPLY", sb.mapr(sb.m("ADD", streak, sb.m("MULTIPLY", streak2, 0.4)), 0.45, 0.8), edge)
     a = sb.m("MULTIPLY", a, fade)
     a = sb.m("MULTIPLY", sb.m("ADD", a, sb.m("MULTIPLY", edge, 0.15)), 1.0)
     col = sb.mix(sb.mapr(streak, 0.4, 0.8), "#a7a8c8", "#fff2ee")
-    sh = sb.bsdf(col, rough=0.35, sss=0.0, emit=col, emit_str=0.25)
+    sh = sb.bsdf(col, rough=0.35, sss=0.0, emit=col, emit_str=0.12)
     sh = sb.mixsh(sb.m("MINIMUM", a, 1.0), sb.transparent(), sh)
     sb.finish(sh)
     m.blend_method = "HASHED" if hasattr(m, "blend_method") else None

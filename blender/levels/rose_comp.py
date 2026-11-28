@@ -56,7 +56,8 @@ def frame(layers, X, H, VW):
     return out.convert("RGB")
 
 
-def composites(preview=False, H=1080, VW=1920):
+def composites(preview=False, H=1080, VW=None):
+    VW = VW or int(round(H * 16 / 9))
     os.makedirs(REVIEW, exist_ok=True)
     layers = {k: load(k, preview, H) for k in ("sky", "far", "mid", "near", "front")}
     # camera X offsets chosen to show the landmark moments of the mid/far/near strips

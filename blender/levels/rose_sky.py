@@ -38,7 +38,7 @@ def world_shader(strength=1.0):
                         (0.42, L.SKY_MID), (0.8, L.SKY_ZEN)], interp="EASE")
     dot = sb.vm("DOT_PRODUCT", d, tuple(SKY_SUN))
     dotc = sb.m("MAXIMUM", dot, 0.0)
-    halo = sb.m("MULTIPLY", sb.m("POWER", dotc, 40.0), 1.4)
+    halo = sb.m("ADD", sb.m("MULTIPLY", sb.m("POWER", dotc, 40.0), 1.2), sb.m("MULTIPLY", sb.m("POWER", dotc, 900.0), 2.5))
     wide = sb.m("MULTIPLY", sb.m("POWER", dotc, 6.0), 0.22)
     # horizon-hugging warm band, wider near the sun
     hz = sb.m("MULTIPLY", sb.mapr(z, 0.16, 0.0), sb.m("POWER", dotc, 1.5))
@@ -48,7 +48,7 @@ def world_shader(strength=1.0):
     bg = sb.n("ShaderNodeBackground")
     sb.l(col, bg.inputs[0])
     bg.inputs[1].default_value = strength
-    sun = sb.emit("#fff1d6", 90.0)
+    sun = sb.emit("#ffdcb0", 22.0)
     sb.finish(sb.mixsh(disk, bg.outputs[0], sun))
 
 

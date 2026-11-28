@@ -44,6 +44,7 @@ WARM = (1.0, 0.63, 0.27)
 # moon direction (travel) shared by every layer: from upper-left, slightly behind
 MOON_DIR = (0.7, 0.28, -0.6)
 FILL_DIR = (-0.55, 0.6, -0.45)
+SHAFT_DIR = (0.62, -0.5, -0.6)
 
 
 # ============================================================================ SKY
@@ -267,7 +268,7 @@ def base_mats():
                            mortar=0.0, bump=0.5),
         rock=stone_mat("rock", base="#3b4341", dark="#101414", moss="#26361e", course=3.0, brick_w=3.0, moss_amt=0.9, mortar=0.0,
                        bump=0.9),
-        glow=glow_mat("glow", strength=10),
+        glow=glow_mat("glow", strength=18),
         void=matte_mat("void", "#020303", rough=1.0),
         iron=matte_mat("iron", "#0b0a09", rough=0.6),
         wood=bark_mat("wood", base="#2a251f"),
@@ -278,10 +279,17 @@ def base_mats():
         treeleaf=leaf_mat("treeleaf", "#1b301d", "#34512b", trans="#55803a"),
         reed=leaf_mat("reed", "#1e2a17", "#3d4a26", trans="#6b7a3a", trans_amt=0.25),
         cattail=matte_mat("cattail", "#1e130c", rough=0.9),
-        lily=leaf_mat("lily", "#12261a", "#25402a", trans="#40703a", trans_amt=0.15, rough=0.35, spec=0.6),
+        lily=leaf_mat("lily", "#0c1a12", "#1a2e1f", trans="#2c4a2a", trans_amt=0.12, rough=0.35, spec=0.5),
         firefly=glow_mat("firefly", col="#c8f07a", strength=9, core="#ffe9a0"),
-        lampglow=glow_mat("lampglow", col="#ffc46b", strength=25, core="#fff0c8"),
+        lampglow=glow_mat("lampglow", col="#ffb257", strength=7, core="#ffd89a"),
     )
+
+
+def pnoise(x, y, W, scale, z=0.0, octaves=4):
+    """Fractal noise that is periodic in x with period W (seamless wrap)."""
+    th = 2 * math.pi * x / W
+    R = W / (2 * math.pi)
+    return noise.fractal(Vector((R * math.cos(th) * scale, R * math.sin(th) * scale, y * scale + z)), 0.6, 2.0, octaves)
 
 
 def heightfield(bag, key, x0, x1, y0, y1, nx, ny, fn):
@@ -299,7 +307,7 @@ def heightfield(bag, key, x0, x1, y0, y1, nx, ny, fn):
 # ============================================================================ FAR
 def build_far(o):
     W = 38.4
-    setup(3840, 1080, samples=o.samples or 48, pct=o.pct, threads=o.threads)
+    setup(3840, 1080, samples=o.samples or 48, pct=o.pct, threads=o.threads, exposure=-0.2)
     cam = Cam(2.5)
     cam.make(W / 2, W)
     world_sky(horizon="#2d5562", zenith="#07131f", ground="#030708", strength=0.5)
@@ -307,19 +315,20 @@ def build_far(o):
     rnd = random.Random(21)
     zw = 2.35
     bag = Bag("far")
+    fb = Bag("far_terrain")
     lamps = []
     # ---- mountains (3-D ridge heightfield, periodic) and nearer hills
     ridge = periodic_profile_local(W, [(1, 0.5), (2, 0.45), (3, 0.3), (5, 0.18), (8, 0.1), (13, 0.05), (21, 0.025)], 8)
     def mtn(x, y):
         t = (y - 72) / 18
-        prof = 1.2 + ridge(x) + 0.35 * noise.fractal(Vector((x * 0.3, y * 0.3, 0)), 0.6, 2.0, 4)
+        prof = 1.2 + ridge(x) + 0.35 * pnoise(x, y, W, 0.3)
         return zw - 0.5 + max(0.0, prof * math.sin(math.pi * min(1, max(0, t))) ** 0.6)
-    heightfield(bag, "far_rock", -6, W + 6, 72, 90, 260, 12, mtn)
+    heightfield(fb, "far_rock", -30, W + 30, 72, 90, 400, 12, mtn)
     hills = periodic_profile_local(W, [(2, 0.25), (3, 0.2), (7, 0.1), (11, 0.05)], 3)
     def hill(x, y):
         t = (y - 54) / 8
         return zw - 0.3 + max(0.0, (0.5 + hills(x)) * math.sin(math.pi * min(1, max(0, t))) ** 0.7)
-    heightfield(bag, "far_rock", -6, W + 6, 54, 62, 200, 8, hill)
+    heightfield(fb, "far_rock", -30, W + 30, 54, 62, 300, 8, hill)
     S = "far_stone"
     # ---- left: the drowned old town, a dense skyline of spires and towers
     islet(bag, rnd, "rock", (6.0, 33, zw - 0.15), 4.6, 3.2, 0.55)
@@ -369,15 +378,19 @@ def build_far(o):
         swamp_tree(bag, rnd, (x, y, zw - 0.1), h, lean=rnd.uniform(-0.2, 0.2), moss=1.0, leaves=0.6, r0=h * 0.035,
                    leaf_size=0.05)
     bag.build(mats)
+    for ob in fb.build(mats).values():
+        ob["no_wrap"] = True
     for p in lamps:
         point(p, 3.0, WARM, radius=0.05)
-    water_plane("water", -6, W + 6, -60, 75, zw, base="#020506", rough=0.08, ripple=0.05)
-    sun(MOON_DIR, 3.6, hexcol(MOON), angle=0.6)
+    water_plane("water", -30, W + 30, -60, 75, zw, period=W, base="#020506", rough=0.08, ripple=0.05)
+    key = sun(MOON_DIR, 3.6, hexcol(MOON), angle=0.6)
+    key.visible_volume_scatter = False
+    shaft_light(SHAFT_DIR, 3.0, hexcol("#bcd8ec"))
     sun(FILL_DIR, 0.3, hexcol("#5f86a8"), angle=8, name="Fill")
-    gobo("gobo", -10, W + 10, -10, 90, 18, W, scale=0.22, th=0.48)
-    fog_volume("fog", -8, W + 8, 18, 95, zw - 0.5, 16, W, color="#8eaeb9", dens=0.02, low=0.09, low_h=0.9,
+    gobo("gobo", -45, W + 45, -10, 90, 18, W, scale=0.22, th=0.48)
+    fog_volume("fog", -30, W + 30, 18, 95, zw - 0.5, 16, W, color="#8eaeb9", dens=0.02, low=0.09, low_h=0.9,
                z_water=zw, patch_scale=0.3, patch_amt=0.75, aniso=0.5, emission="#2f5462", emission_strength=0.75, dens_h=2.6)
-    wrap_duplicates(W)
+    wrap_duplicates(W, margin=16.0)
 
 
 def spire_tower_(bag, rnd, base, w, h, lit=None):
@@ -389,7 +402,7 @@ def spire_tower_(bag, rnd, base, w, h, lit=None):
 # ============================================================================ MID
 def build_mid(o):
     W = 64.0
-    setup(6400, 1080, samples=o.samples or 40, pct=o.pct, threads=o.threads)
+    setup(6400, 1080, samples=o.samples or 40, pct=o.pct, threads=o.threads, exposure=-0.25)
     cam = Cam(7)
     cam.make(W / 2, W)
     world_sky(horizon="#29505c", zenith="#06111c", ground="#020507", strength=0.45)
@@ -402,7 +415,7 @@ def build_mid(o):
     islet(rb, rnd, "rock", (TX + 0.2, TY + 0.3, -0.05), 3.0, 2.3, 0.75)
     islet(rb, rnd, "rock", (TX - 2.4, TY - 1.2, -0.05), 1.3, 1.0, 0.45)
     islet(rb, rnd, "rock", (TX + 2.7, TY - 0.8, -0.05), 1.1, 0.9, 0.35)
-    T = A.ruined_tower(mats, random.Random(7), (TX, TY, 0.35), scale=0.78, light_power=45.0)
+    T = A.ruined_tower(mats, random.Random(7), (TX, TY, 0.35), scale=0.78, light_power=110.0)
     # ---------------- the archway (~70%)
     AX, AY = 45.6, 17.0
     islet(rb, rnd, "rock", (AX + 3.0, AY + 1.2, -0.1), 6.5, 2.4, 0.3)
@@ -436,15 +449,30 @@ def build_mid(o):
     lamps.append((c, 10.0))
     # ---------------- trees: hand-placed (x, y, height, lean, stilts, moss, leaves)
     tb = Bag("mid_trees")
-    for (x, y, h, lean, st, moss, lv) in [
-        (2.6, 14.0, 4.2, 0.15, 0, 1.3, 0.3),                                               # dead, left
-        (12.0, 16.5, 4.6, -0.12, 0, 1.2, 0.8), (16.4, 13.0, 3.0, 0.25, 4, 0.6, 0.6),      # mangroves
-        (31.6, 25.0, 5.4, 0.05, 0, 1.4, 0.3),                                              # quiet middle (in mist)
-        (38.8, 19.5, 4.4, 0.12, 0, 1.3, 0.8),                                              # before the arch
-        (57.4, 16.0, 4.4, -0.18, 5, 1.0, 0.8), (62.6, 13.5, 3.0, 0.22, 4, 1.0, 0.5),       # right / wrap
+    KINDS = dict(
+        # bald cypress: tall buttressed trunk, short level boughs high up, long moss
+        cypress=dict(trunk_frac=0.68, buttress=1.4, style=dict(spread=(1.2, 1.65), len_ratio=(0.35, 0.6), droop=0.02,
+                                                                 depth=2, children=(2, 3), photo=0.03), moss_len=1.5),
+        # live-oak: low, wide, sprawling limbs heavy with moss
+        oak=dict(trunk_frac=0.3, buttress=0.8, style=dict(spread=(0.8, 1.35), len_ratio=(0.6, 0.85), droop=0.14,
+                                                            depth=3, wiggle=0.22), moss_len=1.1),
+        # dead snag: bare, twisted, a few broken limbs
+        snag=dict(trunk_frac=0.55, buttress=0.7, style=dict(spread=(0.35, 0.9), len_ratio=(0.45, 0.75), droop=0.0,
+                                                              depth=3, wiggle=0.28, photo=0.06, children=(1, 2)),
+                  moss_len=0.7),
+    )
+    for (x, y, h, lean, st, moss, lv, kind) in [
+        (2.6, 14.0, 4.0, 0.15, 0, 0.4, 0.0, "snag"),
+        (12.0, 16.5, 5.0, -0.06, 0, 1.3, 0.8, "cypress"), (16.4, 13.0, 3.2, 0.25, 4, 0.9, 0.6, "oak"),
+        (31.6, 25.0, 5.6, 0.04, 0, 1.4, 0.5, "cypress"),
+        (36.0, 15.5, 2.8, -0.3, 0, 0.3, 0.0, "snag"),
+        (38.8, 19.5, 4.2, 0.12, 0, 1.4, 0.8, "oak"),
+        (57.4, 16.0, 4.8, -0.08, 5, 1.2, 0.8, "cypress"), (62.6, 13.5, 3.0, 0.22, 0, 0.5, 0.0, "snag"),
     ]:
+        kd = KINDS[kind]
         swamp_tree(tb, rnd, (x, y, 0.0), h, lean=lean, moss=moss, leaves=lv, stilts=st, r0=h * 0.042,
-                   leaf_size=h * 0.018, moss_len=1.2, buttress=0.9 if st == 0 else 0.5)
+                   leaf_size=h * 0.018, moss_len=kd["moss_len"], buttress=kd["buttress"], trunk_frac=kd["trunk_frac"],
+                   style=kd["style"])
     # background trees deep in the mist (bridge to the far layer)
     for i, x in enumerate([7.5, 17.0, 35.5, 52.0, 61.0]):
         swamp_tree(tb, rnd, (x + rnd.uniform(-1, 1), rnd.uniform(29, 33), 0.0), rnd.uniform(3.5, 5.0),
@@ -491,13 +519,15 @@ def build_mid(o):
     for (pnt, pw) in lamps:
         point(pnt, pw, WARM, radius=0.06)
     # ---------------- environment
-    water_plane("water", -8, W + 8, -10, 36, 0.0, fade=(25.0, 34.0), base="#010304", rough=0.05, ripple=0.08)
-    sun(MOON_DIR, 3.8, hexcol(MOON), angle=0.5)
+    water_plane("water", -30, W + 30, -10, 36, 0.0, period=W, fade=(25.0, 34.0), base="#010304", rough=0.05, ripple=0.08)
+    key = sun(MOON_DIR, 3.8, hexcol(MOON), angle=0.5)
+    key.visible_volume_scatter = False
+    shaft_light(SHAFT_DIR, 8.0, hexcol("#bcd8ec"))
     sun(FILL_DIR, 0.35, hexcol("#5f86a8"), angle=8, name="Fill")
-    gobo("gobo", -12, W + 12, -15, 60, 18, W, scale=0.2, th=0.57)
-    fog_volume("fog", -8, W + 8, -4, 40, -0.3, 13, W, color="#a3c2cc", dens=0.008, low=0.11, low_h=0.55,
-               patch_scale=0.33, patch_amt=0.85, aniso=0.55, emission="#24404c", emission_strength=0.5, dens_h=1.6)
-    wrap_duplicates(W)
+    gobo("gobo", -45, W + 45, 24, 75, 18, W, scale=0.55, th=0.45, stretch=1.0)
+    fog_volume("fog", -30, W + 30, -4, 40, -0.3, 13, W, color="#a3c2cc", dens=0.02, low=0.09, low_h=0.55,
+               patch_scale=0.33, patch_amt=0.6, aniso=0.62, emission="#17303a", emission_strength=0.3, dens_h=4.0)
+    wrap_duplicates(W, margin=16.0)
 
 
 
@@ -509,7 +539,7 @@ def ground_mat(name="ground"):
 
 def build_near(o):
     W = 102.4
-    setup(10240, 1080, samples=o.samples or 32, pct=o.pct, threads=o.threads)
+    setup(10240, 1080, samples=o.samples or 32, pct=o.pct, threads=o.threads, exposure=-0.3)
     cam = Cam(3)
     cam.make(W / 2, W)
     world_sky(horizon="#244652", zenith="#050e18", ground="#020406", strength=0.35)
@@ -527,11 +557,11 @@ def build_near(o):
         for (px, pw) in pools:
             dx = min(abs(x - px), W - abs(x - px))
             h -= 1.1 * math.exp(-(dx / pw) ** 4)
-        h += 0.25 * noise.fractal(Vector((x * 0.7, y * 0.7, 0.3)), 0.6, 2.0, 4)
+        h += 0.25 * pnoise(x, y, W, 0.7, 0.3)
         t = (y - 0.0) / 3.5
         return h * (1 - 0.25 * t) - 0.35 * max(0.0, t - 0.7)
     gb = Bag("near_ground")
-    heightfield(gb, "ground", -4, W + 4, -1.0, 4.0, 900, 10, gz)
+    heightfield(gb, "ground", -30, W + 30, -1.0, 4.0, 1500, 10, gz)
     # ---------------- great swamp trees (trunk positions hand-placed; tops leave the frame)
     tb = Bag("near_trees")
     trees = [  # x, y, height, lean, r0
@@ -591,9 +621,9 @@ def build_near(o):
         x = rnd.uniform(0, W)
         if any(abs(x - c) < 2.0 for c in (16, 37, 60, 82)) and rnd.random() < 0.7:
             continue  # open sky gaps for the moon shafts
-        c = Vector((x, rnd.uniform(0.5, 3.0), rnd.uniform(10.9, 12.0)))
-        for k in range(110):
-            q = c + Vector((rnd.gauss(0, 1.1), rnd.gauss(0, 0.4), rnd.gauss(0, 0.35)))
+        c = Vector((x, rnd.uniform(0.5, 3.0), rnd.uniform(10.0, 11.4)))
+        for k in range(240):
+            q = c + Vector((rnd.gauss(0, 0.9), rnd.gauss(0, 0.35), rnd.gauss(0, 0.28)))
             vb.begin("treeleaf")
             card(vb.bm("treeleaf"), q, (Vector((0, -1, 0)) + rand_dir(rnd) * 0.7).normalized(),
                  (Vector((0, 0, -1)) + rand_dir(rnd) * 0.7).normalized(), rnd.uniform(0.13, 0.24), K.LANCE, aspect=1.3)
@@ -664,17 +694,22 @@ def build_near(o):
             lily_pad(sb.bm("lily"), rnd, (x, rnd.uniform(0.0, 2.5), -0.3), rnd.uniform(0.15, 0.32))
             sb.end("lily", rnd.random())
     fireflies(sb, rnd, "firefly", 50, 0, W, -0.5, 2.0, 1.0, 4.5, r=0.025)
-    for bag in (gb, ib, vb, sb, lb):
+    for ob in gb.build(mats).values():
+        ob["no_wrap"] = True
+    for bag in (ib, vb, sb, lb):
         bag.build(mats)
     for c in lamps:
-        point(c, 14.0, WARM, radius=0.08)
-    water_plane("water", -6, W + 6, -6, 8, -0.3, base="#010203", rough=0.06, ripple=0.06)
-    sun(MOON_DIR, 3.4, hexcol(MOON), angle=0.6)
+        point(c, 40.0, WARM, radius=0.08)
+    water_plane("water", -30, W + 30, -6, 8, -0.3, period=W, base="#010203", rough=0.06, ripple=0.06)
+    key = sun(MOON_DIR, 3.4, hexcol(MOON), angle=0.6)
+    key.visible_volume_scatter = False
+    shaft_light(SHAFT_DIR, 6.0, hexcol("#bcd8ec"))
+    gobo("gobo", -45, W + 45, 8, 60, 18, W, scale=0.5, th=0.47, stretch=1.0)
     sun(FILL_DIR, 0.3, hexcol("#5f86a8"), angle=8, name="Fill")
-    fog_volume("fog", -6, W + 6, -3, 6, -0.4, 12.5, W, color="#a3c2cc", dens=0.012, low=0.06, low_h=0.6,
-               z_water=-0.3, patch_scale=0.4, patch_amt=0.8, aniso=0.6, emission="#1c3440", emission_strength=0.3,
-               dens_h=6.0)
-    wrap_duplicates(W)
+    fog_volume("fog", -30, W + 30, -3, 6, -0.4, 12.5, W, color="#a3c2cc", dens=0.007, low=0.05, low_h=0.6,
+               z_water=-0.3, patch_scale=0.4, patch_amt=0.85, aniso=0.62, emission="#162a34", emission_strength=0.25,
+               dens_h=5.0)
+    wrap_duplicates(W, margin=16.0)
 
 
 def fern_(bm, rnd, base, size):
@@ -703,12 +738,13 @@ def build_front(o):
     cam = Cam(0)
     cam.make(W / 2, W, height=H)
     world_sky(horizon="#16303a", zenith="#050c14", ground="#010203", strength=0.25)
-    dark = leaf_mat("frontleaf", "#030504", "#07100b", trans="#2f5a5c", trans_amt=0.45, rough=0.45, spec=0.6)
+    dark = leaf_mat("frontleaf", "#020303", "#050a07", trans="#1d3a3c", trans_amt=0.35, rough=0.5, spec=0.5)
     mats = dict(f=dark, g=matte_mat("fground", "#020302", rough=0.9), cattail=matte_mat("fcat", "#030202"))
     rnd = random.Random(5)
     bag = Bag("front")
+    gfb = Bag("front_ground")
     prof = periodic_profile_local(W, [(2, 0.08), (3, 0.06), (7, 0.05), (13, 0.03), (29, 0.015)], 2)
-    heightfield(bag, "g", -2, W + 2, -0.5, 0.5, 600, 2, lambda x, y: 0.28 + prof(x) - abs(y) * 0.2)
+    heightfield(gfb, "g", -8, W + 8, -0.5, 0.5, 800, 2, lambda x, y: 0.28 + prof(x) - abs(y) * 0.2)
     fb = bag.bm("f")
     # dense swamp grass along the whole strip with taller clumps at chosen spots
     tall = [(1.5, 1.0), (6.8, 1.4), (11.0, 0.8), (15.2, 1.6), (20.4, 1.1), (24.0, 0.9)]
@@ -748,6 +784,8 @@ def build_front(o):
                   (-0.08, -0.05)], cup=0.1)
             bag.end("f", rnd.random())
     bag.build(mats)
+    for ob in gfb.build(mats).values():
+        ob["no_wrap"] = True
     # back light (moon from behind) for a faint cool rim, very little fill
     sun((0.45, -0.75, -0.45), 4.0, hexcol("#bfe0ff"), angle=1.0)
     sun((0.0, 0.5, -0.8), 0.15, hexcol("#4d6f8a"), angle=10, name="Fill")
@@ -883,7 +921,7 @@ def render_to(path, border=None):
     r.filepath = path
     t = time.time()
     if r.film_transparent and any(ob.name.startswith('fog') for ob in bpy.context.scene.objects):
-        K.render_clean_alpha(path, alpha_samples=32)
+        K.render_clean_alpha(path, alpha_samples=ALPHA_SAMPLES)
     else:
         bpy.ops.render.render(write_still=True)
     dt = time.time() - t
@@ -891,6 +929,7 @@ def render_to(path, border=None):
     return dt
 
 
+ALPHA_SAMPLES = 16
 BUILDERS = {"sky": build_sky, "far": build_far, "mid": build_mid, "near": build_near, "front": build_front}
 
 
@@ -902,7 +941,10 @@ def main():
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--border", type=str, default="")
     ap.add_argument("--no-export", action="store_true")
+    ap.add_argument("--alpha-samples", type=int, default=16)
     o = ap.parse_args()
+    global ALPHA_SAMPLES
+    ALPHA_SAMPLES = o.alpha_samples
     layers = o.layers or ["sky", "far", "mid", "near", "front", "comp"]
     times = {}
     for name in layers:

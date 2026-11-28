@@ -427,16 +427,25 @@ def glow_mat(name, col="#ffc46b", strength=6.0, core="#fff1cf"):
     return mat
 
 
-def water_mat(name, base="#010304", rough=0.06, ripple=0.12, ripple_scale=1.2):
+def water_mat(name, base="#010304", rough=0.06, ripple=0.12, ripple_scale=1.2, period=None):
     mat = new_mat(name)
     nb = NB(mat)
     tc = _tc(nb)
     sep = nb.n("ShaderNodeSeparateXYZ")
     nb.l(tc.outputs["Object"], sep.inputs[0])
-    # anisotropic ripples: stretched along X (seen at a grazing angle)
-    rv = _vec(nb, nb.math("MULTIPLY", sep.outputs[0], 0.35), sep.outputs[1], 0)
+    # anisotropic ripples: stretched along X (seen at a grazing angle); periodic in X if `period`
+    if period:
+        th = nb.math("MULTIPLY", sep.outputs[0], 2 * math.pi / period)
+        R = period / (2 * math.pi)
+        cx = nb.math("MULTIPLY", nb.math("COSINE", th), R)
+        cy = nb.math("MULTIPLY", nb.math("SINE", th), R)
+        rv = _vec(nb, nb.math("MULTIPLY", cx, 0.35), nb.math("MULTIPLY", cy, 0.35), sep.outputs[1])
+        pv = _vec(nb, cx, cy, sep.outputs[1])
+    else:
+        rv = _vec(nb, nb.math("MULTIPLY", sep.outputs[0], 0.35), sep.outputs[1], 0)
+        pv = tc.outputs["Object"]
     n = _noise(nb, rv, ripple_scale, 3, 0.5)
-    n2 = _noise(nb, tc.outputs["Object"], 0.25, 2, 0.5)
+    n2 = _noise(nb, pv, 0.25, 2, 0.5)
     p = nb.n("ShaderNodeBsdfPrincipled")
     p.inputs["Base Color"].default_value = hexcol(base)
     p.inputs["IOR"].default_value = 1.33
@@ -1093,7 +1102,7 @@ def balustrade(bag, rnd, key, x0, x1, y, z, h=0.9, spacing=0.26, broken=(), rail
 
 
 # =========================================================== environment pieces
-def water_plane(name, x0, x1, y0, y1, z, fade=None, base="#010304", rough=0.05, ripple=0.1):
+def water_plane(name, x0, x1, y0, y1, z, fade=None, base="#010304", rough=0.05, ripple=0.1, period=None):
     bm = bmesh.new()
     vs = [bm.verts.new((x0, y0, z)), bm.verts.new((x1, y0, z)), bm.verts.new((x1, y1, z)), bm.verts.new((x0, y1, z))]
     bm.faces.new(vs)
@@ -1103,7 +1112,7 @@ def water_plane(name, x0, x1, y0, y1, z, fade=None, base="#010304", rough=0.05, 
     ob = bpy.data.objects.new(name, me)
     ob["no_wrap"] = True
     bpy.context.scene.collection.objects.link(ob)
-    mat = water_mat(name, base=base, rough=rough, ripple=ripple)
+    mat = water_mat(name, base=base, rough=rough, ripple=ripple, period=period)
     if fade:
         nt = mat.node_tree
         out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
@@ -1370,3 +1379,18 @@ def render_clean_alpha(out_png, alpha_samples=12):
 
 
 import time  # noqa: E402
+
+
+def shaft_light(direction, energy, color, angle=0.4, name="ShaftLight"):
+    """A sun that only scatters in the volume (travels toward the camera so the
+    mist lights up by forward scattering) -> visible moon shafts without
+    changing how surfaces are lit."""
+    ob = sun(direction, energy, color, angle=angle, name=name)
+    ob.visible_diffuse = False
+    ob.visible_glossy = False
+    ob.visible_transmission = False
+    try:
+        ob.visible_volume_scatter = True
+    except Exception:
+        pass
+    return ob

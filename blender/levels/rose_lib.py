@@ -31,8 +31,8 @@ SCRATCH = "/tmp/claude-0/rose"
 
 # ------------------------------------------------------------------ palette
 # Global light: low rose-gold sun from behind-right, lavender sky fill.
-SUN_DIR = Vector((0.8, 0.45, 0.36)).normalized()     # direction TOWARDS the sun
-SUN_COL = "#ffbe94"
+SUN_DIR = Vector((0.85, 0.22, 0.4)).normalized()     # direction TOWARDS the sun
+SUN_COL = "#ffb088"
 # early, dim dawn: deep lavender-blue above, rose-gold only near the horizon
 SKY_ZEN = "#323a78"
 SKY_MID = "#5f5596"
@@ -705,3 +705,66 @@ def hide_template(ob):
     ob.hide_render = True
     ob["no_wrap"] = True
     return ob
+
+
+def world_split(strength=0.7, warm_lo="#e19a90", warm_mid="#b47e9e", cool_lo="#7c78b0", cool_hi="#3a4282",
+                zen="#2e3672"):
+    w = bpy.context.scene.world
+    sb = SB(w, world=True)
+    d = sb.coord("Generated")
+    dx, dy, dz = sb.sep(d)
+    el = sb.mapr(dz, -0.15, 0.8)
+    warm = sb.ramp(el, [(0.0, "#6a5276"), (0.17, warm_lo), (0.3, warm_mid), (0.55, "#5e5a98"), (1.0, zen)],
+                   interp="EASE")
+    cool = sb.ramp(el, [(0.0, "#3c3654"), (0.2, cool_lo), (0.5, cool_hi), (1.0, zen)], interp="EASE")
+    f = sb.mapr(dy, -0.1, 0.75)
+    col = sb.mix(f, cool, warm)
+    bg = sb.n("ShaderNodeBackground")
+    sb.l(col, bg.inputs[0])
+    bg.inputs[1].default_value = strength
+    sb.finish(bg.outputs[0])
+
+
+# ------------------------------------------------------------------ painted light beams
+def light_beams(name, beams, color="#ffc0a0", y=0.0, angle_deg=None, seed=0, strength=1.0):
+    """Soft volumetric-looking shafts as cards (no volume / alpha noise).
+    beams: list of (x_top, z_top, length, width_top, width_bot, alpha).
+    Direction follows the sun as projected on screen (down-left)."""
+    import bmesh as _bm
+    d = Vector((-SUN_DIR.x, 0.0, -SUN_DIR.z)).normalized() if angle_deg is None else \
+        Vector((-math.cos(math.radians(angle_deg)), 0, -math.sin(math.radians(angle_deg))))
+    perp = Vector((-d.z, 0, d.x))
+    m = bpy.data.materials.new(name)
+    sb = SB(m)
+    uv = sb.sep(sb.coord("UV"))
+    du = sb.m("DIVIDE", sb.m("SUBTRACT", uv[0], 0.5), 0.2)
+    across = sb.m("EXPONENT", sb.m("MULTIPLY", sb.m("MULTIPLY", du, du), -1.0))
+    along = sb.m("MULTIPLY", sb.mapr(uv[1], 0.0, 0.3, 0.0, 1.0, interp="SMOOTHSTEP"),
+                 sb.mapr(uv[1], 1.0, 0.35, 0.0, 1.0, interp="SMOOTHSTEP"))
+    pos = sb.geo("Position")
+    streak = sb.noise(sb.mapv(pos, scale=(4.0, 4.0, 0.25)), scale=1.0, detail=2, w=seed, dims="4D")
+    at = sb.n("ShaderNodeAttribute")
+    at.attribute_type = "OBJECT"
+    at.attribute_name = "beam_a"
+    a = sb.m("MULTIPLY", sb.m("MULTIPLY", across, along), at.outputs["Fac"])
+    a = sb.m("MULTIPLY", a, sb.mapr(streak, 0.3, 0.7, 0.5, 1.0))
+    sh = sb.mixsh(a, sb.transparent(), sb.emit(color, strength))
+    sb.finish(sh)
+    obs = []
+    for k, (x, z, ln, w0, w1, a_) in enumerate(beams):
+        bm = _bm.new()
+        uvl = bm.loops.layers.uv.new("UVMap")
+        p0 = Vector((x, y, z))
+        p1 = p0 + d * ln
+        vs = [bm.verts.new(p0 - perp * w0 / 2), bm.verts.new(p0 + perp * w0 / 2),
+              bm.verts.new(p1 + perp * w1 / 2), bm.verts.new(p1 - perp * w1 / 2)]
+        f = bm.faces.new(vs)
+        for lp, uvv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            lp[uvl].uv = uvv
+        ob = bm_to_obj(f"{name}{k}", bm, m, smooth=False)
+        ob["beam_a"] = a_
+        ob.visible_shadow = False
+        ob.visible_diffuse = False
+        ob.visible_glossy = False
+        obs.append(ob)
+    return obs

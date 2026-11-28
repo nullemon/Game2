@@ -60,7 +60,7 @@ def render(path):
 
 # ============================================================================ SKY
 def build_sky():
-    pct, spp = cfg(64)
+    pct, spp = cfg(40)
     s = L.new_scene(1920, 1080, spp, False, pct)
     s.cycles.volume_bounces = 1
     s.cycles.volume_max_steps = 160
@@ -214,7 +214,7 @@ def ledge_shrubs(leaves, rnd, x, y, z, h, r, lean, n):
 
 def build_far():
     W = 38.4
-    pct, spp = cfg(48)
+    pct, spp = cfg(32)
     L.new_scene(3840, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
     L.set_world(None, 0.22, top=hexcol("#56707e"), bottom=hexcol("#5c4c38"))
@@ -320,7 +320,7 @@ def wrapd(x, c, W):
 def build_mid():
     import amber_mid as M
     W = 64.0
-    pct, spp = cfg(48)
+    pct, spp = cfg(32)
     L.new_scene(6400, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=3.0)
     L.set_world(None, 0.55, top=hexcol("#3a6c86"), bottom=hexcol("#2e4234"))
@@ -602,6 +602,24 @@ def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000), scratch=False):
     for i, t in enumerate(th):
         sheet.paste(t, ((i % 2) * 640, (i // 2) * 360))
     sheet.save(f"{REVIEW}/amber{tag}_sheet.jpg", quality=88)
+    # wrap-seam check: right edge of each strip followed by its left edge
+    rows = []
+    for lay in (far, mid, near, front):
+        if lay is None:
+            continue
+        w, h = lay.size
+        k = 540 / h
+        pair = Image.new("RGBA", (1280, 540), (40, 50, 60, 255))
+        a = lay.crop((w - int(640 / k), 0, w, h)).resize((640, 540))
+        b = lay.crop((0, 0, int(640 / k), h)).resize((640, 540))
+        pair.alpha_composite(a, (0, 0))
+        pair.alpha_composite(b, (640, 0))
+        rows.append(pair)
+    if rows:
+        seam = Image.new("RGB", (1280, 540 * len(rows)))
+        for i, r in enumerate(rows):
+            seam.paste(r.convert("RGB"), (0, 540 * i))
+        seam.save(f"{REVIEW}/amber{tag}_seams.jpg", quality=85)
     print("[amber] composites:", shots)
 
 

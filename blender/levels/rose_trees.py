@@ -256,12 +256,14 @@ def crown_shell(name, tips, rnd, clump_r, mat_=None, voxel=None, squash=0.62, co
 
 def blossom_tree(prefix, rnd, base, height, mats, templates, spread=1.0, lean=0.0, density=1.0,
                  clump=None, coll=None, limbs=(3, 4), droop=0.05, inst_scale=(0.7, 1.4), leafy=0.0,
-                 core_visible=True, wrap_ok=True):
+                 core_visible=True, wrap_ok=True, min_tip_z=None):
     """mats: dict(bark, core); templates: collection of blossom clusters."""
     branches, tips = cherry_skeleton(rnd, base, height, spread, lean, limbs, droop)
     wood = build_wood(prefix + "_wood", branches, mats["bark"], coll)
     # choose crown tips: outer tips only
     tips = [t for t in tips if t[2] < height * 0.03]
+    if min_tip_z is not None:
+        tips = [t for t in tips if t[0].z > min_tip_z] or tips
     cr = clump or height * 0.13
     shell = crown_shell(prefix + "_crown", tips, rnd, cr, mats["core"], coll=coll)
     area = sum(p.area for p in shell.data.polygons)
