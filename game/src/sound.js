@@ -81,7 +81,12 @@ export function sound(settings){
   if(a.createStereoPanner){const pn=a.createStereoPanner();pn.pan.value=p;tail.connect(pn);tail=pn;}
   tail.connect(out);return gn;
  }
- function sample(name,o,out=fx,rate=1){const buf=samples.get(name);if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(at(o,out));s.start();return true;}
+ /* recorded sfx may use more descriptive ids than the procedural names: accept the obvious ones */
+ const ALIAS={crow:['crow_burst','crow_caw'],slam:['door_slam','front_door_slam','slam_door'],creak:['door_creak','floor_creak'],wallknock:['wall_knock','knock_wall'],above:['footsteps_above','steps_above'],
+  giggle:['child_giggle'],clock:['clock_13','clock_chime','clock_chimes'],dust:['ceiling_dust','dust_puff'],gutter:['lantern_gutter'],ringinside:['phone_ring','ringtone','ring_inside'],
+  lockrattle:['lock_rattle'],lockopen:['lock_open','lock_click'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],knock:['door_knock','knock_door'],
+  unlock:['chain_unlock','padlock_unlock'],chain:['chain_rattle'],radio_on:['radio_static','static_burst'],key:['key_drop','key_pickup'],runner:['footsteps_run','running_steps'],pass:['watcher_pass'],coldbreath:['cold_breath'],frontopen:['door_open'],gate:['gate_creak','gate_open']};
+ function sample(name,o,out=fx,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(at(o,out));s.start();return true;}
  function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at_=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at_);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at_+d);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2.2);s.stop(at_+d+.02);}
  function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at_=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at_);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at_+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at_+d);o.start(at_);o.stop(at_+d+.02);}
  /* a breathy whispered syllable: noise through two moving formants */

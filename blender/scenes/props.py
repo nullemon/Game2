@@ -701,7 +701,7 @@ h_wheel = bl.mesh('h_wheel', M['helper'], [(SX - .03, WY - .004, wz), (SX + .03,
 print('[props] pre-baking irradiance for the unlit images', flush=True)
 irr_photo, irr_wheel = bake_helpers([h_photo, h_wheel])
 g = irr_photo.reshape(NY + 1, NX + 1, 3)[::-1]          # rows top -> bottom
-for _ in range(2):                                      # light denoise of the bake grid
+for _ in range(5):                                      # light denoise of the bake grid
     gp = np.pad(g, ((1, 1), (1, 1), (0, 0)), mode='edge')
     g = (gp[1:-1, 1:-1] * 4 + gp[:-2, 1:-1] + gp[2:, 1:-1] + gp[1:-1, :-2] + gp[1:-1, 2:]) / 8
 from PIL import Image, ImageFilter
@@ -746,6 +746,7 @@ shots = [
     ('gate_wide', (0.1, 1.62, 11.3), (-.6, 1.0, 8.12), 24, (960, 720), {'crow': (None, None, True)}),
     ('crow', (-1.18, 1.16, 9.32), (-1.40, 1.045, 8.70), 45, (960, 720), {}),
     ('key', (-1.17, .30, 8.98), (-1.36, .0, 8.75), 50, (960, 720), {}),
+    ('hasp', (.76, 1.22, -7.22), (.63, 1.10, -7.53), 40, (960, 720), {}),
     ('lock', (.36, 1.32, -7.02), (.62, 1.06, -7.54), 40, (960, 720), {}),
     ('lock_1938', (.60, 1.075, -7.33), (.60, 1.05, -7.53), 70, (960, 720),
      {f'combo_wheel_{i}': ((DIG(d), 0, 0), None, False) for i, d in enumerate((1, 9, 3, 8))}),
@@ -767,16 +768,19 @@ def unlit_preview(on):
             nt.links.new(tex.outputs['Color'], p.inputs['Base Color'])
 
 
+EXPO = {'key': 2.5, 'gate': 1.0, 'hasp': 1.0}     # brighter previews of the darkest spots (noted in the report)
 unlit_preview(True)
 for name, eye, look, lens, res, pose in shots:
     if SHOTS and name not in SHOTS.split(','):
         continue
     old = set_pose(pose)
+    sc.view_settings.exposure = EXPO.get(name, 0.0)
     bl.preview(os.path.join(PREV, f'props_{name}.png'), eye, look, lens=lens, res=res,
                samples=int(os.environ.get('PREVIEW_SPP', '0')) or None)
     restore(old)
     print(f'[props] preview {name}', flush=True)
 unlit_preview(False)
+sc.view_settings.exposure = 0.0
 
 
 # ================================================================== stats + bake

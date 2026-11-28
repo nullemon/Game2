@@ -369,16 +369,17 @@ def build_front_hair(P, tier, full, surf):
             length = (6.2 + rng.uniform(-.6, .8)) * lenk
             width = np.linalg.norm(nb) * .5 * 1.45 + .05
             pts = [p0 - out * .03]
-            p = p0 + out * (push * .5 + .04) + np.array([0, -.12, 0])
+            p = p0 + out * .05 + np.array([0, -.15, 0])
             pts.append(p)
             for k in range(nseg):
                 p = p + np.array([0, -1, 0]) * (length / nseg) + out * .03 * (1 - k / nseg)
                 pts.append(p)
             pts = np.array(pts)
-            pts[1:] = surf.push(pts[1:], push + .08)
+            pts[1] = surf.push(pts[1:2], .05)[0]
+            pts[2:] = surf.push(pts[2:], push + .08)
             for _ in range(2):
                 pts[2:-1] = (pts[1:-2] + 2 * pts[2:-1] + pts[3:]) / 4
-                pts[1:] = surf.push(pts[1:], push + .06)
+                pts[2:] = surf.push(pts[2:], push + .06)
             col = rng.integers(0, 4)
             base = len(vs)
             npt = len(pts)
@@ -444,9 +445,12 @@ def build(tier):
     # front hair: root on the head, the rest on the side's hair bone (it hangs + parts)
     Wh = np.zeros((len(fv), nb), np.float32)
     k = smoothstep(.1, .38, ft).astype(np.float32)
+    low = smoothstep(.45, 1.0, ft).astype(np.float32) * .45     # lowest strands lie on the chest
     Wh[:, names.index('head')] = 1 - k
-    Wh[fside > 0, names.index('hair_l')] = k[fside > 0]
-    Wh[fside < 0, names.index('hair_r')] = k[fside < 0]
+    Wh[fside > 0, names.index('hair_l')] = (k * (1 - low))[fside > 0]
+    Wh[fside < 0, names.index('hair_r')] = (k * (1 - low))[fside < 0]
+    Wh[:, names.index('spine_03')] += k * low * .7
+    Wh[:, names.index('neck_01')] += k * low * .3
     smat = mh.tex_material(f'watcher_strands_{tier}', strand_texture(512 if tier == 'hd' else 256, 1024 if tier == 'hd' else 512),
                            alpha=True, double=True, rough=.2)
     ho = mh.make_mesh('watcher_hair', mh.to_game(fv, off=off), ff, ff, fuv, smat)
@@ -572,9 +576,9 @@ def clips(ctx):
         st.legs(rig, ank, fR)
 
     def lunge_hair(t, rig):
-        part = A.keys(t, [(0, 0), (.24, 0), (.36, .75), (.5, .6), (1.0, .62)])
-        fwd = A.keys(t, [(0, 0), (.24, 0), (.36, .35), (1.0, .25)])
-        return hang(part, fwd, follow=A.keys(t, [(0, 0), (.2, 0), (.35, .4), (1.0, .3)]))(t, rig)
+        part = A.keys(t, [(0, 0), (.24, 0), (.36, .22), (.5, .16), (1.0, .17)])
+        fwd = A.keys(t, [(0, 0), (.24, 0), (.36, .2), (1.0, .14)])
+        return hang(part, fwd, follow=A.keys(t, [(0, 0), (.2, 0), (.33, .25), (.5, .12), (1.0, .1)]))(t, rig)
 
     def walk_hair(t, rig):
         p = (warp(t) / WALK_T) % 1.0
@@ -619,7 +623,11 @@ def face_only(tier):
     arm, body, hair, ctx = build(tier)
     A.attach(body, arm)
     A.attach(hair, arm)
-    A.bake_clips(arm, ctx['rig'], ctx['sp'], ctx['bind'], [c for c in clips(ctx) if c.name == 'watcher_lunge'], extra_bones=[('hair_l',), ('hair_r',)])
+    A.bake_clips(arm, ctx['rig'], ctx['sp'], ctx['bind'], clips(ctx), extra_bones=[('hair_l',), ('hair_r',)])
+    for clip, f, eye, look_ in (('watcher_lunge', 30, (0, 1.55, -1.6), (0, 1.5, -.4)), ('watcher_lunge', 12, (1.2, 1.5, -2.0), (0, 1.4, -.2)),
+                                ('watcher_idle', 95, (.4, 1.5, -2.2), (0, 1.3, 0)), ('watcher_walk', 30, (1.6, 1.5, -1.8), (0, 1.3, 0))):
+        A.play(arm, clip, f)
+        mh.qa_render(os.path.join(PREV, f'dbg_{clip}_{f}.png'), eye, look_, lens=35, res=(300, 400), samples=10)
     hair.hide_render = True
     mh.qa_render(os.path.join(PREV, 'dbg_watcher_face.png'), (.0, 1.72, -.7), (0, 1.66, 0), lens=45, res=(400, 400), samples=12)
     hair.hide_render = False

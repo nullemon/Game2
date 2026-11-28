@@ -122,7 +122,7 @@ export function available(s){
     case 'ride':case 'ring':case 'waiting':case 'reveal':case 'done':return [];
   }
   const list=['radio','note','window','photo'];
-  if(s.slammed)list.push('room');
+  if(s.slammed&&!s.roomOpen)list.push('room');
   if(s.phase==='mirror')list.push('mirror');
   return list;
 }

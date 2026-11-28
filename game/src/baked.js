@@ -21,7 +21,7 @@ try { const r = await fetch(new URL('lite.json', BASE)); if (r.ok) HD_AVAILABLE 
 let listed = null;
 try { const r = await fetch(new URL('index.json', BASE)); if (r.ok) listed = await r.json(); } catch (e) { /* dev build: probe */ }
 if (listed) for (const n of listed) AVAILABLE.add(n);
-else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back'].map(async n => {
+else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back', 'watcher'].map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
 /* optional scenes made by other pipelines (animated Watcher, story props): light up as soon as their manifest exists */

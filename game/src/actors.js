@@ -10,7 +10,7 @@ export function makeActor(b){
   const find=re=>{for(const [n,bn] of Object.entries(b.bones||{}))if(re.test(n))return bn;return null;};
   const rig=(root)=>{/* the head/jaw of one character: bones under that character's root */
     let head=null,jaw=null;if(!root)return {head,jaw};
-    root.traverse(o=>{if(!o.isBone)return;const n=o.name.toLowerCase();if(!head&&(n==='head'||/(^|[_.:])head$/.test(n)))head=o;if(!jaw&&(n==='jaw'||/(^|[_.:])jaw$/.test(n)))jaw=o;});
+    root.traverse(o=>{if(!o.isBone)return;const n=o.name.toLowerCase();if(!head&&/(^|[_.:])head(_\d+)?$/.test(n))head=o;if(!jaw&&/(^|[_.:])jaw(_\d+)?$/.test(n))jaw=o;});
     return {head,jaw,headRest:head&&head.quaternion.clone(),jawRest:jaw&&jaw.quaternion.clone()};};
   const rigs=new Map();
   let current={};// per prefix (dad, mum, driver, watcher) the playing clip name

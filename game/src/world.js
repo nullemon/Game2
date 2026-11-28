@@ -205,8 +205,8 @@ export function makeWorld(parent,cfg,tier='light'){
    const clip=D.anim==='walk'?'dad_walk':D.anim==='phone'?'dad_phone':D.anim==='wave'?'dad_wave':talking?'dad_talk':'dad_idle';
    const animated=ad&&ad.mixer&&(ad.play(clip)||ad.play('dad_idle'));
    /* static pose fallback: simple procedural root motion (bob + sway while walking, a nod while talking) */
-   d.position.set(D.x,.1+(animated?0:walking?Math.abs(Math.sin(stride))*.035:0),D.z);d.rotation.set(0,D.yaw+(animated?0:talking?Math.sin(age*2.3)*.04*amp:0),animated?0:walking?Math.sin(stride)*.025:0);
-   const phone=D.anim==='phone';if(bd.nodes.dad_phone)bd.nodes.dad_phone.visible=phone;if(!animated){if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=phone;if(bd.nodes.dad_arm_down)bd.nodes.dad_arm_down.visible=!phone;}
+   d.position.set(D.x,(D.z<2.62?.08:D.z<2.9?.08*(2.9-D.z)/.28:0)+(animated?0:walking?Math.abs(Math.sin(stride))*.035:0),D.z);d.rotation.set(0,D.yaw+(animated?0:talking?Math.sin(age*2.3)*.04*amp:0),animated?0:walking?Math.sin(stride)*.025:0);
+   const phone=D.anim==='phone';if(animated&&ad.actions.dad_walk)ad.actions.dad_walk.timeScale=1.3;/* path speed 1.3 m/s vs clip root 1.0 m/s */if(!animated){if(bd.nodes.dad_arm)bd.nodes.dad_arm.visible=phone;if(bd.nodes.dad_arm_down)bd.nodes.dad_arm_down.visible=!phone;}
    if(ad&&D.vis){talk[0][0]=d;talk[0][1]=talking?amp:0;talk[1][0]=null;talk[1][1]=0;ad.update(dt,talk);}}
   /* the Watcher: stands during the warning, walks past during close-eyes, lunges at the camera when you're caught */
   {const w=fx.w,bw=baked.watcher,aw=actors.watcher,wr=bw&&(bw.nodes.watcher||bw.root),fig=props.fig;
@@ -217,7 +217,7 @@ export function makeWorld(parent,cfg,tier='light'){
      const t=Math.min(1,w.t/1),dist=1.5-1.2*t*t;camera.getWorldDirection(wdir);obj.position.copy(camera.position).addScaledVector(wdir,dist);obj.position.y-=1.58;obj.rotation.set(0,Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)+(wr?Math.PI:0),0);
      if(aw)aw.play('watcher_lunge',.08);}
     else{obj.position.set(w.x,0,w.z);
-     if(wr){obj.rotation.set(0,w.yaw,0);if(aw)aw.play(w.state==='pass'?'watcher_walk':'watcher_idle',.4);}
+     if(wr){obj.rotation.set(0,w.yaw,0);if(aw){aw.play(w.state==='pass'?'watcher_walk':'watcher_idle',.4);const wk=aw.actions.watcher_walk;if(wk)wk.timeScale=Math.min(2.6,Math.hypot(w.bx-w.ax,w.bz-w.az)/3.5/.36);}}
      else{obj.rotation.set(0,Math.atan2(camera.position.x-w.x,camera.position.z-w.z),Math.sin(age*1.3)*.03);fig.position.y=w.state==='warn'?Math.sin(age*.8)*.01:0;}}
     if(aw){talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);}
     /* lunge: whatever the clip does with her root, put her FACE right in front of the lens (1.1 m → 0.28 m) */
