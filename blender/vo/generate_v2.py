@@ -138,8 +138,11 @@ def jobs():
         r, p = ROWS[lid], PERF[lid]
         if DIA_ONLY:
             sp, key, ref = dia_ref_for(lid)
-            for k in range(DIA_TAKES):
-                out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + p["dia"], ref=str(ref), seed=300 + k))
+            import zlib
+            base = 300 + zlib.crc32(lid.encode()) % 1000  # distinct seeds even for identical texts
+            for k in range(DIA_TAKES + DIA_RETRY.get(lid, 0)):
+                out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + p["dia"], ref=str(ref), seed=base + k,
+                                temp=1.8 if k < DIA_TAKES else 1.4))
             continue
         ref = str(VOICE[r["speaker"]])
         for k in range(CB_TAKES):
@@ -152,6 +155,8 @@ def jobs():
 
 
 _M = {}
+RETRY_F = HERE / "dia_retry.json"  # {line_id: extra takes} for lines whose first Dia takes all failed the checks
+DIA_RETRY = json.loads(RETRY_F.read_text()) if RETRY_F.exists() else {}
 DIA_ONLY = os.environ.get("VO2_MODEL", "dia") == "dia"
 
 
@@ -172,7 +177,7 @@ def dia_synth(j):
     max_s = j.get("max_s") or G.expected_dur(ROWS[j["id"]]) * 1.7 + 1.8
     torch.manual_seed(j["seed"])
     with torch.inference_mode():
-        out = m.generate(**inp, max_new_tokens=int(max_s * 86) + plen, guidance_scale=3.0, temperature=1.8,
+        out = m.generate(**inp, max_new_tokens=int(max_s * 86) + plen, guidance_scale=3.0, temperature=j.get("temp", 1.8),
                          top_p=0.90, top_k=45, do_sample=True)
     w = proc.batch_decode(out, audio_prompt_len=plen)[0].float().cpu().numpy().squeeze()
     return w
