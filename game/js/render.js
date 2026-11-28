@@ -471,7 +471,7 @@ export class Renderer {
       if (!m.alive) continue;
       const { x, y } = m.body.position;
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(x, y, m.r * 2.6, pal.rim, 0.1);
+      this.drawGlow(x, y, m.r * 2.8, pal.rim, 0.2);
       ctx.globalCompositeOperation = 'source-over';
       let frame;
       if (m.flapT < 0.25) frame = 1 + Math.min(6, Math.floor((m.flapT / 0.25) * 7));

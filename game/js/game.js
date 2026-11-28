@@ -83,7 +83,6 @@ export class Game {
         if (b) { Body.setPosition(b, { x: cx, y: cy }); addStatic(b); }
       }
     }
-    this.fixRockPositions(L.rocks);
 
     // entities
     this.orbs = []; this.wheels = []; this.traps = []; this.props = []; this.stones = [];
@@ -117,10 +116,6 @@ export class Game {
     this.camV = this.zoneSpeed();
     this.addMoss(sx, sy, 0, -2);
   }
-
-  // Bodies.fromVertices recentres on the centre of mass; we set positions
-  // explicitly above, so nothing else to do. Kept as a hook for clarity.
-  fixRockPositions() {}
 
   // Find first static surface from (x,y) stepping in dir (+1 down, -1 up).
   probe(x, y, dir) {
@@ -174,7 +169,7 @@ export class Game {
       }
       case 'boulder': {
         const b = Bodies.circle(e.x, e.y, e.r, {
-          density: 0.0009, friction: 0.6, frictionAir: 0.004, restitution: 0.02, label: 'boulder',
+          density: 0.00045, friction: 0.6, frictionAir: 0.004, restitution: 0.02, label: 'boulder',
           collisionFilter: { category: CAT_PROP },
         });
         Composite.add(this.world, b);
@@ -356,7 +351,9 @@ export class Game {
       }
       let vx = b.velocity.x, vy = b.velocity.y;
       // gentle forward drive (slightly slower than the camera: you must flap to keep up)
-      vx += ((camMoving ? camStep * 0.92 : 0.6) - vx) * 0.02;
+      // cancel Matter's horizontal air drag (it is meant for vertical floatiness only)
+      vx /= (1 - AIR);
+      vx += ((camMoving ? camStep * 0.9 : 0.6) - vx) * 0.03;
       if (vy > 9) vy = 9;
       const lim = rightLimit - m.r;
       if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;

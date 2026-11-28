@@ -130,7 +130,7 @@ function amberHollow() {
       crate(5080, 582, 80),
       orb('grow', 5620, 420),
       boulder(6110, 517, 105),
-      wheel(7050, 300, 48, { path: [[7050, 220], [7050, 520]], speed: 110, spin: 2 }),
+      wheel(7050, 300, 46, { path: [[7050, 270], [7050, 470]], speed: 80, spin: 2 }),
       orb('shrink', 7330, 420),
       orb('clone', 8380, 380, { n: 4 }),
       wheel(8720, 470, 52, { spin: -1.5 }),

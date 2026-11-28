@@ -21,6 +21,9 @@ Common qualities to reproduce: **strong value structure** (dark framing near lay
 greens**, a single dominant warm or cool light, organic detail at silhouette edges (leaves, vines, ivy, grass),
 rich but restrained colour, crisp detailed silhouettes in front, soft and atmospheric behind.
 
+**Exposure: moody and a bit dark, never bright.** Low overall exposure, deep shadows, dark mid-values;
+light is concentrated in the shafts, sky glow, rims and small emissive accents — not a bright wash.
+
 ## Avoid
 - Primitive-looking shapes (plain cones/spheres/blobs), uniform repeating copies, evenly spaced trees.
 - Flat emission-only shading, muddy mid-greys, everything at the same value, over-saturated rainbow colours.
