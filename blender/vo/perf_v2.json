@@ -1,0 +1,181 @@
+{
+ "_comment": "v2 performance script: per line the text actually spoken by the TTS (performance cues: '...' hesitations, [sigh]/[gasp]/[whispering] tags for Chatterbox-Turbo), model, exaggeration/cfg. Subtitles still come from lines.json 'text' (exactly STORY.md).",
+ "car_mum_1": {
+  "say": "Is this still the right road? We haven't passed a house in... miles.",
+  "exag": 0.6,
+  "cfg": 0.45
+ },
+ "car_dad_1": {
+  "say": "One more bend. See that light? That's Alka's place.",
+  "exag": 0.55,
+  "cfg": 0.5
+ },
+ "car_mum_2": {
+  "say": "She didn't answer my calls... all week, you know.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "turbo": "She didn't answer my calls all week, you know. [sigh]"
+ },
+ "car_dad_2": {
+  "say": "She's old... she forgets her phone. Don't start, please.",
+  "exag": 0.45,
+  "cfg": 0.45,
+  "turbo": "[sigh] She's old, she forgets her phone... Don't start, please."
+ },
+ "car_dad_3": {
+  "say": "Must be... the storm.",
+  "exag": 0.45,
+  "cfg": 0.45,
+  "turbo": "[clear throat] Must be the storm."
+ },
+ "park_dad": {
+  "say": "We're here. Alka said to meet her at the door. Come with me.",
+  "exag": 0.4,
+  "cfg": 0.5
+ },
+ "you_exit": {
+  "say": "The rain is warmer than the air in the car.",
+  "exag": 0.4,
+  "cfg": 0.4
+ },
+ "gate_dad": {
+  "say": "It's locked! Alka keeps a spare key in the post box, on the pillar!",
+  "exag": 0.7,
+  "cfg": 0.5
+ },
+ "you_crow": {
+  "say": "Bloody crow... my heart.",
+  "exag": 0.75,
+  "cfg": 0.4,
+  "turbo": "[gasp] Bloody crow... my heart."
+ },
+ "gate_open_dad": {
+  "say": "Good. Over here, beta. Stay under the roof.",
+  "exag": 0.5,
+  "cfg": 0.5
+ },
+ "call_dad": {
+  "say": "Come on, Alka... pick up.",
+  "exag": 0.55,
+  "cfg": 0.45,
+  "turbo": "[sigh] Come on, Alka. Pick up."
+ },
+ "you_ring_inside": {
+  "say": "Can you hear that? It's ringing... inside.",
+  "exag": 0.55,
+  "cfg": 0.4,
+  "whisper": 0.3,
+  "turbo": "[whispering] Can you hear that? It's ringing... inside."
+ },
+ "noanswer_dad": {
+  "say": "No answer. Knock, will you? I'll try her again.",
+  "exag": 0.5,
+  "cfg": 0.5
+ },
+ "knock_you": {
+  "say": "Three knocks. Then something... brushed against the other side.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "whisper": 0.4,
+  "turbo": "[whispering] Three knocks. Then something brushed against the other side."
+ },
+ "door_alka": {
+  "say": "You're late.",
+  "exag": 0.35,
+  "cfg": 0.3
+ },
+ "foyer_dad": {
+  "say": "I'll wait by the car, beta. Find her. And come straight back.",
+  "exag": 0.45,
+  "cfg": 0.45
+ },
+ "slam_you": {
+  "say": "No, no, no... the door.",
+  "exag": 0.7,
+  "cfg": 0.4,
+  "whisper": 0.35,
+  "turbo": "[gasp] [whispering] No, no, no... the door."
+ },
+ "photo_you": {
+  "say": "That's Aunt Alka. But the child beside her... is wearing what I'm wearing now.",
+  "exag": 0.55,
+  "cfg": 0.35,
+  "turbo": "That's Aunt Alka. But the child beside her... [fear] is wearing what I'm wearing now."
+ },
+ "radio_static_dad": {
+  "say": "Alka? It's us! We're at the farmhouse.",
+  "exag": 0.65,
+  "cfg": 0.5
+ },
+ "radio_whisper": {
+  "say": "Don't open the back room... it remembers the year we came.",
+  "exag": 0.4,
+  "cfg": 0.3,
+  "whisper": 0.35,
+  "turbo": "[whispering] Don't open the back room... it remembers the year we came."
+ },
+ "ledger_you": {
+  "say": "Sixteen May, twenty sixteen. The back room is locked. The code is the year this house was born.",
+  "exag": 0.35,
+  "cfg": 0.4
+ },
+ "name_whisper": {
+  "say": "Beta...",
+  "exag": 0.35,
+  "cfg": 0.3,
+  "whisper": 0.8,
+  "turbo": "[whispering] Beta..."
+ },
+ "lock_wrong": {
+  "say": "Wrong... think. Where did I see a year?",
+  "exag": 0.55,
+  "cfg": 0.45,
+  "whisper": 0.3,
+  "turbo": "[groan] Wrong... think. Where did I see a year?"
+ },
+ "lock_open_you": {
+  "say": "It... opened.",
+  "exag": 0.4,
+  "cfg": 0.4,
+  "whisper": 0.45,
+  "turbo": "[whispering] It opened."
+ },
+ "mum_call": {
+  "say": "Beta... come here...",
+  "exag": 0.3,
+  "cfg": 0.3,
+  "whisper": 0.1
+ },
+ "room_you": {
+  "say": "Mum? ... Mum's in the car.",
+  "exag": 0.65,
+  "cfg": 0.35,
+  "turbo": "Mum? [gasp] Mum's in the car."
+ },
+ "window_you": {
+  "say": "I can still see the headlights. There's nobody... in the car.",
+  "exag": 0.65,
+  "cfg": 0.4,
+  "turbo": "[fear] I can still see the headlights. There's nobody in the car."
+ },
+ "note_alka": {
+  "say": "If you come back after dark... don't let it see you in the glass.",
+  "exag": 0.35,
+  "cfg": 0.3,
+  "whisper": 0.25,
+  "turbo": "[whispering] If you come back after dark, don't let it see you in the glass."
+ },
+ "late_behind": {
+  "say": "You're late.",
+  "exag": 0.4,
+  "cfg": 0.3,
+  "whisper": 0.35,
+  "turbo": "[whispering] You're late."
+ },
+ "gameover_alka": {
+  "say": "She found you.",
+  "exag": 0.3,
+  "cfg": 0.3,
+  "whisper": 0.3
+ }
+}

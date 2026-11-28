@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Chapter 1 voice-over, round 2 ("acted" voices). Re-runnable.
+
+Why: the Indic Parler-TTS set (generate.py) was judged robotic. This pass keeps the same ids, FX chain,
+loudness targets, index.json format and mp3 settings, but performs every line with Chatterbox
+(ResembleAI, MIT) zero-shot cloning a fixed per-character reference clip, with per-line emotion
+exaggeration / CFG pacing and hesitation punctuation, plus Chatterbox-Turbo (MIT) takes that use native
+paralinguistic tags ([sigh], [gasp], [whispering], [fear] ...). Takes are auto-scored and the best is kept.
+
+Stages (default: all):
+  refs     build the per-character reference clips into blender/vo/refs/ (needs the v1 Parler take cache +
+           Veena output; already-present refs are kept, so normally a no-op)
+  tts      generate takes (cached; existing takes are skipped). --shard=i/n splits the work between processes.
+  score    whisper-base.en WER + duration/truncation + speaker similarity + prosody -> choices_v2.json
+  extras   nonverbal candidates (scream source, child hum/giggle) -> chosen in post if they pass checks
+  post     FX chain (lighter than v1), loudness normalise, export game/assets/audio/vo/*.mp3 + index.json
+  preview  ~60 s montage -> blender/out/previews/voice_preview_v2.mp3
+
+Run with the v2 venv (torch + transformers 5 + chatterbox-tts installed --no-deps):
+  $VENV/bin/python blender/vo/generate_v2.py tts score extras post preview
+Env: VO2_CACHE (default ~/.cache/game2_vo2), VO_CACHE (v1 cache, for SFX wavs/refs), THREADS (default 1:
+     on a shared 4-core box one thread per process is far faster than 4 oversubscribed threads).
+"""
+import json, os, re, subprocess, sys, time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+import dsp  # noqa: E402
+from dsp import SR  # noqa: E402
+import sfx as S  # noqa: E402
+import generate as G  # noqa: E402  (v1: FX chain, export, lines table)
+
+CACHE = Path(os.environ.get("VO2_CACHE", Path.home() / ".cache" / "game2_vo2"))
+V1_CACHE = Path(os.environ.get("VO_CACHE", Path.home() / ".cache" / "game2_vo"))
+THREADS = int(os.environ.get("THREADS", "1"))
+REFS = HERE / "refs"
+PERF = json.loads((HERE / "perf_v2.json").read_text())
+LINES = G.LINES
+ROWS = {r["id"]: r for r in LINES}
+PREVIEW = ROOT / "blender" / "out" / "previews" / "voice_preview_v2.mp3"
+CB_SR = 24000
+
+# One fixed reference clip per character -> the same voice on every line.
+VOICE = {
+    "DAD": REFS / "dad.wav",    # Parler "Raghav" takes (Indian English baritone), 11 s
+    "MUM": REFS / "mum.wav",    # Veena "kavya" (maya-research/Veena, Indian English female), 8.7 s
+    "YOU": REFS / "you.wav",    # Parler "Jatin" takes +2 semitones (younger), 11 s
+    "ALKA": REFS / "alka.wav",  # Parler "Nisha" takes -1 semitone, 7.6 s
+}
+CB_TAKES = int(os.environ.get("CB_TAKES", "3"))
+TURBO_TAKES = int(os.environ.get("TURBO_TAKES", "2"))
+
+
+def tts_ids():
+    return [r["id"] for r in LINES if r["kind"] == "tts"]
+
+
+# ============================================================== REFS
+def stage_refs():
+    REFS.mkdir(exist_ok=True)
+    scratch = os.environ.get("VO2_REFSRC")  # where the audition built them
+    src = {"dad.wav": "parler_DAD.wav", "mum.wav": "veena_MUM.wav", "you.wav": "parler_YOU.wav",
+           "alka.wav": "parler_ALKA.wav"}
+    for dst, s in src.items():
+        if (REFS / dst).exists():
+            continue
+        if not scratch:
+            raise SystemExit(f"missing {REFS / dst}; set VO2_REFSRC to the audition refs folder")
+        y, sr = sf.read(Path(scratch) / s)
+        sf.write(REFS / dst, y, sr, subtype="PCM_16")
+        print(f"[refs] {dst} {len(y) / sr:.1f}s", flush=True)
+
+
+# ============================================================== TTS
+def jobs():
+    out = []
+    for lid in tts_ids():
+        r, p = ROWS[lid], PERF[lid]
+        ref = str(VOICE[r["speaker"]])
+        for k in range(CB_TAKES):
+            out.append(dict(id=lid, take=f"cb{k}", model="cb", text=p["say"], ref=ref, exag=p["exag"],
+                            cfg=p["cfg"], seed=100 + k))
+        if p.get("turbo"):
+            for k in range(TURBO_TAKES):
+                out.append(dict(id=lid, take=f"tb{k}", model="turbo", text=p["turbo"], ref=ref, seed=200 + k))
+    return out
+
+
+_M = {}
+
+
+def model(kind):
+    if kind not in _M:
+        import torch
+        torch.set_num_threads(THREADS)
+        if kind == "turbo":
+            from chatterbox.tts_turbo import ChatterboxTurboTTS as C
+        else:
+            from chatterbox.tts import ChatterboxTTS as C
+        _M[kind] = C.from_pretrained(device="cpu")
+    return _M[kind]
+
+
+def synth(j, cond_key={}):
+    import torch
+    m = model(j["model"])
+    key = (j["ref"], j.get("exag"))
+    if cond_key.get(j["model"]) != key:
+        if j["model"] == "turbo":
+            m.prepare_conditionals(j["ref"], norm_loudness=False)
+        else:
+            m.prepare_conditionals(j["ref"], exaggeration=j["exag"])
+        cond_key[j["model"]] = key
+    torch.manual_seed(j["seed"])
+    if j["model"] == "turbo":
+        w = m.generate(j["text"], temperature=0.8)
+    else:
+        w = m.generate(j["text"], exaggeration=j["exag"], cfg_weight=j["cfg"], temperature=0.8)
+    return w.squeeze().numpy()
+
+
+def take_path(lid, take):
+    return CACHE / "takes" / f"{lid}_{take}.wav"
+
+
+def stage_tts(only=None, shard=(0, 1)):
+    (CACHE / "takes").mkdir(parents=True, exist_ok=True)
+    todo = [j for j in jobs() if (not only or j["id"] in only) and not take_path(j["id"], j["take"]).exists()]
+    todo = todo[shard[0]::shard[1]]
+    todo.sort(key=lambda j: (j["model"], j["ref"], j.get("exag", 0)))  # fewer re-conditionings
+    print(f"[tts] {len(todo)} takes to generate (shard {shard[0]}/{shard[1]})", flush=True)
+    for j in todo:
+        t = time.time()
+        w = synth(j)
+        sf.write(take_path(j["id"], j["take"]), w.astype(np.float32), CB_SR)
+        take_path(j["id"], j["take"]).with_suffix(".json").write_text(json.dumps(j))
+        print(f"[tts] {j['id']}_{j['take']} {len(w) / CB_SR:.2f}s in {time.time() - t:.0f}s", flush=True)
+
+
+# ============================================================== SCORE
+EXTRA_NORM = {"mom": "mum", "mam": "mum", "ma'am": "mum", "tink": "think"}
+
+
+def nw(s):
+    return [EXTRA_NORM.get(w, w) for w in G.norm_words(s)]
+
+
+_VE = {}
+
+
+def spk_sim(y, ref):
+    """Cosine similarity of Chatterbox's voice-encoder embeddings (identity consistency)."""
+    import librosa
+    import torch
+    if "ve" not in _VE:
+        _VE["ve"] = model("cb").ve
+    ve = _VE["ve"]
+    if ref not in _VE:
+        r, sr = librosa.load(ref, sr=16000)
+        _VE[ref] = ve.embeds_from_wavs([r], sample_rate=16000)[0]
+    e = ve.embeds_from_wavs([librosa.resample(y.astype(np.float32), orig_sr=CB_SR, target_sr=16000)], sample_rate=16000)[0]
+    return float(np.dot(e, _VE[ref]) / (np.linalg.norm(e) * np.linalg.norm(_VE[ref])))
+
+
+def prosody(y, sr, fmin, fmax):
+    import librosa
+    from scipy.ndimage import median_filter
+    x = librosa.resample(y.astype(np.float32), orig_sr=sr, target_sr=16000)
+    f0, _, _ = librosa.pyin(x, fmin=fmin, fmax=fmax, sr=16000, frame_length=1024, hop_length=160)
+    ok = ~np.isnan(f0)
+    if ok.sum() < 10:
+        return dict(f0_med=0.0, f0_sd=0.0)
+    st = 12 * np.log2(np.where(ok, f0, 1.0))
+    med = median_filter(np.where(ok, st, np.median(st[ok])), 15)
+    ok &= np.abs(st - med) < 6  # drop octave errors
+    v = f0[ok]
+    return dict(f0_med=float(np.median(v)), f0_sd=float(np.std(12 * np.log2(v / np.median(v)))))
+
+
+F0_RANGE = {"DAD": (60, 300), "YOU": (80, 450), "MUM": (120, 500), "ALKA": (70, 450)}
+F0_MAX = {"DAD": 175, "YOU": 235, "MUM": 330, "ALKA": 300}  # median above this = off-character (shrill)
+
+
+def stage_score(only=None):
+    import torch
+    from transformers import WhisperForConditionalGeneration, WhisperProcessor
+    import librosa
+    torch.set_num_threads(THREADS)
+    proc = WhisperProcessor.from_pretrained("openai/whisper-base.en")
+    asr = WhisperForConditionalGeneration.from_pretrained("openai/whisper-base.en").eval()
+    cf = CACHE / "choices_v2.json"
+    choices = json.loads(cf.read_text()) if cf.exists() else {}
+    rf = CACHE / "score_v2.json"
+    report = json.loads(rf.read_text()) if rf.exists() else {}
+    for lid in tts_ids():
+        if only and lid not in only:
+            continue
+        r = ROWS[lid]
+        cands = []
+        for f in sorted((CACHE / "takes").glob(f"{lid}_*.wav")):
+            take = f.stem[len(lid) + 1:]
+            j = json.loads(f.with_suffix(".json").read_text())
+            a, sr = sf.read(f)
+            key = f"{lid}_{take}"
+            if key not in report:
+                x16 = librosa.resample(a.astype(np.float32), orig_sr=sr, target_sr=16000)
+                with torch.inference_mode():
+                    feats = proc(x16, sampling_rate=16000, return_tensors="pt").input_features
+                    hyp = proc.batch_decode(asr.generate(feats), skip_special_tokens=True)[0].strip()
+                ref = nw(r["text"])
+                wer = G.edit_distance(ref, nw(hyp)) / max(1, len(ref))
+                m = G.take_metrics(librosa.resample(a, orig_sr=sr, target_sr=SR), r)
+                pr = prosody(a, sr, *F0_RANGE[r["speaker"]])
+                report[key] = dict(take=take, model=j["model"], wer=round(wer, 3), asr=hyp, sim=round(spk_sim(a, j["ref"]), 3),
+                                   **{q: round(v, 3) for q, v in m.items()}, **{q: round(v, 2) for q, v in pr.items()})
+            d = report[key]
+            exp = G.expected_dur(r)
+            ratio = d["dur"] / exp
+            score = (d["wer"] * 4.0
+                     + max(0, 0.55 - ratio) * 3 + max(0, ratio - 1.8) * 1.5
+                     + max(0, d["silence"] - 0.35) * 2 + max(0, d["tail"] - 0.3) * 2
+                     + max(0, 0.80 - d["sim"]) * 6                                 # stay in character
+                     + max(0, d["f0_med"] - F0_MAX[r["speaker"]]) / 40.0           # not shrill
+                     - min(d["f0_sd"], 6.0) * 0.04)                                # mild bonus for a lively contour
+            if d["dur"] > exp * 2.6 + 2:  # runaway / babble
+                score += 5
+            d["score"] = round(score, 3)
+            cands.append(d)
+        if cands:
+            best = min(cands, key=lambda d: d["score"])
+            choices[lid] = best
+            print(f"[score] {lid:17s} {best['take']:4s} s={best['score']:+.2f} wer {best['wer']:.2f} sim {best['sim']:.2f} "
+                  f"f0 {best['f0_med']:.0f}±{best['f0_sd']:.1f}st dur {best['dur']:.1f}s | {best['asr']}", flush=True)
+    cf.write_text(json.dumps(choices, indent=1))
+    rf.write_text(json.dumps(report, indent=1))
+
+
+# ============================================================== EXTRAS (nonverbals)
+EXTRA_JOBS = [
+    # scream source for the Watcher (layered into the procedural scream as before)
+    dict(id="_x_scream", take="cb0", model="cb", ref="ALKA", text="Aaaaaaaaaaah!", exag=1.6, cfg=0.3, seed=7),
+    dict(id="_x_scream", take="cb1", model="cb", ref="ALKA", text="Aaaaaaaaaaah!", exag=2.0, cfg=0.3, seed=8),
+    dict(id="_x_scream", take="cb2", model="cb", ref="MUM", text="Aaaaaaaaaaah!", exag=1.8, cfg=0.3, seed=9),
+    # whisper material for the walk-past granular texture
+    dict(id="_x_whisper", take="tb0", model="turbo", ref="ALKA",
+         text="[whispering] Come closer. I can see you. Stay with me, stay. Don't look at me. Beta, beta, it's so cold here.", seed=11),
+    # child hum / giggle: soft female voice, pitched up afterwards
+    dict(id="_x_hum", take="cb0", model="cb", ref="MUM", text="Mmm, mm-mm, mmm... mmm, mm-mm, mmmm...", exag=0.3, cfg=0.3, seed=12),
+    dict(id="_x_giggle", take="tb0", model="turbo", ref="MUM", text="[laugh] Hee hee hee!", seed=13),
+    dict(id="_x_giggle", take="tb1", model="turbo", ref="MUM", text="[chuckle] [laugh]", seed=14),
+    # breathing
+    dict(id="_x_breath", take="tb0", model="turbo", ref="ALKA", text="[gasp] ... [groan] ... [gasp] ... [sigh]", seed=15),
+]
+
+
+def stage_extras():
+    (CACHE / "takes").mkdir(parents=True, exist_ok=True)
+    for j in EXTRA_JOBS:
+        f = take_path(j["id"], j["take"])
+        if f.exists():
+            continue
+        j = dict(j, ref=str(VOICE[j["ref"]]))
+        t = time.time()
+        w = synth(j)
+        sf.write(f, w.astype(np.float32), CB_SR)
+        f.with_suffix(".json").write_text(json.dumps(j))
+        print(f"[extras] {f.name} {len(w) / CB_SR:.2f}s in {time.time() - t:.0f}s", flush=True)
+
+
+# ============================================================== POST
+def light_fx():
+    """v2: lighter rooms/beds than v1 so the acting carries; whispers/ghost keep their eeriness."""
+    _car, _out, _ghost, _radio = G.fx_car, G.fx_out, G.fx_ghost, G.fx_radio
+
+    def fx_car(x, seed=0):
+        y = dsp.hp(x, 100, 2)
+        y = dsp.lp(y, 5200, 2)
+        y = dsp.peq(y, 260, 2.0, 1.2)
+        y = dsp.reverb(y, G.ir("cabin"), wet=0.14)
+        n = len(y)
+        bed = S.engine_bed(n, seed=40 + seed) * dsp.db(-32) * np.abs(y).max()
+        return dsp.fade(y + bed * dsp.env_adsr(n, 0.15, 0, 1, 0.25), 0.01, 0.2)
+
+    def fx_out(x, seed=0, distance=0.0):
+        y = dsp.hp(x, 90, 2)
+        if distance:
+            y = dsp.lp(y, 7500 - 3000 * distance, 2)
+        y = dsp.reverb(y, G.ir("rain"), wet=0.07 + 0.2 * distance)
+        n = len(y)
+        bed = S.rain_bed(n, seed=42 + seed) * dsp.db(-33) * np.abs(y).max()
+        return dsp.fade(y + bed * dsp.env_adsr(n, 0.15, 0, 1, 0.3), 0.01, 0.25)
+
+    def fx_ghost(x, semis=-2.0, seed=0, dist=1.3, swell=0.5, chorus_mix=0.35, path=((0, -0.25), (1, 0.25)), lead_s=0.5):
+        return _ghost(x, semis=semis * 0.75, seed=seed, dist=1.0 + (dist - 1.0) * 0.5, swell=swell * 0.8,
+                      chorus_mix=chorus_mix * 0.7, path=path, lead_s=lead_s)
+
+    def fx_radio(x, seed=0, static=0.22, dropouts=True, drop_rate=1.2, drive_amt=2.6):
+        return _radio(x, seed=seed, static=static * 0.8, dropouts=dropouts, drop_rate=drop_rate * 0.7,
+                      drive_amt=min(drive_amt, 1.5))
+
+    G.fx_car, G.fx_out, G.fx_ghost, G.fx_radio = fx_car, fx_out, fx_ghost, fx_radio
+
+
+def pre(lid, a, sr):
+    import librosa
+    a = librosa.resample(a.astype(np.float64), orig_sr=sr, target_sr=SR) if sr != SR else a
+    a = dsp.trim_silence(a, -42, keep=0.06)
+    a = a / (np.abs(a).max() + 1e-9) * 0.9
+    w = PERF.get(lid, {}).get("whisper", 0)
+    if w:
+        a = dsp.whisperize(a, w, seed=sum(map(ord, lid)) % 1000)
+    return a
+
+
+def synth_line_v2(r):
+    s = r["synth"]
+    if s == "scream":
+        c = OVERRIDE.get("scream_src")
+        if c:
+            import librosa
+            a, sr = sf.read(c)
+            aah = librosa.resample(a, orig_sr=sr, target_sr=SR)
+            y = S.scream(dsp.trim_silence(aah, -40, keep=0.02), 1.25)
+            return dsp.pan_path(dsp.to_mono(y), [(0, -0.2), (1, 0.2)]) * 0.5 + y * 0.5
+    if s == "pass":
+        import librosa
+        srcs = []
+        for lid in ("_x_whisper", "radio_whisper", "note_alka", "door_alka", "late_behind"):
+            c = CHOICES.get(lid)
+            fs = [take_path(lid, c["take"])] if c else sorted((CACHE / "takes").glob(f"{lid}_*.wav"))
+            for f in fs:
+                if f.exists():
+                    a, sr = sf.read(f)
+                    srcs.append(dsp.whisperize(librosa.resample(a, orig_sr=sr, target_sr=SR), 0.8, seed=5))
+        if srcs:
+            w = S.granular_whisper([dsp.resample(s_, 2 ** (1.5 / 12)) for s_ in srcs], 4.0)
+            br = S.ragged_breath(1.2, seed=9)[:, 0]
+            return S.walk_past(w, br, 4.0)
+    if s == "hum" and OVERRIDE.get("hum"):
+        import librosa
+        a, sr = sf.read(OVERRIDE["hum"])
+        a = librosa.resample(a, orig_sr=sr, target_sr=SR)
+        a = dsp.trim_silence(a, -40, keep=0.05)
+        a = dsp.pitch_shift(a, 5.0)  # adult soft hum -> child register
+        a = a[: int(5.2 * SR)]
+        return G.fx_radio(dsp.fade(a / (np.abs(a).max() + 1e-9), 0.3, 0.8), seed=3, static=0.35)
+    if s == "giggle" and OVERRIDE.get("giggle"):
+        import librosa
+        a, sr = sf.read(OVERRIDE["giggle"])
+        a = librosa.resample(a, orig_sr=sr, target_sr=SR)
+        a = dsp.pitch_shift(dsp.trim_silence(a, -40, keep=0.03), 6.0)[: int(1.6 * SR)]
+        return G.fx_distant(dsp.fade(a, 0.01, 0.15))
+    return G.synth_line(r)  # procedural v1 version
+
+
+CHOICES = {}
+OVERRIDE = {}  # extras that passed review: {"scream_src": path, "hum": path, "giggle": path}
+
+
+def stage_post():
+    global CHOICES, OVERRIDE
+    CHOICES = json.loads((CACHE / "choices_v2.json").read_text())
+    of = HERE / "extras_v2.json"
+    OVERRIDE = {k: str(CACHE / "takes" / v) for k, v in json.loads(of.read_text()).items() if v} if of.exists() else {}
+    G.CACHE = V1_CACHE  # procedural fallbacks read v1 source takes from there
+    G.CHOICES = json.loads((V1_CACHE / "choices.json").read_text()) if (V1_CACHE / "choices.json").exists() else {}
+    light_fx()
+    index = {}
+    (CACHE / "final").mkdir(parents=True, exist_ok=True)
+    for r in LINES:
+        if r["kind"] == "source":
+            continue
+        lid = r["id"]
+        if r["kind"] == "tts":
+            c = CHOICES[lid]
+            a, sr = sf.read(take_path(lid, c["take"]))
+            y = G.process_line(r, pre(lid, a, sr))
+        else:
+            y = synth_line_v2(r)
+        stereo = r["fx"] in G.STEREO_FX
+        target = G.LOUD[r["fx"]]
+        if r["kind"] == "procedural":
+            target = {"breath": -22.0, "pass": -21.0, "scream": -12.0, "hum": -19.0, "giggle": -23.0}[r["synth"]]
+        if lid == "name_whisper":
+            target = -21.0
+        y = dsp.normalize_lufs(y, target, peak_db=-1.0)
+        sf.write(CACHE / "final" / f"{lid}.wav", y.astype(np.float32), SR)
+        dur = export(y, G.VO_OUT / f"{lid}.mp3", stereo, 128 if stereo else 96)
+        index[lid] = dict(file=f"{lid}.mp3", speaker=r["speaker"], text=r["text"] if r["kind"] == "tts" else "",
+                          duration=round(dur, 3), stereo=stereo)
+        print(f"[post] {lid:18s} {dur:5.2f}s {'stereo' if stereo else 'mono  '} {dsp.lufs(y):6.1f} LUFS", flush=True)
+    (G.VO_OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False))
+
+
+def export(y, path, stereo, kbps):
+    tmp = CACHE / "tmp.wav"
+    y = dsp.to_stereo(y) if stereo else dsp.to_mono(y)
+    sf.write(tmp, np.clip(y, -1, 1).astype(np.float32), SR, subtype="FLOAT")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(tmp), "-ac", "2" if stereo else "1",
+                    "-ar", str(SR), "-codec:a", "libmp3lame", "-b:a", f"{kbps}k", str(path)], check=True)
+    return len(y) / SR
+
+
+# ============================================================== PREVIEW
+def stage_preview():
+    # SFX wavs come from the v1 cache (unchanged); voice from the v2 finals.
+    (CACHE / "sfx").mkdir(parents=True, exist_ok=True)
+    for f in (V1_CACHE / "sfx").glob("*.wav"):
+        dst = CACHE / "sfx" / f.name
+        if not dst.exists():
+            dst.write_bytes(f.read_bytes())
+    G.CACHE, G.PREVIEW = CACHE, PREVIEW
+    G.stage_preview()
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] or ["refs", "tts", "score", "extras", "post", "preview"]
+    only, shard = set(), (0, 1)
+    for a in args:
+        if a.startswith("--only="):
+            only |= set(a.split("=", 1)[1].split(","))
+        if a.startswith("--shard="):
+            i, n = a.split("=", 1)[1].split("/")
+            shard = (int(i), int(n))
+    only = only or None
+    for st in [a for a in args if not a.startswith("--")]:
+        t = time.time()
+        {"refs": stage_refs, "tts": lambda: stage_tts(only, shard), "score": lambda: stage_score(only),
+         "extras": stage_extras, "post": stage_post, "preview": stage_preview}[st]()
+        print(f"== {st} done in {time.time() - t:.0f}s", flush=True)
