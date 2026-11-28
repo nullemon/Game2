@@ -3,7 +3,7 @@
   "file": "car_mum_1.mp3",
   "speaker": "MUM",
   "text": "Is this still the right road? We haven't passed a house in miles.",
-  "duration": 6.233,
+  "duration": 7.37,
   "stereo": false
  },
  "car_dad_1": {
@@ -59,7 +59,7 @@
   "file": "gate_dad.mp3",
   "speaker": "DAD",
   "text": "It's locked. Alka keeps a spare key in the post box, on the pillar.",
-  "duration": 5.829,
+  "duration": 5.365,
   "stereo": false
  },
  "you_crow": {
@@ -101,14 +101,14 @@
   "file": "knock_you.mp3",
   "speaker": "YOU",
   "text": "Three knocks. Then something brushed against the other side.",
-  "duration": 5.527,
+  "duration": 6.131,
   "stereo": false
  },
  "door_alka": {
   "file": "door_alka.mp3",
   "speaker": "ALKA",
   "text": "You're late.",
-  "duration": 2.172,
+  "duration": 2.179,
   "stereo": true
  },
  "foyer_dad": {
@@ -129,7 +129,7 @@
   "file": "photo_you.mp3",
   "speaker": "YOU",
   "text": "That's Aunt Alka. But the child beside her… is wearing what I'm wearing now.",
-  "duration": 9.799,
+  "duration": 9.851,
   "stereo": false
  },
  "radio_static_dad": {
@@ -143,14 +143,14 @@
   "file": "radio_whisper.mp3",
   "speaker": "ALKA",
   "text": "Don't open the back room… it remembers the year we came.",
-  "duration": 4.23,
+  "duration": 4.12,
   "stereo": false
  },
  "ledger_you": {
   "file": "ledger_you.mp3",
   "speaker": "YOU",
   "text": "Sixteen May, twenty sixteen. \"The back room is locked. The code is the year this house was born.\"",
-  "duration": 11.485,
+  "duration": 9.934,
   "stereo": false
  },
  "name_whisper": {
@@ -164,7 +164,7 @@
   "file": "lock_wrong.mp3",
   "speaker": "YOU",
   "text": "Wrong… think. Where did I see a year?",
-  "duration": 4.804,
+  "duration": 5.103,
   "stereo": false
  },
  "lock_open_you": {
@@ -185,21 +185,21 @@
   "file": "room_you.mp3",
   "speaker": "YOU",
   "text": "Mum? …Mum's in the car.",
-  "duration": 4.607,
+  "duration": 4.266,
   "stereo": false
  },
  "window_you": {
   "file": "window_you.mp3",
   "speaker": "YOU",
   "text": "I can still see the headlights. There's nobody in the car.",
-  "duration": 7.534,
+  "duration": 6.537,
   "stereo": false
  },
  "note_alka": {
   "file": "note_alka.mp3",
   "speaker": "ALKA",
   "text": "If you come back after dark, don't let it see you in the glass.",
-  "duration": 5.774,
+  "duration": 5.668,
   "stereo": true
  },
  "late_behind": {
@@ -241,7 +241,7 @@
   "file": "gameover_alka.mp3",
   "speaker": "ALKA",
   "text": "She found you.",
-  "duration": 2.482,
+  "duration": 2.499,
   "stereo": true
  }
 }

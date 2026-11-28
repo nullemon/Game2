@@ -139,7 +139,7 @@
   "emotion": "frightened, whispering",
   "pace": "slow",
   "tts_text": "Can you hear that? It's ringing… inside.",
-  "whisper": 0.55
+  "whisper": 0.4
  },
  {
   "id": "noanswer_dad",
@@ -231,7 +231,7 @@
   "emotion": "hushed, urgent and frightened whisper",
   "pace": "slow",
   "tts_text": "Don't open the back room… it remembers the year we came.",
-  "whisper": 0.65
+  "whisper": 0.4
  },
  {
   "id": "ledger_you",
@@ -301,7 +301,7 @@
   "kind": "tts",
   "emotion": "terrified, slowly realising",
   "pace": "slow",
-  "tts_text": "Mum? ... Mum is in the car."
+  "tts_text": "Mom? ... Mom is in the car."
  },
  {
   "id": "window_you",
@@ -324,7 +324,7 @@
   "emotion": "slow, hoarse and ominous, quietly warning",
   "pace": "very slow",
   "tts_text": "If you come back after dark, don't let it see you in the glass.",
-  "whisper": 0.45
+  "whisper": 0.3
  },
  {
   "id": "late_behind",
