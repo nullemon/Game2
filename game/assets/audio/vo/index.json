@@ -108,7 +108,7 @@
   "file": "door_alka.mp3",
   "speaker": "ALKA",
   "text": "You're late.",
-  "duration": 2.181,
+  "duration": 2.172,
   "stereo": true
  },
  "foyer_dad": {
@@ -199,14 +199,14 @@
   "file": "note_alka.mp3",
   "speaker": "ALKA",
   "text": "If you come back after dark, don't let it see you in the glass.",
-  "duration": 5.657,
+  "duration": 5.774,
   "stereo": true
  },
  "late_behind": {
   "file": "late_behind.mp3",
   "speaker": "ALKA",
   "text": "You're late.",
-  "duration": 2.268,
+  "duration": 2.302,
   "stereo": true
  },
  "watcher_breath": {
@@ -241,7 +241,7 @@
   "file": "gameover_alka.mp3",
   "speaker": "ALKA",
   "text": "She found you.",
-  "duration": 2.499,
+  "duration": 2.482,
   "stereo": true
  }
 }

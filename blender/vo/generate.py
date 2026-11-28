@@ -509,13 +509,13 @@ def stage_sfx(only=None):
 
 
 # ============================================================== PREVIEW
-PREVIEW_SEQ = [  # (id or sfx:name, gap before in seconds)
+PREVIEW_SEQ = [  # (id or sfx:name, gap before in seconds; negative = overlap)
     ("car_mum_1", 0.3), ("car_dad_1", 0.25), ("car_radio_hum", 0.4), ("car_dad_3", 0.1),
-    ("sfx:crow_burst", 0.8), ("you_crow", 0.1), ("you_ring_inside", 0.6),
+    ("sfx:crow_burst", 0.8), ("you_crow", 0.1),
     ("sfx:door_creak", 0.5), ("door_alka", -1.2), ("sfx:door_slam", 0.6), ("slam_you", 0.0),
-    ("photo_you", 0.6), ("radio_static_dad", 0.6), ("radio_whisper", 0.3), ("name_whisper", 0.6),
-    ("sfx:lock_rattle", 0.6), ("lock_wrong", 0.1), ("mum_call", 0.8), ("room_you", 0.3),
-    ("watcher_breath", 0.6), ("watcher_pass", -0.5), ("late_behind", 0.6), ("watcher_scream", 0.3),
+    ("radio_static_dad", 0.6), ("radio_whisper", 0.3), ("name_whisper", 0.6),
+    ("mum_call", 0.8), ("room_you", 0.3),
+    ("watcher_pass", 0.6), ("late_behind", 0.4), ("watcher_scream", 0.3),
     ("gameover_alka", 0.8),
 ]
 
