@@ -104,13 +104,22 @@ export class Game {
         const m = (A.plugin && A.plugin.moss) || (B.plugin && B.plugin.moss);
         const other = m && (m.body === A ? B : A);
         if (!m || (other.plugin && other.plugin.moss)) continue;
-        const rel = Math.hypot(m.body.velocity.x - (other.velocity ? other.velocity.x : 0), m.body.velocity.y - (other.velocity ? other.velocity.y : 0));
+        const rvx = m.body.velocity.x - (other.velocity ? other.velocity.x : 0), rvy = m.body.velocity.y - (other.velocity ? other.velocity.y : 0);
+        const rel = Math.hypot(rvx, rvy);
+        // squish: deformation along the contact normal (pointing from the creature to the contact)
+        let nx = p.collision.normal.x, ny = p.collision.normal.y;
+        const sp0 = p.collision.supports && p.collision.supports[0];
+        if (sp0) { const dx = sp0.x - m.body.position.x, dy = sp0.y - m.body.position.y; if (dx * nx + dy * ny < 0) { nx = -nx; ny = -ny; } }
+        else if (m.body !== A) { nx = -nx; ny = -ny; }
+        const vn = rvx * nx + rvy * ny; // closing speed along the normal (px/step)
+        if (vn > 0.4) this.squish(m, nx, ny, vn);
         if (rel < 2.2 || this.time - (m.lastHit || 0) < 0.18) continue;
         m.lastHit = this.time;
         const sp = p.collision.supports && p.collision.supports[0];
         const x = sp ? sp.x : m.body.position.x, y = sp ? sp.y : m.body.position.y;
         const k = Math.min(1, (rel - 2) / 7);
-        this.parts.burst(x, y, { n: 3 + Math.round(k * 6), kind: 'puff', color: L.palette.fog, speed: 50 + k * 80, life: 0.7, size: 4 + k * 4, drag: 0.9 });
+        this.parts.burst(x, y, { n: 1 + Math.round(k * 3), kind: 'puff', color: L.palette.fog, speed: 40 + k * 70, life: 0.6, size: 2 + k * 3, drag: 0.9 });
+        this.parts.burst(x, y, { n: 2 + Math.round(k * 6), kind: 'drop', color: '#0c0b0d', speed: 60 + k * 120, life: 0.6 + k * 0.4, size: 1.6 + k * 2.4, grav: 520, drag: 0.97, dir: Math.atan2(-ny, -nx), spread: 2.2 });
         if (k > 0.25) this.parts.burst(x, y, { n: 1 + Math.round(k * 2), kind: 'leaf', color: L.palette.petal || L.palette.rim, speed: 60, life: 2.6, size: 5, grav: 40, drag: 0.96 });
         this.impacts.push({ x, y, s: k });
         if (k > 0.75) this.shake = Math.max(this.shake, 2 * k);
@@ -271,11 +280,22 @@ export class Game {
     const m = {
       body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8,
       tilt: 0, born: this.time, seed: Math.random(), spinPhase: Math.random() * 8, spinRate: 5, lastHit: 0, inWater: false,
+      sqD: 0, sqV: 0, sqA: Math.PI / 2, jig: 0, jigT: 0,
     };
     body.plugin.moss = m;
     this.moss.push(m);
     this.stats.maxReached = Math.max(this.stats.maxReached, this.aliveCount() + this.savedNow);
     return m;
+  }
+
+  // Jelly impact deformation: kick a damped spring along the contact normal.
+  squish(m, nx, ny, vn) {
+    const kick = clamp(0.03 + vn * 0.045, 0.03, 0.38);
+    const ang = Math.atan2(ny, nx);
+    // several hits combine; the stronger one sets the axis
+    if (kick > Math.abs(m.sqD) * 0.8) m.sqA = ang;
+    m.sqV += kick * 17;
+    if (kick > 0.18) m.jig = Math.max(m.jig, (kick - 0.15) * 0.18);
   }
 
   aliveCount() { let n = 0; for (const m of this.moss) if (m.alive) n++; return n; }
@@ -423,6 +443,10 @@ export class Game {
       if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;
       Body.setVelocity(b, { x: vx, y: vy });
       m.squash *= 0.86;
+      // underdamped jelly spring (k≈260, c≈12): wobbles 2–3 times
+      m.sqV += (-260 * m.sqD - 12 * m.sqV) * DT;
+      m.sqD = clamp(m.sqD + m.sqV * DT, -0.22, 0.38);
+      m.jig *= 0.93; m.jigT += DT;
       // propeller spin rate (frames/s): kick on flap, ease back to a lazy idle turn
       m.spinRate += (5 - m.spinRate) * 0.035;
       m.spinPhase = (m.spinPhase + m.spinRate * DT) % 8;

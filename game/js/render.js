@@ -1119,8 +1119,15 @@ export class Renderer {
       const k = m.r / SPR.hero.r, sz = SPR.hero.size * k;
       const sq = Math.sin(m.squash * Math.PI) * 0.16 + m.squash * 0.06;
       const spawn = clamp((t - m.born) * 5, 0, 1);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(m.tilt);
-      ctx.scale((1 + sq) * spawn, (1 - sq) * spawn);
+      // impact squish along the contact normal (flattened against the surface), capped
+      const d = clamp(m.sqD || 0, -0.2, 0.34), a = m.sqA || 0;
+      const jig = 1 + (m.jig || 0) * Math.sin((m.jigT || 0) * 88);
+      ctx.save();
+      ctx.translate(x + Math.cos(a) * d * m.r * 0.55, y + Math.sin(a) * d * m.r * 0.55);
+      if (Math.abs(d) > 0.004) { ctx.rotate(a); ctx.scale(1 - d, 1 + d * 0.8); ctx.rotate(-a); }
+      ctx.rotate(m.tilt);
+      const fx = clamp((1 + sq) * jig, 0.8, 1.25), fy = clamp((1 - sq) * (2 - jig), 0.78, 1.25);
+      ctx.scale(fx * spawn, fy * spawn);
       ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
     }
@@ -1140,6 +1147,10 @@ export class Renderer {
       } else if (p.kind === 'feather' || p.kind === 'leaf') {
         ctx.globalAlpha = Math.min(1, k * 2);
         this.drawLeafShape(p.x, p.y, p.rot, Math.sin(p.age * 6 + p.rot), p.size, pal, p.kind === 'leaf' ? p.color : null);
+        ctx.globalAlpha = 1;
+      } else if (p.kind === 'drop') {
+        ctx.globalAlpha = Math.min(1, k * 1.6); ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.size, p.size * (1 + Math.min(1.5, Math.abs(p.vy) / 260)), Math.atan2(p.vy, p.vx) - Math.PI / 2, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;
       } else if (p.kind === 'ring') {
         ctx.globalAlpha = k * 0.7; ctx.strokeStyle = p.color; ctx.lineWidth = 1.5;
