@@ -126,3 +126,37 @@ After the client spotted **"a guy with 3 hands"**, a second round audited every 
 | The driver's feet sit below the car floor. | Not visible from the back seat. |
 | A faint neck/jaw seam on Dad, seen from the side. | Cosmetic. |
 | The front of Mum's saree skirt is plain. | Never seen; the player sits behind her. |
+
+---
+
+## 6. Round 3: horror update (v6)
+
+Three more QA agents (QA6 gameplay and scares, QA7 touch/audio/performance, QA8 placement and staging) tested the horror update: the Watcher, 3 lives, puzzles, scares and voices. They found 25 groups of issues. **All 25 are fixed.**
+
+| # | Bug | Fix |
+|---|---|---|
+| 1 | A presence could continue into the mirror ending, causing a jumpscare, or even a game over, after the story was finished | A presence is cancelled when the reveal starts; the mirror is blocked while she is present |
+| 2 | Pausing while your eyes were closed got you caught on resume | 1.5 s grace after resume; the pass timer waits |
+| 3 | The forced radio presence could be skipped | Radio can't lock in before it; starts when the signal clears past 50% |
+| 4 | Eye button let go after 15–20 px of finger drift | `touch-action:none` on eye, puzzle and dial buttons |
+| 5 | A second finger lifting released the eye hold | Each finger is tracked separately |
+| 6 | Most voice lines inside the house were silent the first time | All voice files are fetched up front and decoded per phase; a late line plays up to 1 s late instead of being dropped |
+| 7 | The Watcher could spawn in walls, outside the house or in the void; her pass clipped through the camera | Per-room bounds, line-of-sight check, retry in 3 s if no spot fits, pass kept ≥ 0.9 m from you |
+| 8 | Mum vanished from the car as soon as you stepped out | She stays until the front door slams; parked headlights visible from the foyer |
+| 9 | The 1938 lock code couldn't be discovered | The sign over the door and the farmhouse photo can be examined; a hint after the second wrong code |
+| 10 | The jumpscare showed the top of her head | Re-animated lunge (head up, hair parts, mouth gapes); scream timed to the face; new face-flash image |
+| 11 | Sound kept playing on the pause menu or in the background | All voices and scare sounds stop; audio is suspended in the background |
+| 12 | The clock struck 8, not 13 | All 13 chimes |
+| 13 | The Effects slider didn't control scare sounds | Routed through the effects bus |
+| 14 | Radio static too quiet to tune by ear; breathing hidden under the heartbeat | Remixed |
+| 15 | Two voice lines close together overlapped and replaced the subtitle | Voice lines queue |
+| 16–18 | Lock could be pulled repeatedly; key could be grabbed mid-air; radio arrows lost hold on a second finger | Debounce, landing delay, per-finger tracking |
+| 19 | Dad walked through you, talked behind you and popped out of view | New path, waits for you, waves on arrival, walks back and gets into the car |
+| 20–21 | Window figure was missed; runner didn't read as a person | Fires when you look at the window; runner uses the Watcher model; dust adds falling specks |
+| 22–23 | HUD overlaps; parked dialogue in the wrong order | Tooltip hides during a presence, subtitle moves clear of buttons; line order fixed |
+| 24 | Props drawn during the whole ride | Props follow their zone's visibility (fewer draw calls) |
+| 25 | Switching graphics mid-load could keep the old tier or lose the animated family | Each load carries a token, so the newest request wins |
+
+**Voices v2.** All 30 spoken lines were re-recorded with natural open-source voices: Dia (Apache-2.0) for 18 lines and Chatterbox (MIT) for 12, with Mum from Veena (Apache-2.0). Every take's words were checked against the script with speech recognition, and the best take was kept.
+
+**Verification.** Full playthroughs were run from the files inside the v6 APKs: HD landscape, LIGHT landscape and portrait, the 3-lives game over, and a 23-check regression suite covering every item above. A placement simulation (16 positions × 300 placements) found 0 invalid Watcher spots.
