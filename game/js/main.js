@@ -71,6 +71,7 @@ function startLevel(i) {
   S.state = 'play'; S.t = 0; S.acc = 0;
   S.result = null;
   sound.setMusic(L.music);
+  sound.setTrack(L.key);
   sound.setAmbience(L.key);
 }
 
@@ -122,8 +123,8 @@ function doAction(a) {
   if (a === 'resume') { S.state = 'play'; return; }
   if (a === 'retry') { transition(() => { S.game.respawn(); S.state = 'play'; }); return; }
   if (a === 'restart') { transition(() => { S.game.restartLevel(); S.state = 'play'; S.result = null; }); return; }
-  if (a === 'levels') { transition(() => { S.state = 'select'; S.game = null; sound.setMusic(LEVELS[0].music); sound.setAmbience(LEVELS[0].key); }); return; }
-  if (a === 'title') { transition(() => { S.state = 'title'; S.t = 0; S.game = null; sound.setMusic(LEVELS[0].music); sound.setAmbience(LEVELS[0].key); }); return; }
+  if (a === 'levels') { transition(() => { S.state = 'select'; S.game = null; sound.setMusic(LEVELS[0].music); sound.setTrack('title'); sound.setAmbience(LEVELS[0].key); }); return; }
+  if (a === 'title') { transition(() => { S.state = 'title'; S.t = 0; S.game = null; sound.setMusic(LEVELS[0].music); sound.setTrack('title'); sound.setAmbience(LEVELS[0].key); }); return; }
   if (a === 'next') { transition(() => startLevel(Math.min(LEVELS.length - 1, S.levelIdx + 1))); return; }
   if (a.startsWith('level:')) { const i = +a.split(':')[1]; transition(() => startLevel(i)); }
 }
@@ -277,7 +278,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // debug / test hook
-window.__mw = {
+window.__mw = { sound,
   get state() { return S.state; },
   get game() { return S.game; },
   get S() { return S; },
@@ -310,6 +311,7 @@ window.__mw = {
   sound.setAmbience(LEVELS[0].key);
   if (params.get('q')) renderer.quality = +params.get('q');
   sound.setMusic(LEVELS[0].music);
+  sound.setTrack('title');
   if (START_LEVEL >= 1 && START_LEVEL <= LEVELS.length) startLevel(START_LEVEL - 1);
   else { S.state = 'title'; S.t = 0; }
   if (assets.missing.length) console.info(`[mosswing] ${assets.missing.length} assets missing, using procedural fallbacks`);

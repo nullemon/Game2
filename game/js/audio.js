@@ -1,5 +1,7 @@
 // Fully synthesized WebAudio: evolving pad, wind bed and soft one-shots.
 
+import { Music } from './music.js';
+
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clampPan = (p) => Math.max(-0.9, Math.min(0.9, p || 0));
 
@@ -35,6 +37,9 @@ export class Sound {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 3;
     this.master.connect(comp); comp.connect(ctx.destination);
+    // the score (retro, procedural) goes straight to master; mute/volume still apply
+    this.score = new Music(ctx, this.master);
+    if (this.track) this.score.play(this.track, { fadeIn: 2 });
 
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(3.2);
@@ -64,7 +69,6 @@ export class Sound {
     this.windGain = ctx.createGain(); this.windGain.gain.value = 0;
     w.connect(bp); bp.connect(this.windGain); this.windGain.connect(this.master);
     w.start();
-    if (this.music) this.startChord();
     if (this.ambience) this.startBeds();
   }
 
@@ -257,7 +261,12 @@ export class Sound {
     this.music = music;
     this.chordIdx = 0;
     this.chordTimer = 0;
-    if (this.ctx) { this.releaseVoices(2.5); this.startChord(); }
+  }
+
+  setTrack(key) {
+    if (this.track === key) return;
+    this.track = key;
+    if (this.score) this.score.play(key);
   }
 
   releaseVoices(t) {
@@ -302,11 +311,9 @@ export class Sound {
   update(dt, speedFactor = 1) {
     if (!this.ctx) return;
     this.chordTimer -= dt;
-    if (this.music && this.chordTimer <= 0) this.startChord();
     const now = this.ctx.currentTime;
     this.windGain.gain.setTargetAtTime(this.windTarget * speedFactor, now, 0.8);
     this.musicFilter.frequency.setTargetAtTime(900 + 700 * Math.sin(now * 0.05) ** 2, now, 1);
-    this.pulseTick(dt);
     if (this.ambience && (this.ambTimer -= dt) <= 0) {
       this.ambTimer = 8 + Math.random() * 17;
       if (!this.muted) this.ambientEvent();
@@ -370,6 +377,7 @@ export class Sound {
 
   death() {
     if (!this.ctx) return;
+    if (this.score) this.score.duck(0.55, 1.8);
     const ctx = this.ctx, now = ctx.currentTime;
     if (now - this.lastPop < 0.06) return;
     this.lastPop = now;
@@ -458,7 +466,7 @@ export class Sound {
   }
 
   // sparse rhythmic pulse fading in during hazard-dense stretches
-  setTension(v) { this.tension = v; }
+  setTension(v) { this.tension = v; if (this.score) this.score.setIntensity(v * 0.8); }
   pulseTick(dt) {
     if (!this.ctx || !this.music) return;
     this.tensionLv = (this.tensionLv || 0) + ((this.tension || 0) - (this.tensionLv || 0)) * Math.min(1, dt * 0.6);
