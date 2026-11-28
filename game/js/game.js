@@ -1,0 +1,512 @@
+// Core simulation: builds the Matter world from level data, runs the flock,
+// camera, hazards, power-ups, checkpoints and the exit gate.
+
+import { yAt, triangulate, convexMerge, centroid, clamp } from './geom.js';
+import { Particles } from './particles.js';
+import { SPR } from './assets.js';
+
+const M = window.Matter;
+const { Engine, Bodies, Body, Composite, Constraint, Query } = M;
+
+export const VIEW_W = 1280, VIEW_H = 720;
+export const BASE_R = 22;
+export const STEP_MS = 1000 / 60;
+const DT = 1 / 60;
+const GRAVITY = 0.55;
+const FLAP_V = 4.7;          // px/step upward impulse
+const AIR = 0.018;
+const FLAP_EVERY = 0.16;     // hold-to-flap repeat (s)
+const MAX_FLOCK = 48;
+const EDGE_T = 64;           // terrain edge body thickness
+const FX_DUR = { grow: 9, shrink: 9, fast: 6, slow: 6 };
+const SIZE = { grow: 1.8, shrink: 0.55 };
+
+const CAT_TERRAIN = 0x0001, CAT_MOSS = 0x0002, CAT_PROP = 0x0004;
+
+export const SCALES = { gate: 0.62, lantern: 0.62, flytrap: 0.8, orbR: 26 };
+
+export class Game {
+  constructor(level, hooks = {}) {
+    this.level = level;
+    this.hooks = hooks;
+    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0 };
+    this.cpIndex = -1;
+    this.result = null;
+    this.build();
+  }
+
+  hook(name, ...a) { const f = this.hooks[name]; if (f) f(...a); }
+
+  // ------------------------------------------------------------ build
+  build() {
+    const L = this.level;
+    this.engine = Engine.create({ gravity: { x: 0, y: GRAVITY }, positionIterations: 10, velocityIterations: 8 });
+    this.world = this.engine.world;
+    this.time = 0;
+    this.parts = new Particles();
+    this.fx = { grow: 0, shrink: 0, fast: 0, slow: 0 };
+    this.fxBlend = { slow: 0, fast: 0 };
+    this.flapCool = 0;
+    this.overTimer = 0;
+    this.completing = false;
+    this.completeTimer = 0;
+    this.savedNow = 0;
+    this.moss = [];
+    this.staticBodies = [];
+    this.toast = null;
+    this.flash = 0;
+
+    // terrain
+    const addStatic = (b) => { this.staticBodies.push(b); Composite.add(this.world, b); };
+    const terrainOpts = { isStatic: true, friction: 0.35, restitution: 0, label: 'terrain', collisionFilter: { category: CAT_TERRAIN } };
+    const edges = (poly, outwardDown) => {
+      for (let i = 0; i < poly.length - 1; i++) {
+        const [x0, y0] = poly[i], [x1, y1] = poly[i + 1];
+        const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const ux = dx / len, uy = dy / len;
+        const nx = outwardDown ? -uy : uy, ny = outwardDown ? ux : -ux;
+        const cx = (x0 + x1) / 2 + nx * EDGE_T / 2, cy = (y0 + y1) / 2 + ny * EDGE_T / 2;
+        addStatic(Bodies.rectangle(cx, cy, len + 6, EDGE_T, { ...terrainOpts, angle: Math.atan2(dy, dx) }));
+      }
+    };
+    edges(L.floor, true);
+    edges(L.ceiling, false);
+    // end walls
+    addStatic(Bodies.rectangle(L.length + 40, 360, 80, 1200, terrainOpts));
+    addStatic(Bodies.rectangle(-240, 360, 80, 1200, terrainOpts));
+    for (const poly of L.rocks) {
+      const pieces = convexMerge(triangulate(poly));
+      for (const piece of pieces) {
+        const [cx, cy] = centroid(piece);
+        const b = Bodies.fromVertices(cx, cy, [piece.map(([x, y]) => ({ x, y }))], terrainOpts);
+        if (b) { Body.setPosition(b, { x: cx, y: cy }); addStatic(b); }
+      }
+    }
+    this.fixRockPositions(L.rocks);
+
+    // entities
+    this.orbs = []; this.wheels = []; this.traps = []; this.props = []; this.stones = [];
+    for (const e of L.entities) this.addEntity(e);
+
+    this.checkpoints = L.checkpoints.map((c, i) => {
+      const baseY = c.isle != null ? this.probe(c.x, c.isle, 1) : yAt(L.floor, c.x) + 6;
+      return { ...c, baseY, lit: i <= this.cpIndex, glow: i <= this.cpIndex ? 1 : 0 };
+    });
+    const gx = L.gate.x;
+    const gBase = (L.gate.y ?? yAt(L.floor, gx)) + 8;
+    this.gate = { x: gx, baseY: gBase, portalY: gBase - (SPR.gate.h - SPR.gate.py) * SCALES.gate, pulse: 0 };
+
+    this.decor = L.decor.map((d) => {
+      let y;
+      if (d.isle != null) y = this.probe(d.x, d.isle, d.top ? -1 : 1) + (d.top ? -6 : 8);
+      else y = d.y ?? (d.top ? yAt(L.ceiling, d.x) - 10 : yAt(L.floor, d.x) + 12);
+      return { ...d, y };
+    });
+
+    // camera + flock spawn
+    let sx, sy;
+    if (this.cpIndex >= 0) {
+      const cp = this.checkpoints[this.cpIndex];
+      sx = cp.x + 60;
+      sy = cp.spawnY ?? (yAt(L.floor, sx) + yAt(L.ceiling, sx)) / 2;
+      this.camX = clamp(cp.x - 380, 0, L.length - VIEW_W);
+    } else {
+      sx = L.start.x; sy = L.start.y; this.camX = 0;
+    }
+    this.camV = this.zoneSpeed();
+    this.addMoss(sx, sy, 0, -2);
+  }
+
+  // Bodies.fromVertices recentres on the centre of mass; we set positions
+  // explicitly above, so nothing else to do. Kept as a hook for clarity.
+  fixRockPositions() {}
+
+  // Find first static surface from (x,y) stepping in dir (+1 down, -1 up).
+  probe(x, y, dir) {
+    for (let i = 0; i < 260; i++) {
+      const p = { x, y: y + dir * i * 2 };
+      if (Query.point(this.staticBodies, p).length) return p.y;
+    }
+    return y;
+  }
+
+  addEntity(e) {
+    const L = this.level;
+    switch (e.type) {
+      case 'orb':
+        this.orbs.push({ ...e, r: e.big ? 36 : SCALES.orbR, phase: Math.random() * 6, taken: false, n: e.n ?? 3 });
+        break;
+      case 'thornwheel': {
+        const w = { ...e, angle: 0, spin: e.spin ?? 1.5, t: 0, cx: e.x, cy: e.y };
+        if (e.path) {
+          let total = 0; const segs = [];
+          for (let i = 0; i < e.path.length - 1; i++) {
+            const a = e.path[i], b = e.path[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            segs.push({ a, b, l, s: total }); total += l;
+          }
+          w.segs = segs; w.total = total;
+        }
+        this.wheels.push(w);
+        break;
+      }
+      case 'flytrap': {
+        const s = e.scale ?? SCALES.flytrap;
+        const flip = !!e.flip;
+        let baseY;
+        if (e.isle != null) baseY = this.probe(e.x, e.isle, flip ? -1 : 1) + (flip ? -4 : 4);
+        else baseY = e.y ?? (flip ? yAt(L.ceiling, e.x) - 6 : yAt(L.floor, e.x) + 6);
+        const off = (SPR.flytrap.ay - SPR.flytrap.my) * s;
+        this.traps.push({
+          x: e.x, baseY, flip, s, state: 'open', t: 0, pop: 0,
+          mx: e.x, my: baseY + (flip ? off : -off), kr: SPR.flytrap.r * s * 0.85,
+        });
+        break;
+      }
+      case 'crate': {
+        const b = Bodies.rectangle(e.x, e.y, e.size, e.size, {
+          density: 0.0011, friction: 0.5, frictionAir: 0.01, restitution: 0.05, label: 'crate',
+          collisionFilter: { category: CAT_PROP },
+        });
+        Composite.add(this.world, b);
+        this.props.push({ kind: 'crate', body: b, size: e.size });
+        break;
+      }
+      case 'boulder': {
+        const b = Bodies.circle(e.x, e.y, e.r, {
+          density: 0.0009, friction: 0.6, frictionAir: 0.004, restitution: 0.02, label: 'boulder',
+          collisionFilter: { category: CAT_PROP },
+        });
+        Composite.add(this.world, b);
+        this.props.push({ kind: 'boulder', body: b, r: e.r });
+        break;
+      }
+      case 'log': {
+        const b = Bodies.rectangle(e.x, e.y, e.w, e.h, {
+          density: 0.0012, friction: 0.4, frictionAir: e.pin ? 0.04 : 0.01, label: 'log', chamfer: { radius: e.h * 0.45 },
+          angle: e.angle || 0, collisionFilter: { category: CAT_PROP, mask: e.pin ? CAT_MOSS | CAT_PROP : 0xffff },
+        });
+        Composite.add(this.world, b);
+        if (e.pin) Composite.add(this.world, Constraint.create({ pointA: { x: e.x, y: e.y }, bodyB: b, pointB: { x: 0, y: 0 }, stiffness: 1, length: 0 }));
+        this.props.push({ kind: 'log', body: b, w: e.w, h: e.h, pin: e.pin ? { x: e.x, y: e.y } : null });
+        break;
+      }
+      case 'stone': {
+        const b = Bodies.rectangle(e.x, e.y, e.w, e.h, {
+          isStatic: true, friction: 0.5, label: 'stone', chamfer: { radius: 6 }, collisionFilter: { category: CAT_TERRAIN },
+        });
+        Composite.add(this.world, b);
+        const st = { kind: 'stone', body: b, w: e.w, h: e.h, a: [e.x, e.y], b: e.to || null, period: e.period || 3, phase: e.phase || 0 };
+        this.stones.push(st); this.props.push(st);
+        break;
+      }
+      default: break;
+    }
+  }
+
+  addMoss(x, y, vx = 0, vy = 0) {
+    if (this.aliveCount() >= MAX_FLOCK) return null;
+    const scale = this.targetScale();
+    const r = BASE_R * scale;
+    const body = Bodies.circle(x, y, r, {
+      density: 0.0016, friction: 0.04, frictionStatic: 0.1, frictionAir: AIR, restitution: 0.18, label: 'moss',
+      collisionFilter: { category: CAT_MOSS, mask: CAT_TERRAIN | CAT_PROP | CAT_MOSS },
+    });
+    Body.setVelocity(body, { x: vx, y: vy });
+    Composite.add(this.world, body);
+    const m = {
+      body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8,
+      tilt: 0, born: this.time, seed: Math.random(),
+    };
+    body.plugin.moss = m;
+    this.moss.push(m);
+    this.stats.maxReached = Math.max(this.stats.maxReached, this.aliveCount() + this.savedNow);
+    return m;
+  }
+
+  aliveCount() { let n = 0; for (const m of this.moss) if (m.alive) n++; return n; }
+  alive() { return this.moss.filter((m) => m.alive); }
+
+  targetScale() { return this.fx.grow > 0 ? SIZE.grow : this.fx.shrink > 0 ? SIZE.shrink : 1; }
+
+  zoneSpeed() {
+    const zones = this.level.speed, cx = this.camX + VIEW_W / 2;
+    let s = zones[0].s;
+    for (const z of zones) if (cx >= z.x) s = z.s;
+    return s;
+  }
+
+  speedMult() { return this.fx.fast > 0 ? 1.6 : this.fx.slow > 0 ? 0.6 : 1; }
+
+  // ------------------------------------------------------------ actions
+  flap() {
+    const camStep = this.camV / 60;
+    let n = 0;
+    for (const m of this.moss) {
+      if (!m.alive) continue;
+      const b = m.body, v = b.velocity;
+      const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.94 : 1);
+      const vx = v.x + Math.max(0, camStep * 1.5 - v.x) * 0.45 + 0.25;
+      Body.setVelocity(b, { x: vx, y: vy });
+      Body.setAngularVelocity(b, b.angularVelocity * 0.5);
+      m.squash = 1; m.flapT = 0;
+      if (Math.random() < 0.5) {
+        this.parts.add({ x: b.position.x - m.r * 0.6, y: b.position.y + m.r * 0.3, vx: -40 - Math.random() * 30, vy: 30 + Math.random() * 40, kind: 'puff', color: this.level.palette.fog, size: m.r * 0.35, life: 0.6, drag: 0.92 });
+      }
+      n++;
+    }
+    if (n) this.hook('flap', n);
+  }
+
+  kill(m, cause = 'hit') {
+    if (!m.alive) return;
+    m.alive = false;
+    Composite.remove(this.world, m.body);
+    const { x, y } = m.body.position;
+    const pal = this.level.palette;
+    this.stats.deaths++;
+    if (x > this.camX - 60 && y < VIEW_H + 40) {
+      this.parts.burst(x, y, { n: 14, kind: 'puff', color: '#1a1410', speed: 140, life: 0.9, size: m.r * 0.55, drag: 0.9 });
+      this.parts.burst(x, y, { n: 12, kind: 'spark', color: pal.rim, speed: 220, life: 0.9, size: 3, drag: 0.93 });
+      this.parts.burst(x, y, { n: 6, kind: 'feather', color: pal.fog, speed: 90, life: 2.2, size: 7, grav: 60, drag: 0.95 });
+      this.parts.add({ x, y, kind: 'ring', color: pal.rim, size: m.r, life: 0.5 });
+    }
+    this.hook('death', cause);
+  }
+
+  save(m) {
+    m.alive = false; m.saved = true;
+    Composite.remove(this.world, m.body);
+    this.savedNow++;
+    const { x, y } = m.body.position;
+    this.parts.burst(x, y, { n: 18, kind: 'spark', color: this.level.palette.accent, speed: 160, life: 1.1, size: 3.5, drag: 0.94 });
+    this.hook('saved');
+    if (!this.completing) { this.completing = true; this.completeTimer = 0; this.hook('gate'); }
+  }
+
+  applyOrb(o, m) {
+    o.taken = true;
+    const pal = this.level.palette;
+    this.parts.burst(o.x, o.y, { n: 24, kind: 'spark', color: pal.accent, speed: 200, life: 1, size: 3.5 });
+    this.parts.add({ x: o.x, y: o.y, kind: 'ring', color: pal.accent, size: o.r * 1.4, life: 0.7 });
+    this.hook('pickup', o.kind);
+    const { x, y } = m.body.position;
+    switch (o.kind) {
+      case 'clone': {
+        for (let i = 0; i < o.n; i++) {
+          let px = x, py = y;
+          for (let k = 0; k < 10; k++) {
+            const a = Math.random() * Math.PI * 2, d = m.r * (1.6 + Math.random() * 1.8);
+            const cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d;
+            if (!Query.point(this.staticBodies, { x: cx, y: cy }).length && cy > 20 && cy < VIEW_H - 20) { px = cx; py = cy; break; }
+          }
+          const nm = this.addMoss(px, py, m.body.velocity.x + (Math.random() - 0.5) * 3, m.body.velocity.y - 1 - Math.random() * 2);
+          if (nm) { nm.squash = 1; this.parts.burst(px, py, { n: 5, kind: 'spark', color: pal.rim, speed: 80, life: 0.6, size: 2.5 }); }
+        }
+        this.setToast(`+${o.n}`, x, y);
+        break;
+      }
+      case 'grow': this.fx.grow = FX_DUR.grow; this.fx.shrink = 0; break;
+      case 'shrink': this.fx.shrink = FX_DUR.shrink; this.fx.grow = 0; break;
+      case 'fast': this.fx.fast = FX_DUR.fast; this.fx.slow = 0; break;
+      case 'slow': this.fx.slow = FX_DUR.slow; this.fx.fast = 0; break;
+      default: break;
+    }
+  }
+
+  setToast(text, x, y) { this.toast = { text, x, y, t: 0 }; }
+
+  // ------------------------------------------------------------ step
+  step(input) {
+    const L = this.level;
+    this.time += DT;
+    if (!this.completing) this.stats.time += DT;
+
+    // effects
+    for (const k in this.fx) if (this.fx[k] > 0) this.fx[k] = Math.max(0, this.fx[k] - DT);
+    this.fxBlend.slow += ((this.fx.slow > 0 ? 1 : 0) - this.fxBlend.slow) * 0.05;
+    this.fxBlend.fast += ((this.fx.fast > 0 ? 1 : 0) - this.fxBlend.fast) * 0.05;
+
+    // camera
+    const targetV = this.zoneSpeed() * this.speedMult();
+    this.camV += (targetV - this.camV) * Math.min(1, DT * 2.2);
+    const maxCam = L.length - VIEW_W;
+    this.camX = Math.min(maxCam, this.camX + this.camV * DT);
+    const camMoving = this.camX < maxCam;
+    const camStep = camMoving ? this.camV / 60 : 0;
+
+    // input
+    this.flapCool -= DT;
+    if (input && this.aliveCount() > 0) {
+      if (input.pressed) { this.flap(); this.flapCool = FLAP_EVERY; }
+      else if (input.holding && this.flapCool <= 0) { this.flap(); this.flapCool = FLAP_EVERY; }
+    }
+
+    // flock
+    const tScale = this.targetScale();
+    const rightLimit = this.camX + VIEW_W - 90;
+    for (const m of this.moss) {
+      if (!m.alive) continue;
+      const b = m.body;
+      const tr = BASE_R * tScale;
+      if (Math.abs(tr - m.r) > 0.05) {
+        const nr = m.r + clamp((tr - m.r) * 0.07, -0.6, 0.6);
+        Body.scale(b, nr / m.r, nr / m.r);
+        m.r = nr;
+      }
+      let vx = b.velocity.x, vy = b.velocity.y;
+      // gentle forward drive (slightly slower than the camera: you must flap to keep up)
+      vx += ((camMoving ? camStep * 0.92 : 0.6) - vx) * 0.02;
+      if (vy > 9) vy = 9;
+      const lim = rightLimit - m.r;
+      if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;
+      Body.setVelocity(b, { x: vx, y: vy });
+      m.squash *= 0.86;
+      m.flapT += DT;
+      m.anim += DT;
+      m.tilt += (clamp(vy * 0.045, -0.35, 0.35) + Math.sin(this.time * 2.3 + m.seed * 9) * 0.05 - m.tilt) * 0.12;
+    }
+
+    // moving things
+    for (const s of this.stones) {
+      if (!s.b) continue;
+      const k = 0.5 - 0.5 * Math.cos(((this.time / s.period) + s.phase) * Math.PI * 2);
+      // crush quickly, rise slowly: bias the easing
+      const e = k * k * (3 - 2 * k);
+      Body.setPosition(s.body, { x: s.a[0] + (s.b[0] - s.a[0]) * e, y: s.a[1] + (s.b[1] - s.a[1]) * e }, true);
+    }
+    for (const w of this.wheels) {
+      w.t += DT;
+      w.angle += w.spin * DT;
+      if (w.segs) {
+        const period = w.total * 2;
+        let d = (w.t * w.speed) % period;
+        if (d > w.total) d = period - d;
+        for (const sg of w.segs) {
+          if (d <= sg.s + sg.l) {
+            const t = sg.l ? (d - sg.s) / sg.l : 0;
+            w.x = sg.a[0] + (sg.b[0] - sg.a[0]) * t; w.y = sg.a[1] + (sg.b[1] - sg.a[1]) * t;
+            break;
+          }
+        }
+      } else if (w.orbit) {
+        const a = w.t * w.speed;
+        w.x = w.orbit[0] + Math.cos(a) * w.orbit[2]; w.y = w.orbit[1] + Math.sin(a) * w.orbit[2];
+      }
+    }
+
+    Engine.update(this.engine, STEP_MS);
+
+    // crush detection
+    for (const m of this.moss) m._depth = 0;
+    const pairs = this.engine.pairs.list;
+    for (let i = 0; i < pairs.length; i++) {
+      const p = pairs[i];
+      if (!p.isActive || p.isSensor) continue;
+      const A = p.bodyA.parent, B = p.bodyB.parent;
+      const ma = A.plugin && A.plugin.moss, mb = B.plugin && B.plugin.moss;
+      if (ma && !mb) ma._depth = Math.max(ma._depth, p.collision.depth);
+      if (mb && !ma) mb._depth = Math.max(mb._depth, p.collision.depth);
+    }
+
+    const camL = this.camX;
+    for (const m of this.moss) {
+      if (!m.alive) continue;
+      const { x, y } = m.body.position;
+      if (m._depth > m.r * 0.42) m.crush += m._depth > m.r * 0.8 ? 3 : 1;
+      else m.crush = Math.max(0, m.crush - 1);
+      if (m.crush > 7) { this.kill(m, 'crush'); continue; }
+      if (camMoving && x + m.r < camL) { this.kill(m, 'left'); continue; }
+      if (y - m.r > VIEW_H + 30) { this.kill(m, 'fall'); continue; }
+      if (!isFinite(x) || !isFinite(y)) { this.kill(m, 'nan'); continue; }
+      // hazards
+      let dead = false;
+      for (const w of this.wheels) {
+        const dx = x - w.x, dy = y - w.y, rr = w.r * 0.9 + m.r * 0.82;
+        if (dx * dx + dy * dy < rr * rr) { dead = true; break; }
+      }
+      if (!dead) {
+        for (const t of this.traps) {
+          const dx = x - t.mx, dy = y - t.my, d2 = dx * dx + dy * dy;
+          if (t.state === 'open' && d2 < 110 * 110) { t.state = 'snap'; t.t = 0; t.pop = 1; this.hook('snap'); }
+          if (t.state === 'snap' && d2 < (t.kr + m.r * 0.8) ** 2) { dead = true; break; }
+        }
+      }
+      if (dead) { this.kill(m, 'hazard'); continue; }
+      // orbs
+      for (const o of this.orbs) {
+        if (o.taken) continue;
+        const oy = o.y + Math.sin(this.time * 2 + o.phase) * 6;
+        const dx = x - o.x, dy = y - oy, rr = o.r + m.r;
+        if (dx * dx + dy * dy < rr * rr) this.applyOrb(o, m);
+      }
+      // gate
+      if (x >= this.gate.x) { this.save(m); continue; }
+      // checkpoints
+      for (let i = this.cpIndex + 1; i < this.checkpoints.length; i++) {
+        const c = this.checkpoints[i];
+        if (x > c.x) {
+          for (let j = 0; j <= i; j++) this.checkpoints[j].lit = true;
+          this.cpIndex = i;
+          this.hook('checkpoint', i);
+          this.parts.burst(c.x, c.baseY - (SPR.lantern.h - SPR.lantern.ly) * SCALES.lantern, { n: 20, kind: 'spark', color: L.palette.lantern || L.palette.accent, speed: 120, life: 1.2, size: 3 });
+        }
+      }
+    }
+
+    // flytrap timers
+    for (const t of this.traps) {
+      t.t += DT; t.pop *= 0.88;
+      if (t.state === 'snap' && t.t > 1.2) { t.state = 'cool'; t.t = 0; }
+      else if (t.state === 'cool' && t.t > 0.9) { t.state = 'open'; t.t = 0; }
+    }
+    for (const c of this.checkpoints) c.glow += ((c.lit ? 1 : 0) - c.glow) * 0.04;
+    this.gate.pulse += DT;
+    if (this.toast) { this.toast.t += DT; if (this.toast.t > 1.4) this.toast = null; }
+
+    const alive = this.aliveCount();
+    this.stats.maxReached = Math.max(this.stats.maxReached, alive + this.savedNow);
+
+    // level end / game over
+    if (this.completing) {
+      this.completeTimer += DT;
+      if (alive === 0 || this.completeTimer > 3.5) {
+        if (!this.result) {
+          this.stats.saved = this.savedNow;
+          const stars = L.stars.filter((s) => this.savedNow >= s).length;
+          this.result = { saved: this.savedNow, max: this.stats.maxReached, time: this.stats.time, stars };
+          this.hook('complete', this.result);
+        }
+      }
+    } else if (alive === 0) {
+      this.overTimer += DT;
+      if (this.overTimer > 1.6 && !this.overFired) { this.overFired = true; this.hook('gameover'); }
+    }
+
+    // ambient flock particles
+    if (Math.random() < 0.3) {
+      const al = this.moss.filter((m) => m.alive);
+      if (al.length) {
+        const m = al[(Math.random() * al.length) | 0];
+        this.parts.add({ x: m.body.position.x, y: m.body.position.y + m.r * 0.5, vx: -20, vy: 10, kind: 'spark', color: L.palette.rim, size: 1.5, life: 0.7, drag: 0.97 });
+      }
+    }
+    this.parts.update(DT);
+  }
+
+  // respawn at last checkpoint (keeps stats)
+  respawn() {
+    this.stats.retries++;
+    this.overFired = false;
+    this.savedNow = 0;
+    this.build();
+  }
+
+  restartLevel() {
+    this.cpIndex = -1;
+    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0 };
+    this.result = null;
+    this.overFired = false;
+    this.build();
+  }
+}
