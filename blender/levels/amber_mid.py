@@ -256,7 +256,7 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
             d = (lp[min(i + 1, 22)] - lp[i]).normalized()
             side = Vector((rnd.uniform(-1, 1), rnd.uniform(-0.8, 0.8), rnd.uniform(-0.3, 0.35))).normalized()
             nd = (d * 0.5 + side).normalized()
-            L.grow(rnd, lp[i], nd, rnd.uniform(1.2, 2.4), rr[i] * 0.55, 2,
+            L.grow(rnd, lp[i], nd, rnd.uniform(1.4, 2.6), rr[i] * 0.55, 1,
                    dict(GIANT, seg=0.25, min_r=0.02), branches, tips, 1)
         tips.append((lp[-1], (lp[-1] - lp[-2]).normalized(), rr[-1], 1))
         # lianas
@@ -279,12 +279,16 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
         L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.4), cr * rnd.uniform(0.65, 0.85),
                 int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.55, shell=0.3)
     for (p, d, r, lv) in tips:
-        mass(p + Vector((0, 0, 0.35)), rnd.uniform(0.9, 1.5))
+        c = p + Vector((0, 0, 0.3))
+        c.z = min(c.z, envelope(c.x) - 0.4)
+        cr = rnd.uniform(0.8, 1.3)
+        L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.4), cr * rnd.uniform(0.65, 0.85),
+                int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.55, shell=0.3)
     for lp in limb_pts:
-        for i in range(8, 20, 4):     # heavy masses sagging under the limbs break the underside
+        for i in (12,):     # a heavy mass sagging under each limb breaks the underside
             c = lp[i] + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.5), -rnd.uniform(0.1, 0.5)))
             cr = rnd.uniform(0.6, 1.0)
             L.clump(leaves, rnd, c, cr * 1.3, cr * 0.8, int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size,
                     flat_bottom=0.9, shell=0.3, droop=0.8)
-        for i in range(10, 23, 3):
+        for i in (16, 21):
             mass(lp[i] + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.4), rnd.uniform(0.5, 1.0))), rnd.uniform(1.0, 1.6))
