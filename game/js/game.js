@@ -244,7 +244,7 @@ export class Game {
       }
       case 'crate': {
         const b = Bodies.rectangle(e.x, e.y, e.size, e.size, {
-          density: 0.0006, friction: 0.22, frictionStatic: 0.35, frictionAir: 0.01, restitution: 0.05, label: 'crate', chamfer: { radius: e.size * 0.1 },
+          density: 0.00038, friction: 0.2, frictionStatic: 0.3, frictionAir: 0.01, restitution: 0.05, label: 'crate', chamfer: { radius: e.size * 0.1 },
           collisionFilter: { category: CAT_PROP },
         });
         Composite.add(this.world, b);
@@ -566,6 +566,18 @@ export class Game {
     if (this.ripples.length && this.ripples[0].t > 1.6) this.ripples.shift();
 
     Engine.update(this.engine, STEP_MS);
+
+    // pushing assist: creatures leaning on a loose crate/boulder ahead of them shove it forward
+    for (const pr of this.engine.pairs.list) {
+      if (!pr.isActive || pr.isSensor) continue;
+      const A = pr.bodyA.parent, B = pr.bodyB.parent;
+      const m = (A.plugin && A.plugin.moss) || (B.plugin && B.plugin.moss);
+      if (!m || !m.alive) continue;
+      const o = m.body === A ? B : A;
+      if (o.isStatic || (o.label !== 'crate' && o.label !== 'boulder')) continue;
+      if (o.position.x < m.body.position.x + m.r * 0.3) continue;
+      Body.applyForce(o, o.position, { x: m.body.mass * 0.00042, y: 0 });
+    }
 
     // crush detection
     for (const m of this.moss) m._depth = 0;
