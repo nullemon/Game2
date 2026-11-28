@@ -59,12 +59,12 @@ const INST = {
   arp:   { type: 'pluck', wave: 'p50', osc: 1, a: 0.008, dec: 0.16, level: 0.28, lp: 2300, pan: -0.25, rev: 0.3, dly: 0.32, spread: 0 },
   shim:  { type: 'pluck', wave: 'p12', osc: 1, a: 0.004, dec: 0.12, level: 0.16, lp: 4200, pan: 0, rev: 0.45, dly: 0.45, spread: 0.6 },
   pad:   { type: 'pad', wave: 'p33', det: 8, a: 2.2, r: 1.6, level: 0.42, lp: 1000, pan: 0, rev: 0.55, dly: 0 },
-  bass:  { type: 'bass', wave: 'tri4', a: 0.02, s: 0.8, d: 0.9, r: 0.18, level: 0.62, lp: 1100, pan: 0, rev: 0.06, dly: 0 },
+  bass:  { type: 'bass', wave: 'tri4', a: 0.02, s: 0.8, d: 0.9, r: 0.18, level: 0.42, lp: 1100, pan: 0, rev: 0.06, dly: 0 },
   hat:   { type: 'hat', dec: 0.022, level: 0.09, hp: 6500, pan: 0.3, rev: 0.2, dly: 0.1 },
   // intensity layer (bus gain follows setIntensity)
-  ibass: { type: 'pluck', wave: 'p25', osc: 1, a: 0.01, dec: 0.16, level: 0.5, lp: 520, pan: 0, rev: 0.05, dly: 0, int: true },
+  ibass: { type: 'pluck', wave: 'p25', osc: 1, a: 0.01, dec: 0.24, level: 0.95, lp: 560, pan: 0, rev: 0.05, dly: 0, int: true },
   ihat:  { type: 'hat', dec: 0.018, level: 0.11, hp: 7500, pan: -0.3, rev: 0.15, dly: 0.12, int: true },
-  iarp:  { type: 'pluck', wave: 'p25', osc: 1, a: 0.006, dec: 0.11, level: 0.2, lp: 2100, pan: 0.3, rev: 0.25, dly: 0.35, spread: 0.4, int: true },
+  iarp:  { type: 'pluck', wave: 'p25', osc: 1, a: 0.006, dec: 0.12, level: 0.32, lp: 2100, pan: 0.3, rev: 0.25, dly: 0.35, spread: 0.4, int: true },
 };
 
 // ------------------------------------------------------------------ compositions
@@ -153,10 +153,10 @@ const TRACKS = {
   // A minor with a lydian lift (F#), 60 bpm, night: deep pad, square bells, distant lead.
   mire: {
     bpm: 60, meter: 4, scale: 'aeolian', leadRoot: 69, seed: 37, dly: 0.75, fb: 0.5, rev: 1.25,
-    inst: { pad: { det: 13, lp: 800, level: 0.5 }, bass: { level: 0.55, lp: 600 }, arp: { wave: 'p12', dec: 0.3, level: 0.22, lp: 1800 } },
+    inst: { pad: { det: 13, lp: 800, level: 0.5 }, bass: { level: 0.4, lp: 700 }, arp: { wave: 'p12', dec: 0.3, level: 0.22, lp: 1800 } },
     chords: {
-      Am9: [33, [48, 52, 55, 59]], F7s11: [29, [48, 52, 57, 59]], C7s11: [36, [52, 54, 55, 59]], G6: [31, [50, 52, 55, 59]],
-      Em7: [28, [50, 55, 59, 62]], Esus: [28, [50, 52, 57, 59]], Dm9: [26, [48, 52, 53, 57]],
+      Am9: [45, [48, 52, 55, 59]], F7s11: [41, [48, 52, 57, 59]], C7s11: [36, [52, 54, 55, 59]], G6: [43, [50, 52, 55, 59]],
+      Em7: [40, [50, 55, 59, 62]], Esus: [40, [50, 52, 57, 59]], Dm9: [38, [48, 52, 53, 57]],
     },
     phrases: {
       A: 'r:2 0:1.5 5:.5 | 4:3 r:1 | 2:1.5 1:.5 4:2 | r:4 | r:1 #5:1 4:1 2:1 | 1:3 r:1 | r:2 6:1 4:1 | 1:2 r:2',
@@ -178,7 +178,7 @@ const TRACKS = {
     ],
     int: {
       bass: [[0, 'r', 1], [0.5, 'r', 0.4], [1, 'r', 0.7], [1.5, 'r', 0.4], [2, 'r', 0.9], [2.5, 'r', 0.4], [3, '5', 0.7], [3.5, 'r', 0.45]],
-      bassOct: 12,
+      bassOct: 0,
       hat: [0, 0.4, 0, 0.8, 0, 0.4, 0, 0.8],
       arp: { div: 4, seq: [4, 6, 8, 6, 5, 7, 9, 7, 4, 6, 8, 6, 3, 5, 7, 5], oct: 12, vel: 0.45, dur: 0.25 },
     },
@@ -343,15 +343,20 @@ export class Music {
   _buildChain(destination) {
     const ctx = this.ctx, G = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     this.out = G(this.level * this.volume); this.out.connect(destination);
-    this.duckG = G(1); this.duckG.connect(this.out);
+    // gentle "tape saturation" glue: tames transient peaks so the mix stays soft
+    this.glue = ctx.createDynamicsCompressor();
+    this.glue.threshold.value = -22; this.glue.knee.value = 12; this.glue.ratio.value = 2.5;
+    this.glue.attack.value = 0.015; this.glue.release.value = 0.35;
+    this.glue.connect(this.out);
+    this.duckG = G(1); this.duckG.connect(this.glue);
     // tape wow + flutter via a modulated short delay (about +-7 cents)
     this.wob = ctx.createDelay(0.1); this.wob.delayTime.value = 0.014; this.wob.connect(this.duckG);
     const lfo = (f, depth) => { const o = ctx.createOscillator(); o.frequency.value = f; const g = G(depth); o.connect(g); g.connect(this.wob.delayTime); o.start(); return o; };
     this.lfos = [lfo(0.37, 0.0016), lfo(0.11, 0.002), lfo(5.9, 0.00003)];
     // worn cassette tone
     this.hp = ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 38; this.hp.Q.value = 0.5;
-    this.shelf = ctx.createBiquadFilter(); this.shelf.type = 'highshelf'; this.shelf.frequency.value = 3200; this.shelf.gain.value = -5;
-    this.tape = ctx.createBiquadFilter(); this.tape.type = 'lowpass'; this.tape.frequency.value = 5600; this.tape.Q.value = 0.45;
+    this.shelf = ctx.createBiquadFilter(); this.shelf.type = 'highshelf'; this.shelf.frequency.value = 3200; this.shelf.gain.value = -3.5;
+    this.tape = ctx.createBiquadFilter(); this.tape.type = 'lowpass'; this.tape.frequency.value = 7000; this.tape.Q.value = 0.45;
     this.tape.connect(this.shelf); this.shelf.connect(this.hp); this.hp.connect(this.wob);
     this.mix = G(1); this.mix.connect(this.tape);
     this.crushIn = G(2.5); this.crushWet = G(0); this.mix.connect(this.crushIn); this.crushWet.connect(this.tape);
