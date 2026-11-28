@@ -7,6 +7,7 @@ import { LEVELS, PALETTES } from './levels.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
+import { Secrets, SECRETS, season as seasonOf } from './secrets.js';
 
 const SAVE_KEY = 'mosswing.v1';
 function loadSave() {
@@ -49,6 +50,23 @@ canvas.addEventListener('pointermove', (e) => { ui.hover = input.toLogical(e); }
 
 const ui = new UI(ctx, assets);
 let save = loadSave();
+const secrets = new Secrets();
+const SEASON = seasonOf(secrets.data.first, params.get('season'));
+
+// retro easter egg: render at 320x180, quantise + ordered dither, upscale with nearest-neighbour
+const retroCanvas = document.createElement('canvas'); retroCanvas.width = 320; retroCanvas.height = 180;
+const rctx = retroCanvas.getContext('2d', { willReadFrequently: true });
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v / 16 - 0.5) * 48);
+function retroQuantise() {
+  const img = rctx.getImageData(0, 0, 320, 180), d = img.data;
+  for (let y = 0, i = 0; y < 180; y++) {
+    for (let x = 0; x < 320; x++, i += 4) {
+      const b = BAYER[(y & 3) * 4 + (x & 3)];
+      for (let c = 0; c < 3; c++) { const v = d[i + c] + b; d[i + c] = v < 32 ? 0 : v < 96 ? 72 : v < 160 ? 136 : v < 216 ? 200 : 248; }
+    }
+  }
+  rctx.putImageData(img, 0, 0);
+}
 
 const S = {
   state: 'loading', t: 0, load: 0,
@@ -57,7 +75,22 @@ const S = {
   fade: 0, fadeDir: 0, fadeCb: null,
   acc: 0, panX: 0,
   fps: 60,
+  toast: null, keyBuf: [], logoTaps: [], moonTaps: [], idle: 0, peek: -1,
 };
+
+// a found secret: soft chime + one poetic line
+function discover(id, line) {
+  const fresh = id ? secrets.find(id) : true;
+  if (!fresh) return false;
+  sound.secretChime();
+  S.toast = { text: line || SECRETS[id], t: 0 };
+  return true;
+}
+function toggleRetro() {
+  secrets.set('retro', !secrets.data.retro);
+  sound.setRetro(secrets.data.retro);
+  if (!discover('retro')) { sound.secretChime(); S.toast = { text: secrets.data.retro ? 'an old cartridge hums awake' : 'back to the present', t: 0 }; }
+}
 
 function transition(cb, speed = 2.6) {
   if (S.fadeDir > 0) return;
@@ -91,7 +124,17 @@ const hooks = {
   glimmer: (n) => sound.glimmer(n),
   plop: (sx) => sound.plop(sx),
   gameover: () => transition(() => { S.game.respawn(); }, 1.6),
+  secret: (id) => discover(id),
+  owl: () => { sound.hoot(); discover('owl'); },
+  goldglimmer: () => { sound.secretChime(); S.toast = { text: 'the owl\'s gift glows warm in the flock', t: 0 }; },
+  glade: (lvl) => {
+    if (!secrets.glade(lvl)) return;
+    const n = secrets.gladeCount;
+    if (n >= 3) { discover('glades'); setTimeout(() => { S.toast = { text: 'the golden jelly stirs  ·  tap the jelly on the level list', t: 0 }; }, 3200); }
+    else discover(null, `a hidden glade  ·  ${n} of 3`);
+  },
   complete: (res) => {
+    if (res.full) discover('flock');
     const L = S.game.level;
     const prev = save.levels[L.id];
     const isNew = !prev || res.stars > prev.stars || res.saved > prev.saved;
@@ -119,6 +162,7 @@ function doAction(a) {
     writeSettings(); return;
   }
   if (a === 'fullscreen') { toggleFullscreen(); return; }
+  if (a === 'skin') { secrets.set('skin', secrets.data.skin === 'gold' ? 'default' : 'gold'); renderer.skin = secrets.data.skin; return; }
   if (a === 'pause') { if (S.state === 'play') S.state = 'pause'; return; }
   if (a === 'resume') { S.state = 'play'; return; }
   if (a === 'retry') { transition(() => { S.game.respawn(); S.state = 'play'; }); return; }
@@ -136,12 +180,26 @@ function handleInput() {
     if (b) { input.consumeTap(tap); doAction(b.action); }
   }
   const k = (c) => input.pressed(c);
+  if (input.keyPress.length || input.taps.length) S.idle = 0;
+  for (const c of input.keyPress) { S.keyBuf.push(c); if (S.keyBuf.length > 8) S.keyBuf.shift(); }
   if (k('KeyM')) sound.toggleMute();
   if (k('KeyF')) toggleFullscreen();
   switch (S.state) {
-    case 'title':
-      if (input.flapPressed() || k('Enter')) { sound.click(); transition(() => { S.state = 'select'; }); }
+    case 'title': {
+      const code = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
+      if (S.keyBuf.length === 8 && S.keyBuf.every((c, i) => c === code[i])) { S.keyBuf.length = 0; toggleRetro(); break; }
+      let begin = k('Enter') || k('Space') || k('KeyW');
+      for (const tap of input.taps) {
+        if (tap.consumed) continue;
+        if (tap.x > 260 && tap.x < 1020 && tap.y > 230 && tap.y < 370) {
+          // tapping the logo: 7 quick taps toggles the retro cartridge
+          S.logoTaps = S.logoTaps.filter((tt) => S.t - tt < 3).concat(S.t);
+          if (S.logoTaps.length >= 7) { S.logoTaps = []; toggleRetro(); }
+        } else begin = true;
+      }
+      if (begin) { sound.click(); transition(() => { S.state = 'select'; }); }
       break;
+    }
     case 'select':
       if (k('ArrowLeft')) S.sel = (S.sel + LEVELS.length - 1) % LEVELS.length;
       if (k('ArrowRight')) S.sel = (S.sel + 1) % LEVELS.length;
@@ -150,6 +208,16 @@ function handleInput() {
       if (k('Escape')) doAction('title');
       break;
     case 'play':
+      // moon wink (Lantern Mire): five quick taps on the moon
+      if (S.game && S.game.level.moon) {
+        const lp = S.game.level.palette.lightPos;
+        for (const tap of input.taps) {
+          if (Math.hypot(tap.x - lp[0] * VIEW_W, tap.y - lp[1] * VIEW_H) < 80) {
+            S.moonTaps = S.moonTaps.filter((tt) => S.t - tt < 2.5).concat(S.t);
+            if (S.moonTaps.length >= 5) { S.moonTaps = []; moonWink(); }
+          }
+        }
+      }
       if (k('Escape') || k('KeyP')) S.state = 'pause';
       else if (k('KeyR')) doAction('retry');
       break;
@@ -227,7 +295,26 @@ function draw(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#060504'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const k = view.scale * view.dpr;
+  const retro = renderer && secrets.data.retro;
+  if (retro) {
+    renderer.ctx = rctx; ui.ctx = rctx; renderer.retro = true;
+    rctx.setTransform(0.25, 0, 0, 0.25, 0, 0);
+    rctx.imageSmoothingEnabled = true;
+    rctx.fillStyle = '#060504'; rctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawScene(rctx, dt);
+    retroQuantise();
+    renderer.ctx = ctx; ui.ctx = ctx; renderer.retro = false;
+    ctx.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(retroCanvas, 0, 0, VIEW_W, VIEW_H);
+    ctx.imageSmoothingEnabled = true;
+    return;
+  }
   ctx.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr);
+  drawScene(ctx, dt);
+}
+
+function drawScene(ctx, dt) {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, VIEW_W, VIEW_H); ctx.clip();
   ui.beginFrame();
@@ -237,16 +324,36 @@ function draw(dt) {
     const L = LEVELS[0];
     S.panX += dt * 26;
     renderer.drawPanorama(L, S.panX, S.t, dt);
-    if (S.state === 'title') ui.drawTitle(S.t, L.palette, sound.muted, isFullscreen());
-    else ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted);
+    if (S.state === 'title') {
+      // patience: idle 45 s and a small jelly peeks up from the bottom edge
+      S.idle += dt;
+      if (S.idle > 45 && S.peek < 0) { S.peek = 0; }
+      if (S.peek >= 0) { S.peek += dt; if (S.peek > 1.5 && !secrets.has('patience')) discover('patience'); if (S.peek > 7) { S.peek = -1; S.idle = -60; } }
+      renderer.drawTitleExtras(S.t, dt, S.peek);
+      ui.drawTitle(S.t, L.palette, sound.muted, isFullscreen());
+    } else {
+      renderer.drawTitleExtras(S.t, dt, -1);
+      ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted, { secrets: secrets.count, total: secrets.total, gold: secrets.goldUnlocked, skin: secrets.data.skin });
+    }
   } else if (S.game) {
     renderer.drawGame(S.game, S.state === 'pause' ? 0 : dt);
     if (S.state === 'play') ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null);
     else if (S.state === 'pause') ui.drawPause(S.game.level.palette, sound, settings.quality);
     else if (S.state === 'result') ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1);
   }
+  if (S.toast) {
+    S.toast.t += dt;
+    ui.drawSecretToast(S.toast.text, S.toast.t);
+    if (S.toast.t > 4.5) S.toast = null;
+  }
   if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   ctx.restore();
+}
+
+function moonWink() {
+  renderer.shootStar();
+  sound.musicBox();
+  if (!discover('moon')) S.toast = { text: SECRETS.moon, t: 0 };
 }
 
 function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -293,6 +400,11 @@ window.__mw = { sound,
   },
   toGate() { const g = S.game; this.teleport(g.gate.x - 40, g.gate.portalY); },
   action: doAction,
+  secrets,
+  retro: () => toggleRetro(),
+  moon: () => moonWink(),
+  peek: () => { S.state = 'title'; S.idle = 46; S.peek = -1; },
+  setSeason: (s) => { renderer.season = s; },
 };
 
 (async function boot() {
@@ -301,6 +413,10 @@ window.__mw = { sound,
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
+  renderer.season = SEASON;
+  renderer.skin = secrets.goldUnlocked ? secrets.data.skin : 'default';
+  sound.retro = !!secrets.data.retro;
+  if (SEASON) setTimeout(() => discover('seasons', SEASON === 'winter' ? 'snow has found the hollows' : SEASON === 'halloween' ? 'the lanterns grin tonight' : 'a year of flying  ·  thank you'), 2500);
   renderer.reduced = reducedMotion;
   renderer.setPixelScale(view.scale * view.dpr);
   if (settings.quality !== 'auto') renderer.quality = settings.quality;

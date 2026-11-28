@@ -58,6 +58,9 @@ export class Renderer {
     this.birds = null;
     this.birdTimer = 6 + Math.random() * 10;
     this.rcam = null;
+    this.skin = 'default';  // 'gold' once the three glades are found
+    this.season = null;     // 'winter' | 'halloween' | 'anniversary'
+    this.star = null;       // shooting star (moon wink)
     this.makeStatic();
   }
 
@@ -506,6 +509,7 @@ export class Renderer {
     const sx = -Math.min(sw - VIEW_W, camX * 0.02);
     ctx.globalAlpha = 1;
     ctx.drawImage(sky, sx, (VIEW_H - sh) / 2, sw, sh);
+    if (this.star) this.drawShootingStar(time);
     const sway = this.reduced ? 0.25 : 1;
     for (const l of ['far', 'mid', 'near']) {
       const img = this.A.get(`bg_${key}_${l}`);
@@ -703,6 +707,11 @@ export class Renderer {
       l.y += l.vy * dt;
       if (l.y > 740 || l.x < -40) { this.leaves[i] = this.newLeaf(false); this.leaves[i].x = Math.random() * 1500; continue; }
       if (l.x > 1400) l.x -= 1440;
+      if (this.season === 'winter') {
+        ctx.globalAlpha = 0.75; ctx.fillStyle = '#f4f1ea';
+        for (let k = 0; k < 5; k++) { const fx = (l.x + k * 467) % 1400, fy = (l.y + k * 241 + l.ph * k * 6) % 740; ctx.beginPath(); ctx.arc(fx + Math.sin(l.ph * 0.9 + k) * 8, fy, 1.6 + ((l.s + k) % 3) * 0.7, 0, TAU); ctx.fill(); }
+        ctx.globalAlpha = 1; continue;
+      }
       if (pal.life === 'fireflies' && i > 3) continue;
       this.drawLeafShape(l.x, l.y, l.r, Math.sin(l.ph * 2.2), l.s, pal);
     }
@@ -753,7 +762,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
     ctx.drawImage(this.vignette, 0, 0, VIEW_W, VIEW_H);
     if (game && game.pulse > 0.02) { ctx.globalAlpha = game.pulse * 0.6; ctx.drawImage(this.vignette, -60, -40, VIEW_W + 120, VIEW_H + 80); ctx.globalAlpha = 1; }
-    if (this.quality < 2 || this.reduced) return;
+    if (this.quality < 2 || this.reduced || this.retro) return;
     ctx.save();
     ctx.globalAlpha = 0.04; ctx.globalCompositeOperation = 'overlay';
     ctx.translate((Math.random() * 128) | 0, (Math.random() * 128) | 0);
@@ -966,7 +975,8 @@ export class Renderer {
 
     // lanterns
     const lan = this.dark('lantern', 0.85);
-    const lcol = pal.lantern || pal.accent;
+    const pumpkin = this.season === 'halloween';
+    const lcol = pumpkin ? '#ff8a2a' : (pal.lantern || pal.accent);
     for (const c of game.checkpoints) {
       if (!vis(c.x, 100)) continue;
       const S = SCALES.lantern;
@@ -977,7 +987,23 @@ export class Renderer {
       this.drawGlow(c.x, ly, (40 + c.glow * 80) * fl, lcol, (0.12 + c.glow * 0.45) * fl);
       this.drawGlow(c.x, ly, 9 + c.glow * 5, lcol, 0.3 + c.glow * 0.5);
       ctx.globalCompositeOperation = 'source-over';
+      if (pumpkin) {
+        // faint carved face over the light
+        ctx.fillStyle = 'rgba(20,8,2,0.75)';
+        ctx.beginPath(); ctx.moveTo(c.x - 6, ly - 4); ctx.lineTo(c.x - 2, ly - 4); ctx.lineTo(c.x - 4, ly - 8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(c.x + 2, ly - 4); ctx.lineTo(c.x + 6, ly - 4); ctx.lineTo(c.x + 4, ly - 8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(c.x - 6, ly + 2); ctx.lineTo(c.x - 3, ly + 5); ctx.lineTo(c.x, ly + 2); ctx.lineTo(c.x + 3, ly + 5); ctx.lineTo(c.x + 6, ly + 2); ctx.lineTo(c.x, ly + 7); ctx.fill();
+      }
     }
+
+    // the old owl on its branch
+    if (game.owl && vis(game.owl.x, 120)) this.drawOwl(game.owl, t, pal);
+    // hidden glade: hanging stone shrine with its golden glimmer
+    if (game.glade && vis(game.glade.cx, 200)) this.drawGladeShrine(game.glade, t);
+    // golden glimmers dropped by the owl
+    ctx.globalCompositeOperation = 'lighter';
+    for (const gd of game.goldDrops) { this.drawGlow(gd.x, gd.y, 30, '#ffc65a', 0.45); this.drawGlow(gd.x, gd.y, 6, '#fff6d8', 0.9); }
+    ctx.globalCompositeOperation = 'source-over';
 
     // gate
     const G = game.gate;
@@ -995,6 +1021,11 @@ export class Renderer {
         this.drawGlow(G.x + Math.cos(a) * rr * 0.7, G.portalY + Math.sin(a) * rr, 6, pal.accent, 0.5 * (1 - rr / 100));
       }
       this.drawGlow(G.x, G.portalY, 46, pal.accent, 0.12 + pulse * 0.06);
+      if (G.gold) {
+        // full flock: the gate blooms gold
+        this.drawGlow(G.x, G.portalY, 260 * G.gold + pulse * 30, '#ffc65a', 0.35 * G.gold);
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + G.pulse * 0.4; this.drawGlow(G.x + Math.cos(a) * 110 * G.gold, G.portalY + Math.sin(a) * 140 * G.gold, 22, '#ffd98a', 0.4 * G.gold); }
+      }
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -1042,6 +1073,7 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
       ctx.save(); ctx.translate(s.x, s.y + (1 - br) * 20); ctx.scale(br, 2 - br);
       ctx.drawImage(sleepImg, -sz / 2, -sz / 2, sz, sz);
+      if (s.hat) this.drawHat(BASE_DRAW_R, 0.15);
       ctx.restore();
     }
 
@@ -1128,7 +1160,7 @@ export class Renderer {
       this.drawGlow(x, y, m.r * 3.6, pal.halo || '#ffcf94', 0.16 + 0.03 * Math.sin(t * 2 + m.seed * 9));
       ctx.globalCompositeOperation = 'source-over';
       const frame = Math.floor(m.spinPhase || 0) % 8;
-      const img = A.get(`hero_${frame}`);
+      const img = this.heroFrame(frame);
       const k = m.r / SPR.hero.r, sz = SPR.hero.size * k;
       const sq = Math.sin(m.squash * Math.PI) * 0.16 + m.squash * 0.06;
       const spawn = clamp((t - m.born) * 5, 0, 1);
@@ -1142,8 +1174,11 @@ export class Renderer {
       const fx = clamp((1 + sq) * jig, 0.8, 1.25), fy = clamp((1 - sq) * (2 - jig), 0.78, 1.25);
       ctx.scale(fx * spawn, fy * spawn);
       ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+      if (m.hat) this.drawHat(m.r, Math.sin(t * 3 + m.seed * 5) * 0.08 - m.tilt * 0.5);
       ctx.restore();
     }
+    // hidden glade curtain: dense hanging roots in front of the alcove mouth (pass-through)
+    if (game.glade && vis(game.glade.cx, 200)) this.drawGladeCurtain(game.glade, L, t, flock);
 
     // particles
     for (const p of game.parts.list) {
@@ -1188,6 +1223,157 @@ export class Renderer {
     this.drawOccluders(cam);
     this.drawFront(L.key, cam);
     this.drawPost(t, game, pal, ls);
+  }
+
+  // golden jelly skin (unlocked by the three hidden glades)
+  heroFrame(i) {
+    const img = this.A.get(`hero_${i}`);
+    if (this.skin !== 'gold' || !img) return img;
+    const key = 'gold' + i;
+    let c = this.glows.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'color'; g.fillStyle = '#d9a23a'; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(120,80,20,0.55)'; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0);
+      this.glows.set(key, c);
+    }
+    return c;
+  }
+
+  // tiny acorn-cap hat, drawn in the creature's local frame
+  drawHat(r, tilt = 0) {
+    const ctx = this.ctx;
+    ctx.save(); ctx.translate(r * 0.05, -r * 0.86); ctx.rotate(tilt - 0.12);
+    const w = r * 0.62, h = r * 0.42;
+    ctx.fillStyle = '#5a3a1e';
+    ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,16,6,0.8)'; ctx.lineWidth = 0.8;
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * w * 0.32 - w * 0.12, -h * 0.15); ctx.lineTo(k * w * 0.32 + w * 0.12, -h * 0.75 + Math.abs(k) * h * 0.18); ctx.stroke(); }
+    ctx.fillStyle = '#3c2612'; ctx.fillRect(-w * 1.02, -h * 0.12, w * 2.04, h * 0.22);
+    ctx.strokeStyle = '#3c2612'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.quadraticCurveTo(2, -h - 5, 5, -h - 6); ctx.stroke();
+    ctx.restore();
+  }
+
+  drawOwl(o, t, pal) {
+    const ctx = this.ctx;
+    ctx.fillStyle = BLACK; ctx.strokeStyle = BLACK; ctx.lineCap = 'round';
+    // branch reaching out of the ceiling
+    ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(o.x - 70, o.branchY - 12); ctx.quadraticCurveTo(o.x - 30, o.y + 30, o.x + 50, o.y + 24); ctx.stroke();
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x + 30, o.y + 25); ctx.lineTo(o.x + 58, o.y + 10); ctx.moveTo(o.x + 44, o.y + 24); ctx.lineTo(o.x + 60, o.y + 34); ctx.stroke();
+    for (const [lx, ly] of [[58, 8], [62, 34], [-40, 10]]) { ctx.beginPath(); ctx.ellipse(o.x + lx, o.y + ly, 6, 2.6, 0.5, 0, TAU); ctx.fill(); }
+    // body + head with ear tufts
+    const bob = Math.sin(t * 1.2) * 1.2;
+    ctx.beginPath(); ctx.ellipse(o.x, o.y + 2 + bob, 17, 24, 0, 0, TAU); ctx.fill();
+    const hx = o.x + o.look * 3, hy = o.y - 22 + bob;
+    ctx.beginPath(); ctx.ellipse(hx, hy, 16, 14, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx - 14, hy - 6); ctx.lineTo(hx - 12, hy - 20); ctx.lineTo(hx - 5, hy - 10); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx + 14, hy - 6); ctx.lineTo(hx + 12, hy - 20); ctx.lineTo(hx + 5, hy - 10); ctx.fill();
+    // talons
+    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(o.x - 6, o.y + 24 + bob); ctx.lineTo(o.x - 6, o.y + 29); ctx.moveTo(o.x + 6, o.y + 24 + bob); ctx.lineTo(o.x + 6, o.y + 29); ctx.stroke();
+    // eyes: glow when the flock is near, blink now and then
+    const open = o.near * (o.blink > 0 ? 0.1 : 1);
+    if (open > 0.03) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const ex of [-6, 6]) {
+        this.drawGlow(hx + ex + o.look * 2, hy, 9, '#ffb84a', 0.5 * open);
+        ctx.globalAlpha = open; ctx.fillStyle = '#ffd27a';
+        ctx.beginPath(); ctx.ellipse(hx + ex + o.look * 2, hy, 3.2, 3.2 * Math.max(0.15, open), 0, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    } else {
+      ctx.strokeStyle = 'rgba(60,40,20,0.5)'; ctx.lineWidth = 1;
+      for (const ex of [-6, 6]) { ctx.beginPath(); ctx.moveTo(hx + ex - 3, hy); ctx.lineTo(hx + ex + 3, hy); ctx.stroke(); }
+    }
+  }
+
+  drawGladeShrine(gl, t) {
+    const ctx = this.ctx, x = gl.cx, top = gl.top;
+    ctx.strokeStyle = BLACK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + 28); ctx.stroke();
+    // tiny carved stone shrine hanging from a root
+    ctx.fillStyle = '#0a0908';
+    ctx.beginPath(); ctx.moveTo(x - 10, top + 28); ctx.lineTo(x + 10, top + 28); ctx.lineTo(x + 7, top + 44); ctx.lineTo(x - 7, top + 44); ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const fl = 0.85 + 0.15 * Math.sin(t * 2.3);
+    this.drawGlow(x, top + 38, 34 * fl, '#ffc65a', 0.35);
+    this.drawGlow(x, top + 38, 5, '#fff2cc', 0.8);
+    if (!gl.taken) {
+      const y = gl.gy + Math.sin(t * 1.7) * 3;
+      this.drawGlow(x, y, 40, '#ffc65a', 0.5);
+      this.drawGlow(x, y, 8, '#fff6d8', 0.95);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  drawGladeCurtain(gl, L, t, flock) {
+    const ctx = this.ctx;
+    ctx.strokeStyle = BLACK; ctx.lineCap = 'round';
+    const P = new Path2D(), Lv = new Path2D();
+    for (let x = gl.x0 - 26; x <= gl.x1 + 26; x += 7) {
+      const base = Math.max(gl.top, yAt(L.ceiling, x) - 6);
+      const len = 70 + ((x * 37) % 50) + Math.max(0, yAt(L.ceiling, x) - gl.top) * 0.5;
+      let push = 0;
+      for (const f of flock) { const dx = x - f[0]; if (Math.abs(dx) < 50 && f[1] < base + len + 30) push += Math.sign(dx || 1) * (1 - Math.abs(dx) / 50) * 18; }
+      const sw = Math.sin(t * 0.8 + x * 0.05) * 4 + push;
+      P.moveTo(x, base); P.quadraticCurveTo(x + sw * 0.3, base + len * 0.6, x + sw, base + len);
+      if ((x / 7) % 3 < 1) { Lv.moveTo(x + sw * 0.6 + 4, base + len * 0.7); Lv.ellipse(x + sw * 0.6, base + len * 0.7, 4, 1.8, 0.5, 0, TAU); }
+    }
+    ctx.lineWidth = 2.2; ctx.stroke(P);
+    ctx.fillStyle = BLACK; ctx.fill(Lv);
+  }
+
+  drawShootingStar(time) {
+    const st = this.star, ctx = this.ctx;
+    st.t += 1 / 60;
+    const k = st.t / 1.6;
+    if (k > 1) { this.star = null; return; }
+    const x = st.x0 + (st.x1 - st.x0) * k, y = st.y0 + (st.y1 - st.y0) * k;
+    const a = Math.sin(k * Math.PI);
+    const gr = ctx.createLinearGradient(x, y, x - (st.x1 - st.x0) * 0.18, y - (st.y1 - st.y0) * 0.18);
+    gr.addColorStop(0, `rgba(255,255,240,${0.9 * a})`); gr.addColorStop(1, 'rgba(255,255,240,0)');
+    ctx.strokeStyle = gr; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (st.x1 - st.x0) * 0.18, y - (st.y1 - st.y0) * 0.18); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    this.drawGlow(x, y, 14, '#fffbe8', 0.8 * a);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  shootStar() { this.star = { t: 0, x0: 260, y0: 70, x1: 1100, y1: 260 }; }
+
+  // title extras: anniversary lantern-balloons and the patient little jelly
+  drawTitleExtras(t, dt, peek) {
+    const ctx = this.ctx;
+    if (this.season === 'anniversary') {
+      for (let i = 0; i < 7; i++) {
+        const x = (i * 197 + t * (12 + i * 2)) % 1400 - 60, y = 760 - ((t * (14 + i * 3) + i * 140) % 900);
+        ctx.strokeStyle = 'rgba(20,12,8,0.6)'; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.quadraticCurveTo(x + 4, y + 30, x - 2, y + 44); ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        this.drawGlow(x, y, 38, '#ffb04a', 0.35); this.drawGlow(x, y, 10, '#fff0c8', 0.6);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(60,24,8,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 13, 0, 0, TAU); ctx.fill();
+      }
+    }
+    if (peek != null && peek >= 0 && peek < 7) {
+      // rise (0-1.2s), look around (1.2-4), wave (4-5.4), duck (5.4-7)
+      const up = peek < 1.2 ? peek / 1.2 : peek < 5.4 ? 1 : Math.max(0, 1 - (peek - 5.4) / 1.2);
+      const ease = up * up * (3 - 2 * up);
+      const x = 980, y = 760 - ease * 92;
+      const look = peek > 1.4 && peek < 4 ? Math.sign(Math.sin((peek - 1.4) * 2.2)) : 1;
+      const img = this.heroFrame(Math.floor(t * 6) % 8);
+      ctx.save(); ctx.translate(x, y); ctx.scale(look, 1);
+      ctx.drawImage(img, -48, -48, 96, 96);
+      ctx.restore();
+      if (peek > 4 && peek < 5.4) {
+        const w = Math.sin((peek - 4) * 14) * 0.6;
+        ctx.strokeStyle = '#1a1020'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x + 22, y + 6); ctx.quadraticCurveTo(x + 40, y - 6, x + 40 + Math.cos(w - 1) * 16, y - 18 + Math.sin(w) * 10); ctx.stroke();
+      }
+    }
   }
 
   sleeperSprite() {

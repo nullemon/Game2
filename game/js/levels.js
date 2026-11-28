@@ -150,6 +150,15 @@ function wall(x0, x1, y0, y1, seed) {
 
 const bare = (poly) => { poly.bare = true; return poly; };
 
+// Carve a hidden alcove up into the ceiling keys between x0 and x1 (top = alcove roof y).
+function alcove(keys, x0, x1, top) {
+  const at = (x) => { let i = 0; while (i < keys.length - 2 && keys[i + 1][0] < x) i++; const [ax, ay] = keys[i], [bx, by] = keys[i + 1]; return ay + (by - ay) * (x - ax) / (bx - ax || 1); };
+  const c0 = at(x0 - 40), c1 = at(x1 + 40);
+  const out = keys.filter((k) => k[0] < x0 - 40 || k[0] > x1 + 40);
+  out.push([x0 - 40, Math.round(c0)], [x0 - 10, Math.round(c0 - 12)], [x0 + 12, top + 26], [x0 + 40, top, 's'], [x1 - 40, top, 's'], [x1 - 12, top + 26], [x1 + 10, Math.round(c1 - 12)], [x1 + 40, Math.round(c1)]);
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
 const orb = (kind, x, y, extra = {}) => ({ type: 'orb', kind, x, y, ...extra });
 const wheel = (x, y, r, extra = {}) => ({ type: 'thornwheel', x, y, r, ...extra });
 const trap = (x, extra = {}) => ({ type: 'flytrap', x, ...extra });
@@ -159,7 +168,7 @@ const log = (x, y, w, h, extra = {}) => ({ type: 'log', x, y, w, h, ...extra });
 const stone = (x, y, w, h, extra = {}) => ({ type: 'stone', x, y, w, h, ...extra });
 // updraft vent on the floor (blows up) or ceiling (blows down); h = column length
 const vent = (x, extra = {}) => ({ type: 'vent', x, h: 300, power: 1, ...extra });
-const sleeper = (x, y) => ({ type: 'sleeper', x, y });
+const sleeper = (x, y, extra = {}) => ({ type: 'sleeper', x, y, ...extra });
 // glimmers along a gentle arc
 function glimmers(x0, y0, x1, y1, n = 5, bulge = -40) {
   const out = [];
@@ -172,12 +181,12 @@ function glimmers(x0, y0, x1, y1, n = 5, bulge = -40) {
 
 // ---------------------------------------------------------------- Level 1
 function amberHollow() {
-  const ceiling = edge([
+  const ceiling = edge(alcove([
     [0, 130], [600, 160], [1100, 120], [1500, 150], [2100, 175], [2600, 140], [3000, 165], [3400, 150],
     [3560, 175], [3700, 240], [3860, 165], [4300, 175], [4450, 360, 's'], [5150, 360, 's'], [5320, 160],
     [5780, 165], [5940, 360, 's'], [6460, 360, 's'], [6620, 175], [7000, 150], [7280, 160], [7500, 335],
     [7640, 382, 's'], [7940, 382, 's'], [8140, 175], [8500, 135], [9000, 150], [9800, 135],
-  ], 'ceil', 12);
+  ], 1130, 1290, 38), 'ceil', 12);
   const floor = edge([
     [0, 575], [900, 560], [1300, 585], [1600, 580], [1900, 540], [2050, 475], [2200, 545], [2500, 580],
     [2800, 585], [3200, 575], [3550, 572], [3700, 522], [3850, 572], [4250, 590], [4450, 600, 's'], [5150, 600, 's'],
@@ -207,6 +216,8 @@ function amberHollow() {
     ],
     curtains: [[2600, 2900], [8250, 8600]],
     tense: [[2850, 3800], [6950, 8000]],
+    glade: { x0: 1130, x1: 1290, top: 38 },
+    owl: { x: 5340 },
     start: { x: 360, y: 340 },
     checkpoints: [{ x: 2700 }, { x: 4250 }, { x: 5450 }, { x: 6780 }, { x: 8300 }],
     entities: [
@@ -251,12 +262,12 @@ function amberHollow() {
 
 // ---------------------------------------------------------------- Level 2
 function lanternMire() {
-  const ceiling = edge([
+  const ceiling = edge(alcove([
     [0, 120], [800, 140], [1300, 110], [1700, 130], [2100, 120], [2350, 100], [2500, 100], [2700, 130],
     [2850, 140], [3400, 130], [4000, 140], [4250, 170], [4480, 300, 's'], [5250, 300, 's'], [5450, 140],
     [5800, 150], [6200, 130], [6600, 140], [6750, 100], [6900, 100], [7200, 140], [7700, 140], [8200, 125],
     [8800, 140], [8950, 300, 's'], [9350, 300, 's'], [9500, 150], [10200, 130],
-  ], 'ceil', 22);
+  ], 5640, 5800, 42), 'ceil', 22);
   const floor = edge([
     [0, 570], [500, 575], [650, 625], [1150, 625], [1300, 580], [1700, 575], [2100, 585], [2300, 600], [2550, 600],
     [2700, 590], [2850, 600], [3400, 595], [4000, 600], [4300, 590], [4480, 600, 's'], [5250, 600, 's'], [5450, 590],
@@ -285,6 +296,8 @@ function lanternMire() {
     ],
     curtains: [[3000, 3900], [6550, 6950]],
     tense: [[1350, 2550], [2900, 4000], [6150, 7200], [7800, 8650]],
+    glade: { x0: 5640, x1: 5800, top: 42 },
+    moon: true,
     start: { x: 360, y: 340 },
     checkpoints: [{ x: 2650 }, { x: 4180 }, { x: 5480 }, { x: 7350 }, { x: 8870 }],
     entities: [
@@ -325,11 +338,11 @@ function lanternMire() {
 
 // ---------------------------------------------------------------- Level 3
 function rosefall() {
-  const ceiling = edge([
+  const ceiling = edge(alcove([
     [0, 122], [700, 147], [1200, 117], [1700, 137], [2300, 117], [2900, 127], [3300, 107], [4300, 107],
     [4600, 147], [4950, 400, 's'], [5600, 400, 's'], [5750, 157], [5880, 300, 's'], [6200, 300, 's'],
     [6350, 137], [7000, 117], [7600, 127], [8300, 137], [8700, 162], [9300, 147], [9900, 162], [10100, 137], [10800, 127],
-  ], 'ceil', 42);
+  ], 2440, 2600, 30), 'ceil', 42);
   const floor = edge([
     [0, 600], [700, 610], [1300, 600], [1700, 615], [2200, 605], [2900, 610], [3300, 600], [3500, 605],
     [3700, 600], [3900, 605], [4400, 610], [4700, 615], [4950, 622, 's'], [5330, 622, 's'], [5360, 650, 's'],
@@ -365,6 +378,7 @@ function rosefall() {
     ],
     curtains: [[2450, 2600], [8600, 8800]],
     tense: [[1850, 3000], [3400, 4450], [8800, 10200]],
+    glade: { x0: 2440, x1: 2600, top: 30 },
     start: { x: 330, y: 330 },
     checkpoints: [
       { x: 3050 }, { x: 4560, spawnY: 400 }, { x: 6250, spawnY: 460 },
@@ -379,17 +393,17 @@ function rosefall() {
       wheel(1980, 300, 46, { path: [[1980, 190], [1980, 520]], speed: 150, spin: 2 }),
       wheel(2350, 380, 48, { path: [[2230, 380], [2500, 380]], speed: 110, spin: -2 }),
       wheel(2750, 190, 40, { orbit: [2750, 360, 175], speed: 1.15, spin: 2.4 }),
-      sleeper(2750, 306),
+      sleeper(2750, 306, { hat: true }),
       // slow-orb thorn field: four thorn gates along a clear, glimmer-lit line
       orb('slow', 3300, 340),
       ...glimmers(3380, 335, 3550, 330, 3, -10),
-      wheel(3550, 186, 40, { spin: 0.8 }), wheel(3550, 474, 40, { spin: -0.8 }),
+      wheel(3550, 176, 40, { spin: 0.8 }), wheel(3550, 486, 40, { spin: -0.8 }),
       ...glimmers(3620, 340, 3740, 405, 3, 0),
-      wheel(3800, 266, 40, { spin: -0.8 }), wheel(3800, 554, 40, { spin: 0.8 }),
+      wheel(3800, 254, 40, { spin: -0.8 }), wheel(3800, 566, 40, { spin: 0.8 }),
       orb('clone', 3800, 410, { n: 2 }),
-      wheel(4050, 186, 40, { spin: 0.8 }), wheel(4050, 474, 40, { spin: -0.8 }),
+      wheel(4050, 176, 40, { spin: 0.8 }), wheel(4050, 486, 40, { spin: -0.8 }),
       ...glimmers(3880, 395, 4000, 335, 3, 0),
-      wheel(4300, 256, 40, { spin: -0.8 }), wheel(4300, 544, 40, { spin: 0.8 }),
+      wheel(4300, 244, 40, { spin: -0.8 }), wheel(4300, 556, 40, { spin: 0.8 }),
       ...glimmers(4120, 335, 4240, 395, 3, 0),
       orb('grow', 4820, 420),
       boulder(5180, 526, 96),

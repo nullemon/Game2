@@ -38,7 +38,19 @@ export class Sound {
     comp.threshold.value = -18; comp.ratio.value = 3;
     this.master.connect(comp); comp.connect(ctx.destination);
     // the score (retro, procedural) goes straight to master; mute/volume still apply
-    this.score = new Music(ctx, this.master);
+    // score bus with an optional "retro cartridge" crunch path (bit-quantiser + band-limit)
+    this.scoreBus = ctx.createGain();
+    this.scoreDry = ctx.createGain(); this.scoreDry.gain.value = 1;
+    this.scoreWet = ctx.createGain(); this.scoreWet.gain.value = 0;
+    const crush = ctx.createWaveShaper();
+    { const n = 2048, c = new Float32Array(n), q = 7; for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.round(x * q) / q; } crush.curve = c; }
+    const pre = ctx.createGain(); pre.gain.value = 2.2;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140;
+    this.scoreBus.connect(this.scoreDry); this.scoreDry.connect(this.master);
+    this.scoreBus.connect(pre); pre.connect(crush); crush.connect(hp); hp.connect(lp); lp.connect(this.scoreWet); this.scoreWet.connect(this.master);
+    this.score = new Music(ctx, this.scoreBus);
+    if (this.retro) this.setRetro(true);
     if (this.track) this.score.play(this.track, { fadeIn: 2 });
 
     this.reverb = ctx.createConvolver();
@@ -97,6 +109,36 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.1);
   }
   toggleMute() { this.setMuted(!this.muted); }
+
+  // crunchier, band-limited score for the retro easter egg
+  setRetro(on) {
+    this.retro = on;
+    if (!this.ctx || !this.scoreDry) return;
+    const t = this.ctx.currentTime;
+    this.scoreDry.gain.setTargetAtTime(on ? 0.25 : 1, t, 0.2);
+    this.scoreWet.gain.setTargetAtTime(on ? 0.55 : 0, t, 0.2);
+  }
+
+  secretChime() {
+    if (!this.ctx) return;
+    [88, 91, 95, 100].forEach((m, i) => setTimeout(() => this.ctx && this.bellTo(this.sfxVerbOut(), mtof(m), 0.05, 2.4), i * 120));
+  }
+
+  sfxVerbOut() { const g = this.ctx.createGain(); g.gain.value = 1; g.connect(this.sfx); g.connect(this.sfxVerb); return g; }
+
+  // the leitmotif (degrees 1-6-5-3-2 in E minor) as a music-box arpeggio
+  musicBox() {
+    if (!this.ctx) return;
+    if (this.score) this.score.duck(0.5, 3);
+    [88, 96, 95, 91, 90].forEach((m, i) => setTimeout(() => this.ctx && this.bellTo(this.sfxVerbOut(), mtof(m), 0.06, 2.2), i * 260));
+  }
+
+  hoot() {
+    if (!this.ctx) return;
+    const out = this.panned(0), ctx = this.ctx, now = ctx.currentTime, f = 330;
+    const hoot = (t, d) => { const o = this.tone(out, t, f * 1.03, f * 0.95, d, 0.07, 'sine', 0.06); const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 6; vg.gain.value = 4; v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + d); };
+    hoot(now, 0.5); hoot(now + 0.7, 0.28); hoot(now + 1.02, 0.7);
+  }
 
   cycleVolume() {
     const steps = [0.9, 0.55, 0.3];

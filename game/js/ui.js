@@ -129,7 +129,18 @@ export class UI {
     this.iconButton('fullscreen', VIEW_W - 92, 44, 18, 'fullscreen', fs);
   }
 
-  drawSelect(t, levels, save, assets, sel, muted) {
+  drawSecretToast(text, t) {
+    const a = Math.min(1, t / 0.6) * Math.min(1, Math.max(0, (4.5 - t) / 1));
+    if (a <= 0) return;
+    const ctx = this.ctx;
+    const g = ctx.createLinearGradient(0, 600, 0, 690);
+    g.addColorStop(0, 'rgba(6,5,4,0)'); g.addColorStop(0.5, `rgba(6,5,4,${0.45 * a})`); g.addColorStop(1, 'rgba(6,5,4,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 600, VIEW_W, 90);
+    this.text('✧', 640, 626, { size: 14, alpha: 0.7 * a, color: '#ffd27a' });
+    this.text(text, 640, 652, { size: 24, italic: true, alpha: 0.9 * a, color: '#f2dfb8' });
+  }
+
+  drawSelect(t, levels, save, assets, sel, muted, extra = {}) {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(8,6,5,0.35)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.text('choose a hollow', 640, 112, { size: 22, weight: 600, spacing: 8, caps: true, alpha: 0.8 });
@@ -166,6 +177,20 @@ export class UI {
     this.button('back', 40, 32, 120, 40, 'title');
     this.iconButton('mute', VIEW_W - 44, 52, 18, 'mute', muted);
     this.text('1 · 2 · 3  or  tap a hollow', 640, 640, { size: 16, spacing: 3, caps: true, alpha: 0.38 });
+    if (extra.total) this.text(`secrets  ${extra.secrets} / ${extra.total}`, VIEW_W - 60, 690, { size: 14, weight: 600, spacing: 3, caps: true, align: 'right', alpha: extra.secrets ? 0.55 : 0.3, color: '#ffd27a' });
+    if (extra.gold) {
+      // the golden jelly: tap to wear it
+      const img = this.A.get('hero_0'), x = 70, y = 668, on = extra.skin === 'gold';
+      ctx.save(); ctx.globalAlpha = on ? 1 : 0.55;
+      ctx.fillStyle = on ? 'rgba(255,200,100,0.18)' : 'rgba(10,8,7,0.3)';
+      ctx.beginPath(); ctx.arc(x, y, 26, 0, TAU); ctx.fill();
+      ctx.strokeStyle = rgba('#ffd27a', on ? 0.8 : 0.35); ctx.lineWidth = 1; ctx.stroke();
+      ctx.drawImage(img, x - 24, y - 24, 48, 48);
+      if (on) { ctx.globalCompositeOperation = 'color'; ctx.fillStyle = 'rgba(217,162,58,0.7)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      this.text(on ? 'golden' : 'jelly', x + 40, y + 2, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.5, color: '#ffd27a' });
+      this.buttons.push({ x: x - 30, y: y - 30, w: 60, h: 60, action: 'skin' });
+    }
   }
 
   drawHUD(game, muted, debugFps) {
@@ -270,6 +295,7 @@ export class UI {
     this.text(fmtTime(res.time), 750, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
     this.text('time', 750, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
     if (res.glimmerTotal) this.text(`glimmers  ${res.glimmers} / ${res.glimmerTotal}`, 640, 448, { size: 15, weight: 600, spacing: 3, caps: true, alpha: 0.55, color: pal.accent });
+    if (res.full) this.text('every seed carried home  ·  the gate remembers gold', 640, 108, { size: 20, italic: true, alpha: 0.8 * Math.min(1, t / 1.5), color: '#ffd27a' });
     const next = level.stars.find((s) => res.saved < s);
     this.text(next ? `save ${next} for the next star` : best && best.isNew ? 'a new best' : 'every star is yours', 640, 478, { size: 17, italic: true, alpha: 0.6 });
     const bw = 136, by = 516;

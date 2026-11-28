@@ -128,6 +128,13 @@ export class Game {
     this.vents = []; this.sleepers = []; this.glimmers = [];
     L.entities.forEach((e, i) => this.addEntity(e, i));
     this.water = (L.water || []).map(([x0, x1, y]) => ({ x0, x1, y }));
+    // secrets: hidden glade, the old owl
+    this.glade = L.glade ? { ...L.glade, cx: (L.glade.x0 + L.glade.x1) / 2, gy: L.glade.top + 58, taken: false } : null;
+    this.owl = null;
+    if (L.owl) { const cy = yAt(L.ceiling, L.owl.x); this.owl = { x: L.owl.x, branchY: cy - 4, y: cy + 58, near: 0, hover: 0, hooted: false, blink: 0, look: 0 }; }
+    this.goldDrops = [];
+    // most creatures this level can possibly hold (start + clones + sleepers)
+    this.possible = 1 + L.entities.reduce((a, e) => a + (e.type === 'orb' && e.kind === 'clone' ? (e.n ?? 3) : e.type === 'sleeper' ? 1 : 0), 0);
 
     // impact feedback (thud, spores, leaves)
     M.Events.on(this.engine, 'collisionStart', (ev) => {
@@ -208,7 +215,7 @@ export class Game {
       }
       case 'sleeper':
         // rest on the surface found below the given point
-        this.sleepers.push({ x: e.x, y: this.probe(e.x, e.y - 30, 1) - 20, awake: false, ph: Math.random() * 6 });
+        this.sleepers.push({ x: e.x, y: this.probe(e.x, e.y - 30, 1) - 20, awake: false, ph: Math.random() * 6, hat: !!e.hat });
         break;
       case 'glimmer':
         if (!this.glimmersTaken.has(idx)) this.glimmers.push({ x: e.x, y: e.y, idx, ph: Math.random() * 6 });
@@ -629,7 +636,7 @@ export class Game {
         if (dx * dx + dy * dy < rr * rr) {
           sl.awake = true;
           const nm = this.addMoss(sl.x, sl.y, m.body.velocity.x * 0.5, -2.5);
-          if (nm) nm.squash = 1;
+          if (nm) { nm.squash = 1; if (sl.hat) { nm.hat = true; this.hook('secret', 'hat'); } }
           this.parts.burst(sl.x, sl.y, { n: 16, kind: 'spark', color: L.palette.halo || L.palette.rim, speed: 110, life: 1, size: 3 });
           this.parts.add({ x: sl.x, y: sl.y, kind: 'ring', color: L.palette.rim, size: BASE_R * 1.2, life: 0.8 });
           this.setToast('+1', sl.x, sl.y);
@@ -649,6 +656,24 @@ export class Game {
         }
       }
       // gate
+      // hidden glade's golden glimmer
+      if (this.glade && !this.glade.taken) {
+        const dx = x - this.glade.cx, dy = y - this.glade.gy;
+        if (dx * dx + dy * dy < (m.r + 18) ** 2) {
+          this.glade.taken = true;
+          this.parts.burst(this.glade.cx, this.glade.gy, { n: 26, kind: 'spark', color: '#ffd27a', speed: 120, life: 1.3, size: 3.5 });
+          this.parts.add({ x: this.glade.cx, y: this.glade.gy, kind: 'ring', color: '#ffd27a', size: 20, life: 1 });
+          this.hook('glade', L.id);
+        }
+      }
+      for (let gi = this.goldDrops.length - 1; gi >= 0; gi--) {
+        const gd = this.goldDrops[gi], dx = x - gd.x, dy = y - gd.y;
+        if (dx * dx + dy * dy < (m.r + 16) ** 2) {
+          this.goldDrops.splice(gi, 1);
+          this.parts.burst(gd.x, gd.y, { n: 20, kind: 'spark', color: '#ffd27a', speed: 110, life: 1.1, size: 3 });
+          this.hook('goldglimmer');
+        }
+      }
       if (x >= this.gate.x) { this.save(m); continue; }
       // checkpoints
       for (let i = this.cpIndex + 1; i < this.checkpoints.length; i++) {
@@ -671,6 +696,24 @@ export class Game {
     }
     for (const c of this.checkpoints) c.glow += ((c.lit ? 1 : 0) - c.glow) * 0.04;
     this.gate.pulse += DT;
+    if (this.completing && this.savedNow >= this.possible) this.gate.gold = Math.min(1, (this.gate.gold || 0) + DT * 1.5);
+    // the old owl: wakes as the flock nears; hoots after a 3 s visit and drops a golden glimmer
+    if (this.owl) {
+      const o = this.owl;
+      let dmin = 1e9, dxs = 0;
+      for (const m of this.moss) if (m.alive) { const d = Math.hypot(m.body.position.x - o.x, m.body.position.y - o.y); if (d < dmin) { dmin = d; dxs = m.body.position.x - o.x; } }
+      o.near += ((dmin < 320 ? 1 : 0) - o.near) * 0.06;
+      o.look += (Math.max(-1, Math.min(1, dxs / 200)) - o.look) * 0.08;
+      o.blink = Math.max(0, o.blink - DT);
+      if (Math.random() < 0.006 && o.near > 0.5) o.blink = 0.16;
+      if (dmin < 120) o.hover += DT; else o.hover = Math.max(0, o.hover - DT * 0.5);
+      if (o.hover >= 3 && !o.hooted) {
+        o.hooted = true;
+        this.goldDrops.push({ x: o.x + 6, y: o.y + 20, vy: 0, t: 0 });
+        this.hook('owl');
+      }
+    }
+    for (const gd of this.goldDrops) { gd.t += DT; gd.vy = Math.min(40, gd.vy + 30 * DT); gd.y = Math.min(gd.y + gd.vy * DT, yAt(L.floor, gd.x) - 30); gd.x += Math.sin(gd.t * 2) * 0.4; }
     this.shake *= 0.86; if (this.shake < 0.05) this.shake = 0;
     this.pulse *= 0.96;
     if (this.toast) { this.toast.t += DT; if (this.toast.t > 1.4) this.toast = null; }
@@ -685,7 +728,7 @@ export class Game {
         if (!this.result) {
           this.stats.saved = this.savedNow;
           const stars = L.stars.filter((s) => this.savedNow >= s).length;
-          this.result = { saved: this.savedNow, max: this.stats.maxReached, time: this.stats.time, stars, glimmers: this.stats.glimmers, glimmerTotal: this.glimmerTotal };
+          this.result = { saved: this.savedNow, max: this.stats.maxReached, time: this.stats.time, stars, glimmers: this.stats.glimmers, glimmerTotal: this.glimmerTotal, full: this.savedNow >= this.possible, possible: this.possible };
           this.hook('complete', this.result);
         }
       }
