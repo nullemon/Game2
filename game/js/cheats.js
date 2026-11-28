@@ -1,3 +1,5 @@
+import { drawText } from './glyphtext.js';
+
 // Cheat codes. Type a code on any menu screen (or during pause), or tap the
 // small "~" mark in the bottom-right corner of the level-select screen to open
 // the code box on touch devices. Entering a code again turns it off.
@@ -82,29 +84,39 @@ export class Cheats {
     return 0;
   }
 
-  /** On-screen code box (works with phone keyboards). */
+  /** On-screen code box (works with phone keyboards). Everything you see in it is
+   *  Blender-made: carved letters (glyphtext) on rendered plaque/button frames. */
   openEntry() {
     if (document.getElementById('mw-code')) return;
     const wrap = document.createElement('div');
     wrap.id = 'mw-code';
     wrap.innerHTML = `
       <form>
-        <label for="mw-code-in">Enter a cheat code</label>
-        <input id="mw-code-in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" />
-        <div class="mw-code-row"><button type="submit">OK</button><button type="button" data-x>Cancel</button></div>
+        <canvas class="mw-label" width="520" height="70"></canvas>
+        <div class="mw-field"><canvas class="mw-typed" width="520" height="70"></canvas>
+          <input id="mw-code-in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" aria-label="Cheat code" /></div>
+        <div class="mw-code-row"><button type="submit" aria-label="OK"><canvas width="180" height="56"></canvas></button><button type="button" data-x aria-label="Cancel"><canvas width="180" height="56"></canvas></button></div>
       </form>`;
     document.body.appendChild(wrap);
     const input = wrap.querySelector('input');
+    const paint = (cv, text, size, alpha = 1) => {
+      const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+      drawText(g, text, cv.width / 2, cv.height / 2, { size, alpha });
+    };
+    paint(wrap.querySelector('.mw-label'), 'Enter a cheat code', 40);
+    const btns = wrap.querySelectorAll('.mw-code-row canvas');
+    paint(btns[0], 'OK', 34); paint(btns[1], 'Cancel', 34);
+    const typed = wrap.querySelector('.mw-typed');
+    let hint = '';
+    const showTyped = () => paint(typed, input.value || hint || '…', 38, input.value ? 1 : 0.45);
+    input.addEventListener('input', () => { hint = ''; showTyped(); });
+    showTyped();
     const close = () => wrap.remove();
     wrap.querySelector('[data-x]').onclick = close;
     wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
     wrap.querySelector('form').onsubmit = (e) => {
       e.preventDefault();
-      if (!this.enter(input.value)) {
-        input.value = '';
-        input.placeholder = 'Unknown code, try again';
-        return;
-      }
+      if (!this.enter(input.value)) { input.value = ''; hint = 'Unknown code'; showTyped(); return; }
       close();
     };
     // keep game keys from firing while typing

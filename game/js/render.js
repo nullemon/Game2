@@ -8,6 +8,7 @@
 //
 // The gameplay plane is a near-black silhouette; contrast comes from a luminous backdrop.
 
+import { drawText } from './glyphtext.js';
 import { SPR, ORB_COLORS, rng } from './assets.js';
 import { VIEW_W, VIEW_H, SCALES } from './game.js';
 import { yAt, signedArea, clamp } from './geom.js';
@@ -965,13 +966,11 @@ export class Renderer {
     }
 
     // hints
-    ctx.font = '23px "IM Fell English", Georgia, serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const introOn = game.stats && game.stats.time < 4.6 && game.stats.retries === 0;
     for (const h of L.hints) {
-      if (!vis(h.x, 300)) continue;
-      const a = clamp(1 - Math.abs(h.x - cam - 640) / 700, 0, 1) * 0.55;
-      ctx.fillStyle = rgba(pal.text, a);
-      ctx.fillText(h.t, h.x, h.y);
+      if (!vis(h.x, 300) || introOn) continue;
+      const a = clamp(1 - Math.abs(h.x - cam - VIEW_W / 2) / 700, 0, 1) * 0.8;
+      if (a > 0.01) drawText(ctx, h.t, h.x, h.y, { size: 24, alpha: a });
     }
 
     // lanterns
@@ -1071,9 +1070,7 @@ export class Renderer {
       ctx.drawImage(A.get(`orb_${o.kind}`), -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
       if (o.kind === 'clone' && o.n > 1) {
-        ctx.font = '17px Rakkas, Georgia, serif';
-        ctx.fillStyle = rgba(pal.text, 0.75); ctx.textAlign = 'center';
-        ctx.fillText(`${o.n}`, o.x, y + o.r + 16);
+        drawText(ctx, `+${o.n}`, o.x, y + o.r + 16, { size: 20, alpha: 0.9 });
       }
     }
 
@@ -1227,9 +1224,7 @@ export class Renderer {
 
     if (game.toast) {
       const tt = game.toast, a = clamp(1 - tt.t / 1.4, 0, 1);
-      ctx.font = '28px Rakkas, Georgia, serif';
-      ctx.fillStyle = rgba(pal.text, a); ctx.textAlign = 'center';
-      ctx.fillText(tt.text, tt.x, tt.y - 40 - tt.t * 30);
+      drawText(ctx, tt.text, tt.x, tt.y - 40 - tt.t * 30, { size: 30, alpha: a });
     }
 
     if (this.debug) this.drawDebug(game);

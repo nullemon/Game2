@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { LEVELS, PALETTES } from './levels.js';
 import { Game, VIEW_W, VIEW_H, setViewW } from './game.js';
 import { Cheats, CHEATS } from './cheats.js';
+import { loadGlyphs, drawText } from './glyphtext.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { Secrets, SECRETS, season as seasonOf } from './secrets.js';
@@ -472,15 +473,13 @@ function drawDeck(dt) {
   bg.addColorStop(0, deckRgba(pal.rim, 0.16)); bg.addColorStop(0.08, '#0a0807'); bg.addColorStop(1, '#040303');
   ctx.fillStyle = bg; ctx.fillRect(0, d.hingeTop, d.w, d.y + d.h - d.hingeTop);
   const cx = d.w / 2, top = d.y, H = d.h, W = d.w;
-  const font = (sz, w = 500, it = false) => (w >= 600 ? `${sz}px Rakkas, Georgia, serif` : `${it ? 'italic ' : ''}${sz}px "IM Fell English", Georgia, serif`);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   S.deckButtons = [];
   S.deckFlash = Math.max(0, S.deckFlash - dt * 2.5);
   if (!g || S.state !== 'play') {
     const logo = assets.get('logo');
     if (logo) { const lw = Math.min(W * 0.6, 560), lh = lw * logo.height / logo.width; ctx.drawImage(logo, cx - lw / 2, top + H * 0.38 - lh / 2, lw, lh); }
-    ctx.fillStyle = deckRgba(DECK_TEXT, 0.4); ctx.font = font(Math.min(20, H * 0.07), 400, true);
-    ctx.fillText(S.state === 'pause' ? 'Paused. Tap Resume above.' : 'Flex mode: the game is up top, your controls down here', cx, top + H * 0.68);
+    drawText(ctx, S.state === 'pause' ? 'Paused' : 'Flex mode', cx, top + H * 0.72, { size: Math.min(30, H * 0.1), alpha: 0.75 });
     return;
   }
   const L = g.level, pad = Math.min(W, H) * 0.06;
@@ -488,8 +487,7 @@ function drawDeck(dt) {
   const hero = assets.get('hero_0'), hs = Math.min(64, H * 0.24);
   ctx.drawImage(hero, pad, top + pad, hs, hs);
   ctx.fillStyle = deckRgba(DECK_TEXT, 0.95); ctx.textAlign = 'left';
-  ctx.font = `${Math.round(hs * 0.7)}px Rakkas, Georgia, serif`;
-  ctx.fillText(`× ${g.aliveCount()}`, pad + hs + 10, top + pad + hs / 2);
+  drawText(ctx, `× ${g.aliveCount()}`, pad + hs + 10, top + pad + hs / 2, { size: Math.round(hs * 0.7), align: 'left' });
   // power-ups with countdown rings
   let ex = pad + 22;
   const ey = top + pad + hs + 42;
@@ -503,38 +501,36 @@ function drawDeck(dt) {
   }
   // centre: the level as a thread with lanterns and the gate
   const px0 = W * 0.3, px1 = W * 0.68, py = top + H * 0.32;
-  ctx.textAlign = 'center'; ctx.font = font(Math.min(30, H * 0.1), 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.8);
-  ctx.fillText(L.name, (px0 + px1) / 2, py - 26);
-  ctx.strokeStyle = deckRgba(DECK_TEXT, 0.18); ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px1, py); ctx.stroke();
+  drawText(ctx, L.name, (px0 + px1) / 2, py - 28, { size: Math.min(32, H * 0.1) });
   const prog = Math.min(1, (g.camX + VIEW_W / 2) / L.length);
-  ctx.strokeStyle = deckRgba(pal.rim, 0.7);
-  ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px0 + (px1 - px0) * prog, py); ctx.stroke();
-  for (const c of g.checkpoints) {
-    const x = px0 + (px1 - px0) * (c.x / L.length);
-    ctx.fillStyle = c.lit ? deckRgba(pal.lantern || pal.accent || '#ffc46b', 0.95) : deckRgba(DECK_TEXT, 0.35);
-    ctx.beginPath(); ctx.arc(x, py, 4, 0, Math.PI * 2); ctx.fill();
-  }
-  const gx = px0 + (px1 - px0) * (g.gate.x / L.length);
-  ctx.strokeStyle = deckRgba(pal.rim, 0.8); ctx.beginPath(); ctx.arc(gx, py, 7, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = deckRgba(DECK_TEXT, 1); ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.font = font(15, 400, true); ctx.fillStyle = deckRgba(DECK_TEXT, 0.4);
-  ctx.fillText('Tap anywhere to fly. Hold to keep rising.', (px0 + px1) / 2, top + H * 0.62);
+  ui.ctx = ctx; ui.drawThread(g, px0, px1, py, prog, pal, 1.4);
+
   // right: the wing pad, which breathes and flares on every stroke
   const pr = Math.min(H * 0.3, W * 0.09), pxc = W - pad - pr - 10, pyc = top + H * 0.55;
   const flare = S.deckFlash;
   const glow = ctx.createRadialGradient(pxc, pyc, pr * 0.2, pxc, pyc, pr * (1.6 + flare * 0.5));
   glow.addColorStop(0, deckRgba(pal.rim, 0.22 + 0.35 * flare)); glow.addColorStop(1, deckRgba(pal.rim, 0));
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(pxc, pyc, pr * 2.2, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = deckRgba(pal.rim, 0.5 + 0.4 * flare); ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(pxc, pyc, pr * (1 - 0.06 * flare + 0.02 * Math.sin(S.t * 2)), 0, Math.PI * 2); ctx.stroke();
-  ctx.font = font(26, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.fillText('Fly', pxc, pyc);
+  const padImg = assets.get('ui_deck_pad'), padLit = assets.get('ui_deck_pad_lit');
+  if (padImg) {
+    const ps = pr * 2.4 * (1 - 0.05 * flare + 0.015 * Math.sin(S.t * 2));
+    ctx.drawImage(padImg, pxc - ps / 2, pyc - ps / 2, ps, ps);
+    if (padLit && flare > 0.01) { ctx.globalAlpha = flare; ctx.drawImage(padLit, pxc - ps / 2, pyc - ps / 2, ps, ps); ctx.globalAlpha = 1; }
+  } else {
+    ctx.strokeStyle = deckRgba(pal.rim, 0.5 + 0.4 * flare); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(pxc, pyc, pr * (1 - 0.06 * flare + 0.02 * Math.sin(S.t * 2)), 0, Math.PI * 2); ctx.stroke();
+  }
+  drawText(ctx, 'Fly', pxc, pyc, { size: 30, alpha: 0.9 });
   // small pause + mute
   const bs = 18, by = top + pad + 6;
   const btn = (x, label, action) => {
-    ctx.strokeStyle = deckRgba(DECK_TEXT, 0.45); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(x, by, bs, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = font(14, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.fillText(label, x, by + 1);
+    const bg = assets.get('ui_icon_bg'), ic = assets.get(action === 'pause' ? 'ui_icon_pause' : sound.muted ? 'ui_icon_sound_off' : 'ui_icon_sound_on');
+    if (bg && ic) { const s2 = bs * 2.5; ctx.drawImage(bg, x - s2 / 2, by - s2 / 2, s2, s2); ctx.drawImage(ic, x - s2 / 2, by - s2 / 2, s2, s2); }
+    else {
+      ctx.strokeStyle = deckRgba(DECK_TEXT, 0.45); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, by, bs, 0, Math.PI * 2); ctx.stroke();
+      drawText(ctx, label, x, by + 1, { size: 18, alpha: 0.85 });
+    }
     S.deckButtons.push({ x, y: by, r: bs + 10, action });
   };
   btn(W - pad - bs, 'II', 'pause');
@@ -600,8 +596,7 @@ window.__mw = { sound, cheats, fold, view,
 
 (async function boot() {
   requestAnimationFrame(frame);
-  try { document.fonts && document.fonts.load('40px Rakkas'); document.fonts.load('24px "IM Fell English"'); document.fonts.load('italic 24px "IM Fell English"'); } catch (e) { /* ignore */ }
-  await assets.load(PALETTES, (p) => { S.load = p; });
+  await Promise.all([assets.load(PALETTES, (p) => { S.load = p; }), loadGlyphs()]);
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
   renderer.season = SEASON;

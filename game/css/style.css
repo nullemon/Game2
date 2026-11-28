@@ -11,27 +11,29 @@ canvas#game {
   display: block; touch-action: none; cursor: pointer; outline: none;
 }
 
-/* cheat-code box */
+/* cheat-code box: Blender-rendered plaque + buttons (9-slice), carved-letter canvases */
 #mw-code {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(4, 3, 2, 0.55); z-index: 10;
-  font-family: "IM Fell English", Georgia, serif; color: #efe2c8;
+  background: rgba(3, 2, 2, 0.6); z-index: 10;
 }
 #mw-code form {
-  display: flex; flex-direction: column; gap: 14px; align-items: center;
-  padding: 28px 34px; border: 2px solid rgba(239, 226, 200, 0.35);
-  background: rgba(12, 10, 8, 0.9); border-radius: 18px 22px 16px 20px;
+  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  padding: 34px 44px 30px;
+  border: 48px solid transparent; border-image: url(../assets/ui/panel.png) 96 fill / 48px stretch;
+  background: rgba(10, 8, 6, 0.6) padding-box;
 }
-#mw-code label { font: 26px Rakkas, Georgia, serif; opacity: 0.9; }
+#mw-code canvas { display: block; }
+#mw-code .mw-label { width: 260px; height: 35px; }
+#mw-code .mw-field { position: relative; width: 260px; height: 46px; border-bottom: 2px solid rgba(239, 226, 200, 0.3); }
+#mw-code .mw-typed { width: 260px; height: 35px; margin-top: 4px; }
 #mw-code input {
-  width: min(70vw, 300px); padding: 8px 10px; font: 26px "IM Fell English", Georgia, serif;
-  color: #f2e8d6; background: transparent; border: 0; border-bottom: 1px solid rgba(232, 220, 198, 0.4);
-  text-align: center; outline: none;
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.01; font-size: 16px;
+  background: transparent; border: 0; outline: none; color: transparent; caret-color: transparent;
 }
-#mw-code input::placeholder { color: rgba(232, 220, 198, 0.4); font-size: 16px; }
-#mw-code .mw-code-row { display: flex; gap: 12px; }
+#mw-code .mw-code-row { display: flex; gap: 12px; margin-top: 8px; }
 #mw-code button {
-  font: 20px Rakkas, Georgia, serif;
-  color: #e8dcc6; background: transparent; border: 1px solid rgba(232, 220, 198, 0.35);
-  padding: 6px 22px; cursor: pointer; border-radius: 14px 16px 13px 17px;
+  padding: 0; cursor: pointer; background: transparent;
+  border: 24px solid transparent; border-image: url(../assets/ui/btn.png) 48 fill / 24px stretch;
 }
+#mw-code button canvas { width: 90px; height: 28px; margin: -12px -14px; }
+#mw-code button:hover { border-image-source: url(../assets/ui/btn_hover.png); }
