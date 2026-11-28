@@ -6,7 +6,7 @@ import { ORB_COLORS, SPR } from './assets.js';
 
 const TAU = Math.PI * 2;
 const SERIF = '"Cormorant Garamond", "Cormorant", Garamond, Georgia, serif';
-const TEXT = '#f6ecdd';
+const TEXT = '#e6d6bd'; // warm, muted parchment
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const FX_ICON = ['grow', 'shrink', 'fast', 'slow'];
 const FX_DUR = { grow: 9, shrink: 9, fast: 6, slow: 6 };
@@ -112,7 +112,7 @@ export class UI {
 
   drawTitle(t, pal, muted) {
     const a = Math.min(1, t / 1.5);
-    this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26, alpha: 0.94 * a });
+    this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26, alpha: 0.86 * a });
     this.line(520, 372, 760, 372, pal.rim, 0.45 * a);
     this.text('a flight through the hollows', 640, 402, { size: 24, italic: true, alpha: 0.7 * a });
     const blink = 0.45 + 0.35 * Math.sin(t * 2.2);

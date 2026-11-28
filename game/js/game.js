@@ -169,7 +169,7 @@ export class Game {
       }
       case 'boulder': {
         const b = Bodies.circle(e.x, e.y, e.r, {
-          density: 0.00045, friction: 0.6, frictionAir: 0.004, restitution: 0.02, label: 'boulder',
+          density: 0.0003, friction: 0.6, frictionAir: 0.002, restitution: 0.02, label: 'boulder',
           collisionFilter: { category: CAT_PROP },
         });
         Composite.add(this.world, b);

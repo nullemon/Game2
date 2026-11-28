@@ -34,7 +34,7 @@ export class Renderer {
     const v = document.createElement('canvas'); v.width = 640; v.height = 360;
     const g = v.getContext('2d');
     const gr = g.createRadialGradient(320, 180, 90, 320, 180, 400);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0.72)');
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.16)'); gr.addColorStop(1, 'rgba(0,0,0,0.58)');
     g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
     this.vignette = v;
     const n = document.createElement('canvas'); n.width = n.height = 128;
@@ -159,7 +159,7 @@ export class Renderer {
       const base = i * 271 + (i % 3) * 57;
       const x = ((((base - camX * 0.4 + time * (6 + i)) % span) + span) % span) - 300;
       const w = 70 + (i % 4) * 45;
-      const a = (0.035 + 0.025 * Math.sin(time * 0.23 + i * 1.7)) * strength;
+      const a = (0.02 + 0.012 * Math.sin(time * 0.23 + i * 1.7)) * strength;
       if (a <= 0) continue;
       ctx.save();
       ctx.globalAlpha = a;
@@ -190,6 +190,8 @@ export class Renderer {
         ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       }
     }
+    // overall grade: keep the world dusky so gameplay silhouettes read
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(8,6,5,0.16)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     if (shafts && pal) this.drawShafts(camX, pal, time, shafts);
   }
 
@@ -212,7 +214,7 @@ export class Renderer {
       const y = m.y + Math.sin(time * 0.4 * m.sp + m.ph) * 26;
       const fl = 0.5 + 0.5 * Math.sin(time * 1.7 * m.sp + m.ph * 3);
       const r = m.s * (1 + m.d * 1.4);
-      this.drawGlow(x, y, r * 4, pal.ambient, 0.14 + fl * 0.22 * Math.min(1, m.d));
+      this.drawGlow(x, y, r * 4, pal.ambient, 0.09 + fl * 0.15 * Math.min(1, m.d));
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -299,7 +301,7 @@ export class Renderer {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = rgba(pal.fog, 0.07); ctx.lineWidth = 12; ctx.stroke(lc.rim);
     ctx.strokeStyle = rgba(pal.rim, 0.16); ctx.lineWidth = 4.5; ctx.stroke(lc.rim);
-    ctx.strokeStyle = rgba(pal.rim, 0.5); ctx.lineWidth = 1.3; ctx.stroke(lc.rim);
+    ctx.strokeStyle = rgba(pal.rim, 0.42); ctx.lineWidth = 1.3; ctx.stroke(lc.rim);
 
     // moving stones (drawn as terrain-ish props before grass)
     for (const s of game.stones) {
@@ -339,7 +341,7 @@ export class Renderer {
     for (const h of L.hints) {
       if (!vis(h.x, 300)) continue;
       const sxp = h.x - cam;
-      const a = clamp(1 - Math.abs(sxp - 640) / 700, 0, 1) * 0.62;
+      const a = clamp(1 - Math.abs(sxp - 640) / 700, 0, 1) * 0.5;
       ctx.fillStyle = rgba(pal.text, a);
       ctx.fillText(h.t, h.x, h.y);
     }
@@ -355,8 +357,8 @@ export class Renderer {
       const ly = c.baseY - (SPR.lantern.h - SPR.lantern.ly) * S;
       const fl = 0.9 + 0.1 * Math.sin(t * 9 + c.x) * Math.sin(t * 3.3);
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(c.x, ly, (50 + c.glow * 90) * fl, lcol, (0.25 + c.glow * 0.6) * fl);
-      this.drawGlow(c.x, ly, 14 + c.glow * 6, '#ffffff', 0.15 + c.glow * 0.4);
+      this.drawGlow(c.x, ly, (50 + c.glow * 80) * fl, lcol, (0.18 + c.glow * 0.42) * fl);
+      this.drawGlow(c.x, ly, 14 + c.glow * 6, lcol, 0.12 + c.glow * 0.3);
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -365,8 +367,8 @@ export class Renderer {
     if (vis(G.x, 300)) {
       const S = SCALES.gate, pulse = 0.5 + 0.5 * Math.sin(G.pulse * 2.2);
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(G.x, G.portalY, 190 + pulse * 30, pal.rim, 0.32 + pulse * 0.12);
-      this.drawGlow(G.x, G.portalY, 80, pal.accent, 0.45 + pulse * 0.15);
+      this.drawGlow(G.x, G.portalY, 180 + pulse * 26, pal.rim, 0.22 + pulse * 0.08);
+      this.drawGlow(G.x, G.portalY, 80, pal.accent, 0.32 + pulse * 0.1);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       ctx.drawImage(A.get('gate'), G.x - SPR.gate.w / 2 * S, G.baseY - SPR.gate.h * S, SPR.gate.w * S, SPR.gate.h * S);
@@ -376,7 +378,7 @@ export class Renderer {
         const rr = 30 + ((G.pulse * 18 + i * 23) % 70);
         this.drawGlow(G.x + Math.cos(a) * rr * 0.7, G.portalY + Math.sin(a) * rr, 6, pal.accent, 0.5 * (1 - rr / 100));
       }
-      this.drawGlow(G.x, G.portalY, 46, '#ffffff', 0.12 + pulse * 0.08);
+      this.drawGlow(G.x, G.portalY, 46, pal.accent, 0.1 + pulse * 0.06);
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -387,7 +389,7 @@ export class Renderer {
       const col = ORB_COLORS[o.kind];
       const pulse = 0.85 + 0.15 * Math.sin(t * 3 + o.phase);
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(o.x, y, o.r * 4.2 * pulse, col, 0.42);
+      this.drawGlow(o.x, y, o.r * 4 * pulse, col, 0.3);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       const k = o.r / SPR.orb.r, sz = SPR.orb.size * k;
@@ -471,7 +473,7 @@ export class Renderer {
       if (!m.alive) continue;
       const { x, y } = m.body.position;
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(x, y, m.r * 2.8, pal.rim, 0.2);
+      this.drawGlow(x, y, m.r * 2.8, pal.rim, 0.14);
       ctx.globalCompositeOperation = 'source-over';
       let frame;
       if (m.flapT < 0.25) frame = 1 + Math.min(6, Math.floor((m.flapT / 0.25) * 7));
@@ -492,7 +494,7 @@ export class Renderer {
       const k = 1 - p.age / p.life;
       if (p.kind === 'spark') {
         ctx.globalCompositeOperation = 'lighter';
-        this.drawGlow(p.x, p.y, p.size * 3, p.color, k * 0.9);
+        this.drawGlow(p.x, p.y, p.size * 3, p.color, k * 0.7);
         ctx.globalCompositeOperation = 'source-over';
       } else if (p.kind === 'puff') {
         ctx.globalAlpha = k * 0.55; ctx.fillStyle = p.color;

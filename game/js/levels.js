@@ -106,7 +106,7 @@ function amberHollow() {
     id: 1, key: 'amber', name: 'Amber Hollow', length: 9800, shafts: 1,
     palette: {
       rim: '#ffcf8a', fog: '#ea9b63', ambient: '#ffc27a', accent: '#ffe0b0',
-      sky: ['#5b3a33', '#f0a565'], text: '#fbeedd',
+      sky: ['#5b3a33', '#f0a565'], text: '#ead8bf',
     },
     music: { chords: [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62, 66], [45, 52, 57, 61, 64]], len: 9, wave: 'triangle' },
     speed: [{ x: 0, s: 96 }, { x: 4000, s: 102 }, { x: 7300, s: 96 }, { x: 8300, s: 108 }],
@@ -129,7 +129,7 @@ function amberHollow() {
       crate(4660, 575, 90), crate(4665, 486, 88), crate(4930, 557, 130), crate(4940, 457, 70),
       crate(5080, 582, 80),
       orb('grow', 5620, 420),
-      boulder(6110, 517, 105),
+      boulder(6165, 517, 105),
       wheel(7050, 300, 46, { path: [[7050, 270], [7050, 470]], speed: 80, spin: 2 }),
       orb('shrink', 7330, 420),
       orb('clone', 8380, 380, { n: 4 }),
@@ -177,7 +177,7 @@ function lanternMire() {
     id: 2, key: 'mire', name: 'Lantern Mire', length: 10200, shafts: 0.7,
     palette: {
       rim: '#a2ffe2', fog: '#4a9c94', ambient: '#7fe0c8', accent: '#ffc46b',
-      sky: ['#071a22', '#2c6b70'], text: '#e6fff6', lantern: '#ffc46b',
+      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b',
     },
     music: { chords: [[45, 52, 55, 60, 64], [41, 48, 53, 57, 64], [38, 45, 50, 53, 57, 60], [40, 47, 52, 55, 59]], len: 10, wave: 'sine' },
     speed: [{ x: 0, s: 100 }, { x: 2600, s: 104 }, { x: 4300, s: 98 }, { x: 5600, s: 108 }, { x: 7600, s: 104 }],
@@ -244,7 +244,7 @@ function rosefall() {
     id: 3, key: 'rose', name: 'Rosefall', length: 10800, shafts: 1,
     palette: {
       rim: '#ffd8e4', fog: '#efb1ad', ambient: '#ffc8d4', accent: '#fff0f4',
-      sky: ['#6f5677', '#f7c0b2'], text: '#fff4f4',
+      sky: ['#6f5677', '#f7c0b2'], text: '#eed8d4',
     },
     music: { chords: [[41, 48, 53, 57, 60, 67], [40, 48, 52, 55, 59], [38, 45, 50, 53, 57, 64], [46, 53, 58, 62, 65, 69]], len: 8, wave: 'triangle' },
     speed: [{ x: 0, s: 108 }, { x: 3300, s: 88 }, { x: 4500, s: 108 }, { x: 7600, s: 100 }, { x: 8700, s: 112 }],
