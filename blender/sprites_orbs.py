@@ -26,7 +26,7 @@ def mat_glass(col):
     g = nb.n("ShaderNodeBsdfGlass")
     g.inputs["IOR"].default_value = 1.33
     g.inputs["Roughness"].default_value = 0.02
-    g.inputs["Color"].default_value = (0.92, 0.95, 0.97, 1)
+    g.inputs["Color"].default_value = (0.55, 0.58, 0.6, 1)
     # coloured fresnel rim glow (soft)
     em = nb.emission(nb.mix_rgb(lw.outputs["Fresnel"], hexcol("#000000"), hexcol(col)), 0.9)
     # faint iridescent film: thin-film-ish tint by facing
@@ -34,29 +34,27 @@ def mat_glass(col):
     return mat
 
 
-def mat_inner(col, dens=0.9, em=0.9):
+def mat_inner(col, dens=0.9, em=1.1):
     """Soft volumetric glow filling the bubble, brightest in the middle."""
     mat = new_mat("vol")
     nb = NB(mat)
     oc = coord(nb, "Object")
     vl = nb.n("ShaderNodeVectorMath", operation="LENGTH")
     nb.l(oc, vl.inputs[0])
-    f = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", vl.outputs["Value"], R * 0.92), clamp=True), 1.6)
-    v = nb.n("ShaderNodeVolumePrincipled")
-    v.inputs["Color"].default_value = hexcol(col)
-    nb.l(nb.math("MULTIPLY", f, dens), v.inputs["Density"])
-    v.inputs["Emission Color"].default_value = hexcol(col)
-    nb.l(nb.math("MULTIPLY", f, em), v.inputs["Emission Strength"])
-    nb.l(v.outputs[0], nb.out.inputs["Volume"])
+    f = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", vl.outputs["Value"], R * 0.92), clamp=True), 2.6)
+    e = nb.n("ShaderNodeEmission")
+    e.inputs[0].default_value = hexcol(col)
+    nb.l(nb.math("MULTIPLY", f, em), e.inputs[1])
+    nb.l(e.outputs[0], nb.out.inputs["Volume"])
     return mat
 
 
-def mat_symbol(col, strength=2.2):
+def mat_symbol(col, strength=1.8):
     mat = new_mat("sym")
     nb = NB(mat)
     lw = nb.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.4
-    c = nb.mix_rgb(lw.outputs["Facing"], hexcol("#fff4e0"), hexcol(col))
+    c = nb.mix_rgb(nb.math("ADD", nb.math("MULTIPLY", lw.outputs["Facing"], 0.3), 0.65), hexcol("#fff4e0"), hexcol(col))
     nb.finish(nb.emission(c, strength))
     return mat
 
@@ -66,8 +64,8 @@ def seedling(bm, c, s):
     bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=s, matrix=Matrix.Translation(c))
     tip = c + Vector((0.02 * s, 0, s * 1.7))
     tube(bm, [c + Vector((0, 0, s * 0.8)), c + Vector((0, 0, s * 1.3)), tip], [s * 0.12] * 3, ring=6)
-    leaf_shape(bm, tip, Vector((1, 0, 0.5)), Vector((0, 1, 0)), s * 0.9, s * 0.3, normal=Vector((0, -1, 0)), segs=4)
-    leaf_shape(bm, tip, Vector((-1, 0, 0.6)), Vector((0, 1, 0)), s * 0.7, s * 0.25, normal=Vector((0, -1, 0)), segs=4)
+    leaf_shape(bm, tip, Vector((1, 0, 0.5)), Vector((-0.5, 0, 1)), s * 0.9, s * 0.3, normal=Vector((0, -1, 0)), segs=4)
+    leaf_shape(bm, tip, Vector((-1, 0, 0.6)), Vector((0.6, 0, 1)), s * 0.7, s * 0.25, normal=Vector((0, -1, 0)), segs=4)
 
 
 def symbol(kind, bm):
@@ -79,8 +77,9 @@ def symbol(kind, bm):
         tube(bm, stem, [0.028 - 0.012 * i / 14 for i in range(15)], ring=8)
         for (t, sd, L) in ((5, 1, 0.22), (8, -1, 0.2), (11, 1, 0.16), (14, -1, 0.12)):
             p = stem[t]
-            leaf_shape(bm, p, Vector((sd * 1.0, 0, 0.7)).normalized(), Vector((0, 1, 0)), L, L * 0.35, curl=0.25,
-                       normal=Vector((-sd * 0.5, -1, 0.6)).normalized(), segs=6, fold=0.25)
+            f = Vector((sd * 1.0, 0, 0.7)).normalized()
+            leaf_shape(bm, p, f, Vector((-f.z, 0, f.x)), L, L * 0.38, curl=0.2,
+                       normal=Vector((0, -1, 0)), segs=6, fold=0.15)
         # expansion chevrons
         for k, r in enumerate((0.42, 0.48)):
             for sd in (-1, 1):
@@ -91,18 +90,12 @@ def symbol(kind, bm):
         bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.08,
                                   matrix=Matrix.Translation((0, 0, 0)) @ Matrix.Diagonal((0.8, 0.8, 1.15, 1)))
         tube(bm, [Vector((0, 0, 0.08)), Vector((0.02, 0, 0.13))], [0.012, 0.006], ring=5)
-        # inward-pointing chevrons from four directions
-        for a in (45, 135, 225, 315):
-            ar = math.radians(a)
-            d = Vector((math.cos(ar), 0, math.sin(ar)))
-            t = Vector((-d.z, 0, d.x))
-            tipp = d * 0.2
-            for sd in (-1, 1):
-                pts = [tipp + (d + t * sd).normalized() * 0.12 * s / 4 for s in range(5)]
-                tube(bm, pts, [0.016] * 5, ring=5, cap=True, cap_base=True)
-        # concentric ring
-        pts = [Vector((math.cos(a) * 0.4, 0, math.sin(a) * 0.4)) for a in [i * 2 * math.pi / 64 for i in range(65)]]
-        tube(bm, pts, [0.008] * 65, ring=5, cap=False)
+        # two rings of seeds contracting toward the centre
+        for r, sz, n in ((0.42, 0.035, 10), (0.27, 0.025, 8)):
+            for k in range(n):
+                a = 2 * math.pi * (k + 0.5 * (r < 0.3)) / n
+                bmesh.ops.create_icosphere(bm, subdivisions=2, radius=sz,
+                                           matrix=Matrix.Translation((math.cos(a) * r, 0, math.sin(a) * r)))
     elif kind == "fast":
         # feather: curved rachis + barbs
         rach = bezier(Vector((-0.3, 0, -0.3)), Vector((-0.1, 0, -0.05)), Vector((0.1, 0, 0.15)), Vector((0.32, 0, 0.32)), 20)
@@ -115,15 +108,10 @@ def symbol(kind, bm):
             for sd in (-1, 1):
                 d = (n * sd + t * 0.9).normalized()
                 tube(bm, [p, p + d * L * 0.5 + t * 0.01, p + d * L], [0.009, 0.007, 0.002], ring=4)
-        # wind swirls
-        for (cx, cz, r0, k) in ((0.05, -0.25, 0.14, 1), (-0.18, 0.2, 0.1, -1)):
-            pts = []
-            for i in range(40):
-                a = i / 39 * 1.6 * math.pi
-                r = r0 * (1 - 0.55 * i / 39)
-                pts.append(Vector((cx + math.cos(a * k) * r, 0, cz + math.sin(a * k) * r)))
-            pts = [Vector((cx - 0.35, 0, cz + r0))] + pts
-            tube(bm, pts, [0.012] * len(pts), ring=5, cap=True, cap_base=True)
+        # two slim wind streaks
+        for (z0, L0) in ((-0.32, 0.5), (0.36, 0.38)):
+            pts = [Vector((-0.4 + L0 * t, 0, z0 + 0.05 * math.sin(t * math.pi * 1.5))) for t in [i / 16 for i in range(17)]]
+            tube(bm, pts, [0.004 + 0.012 * math.sin(math.pi * i / 16) for i in range(17)], ring=5)
     elif kind == "slow":
         # snail-shell spiral (logarithmic), thick tube
         pts, rr = [], []
@@ -141,7 +129,6 @@ def symbol(kind, bm):
 def build_orb(kind, path):
     col = KINDS[kind]
     s = scene(160, 160, samples=160)
-    s.cycles.film_transparent_glass = True
     s.cycles.film_transparent_roughness = 0.1
     s.cycles.transmission_bounces = 12
     s.cycles.max_bounces = 12

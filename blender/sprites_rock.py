@@ -49,13 +49,15 @@ def build_rock(path):
     nb = NB(mat)
     v1, w1 = torus_coords(nb, 1.0)
     # large slabs / cracks (voronoi), fractal rock, pebbles, moss patches
-    big = voronoi(nb, 0.9, v1, "F1", "4D", w=w1)
-    edge = voronoi(nb, 0.9, v1, "DISTANCE_TO_EDGE", "4D", w=w1)
+    big = None
+    edge = voronoi(nb, 1.3, v1, "DISTANCE_TO_EDGE", "4D", w=w1)
     rock = noise_tex(nb, 1.6, 10, 0.62, v1, "4D", 0.3, w=w1)
     fine = noise_tex(nb, 9.0, 6, 0.6, v1, "4D", 0.0, w=w1)
     peb = voronoi(nb, 5.0, v1, "F1", "4D", w=w1)
     mossn = noise_tex(nb, 0.7, 5, 0.6, v1, "4D", 0.5, w=w1)
-    crack = nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 9.0), 1.0)
+    cmask = nb.math("GREATER_THAN", noise_tex(nb, 0.8, 2, 0.5, v1, "4D", 0.0, w=w1).outputs["Fac"], 0.5)
+    crack = nb.math("ADD", nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 22.0), 1.0), nb.math("SUBTRACT", 1.0, cmask))
+    crack = nb.math("MINIMUM", crack, 1.0)
     pebble = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", peb.outputs["Distance"], 3.2), 1.0)), 0.6)
     pebble = nb.math("MULTIPLY", pebble, nb.math("GREATER_THAN", peb.outputs["Distance"], -1.0))
     h = nb.math("ADD", nb.math("MULTIPLY", rock.outputs["Fac"], 0.7), nb.math("MULTIPLY", fine.outputs["Fac"], 0.2))

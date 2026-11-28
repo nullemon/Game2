@@ -447,7 +447,7 @@ def water_mat(name, base="#010304", rough=0.06, ripple=0.12, ripple_scale=1.2):
 
 def fog_volume(name, x0, x1, y0, y1, z0, z1, W, color="#9fc3cc", dens=0.03, low=0.08,
                low_h=1.2, z_water=0.0, patch_scale=0.35, patch_amt=0.9, aniso=0.55,
-               streak=True, emission=None, emission_strength=0.0):
+               streak=True, emission=None, emission_strength=0.0, dens_h=4.0):
     """Box volume: thin base haze + dense low mist hugging z_water, with
     seamless (periodic in X, period W) patchy noise so mist forms banks."""
     bm = bmesh.new()
@@ -481,7 +481,8 @@ def fog_volume(name, x0, x1, y0, y1, z0, z1, W, color="#9fc3cc", dens=0.03, low=
                                        (0.8, (1.6, 1.6, 1.6, 1))])
     hz = nb.math("SUBTRACT", sep.outputs[2], z_water)
     lowm = nb.math("EXPONENT", nb.math("MULTIPLY", nb.math("MAXIMUM", hz, 0.0), -1.0 / low_h))
-    d = nb.math("ADD", dens, nb.math("MULTIPLY", lowm, low))
+    hif = nb.math("EXPONENT", nb.math("MULTIPLY", nb.math("MAXIMUM", hz, 0.0), -1.0 / dens_h))
+    d = nb.math("ADD", nb.math("MULTIPLY", hif, dens), nb.math("MULTIPLY", lowm, low))
     d = nb.math("MULTIPLY", d, patch)
     d = nb.math("MULTIPLY", d, nb.math("GREATER_THAN", hz, -0.02))  # no fog under water
     v = nb.n("ShaderNodeVolumePrincipled")
@@ -489,8 +490,9 @@ def fog_volume(name, x0, x1, y0, y1, z0, z1, W, color="#9fc3cc", dens=0.03, low=
     v.inputs["Anisotropy"].default_value = aniso
     nb.l(d, v.inputs["Density"])
     if emission:
+        # ambient sky-glow of the mist, proportional to density (aerial perspective)
         v.inputs["Emission Color"].default_value = hexcol(emission)
-        v.inputs["Emission Strength"].default_value = emission_strength
+        nb.l(nb.math("MULTIPLY", d, emission_strength), v.inputs["Emission Strength"])
     nb.l(v.outputs[0], nb.out.inputs["Volume"])
     me.materials.append(mat)
     return ob
@@ -980,7 +982,7 @@ def lily_pad(bm, rnd, center, r, segs=18):
 def tower_shell(bm, center, r_out, wall, z0, z1, segs=40, top_fn=None, rnoise=0.02, seed=0.0, nz=None):
     """Cylindrical masonry shell between z0..z1 with a broken (stepped) top
     given by top_fn(angle) -> height, real wall thickness at the break."""
-    c = Vector(center)
+    c = Vector((center[0], center[1], 0.0))
     nz = nz or max(2, int((z1 - z0) / 0.25))
     tops = [min(z1, top_fn(2 * math.pi * k / segs)) if top_fn else z1 for k in range(segs)]
     outer, inner = [], []
@@ -1085,3 +1087,148 @@ def balustrade(bag, rnd, key, x0, x1, y, z, h=0.9, spacing=0.26, broken=(), rail
         jitter_verts(vs, 0.01, 3, a)
         box(b, ((a + bb) / 2, y, z + h + 0.01), (bb - a - 0.02, rail_d * 0.8, 0.04))
     bag.end(key, rnd.random())
+
+
+# =========================================================== environment pieces
+def water_plane(name, x0, x1, y0, y1, z, fade=None, base="#010304", rough=0.05, ripple=0.1):
+    bm = bmesh.new()
+    vs = [bm.verts.new((x0, y0, z)), bm.verts.new((x1, y0, z)), bm.verts.new((x1, y1, z)), bm.verts.new((x0, y1, z))]
+    bm.faces.new(vs)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    ob["no_wrap"] = True
+    bpy.context.scene.collection.objects.link(ob)
+    mat = water_mat(name, base=base, rough=rough, ripple=ripple)
+    if fade:
+        nt = mat.node_tree
+        out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
+        surf = out.inputs["Surface"].links[0].from_socket
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sp.inputs[0])
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = fade[0]
+        mr.inputs["From Max"].default_value = fade[1]
+        nt.links.new(sp.outputs[1], mr.inputs["Value"])
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(mr.outputs[0], mx.inputs[0])
+        nt.links.new(surf, mx.inputs[1])
+        nt.links.new(tr.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], out.inputs["Surface"])
+    me.materials.append(mat)
+    return ob
+
+
+def gobo(name, x0, x1, y0, y1, z, W, scale=0.25, th=0.5, stretch=2.5):
+    """Invisible cloud-shadow plane high above: breaks the moonlight into shafts."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x0, y0, z)), bm.verts.new((x1, y0, z)), bm.verts.new((x1, y1, z)), bm.verts.new((x0, y1, z))]
+    bm.faces.new(vs)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    ob["no_wrap"] = True
+    ob.visible_camera = False
+    ob.visible_glossy = False
+    ob.visible_diffuse = False
+    ob.visible_transmission = False
+    bpy.context.scene.collection.objects.link(ob)
+    mat = new_mat(name)
+    nb = NB(mat)
+    tc = _tc(nb)
+    sep = nb.n("ShaderNodeSeparateXYZ")
+    nb.l(tc.outputs["Object"], sep.inputs[0])
+    thx = nb.math("MULTIPLY", sep.outputs[0], 2 * math.pi / W)
+    R = W / (2 * math.pi)
+    pv = _vec(nb, nb.math("MULTIPLY", nb.math("COSINE", thx), R / stretch),
+              nb.math("MULTIPLY", nb.math("SINE", thx), R / stretch), sep.outputs[1])
+    n = _noise(nb, pv, scale, 5, 0.6)
+    m = nb.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    nb.l(n.outputs["Fac"], m.inputs["Value"])
+    m.inputs["From Min"].default_value = th - 0.03
+    m.inputs["From Max"].default_value = th + 0.03
+    tr = nb.n("ShaderNodeBsdfTransparent")
+    df = nb.n("ShaderNodeBsdfDiffuse")
+    df.inputs[0].default_value = (0, 0, 0, 1)
+    mx = nb.n("ShaderNodeMixShader")
+    nb.l(m.outputs[0], mx.inputs[0])
+    nb.l(tr.outputs[0], mx.inputs[1])
+    nb.l(df.outputs[0], mx.inputs[2])
+    nb.finish(mx.outputs[0])
+    me.materials.append(mat)
+    return ob
+
+
+def islet(bag, rnd, key, center, rx, ry, h, subdiv=3, rough=0.3):
+    """Low rocky mound rising from the water (flattened, noise-displaced)."""
+    b = bag.begin(key)
+    res = bmesh.ops.create_icosphere(b, subdivisions=subdiv, radius=1.0)
+    off = Vector((rnd.uniform(0, 99), rnd.uniform(0, 99), rnd.uniform(0, 99)))
+    c = Vector(center)
+    for v in res["verts"]:
+        d = v.co.copy()
+        n = noise.fractal(d * 1.8 + off, 0.6, 2.0, 5)
+        z = d.z * h if d.z > 0 else d.z * h * 0.4
+        v.co = c + Vector((d.x * rx * (1 + rough * n), d.y * ry * (1 + rough * n), z * (1 + rough * 1.5 * n)))
+    bag.end(key, rnd.random())
+
+
+def fireflies(bag, rnd, key, n, x0, x1, y0, y1, z0, z1, r=0.018):
+    b = bag.bm(key)
+    for _ in range(n):
+        p = Vector((rnd.uniform(x0, x1), rnd.uniform(y0, y1), rnd.uniform(z0, z1)))
+        bag.begin(key)
+        bmesh.ops.create_icosphere(b, subdivisions=1, radius=r * rnd.uniform(0.6, 1.4), matrix=Matrix.Translation(p))
+        bag.end(key, rnd.random())
+
+
+def hide_from(ob, camera=None, glossy=None, shadow=None):
+    if camera is not None:
+        ob.visible_camera = camera
+    if glossy is not None:
+        ob.visible_glossy = glossy
+    if shadow is not None:
+        ob.visible_shadow = shadow
+
+
+def lantern(bag, rnd, pos, s=1.0, iron="iron", glass="lampglow", hang=True):
+    """Hexagonal iron lantern (cap, ring, cage bars, glowing glass core).
+    pos = top hook point. Returns the centre of the flame."""
+    P = Vector(pos)
+    b = bag.begin(iron)
+    # hook ring
+    lathe(b, P + Vector((0, 0, -0.04 * s)), [(0.03 * s, -0.01 * s), (0.035 * s, 0.0), (0.03 * s, 0.01 * s)], segs=8)
+    top = P + Vector((0, 0, -0.06 * s))
+    # cap: little roof with flared rim
+    lathe(b, top, [(0.0, 0.0), (0.03 * s, -0.01 * s), (0.11 * s, -0.08 * s), (0.15 * s, -0.11 * s),
+                   (0.12 * s, -0.12 * s)], segs=6)
+    zc = top.z - 0.12 * s
+    hgt = 0.24 * s
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + math.pi / 6
+        p = Vector((P.x + math.cos(a) * 0.1 * s, P.y + math.sin(a) * 0.1 * s, zc - hgt / 2))
+        box(b, p, (0.016 * s, 0.016 * s, hgt))
+    lathe(b, Vector((P.x, P.y, zc - hgt)), [(0.12 * s, 0.0), (0.12 * s, 0.025 * s), (0.04 * s, -0.04 * s),
+                                           (0.0, -0.06 * s)], segs=6)
+    bag.end(iron, 0.3)
+    g = bag.begin(glass)
+    lathe(g, Vector((P.x, P.y, zc - hgt + 0.01 * s)), [(0.075 * s, 0.0), (0.085 * s, hgt * 0.5), (0.075 * s, hgt - 0.02 * s)],
+          segs=6, cap_top=True, cap_bot=True)
+    bag.end(glass, rnd.random())
+    return Vector((P.x, P.y, zc - hgt * 0.5))
+
+
+def chain(bag, a, b, n=None, key="iron", r=0.008):
+    a, b = Vector(a), Vector(b)
+    n = n or max(2, int((a - b).length / 0.05))
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        p = a.lerp(b, t)
+        p.z -= math.sin(t * math.pi) * 0.02 * (a - b).length
+        pts.append(p)
+    tube(bag.bm(key), pts, [r] * len(pts), ring=4, bark=0.0, cap=False)

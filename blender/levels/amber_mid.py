@@ -11,8 +11,8 @@ GIANT = dict(seg=0.28, wiggle=0.09, photo=0.035, droop=0.07, taper=0.45, depth=3
              children=(2, 3), child_from=0.35, spread=(0.35, 0.8), len_ratio=(0.5, 0.72), r_ratio=0.62)
 
 
-def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.0, R0=1.1, limbs=None, leaf_size=0.11,
-               leaf_n=2.6, ground=None):
+def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=2.6, R0=1.1, limbs=None, leaf_size=0.13,
+               leaf_n=11.0, ground=None):
     """Colossal ancient tree: twisted, fluted, root-buttressed trunk; a few
     massive limbs splitting into a broad layered crown of leaf clumps with
     gaps between masses (for god rays)."""
@@ -58,8 +58,8 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.0, R0=1.1, limbs=
             p = p + d * Lr / 11
         L.tube(wood, rp, rr, ring=8, bark=0.15, seed=la)
     # main limbs
-    limbs = limbs or [(-74, -0.15, 5.2, 0.55), (-48, 0.35, 4.4, 0.6), (-18, -0.35, 3.4, 0.5),
-                      (12, 0.3, 3.6, 0.55), (42, -0.2, 4.4, 0.58), (70, 0.35, 5.0, 0.5), (-2, 0.6, 3.0, 0.45)]
+    limbs = limbs or [(-80, -0.15, 5.0, 0.55), (-56, 0.35, 4.0, 0.6), (-24, -0.35, 2.9, 0.5),
+                      (14, 0.3, 3.0, 0.55), (48, -0.2, 3.9, 0.58), (76, 0.35, 4.8, 0.5), (-4, 0.6, 2.6, 0.45)]
     branches, tips = [], []
     for ang, dy, ln, r in limbs:
         a = math.radians(ang)
@@ -79,13 +79,13 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.0, R0=1.1, limbs=
         cr = rnd.uniform(1.0, 1.7)
         c = p + d * cr * 0.3 + Vector((0, 0, cr * 0.2))
         L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.45), cr * rnd.uniform(0.55, 0.75),
-                int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.35, shell=0.3, core=True)
+                int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.35, shell=0.3, core=False)
     for pts_, rr, lv in branches:
         if lv >= 2 and rnd.random() < 0.6:
             p = pts_[len(pts_) // 2]
             cr = rnd.uniform(0.6, 1.0)
             L.clump(leaves, rnd, p + Vector((0, 0, cr * 0.3)), cr * 1.2, cr * 0.6,
-                    int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size, flat_bottom=0.35, shell=0.3, core=True)
+                    int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size, flat_bottom=0.35, shell=0.3, core=False)
     return tips
 
 
@@ -94,13 +94,11 @@ def arch_ruin(stone, wood, leaves, vines, rnd, ax, ay, gz, R=2.0, broken_from=40
     column and a stair descending toward the camera, half swallowed by roots."""
     zs = gz + 3.0
     bs = 0.5
-    # piers
+    # piers (coursed masonry, slightly ruined)
     for sx in (-1, 1):
         px = ax + sx * (R + 0.25)
-        levels = 6 if sx < 0 else 6
-        for k in range(levels):
-            L.stone_block(stone, rnd, Vector((px + rnd.uniform(-0.03, 0.03), ay, gz + bs * 0.5 + k * bs)),
-                          (0.62, 0.66, bs * 0.96), rot_y=rnd.uniform(-0.03, 0.03), chip=0.08)
+        L.masonry(stone, rnd, px - 0.4, px + 0.4, ay, gz - 0.1, lambda x: zs + 0.1, course=bs, wmin=0.38, wmax=0.8,
+                  missing=0.0)
     # impost caps
     for sx in (-1, 1):
         L.stone_block(stone, rnd, Vector((ax + sx * (R + 0.25), ay, zs + 0.06)), (0.8, 0.75, 0.16), chip=0.05)
@@ -114,18 +112,24 @@ def arch_ruin(stone, wood, leaves, vines, rnd, ax, ay, gz, R=2.0, broken_from=40
         rr = R + 0.25
         c = Vector((ax + rr * math.cos(th), ay, zs + 0.14 + rr * math.sin(th)))
         ky = 1.12 if k == N // 2 else 1.0
-        L.stone_block(stone, rnd, c + L.rand_unit(rnd) * 0.015, (0.33 * ky, 0.64, 0.52 * ky),
+        L.stone_block(stone, rnd, c + L.rand_unit(rnd) * 0.012, (0.46 * ky, 0.64, 0.52 * ky),
                       rot_y=-(th + math.pi / 2), chip=0.07)
     # fallen voussoirs on the ground right of the arch
     for k in range(3):
         L.stone_block(stone, rnd, Vector((ax + R + 0.9 + k * 0.5, ay - 0.6 - k * 0.3, gz + 0.12)),
                       (0.34, 0.6, 0.48), rot_y=rnd.uniform(-1.4, 1.4), chip=0.1)
-    # ruined wall stub to the left
-    for c in range(6):
-        hcount = [5, 4, 4, 3, 2, 1][c]
-        for k in range(hcount):
-            L.stone_block(stone, rnd, Vector((ax - R - 0.95 - c * 0.56, ay + 0.1, gz + bs * 0.5 + k * bs)),
-                          (0.54, 0.55, bs * 0.95), rot_y=rnd.uniform(-0.04, 0.04), chip=0.1)
+    # ruined wall running left from the arch, broken irregular top
+    wx1 = ax - R - 0.65
+    wx0 = wx1 - 3.6
+    def wtop(x):
+        t = (x - wx0) / (wx1 - wx0)
+        return (gz + 0.5 + 2.3 * math.sin(min(1.0, t * 1.15) * math.pi * 0.55) ** 1.5 * (1 - 0.55 * max(0.0, t - 0.55) / 0.45)
+                + 0.5 * noise.noise(Vector((x * 1.3, 3.3, 0))) + 0.25 * noise.noise(Vector((x * 4.1, 1.1, 0))))
+    L.masonry(stone, rnd, wx0, wx1, ay + 0.15, gz - 0.1, wtop, course=0.4, depth=0.55, missing=0.08)
+    # rubble at the wall foot
+    for k in range(9):
+        L.stone_block(stone, rnd, Vector((rnd.uniform(wx0 - 0.6, wx1), ay - rnd.uniform(0.6, 1.6), gz + 0.08)),
+                      (rnd.uniform(0.25, 0.5), 0.35, rnd.uniform(0.2, 0.35)), rot_y=rnd.uniform(-0.6, 0.6), chip=0.15)
     # stair toward camera
     for k in range(6):
         w = 2 * R + 0.4 - k * 0.05
@@ -142,13 +146,13 @@ def arch_ruin(stone, wood, leaves, vines, rnd, ax, ay, gz, R=2.0, broken_from=40
         L.sweep(stone, sub, lambda i, t, a, p: 0.3 * (1 - 0.05 * max(0.0, math.cos(a * 12)) ** 2), ring=16,
                 cap=True, cap_base=True)
     # strangler tree behind the arch whose roots pour over the stair
-    tx, ty = ax + 0.9, ay + 1.6
-    L.broadleaf(wood, leaves, rnd, Vector((tx, ty, gz + 0.4)), 7.5, lean=-0.06, leaf_size=0.1, leaf_n=1.6,
-                crown_w=0.62, ring=12, bark=0.14)
+    tx, ty = ax + 4.4, ay + 3.4
+    L.broadleaf(wood, leaves, rnd, Vector((tx, ty, gz + 0.3)), 8.5, lean=0.05, leaf_size=0.13, leaf_n=9,
+                crown_w=0.7, ring=12, bark=0.14)
     for j in range(7):
         side = rnd.uniform(-1, 1)
         rp, rr = [], []
-        p = Vector((tx + side * 0.3, ty - 0.2, gz + 1.6))
+        p = Vector((ax + R * 0.5 + side * 0.4, ay + 0.2, gz + 1.4))
         d = Vector((side * 0.5, -0.8, -0.35)).normalized()
         for k in range(16):
             rp.append(p.copy())

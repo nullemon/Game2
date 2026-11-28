@@ -77,9 +77,9 @@ def cloud_spheres(rnd, base, width, height, tiers=3, base_r=None):
 
 
 def cloud_object(name, spheres, base_z, density=0.06, soft=None, billow=None, k=None, wisp=0.5,
-                 color="#ffffff", seed=0.0, flat=0.6):
+                 color="#ffffff", seed=0.0, flat=0.6, ambient=0.012):
     rmax = max(r for _, r in spheres)
-    soft = soft or rmax * 0.25
+    soft = soft or rmax * 0.09
     billow = billow or rmax * 0.55
     k = k or rmax * 0.45
     lo = Vector((min(c.x - r for c, r in spheres), min(c.y - r for c, r in spheres), base_z - rmax * 0.3))
@@ -112,8 +112,6 @@ def cloud_object(name, spheres, base_z, density=0.06, soft=None, billow=None, k=
     # cauliflower billows: two octaves of smooth voronoi cells
     for sc, amp in ((1.0 / (rmax * 0.55), billow), (1.0 / (rmax * 0.2), billow * 0.35)):
         vd = sb.voronoi(sb.vm("ADD", p, (seed * 37.0, seed * 11.0, 0)), scale=sc, feature="SMOOTH_F1")
-        n = sb.n("ShaderNodeTexVoronoi")  # dummy to keep api similar
-        sb.nt.nodes.remove(n)
         d = sb.m("ADD", d, sb.m("MULTIPLY", sb.m("SUBTRACT", vd, 0.35), amp))
     # fine fbm edge detail
     fn = sb.noise(sb.vm("ADD", p, (seed * 13, 0, 0)), scale=1.0 / (rmax * 0.12), detail=6, rough=0.6)
@@ -125,8 +123,15 @@ def cloud_object(name, spheres, base_z, density=0.06, soft=None, billow=None, k=
     dens = sb.m("MULTIPLY", dens, er)
     v = sb.n("ShaderNodeVolumePrincipled")
     v.inputs["Color"].default_value = C(color)
-    v.inputs["Anisotropy"].default_value = 0.35
-    sb.l(sb.m("MULTIPLY", dens, density), v.inputs["Density"])
+    v.inputs["Anisotropy"].default_value = 0.45
+    dd = sb.m("MULTIPLY", dens, density)
+    sb.l(dd, v.inputs["Density"])
+    # cheap multiple-scattering stand-in: ambient sky light inside the cloud,
+    # lavender low in the cloud, warmer near the top
+    zt = sb.mapr(zl, base_z - ctr.z, hi.z - ctr.z)
+    amb = sb.ramp(zt, [(0.0, "#5d5a8a"), (0.6, "#8c7fae"), (1.0, "#b89ab8")])
+    sb.l(amb, v.inputs["Emission Color"])
+    sb.l(sb.m("MULTIPLY", dens, ambient), v.inputs["Emission Strength"])
     sb.finish_vol(v.outputs[0])
     ob.data.materials.append(m)
     return ob
@@ -191,7 +196,8 @@ def far_ranges():
         for i in range(n):
             bm.faces.new((bot[i], bot[i + 1], top[i + 1], top[i]))
         m, sb = mat(f"range{k}")
-        sb.finish(sb.bsdf("#8c86ad" if k == 0 else "#7d7aa0", rough=0.9))
+        sh = sb.bsdf("#6e6890" if k == 0 else "#5d5a80", rough=0.9)
+        sb.finish(sb.mixsh(0.72 if k == 0 else 0.6, sh, sb.emit("#c79aaa" if k == 0 else "#a985a2", 0.8)))
         L.bm_to_obj(f"range{k}", bm, m, smooth=False)
 
 
@@ -213,9 +219,9 @@ def lake():
 
 def build(samples=64, pct=100):
     s = L.setup_scene(1920, 1080, samples, transparent=False, pct=pct)
-    s.cycles.volume_bounces = 1
+    s.cycles.volume_bounces = 0
     s.cycles.volume_step_rate = 1.0
-    world_shader(1.0)
+    world_shader(0.85)
     cd = bpy.data.cameras.new("Cam")
     cd.lens_unit = "FOV"
     cd.sensor_fit = "HORIZONTAL"
@@ -251,7 +257,6 @@ def build(samples=64, pct=100):
                      wisp=0.9)
     # high cirrus veils
     cirrus("cirrus", Vector((300, 3500, 1300)), Vector((6000, 3000, 140)), density=0.003, seed=2.0)
-    haze_volume()
     far_ranges()
     lake()
     return s

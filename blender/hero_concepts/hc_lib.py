@@ -38,8 +38,8 @@ def scene(qual="preview", samples=None, glass=False):
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.device = "CPU"
-    px = 768 if qual == "final" else 320
-    s.cycles.samples = samples or (160 if qual == "final" else 40)
+    px = {"final": 768, "mid": 512}.get(qual, 320)
+    s.cycles.samples = samples or {"final": 192, "mid": 64}.get(qual, 40)
     s.cycles.use_denoising = True
     s.cycles.use_adaptive_sampling = True
     s.cycles.adaptive_threshold = 0.015 if qual == "final" else 0.05
@@ -125,7 +125,7 @@ def lights(key=1.0, rim=1.0, rim_col="#ffe0b0", rim2_col=None, fill=1.0, fill_co
     if top:
         out.append(area((0.4, 2.0, 4.5), (0, 0, 0), 380 * top, size=1.8, color=hexcol(rim_col)))
     if fill:
-        out.append(area((2.5, -4.5, -2.6), (0, 0, 0), 110 * fill, size=3.5, color=hexcol(fill_col)))
+        out.append(area((1.5, -5.0, -3.2), (0, 0, 0), 90 * fill, size=7.0, color=hexcol(fill_col)))
     return out
 
 
@@ -263,6 +263,7 @@ def sphere(name, mat, r=R, seg=128, rings=96, loc=(0, 0, 0), scale=(1, 1, 1)):
 
 
 def parent_all(objs, parent):
+    bpy.context.view_layer.update()
     for o in objs:
         mw = o.matrix_world.copy()
         o.parent = parent

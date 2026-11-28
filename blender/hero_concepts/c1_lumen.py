@@ -13,6 +13,8 @@ NAME = "1_seedpod_lumen"
 
 
 def mat_pod():
+    """Translucent teal skin; a branching leaf-vein network (meridian main veins from the stem +
+    voronoi net) carries warm amber light from the glowing heart."""
     mat = new_mat("pod")
     nb = NB(mat)
     oc = coord(nb, "Object")
@@ -20,47 +22,55 @@ def mat_pod():
     mv = nb.n("ShaderNodeMix", data_type="VECTOR", clamp_factor=True)
     nb.l(oc, nb.sock(mv.inputs, "A", "VECTOR"))
     nb.l(nz.outputs["Color"], nb.sock(mv.inputs, "B", "VECTOR"))
+    nb.sock(mv.inputs, "Factor", "VALUE").default_value = 0.3
     wv = nb.sock(mv.outputs, "Result", "VECTOR")
-    nb.sock(mv.inputs, "Factor", "VALUE").default_value = 0.45
-    vo = voronoi(nb, 2.4, wv, "DISTANCE_TO_EDGE")
-    vo2 = voronoi(nb, 7.0, wv, "DISTANCE_TO_EDGE")
-    vo3 = voronoi(nb, 16.0, wv, "DISTANCE_TO_EDGE")
-    wn = noise_tex(nb, 4, 2, 0.5, oc).outputs["Fac"]
-    w1 = nb.math("ADD", 26.0, nb.math("MULTIPLY", wn, 30.0))
-    v1 = nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo.outputs["Distance"], w1), 1.0))
-    v2 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 55), 1.0)), 0.6)
-    v3 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo3.outputs["Distance"], 70), 1.0)), 0.3)
-    vein = nb.math("MAXIMUM", nb.math("MAXIMUM", v1, v2), v3)
-    cell = nb.math("POWER", nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 8), 1.0), 0.5)
+    sep = nb.n("ShaderNodeSeparateXYZ")
+    nb.l(oc, sep.inputs[0])
+    x, y, z = sep.outputs[0], sep.outputs[1], sep.outputs[2]
+    phi = nb.n("ShaderNodeMath", operation="ARCTAN2")
+    nb.l(y, phi.inputs[0])
+    nb.l(x, phi.inputs[1])
+    wob = noise_tex(nb, 2.5, 3, 0.5, oc).outputs["Fac"]
+    mer = nb.math("ABSOLUTE", nb.math("SINE", nb.math("ADD", nb.math("MULTIPLY", phi.outputs[0], 4.5),
+                                                       nb.math("MULTIPLY", wob, 2.2))))
+    # sin(theta) so the main veins taper toward the poles
+    st = nb.math("SQRT", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", z, z)), 0.0))
+    main = nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("DIVIDE", mer, nb.math("ADD", nb.math("MULTIPLY", st, 0.04), 0.05)), 1.0))
+    main = nb.math("MULTIPLY", main, nb.math("MINIMUM", nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, z), 3.0), 1.0))
+    vo2 = voronoi(nb, 5.0, wv, "DISTANCE_TO_EDGE")
+    vo3 = voronoi(nb, 12.0, wv, "DISTANCE_TO_EDGE")
+    v2 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 45), 1.0)), 0.5)
+    v3 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo3.outputs["Distance"], 70), 1.0)), 0.25)
+    vein = nb.math("MAXIMUM", nb.math("MAXIMUM", main, v2), v3)
+    cell = nb.math("POWER", nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 7), 1.0), 0.5)
     sp = noise_tex(nb, 45, 2, 0.5, oc)
-    speck = nb.math("GREATER_THAN", sp.outputs["Fac"], 0.68)
+    speck = nb.math("GREATER_THAN", sp.outputs["Fac"], 0.7)
     lw = nb.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.45
     face = nb.math("SUBTRACT", 1.0, lw.outputs["Facing"])
-    # a heart-glow offset slightly low/left so it feels like an inner organ, not a lit sphere
-    sep = nb.n("ShaderNodeSeparateXYZ")
-    nb.l(oc, sep.inputs[0])
-    dz = nb.math("ADD", sep.outputs[2], 0.18)
-    dx = nb.math("ADD", sep.outputs[0], 0.08)
+    dz = nb.math("ADD", z, 0.12)
+    dx = nb.math("ADD", x, 0.1)
     rad = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", dz, dz), nb.math("MULTIPLY", dx, dx)))
-    heart = nb.math("POWER", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", rad, 1.12)), 0.0), 1.5)
-    glow = nb.math("MULTIPLY", heart, nb.math("POWER", face, 0.8))
-    base = nb.ramp(face, [(0.0, hexcol("#0e4a48")), (0.6, hexcol("#1a7a6c")), (1.0, hexcol("#2a8a70"))])
-    base = nb.mix_rgb(nb.math("MULTIPLY", vein, 0.6), base, hexcol("#052420"))
-    base = nb.mix_rgb(nb.math("MULTIPLY", speck, 0.3), base, hexcol("#7ac0a0"))
-    em_col = nb.ramp(glow, [(0.0, hexcol("#0a3a36")), (0.25, hexcol("#1f7a5e")), (0.55, hexcol("#d86a18")), (1.0, hexcol("#ffa838"))])
-    em_col = nb.mix_rgb(nb.math("MULTIPLY", vein, 0.85), em_col, hexcol("#0a2a1e"))
-    em_str = nb.math("ADD", nb.math("MULTIPLY", glow, 1.7), 0.12)
-    h = nb.math("ADD", nb.math("MULTIPLY", cell, 0.6), nb.math("MULTIPLY", vein, -0.4))
-    nrm = bump_node(nb, h, 0.35, 0.02)
+    heart = nb.math("POWER", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", rad, 1.05)), 0.0), 1.4)
+    glow = nb.math("MULTIPLY", heart, nb.math("POWER", face, 0.7))
+    base = nb.ramp(face, [(0.0, hexcol("#06302e")), (0.6, hexcol("#0f5a52")), (1.0, hexcol("#18705e"))])
+    base = nb.mix_rgb(nb.math("MULTIPLY", speck, 0.25), base, hexcol("#6ab898"))
+    base = nb.mix_rgb(nb.math("MULTIPLY", vein, 0.7), base, hexcol("#c88a3a"))
+    # inner light: teal between veins, amber heart; veins carry amber light everywhere
+    em_col = nb.ramp(glow, [(0.0, hexcol("#052a28")), (0.3, hexcol("#11604e")), (0.65, hexcol("#c86a1c")), (1.0, hexcol("#ffa030"))])
+    em_col = nb.mix_rgb(vein, em_col, hexcol("#ff9a2a"))
+    em_str = nb.math("ADD", nb.math("MULTIPLY", glow, 1.3), 0.06)
+    em_str = nb.math("ADD", em_str, nb.math("MULTIPLY", vein, nb.math("ADD", 0.5, nb.math("MULTIPLY", heart, 2.0))))
+    h = nb.math("ADD", nb.math("MULTIPLY", cell, 0.5), nb.math("MULTIPLY", vein, 0.35))
+    nrm = bump_node(nb, h, 0.3, 0.02)
     p = nb.n("ShaderNodeBsdfPrincipled")
     nb.l(base, p.inputs["Base Color"])
-    p.inputs["Roughness"].default_value = 0.38
+    p.inputs["Roughness"].default_value = 0.35
     p.inputs["Subsurface Weight"].default_value = 0.85
     p.inputs["Subsurface Radius"].default_value = (0.35, 0.75, 0.55)
     p.inputs["Subsurface Scale"].default_value = 0.25
-    p.inputs["Coat Weight"].default_value = 0.5
-    p.inputs["Coat Roughness"].default_value = 0.06
+    p.inputs["Coat Weight"].default_value = 0.6
+    p.inputs["Coat Roughness"].default_value = 0.05
     p.inputs["Sheen Weight"].default_value = 0.3
     p.inputs["Sheen Tint"].default_value = hexcol("#c8ffe8")
     nb.l(nrm, p.inputs["Normal"])

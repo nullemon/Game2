@@ -31,7 +31,7 @@ def hair_scale(strands, k):
 
 
 def mat_foliage(name="fol", col="#060a04", trans="#5a6a30", amt=0.3):
-    return mat_leaf(name, col, trans, amt)
+    return mat_leaf(name, col, "#34401c", 0.22)
 
 
 def even(n):
@@ -50,9 +50,11 @@ def tree_scene(bms_mats, strands_mats, target_h, margin=12, rim=1.0, samples=64)
     H = even(target_h + margin)
     scene(W, H, samples=samples, cz=H / 200.0)
     for bm, mat, nm in bms_mats:
-        obj(nm, bm, mat)
+        o = obj(nm, bm, mat())
+        if nm == "cap":
+            subsurf(o, 2)
     for strands, mat, nm in strands_mats:
-        hair(nm, hair_scale(strands, k), mat)
+        hair(nm, hair_scale(strands, k), mat())
     Rr = target_h / 200.0
     rim_rig((0, 0, Rr), Rr, rim=rim, fill=1.0, top=0.6, spread=max(1.0, half / Rr))
     return W, H
@@ -172,32 +174,50 @@ def mat_cap(name="cap"):
     spots = nb.math("LESS_THAN", v.outputs["Distance"], 0.12)
     col = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#060405")), (0.8, hexcol("#1c1418"))])
     col = nb.mix_rgb(nb.math("MULTIPLY", spots, 0.6), col, hexcol("#3a3024"))
+    up = nb.math("GREATER_THAN", sep.outputs[2], 0.3)
+    spot_em = nb.math("MULTIPLY", spots, up)
     w = nb.n("ShaderNodeTexWave")
     w.wave_type = "RINGS"
     w.inputs["Scale"].default_value = 30
     nb.l(oc, w.inputs["Vector"])
     gills = nb.math("MULTIPLY", w.outputs["Fac"], under)
-    em = nb.mix_rgb(gills, hexcol("#000000"), hexcol("#7ad0b0"))
-    nb.finish(principled(nb, col, 0.5, 0.4, bump_node(nb, n1.outputs["Fac"], 0.3, 0.02), sheen=0.3,
-                         sheen_col=hexcol("#fff0dc"), emis=em, emis_str=0.5))
+    em = nb.mix_rgb(nb.math("MAXIMUM", nb.math("MULTIPLY", gills, 0.6), nb.math("MULTIPLY", spot_em, 0.6)), hexcol("#000000"), hexcol("#7ad0b0"))
+    nb.finish(principled(nb, col, 0.75, 0.2, bump_node(nb, n1.outputs["Fac"], 0.3, 0.02), sheen=0.3,
+                         sheen_col=hexcol("#fff0dc"), emis=em, emis_str=0.25))
     return mat
 
 
 def build_tree(kind, path):
     rnd = random.Random({"a": 101, "b": 202, "c": 303, "d": 404}[kind])
     wood, core, leaf, moss, cap = (bmesh.new() for _ in range(5))
-    bark = mat_bark("bark" + kind, "#090706", "#211a14", "#1a2410", 0.7, 2.5, stretch=(1, 1, 3))
-    fol = mat_foliage("fol" + kind)
+    bark = lambda: mat_bark("bark" + kind, "#090706", "#211a14", "#1a2410", 0.7, 2.5, stretch=(1, 1, 3))  # noqa: E731
+    fol = lambda: mat_foliage("fol" + kind)  # noqa: E731
     strands = []
     if kind == "a":  # gnarled oak: wide, low, heavy limbs
-        flora.broadleaf_tree(wood, core, leaf, rnd, Vector((0, 0, 0)), 6.0, style="oak", leaf_density=1.3,
-                             clump_scale=1.15)
+        for sd in range(101, 160):
+            for b in (wood, core, leaf):
+                b.clear()
+            rr_ = random.Random(sd)
+            flora.broadleaf_tree(wood, core, leaf, rr_, Vector((0, 0, 0)), 6.0, style="oak", leaf_density=2.6,
+                                 leaf_size=0.11, clump_scale=1.05)
+            x0, x1, _, z1 = bms_bbox([wood, core, leaf])
+            if 2 * max(-x0, x1) / z1 < 1.12 and abs(x0 + x1) < 0.25 * z1:
+                break
+        print("   oak seed", sd)
         H = 620
     elif kind == "b":  # tall pine
         flora.pine_tree(wood, leaf, rnd, Vector((0, 0, 0)), 7.0)
         H = 700
     elif kind == "c":  # twisted dead tree with hanging moss
-        flora.dead_tree(wood, moss, rnd, Vector((0, 0, 0)), 5.6)
+        flora.dead_tree(wood, None, rnd, Vector((0, 0, 0)), 5.6, moss=False)
+        wood.normal_update()
+        for p, n in surface_samples(wood, 70, rnd, weight=lambda f: max(0.0, -f.normal.z - 0.2) * (1 if f.calc_center_median().z > 1.5 else 0)):
+            L = rnd.uniform(0.3, 1.3)
+            for k in range(rnd.randint(6, 14)):
+                q = p + Vector((rnd.gauss(0, 0.03), rnd.gauss(0, 0.03), 0))
+                LL = L * rnd.uniform(0.4, 1.0)
+                pts = [q + Vector((0.03 * math.sin(j * 0.9 + k), 0, -LL * j / 7)) for j in range(8)]
+                strands.append((pts, [0.009 * (1 - j / 8) + 0.002 for j in range(8)]))
         H = 560
     else:  # mushroom tree
         pts, rr = [], []
@@ -232,7 +252,7 @@ def build_tree(kind, path):
                 p = c + T @ Vector((math.cos(a) * r * 0.95, math.sin(a) * r * 0.95, -0.06 * r))
                 L = rnd.uniform(0.1, 0.6) * r
                 strands.append(([p + Vector((0.01 * math.sin(j + k), 0, -L * j / 5)) for j in range(6)],
-                                [0.012 * (1 - j / 6) + 0.002 for j in range(6)]))
+                                [0.006 * (1 - j / 6) + 0.0015 for j in range(6)]))
         cap_at(top + Vector((0, 0, -0.1)), 1.9, 0.08)
         for sd, h, ln, r in ((-1, 1.9, 1.3, 0.75), (1, 2.6, 1.0, 0.55)):
             b0 = pts[int(h / 4.2 * 29)]
@@ -241,19 +261,18 @@ def build_tree(kind, path):
             tube(wood, bp, [0.13 * (1 - 0.5 * i / 10) for i in range(11)], ring=8, bark=0.15)
             cap_at(bp[-1], r, sd * 0.25)
         # small mushrooms at the base
-        for x in (-0.7, -0.55, 0.6):
-            flora.mushroom(wood, cap, rnd, Vector((x, -0.2, 0)), rnd.uniform(0.25, 0.4))
+        pass
         H = 470
     bms = [(wood, bark, "wood")]
     if len(core.verts):
-        bms.append((core, mat_dark("core" + kind, "#040503", 0.9, 0.2, 0.1), "core"))
+        bms.append((core, lambda: mat_dark("core" + kind, "#040503", 0.9, 0.2, 0.1), "core"))
     if len(leaf.verts):
         bms.append((leaf, fol, "leaves"))
     if len(moss.verts):
-        bms.append((moss, mat_foliage("moss" + kind, "#070a05", "#6a7a40", 0.4), "moss"))
+        bms.append((moss, lambda: mat_foliage("moss" + kind, "#070a05", "#6a7a40", 0.4), "moss"))
     if len(cap.verts):
-        bms.append((cap, mat_cap(), "cap"))
-    sm = [(strands, mat_moss_hair("hs" + kind, "#030402", "#1a2610", "#7a8a48", 0.35, sheen=0.3), "hang")] if strands else []
+        bms.append((cap, mat_cap, "cap"))
+    sm = [(strands, lambda: mat_moss_hair("hs" + kind, "#030402", "#1a2610", "#7a8a48", 0.35, sheen=0.3), "hang")] if strands else []
     tree_scene(bms, sm, H)
     render(path)
 
@@ -268,8 +287,8 @@ def build_fern(path):
     rnd = random.Random(71)
     leaf = bmesh.new()
     # a big fern made of arching fronds with many paired pinnae
-    for f in range(9):
-        side = (f - 4) / 4.0
+    for f in range(7):
+        side = (f - 3) / 3.0
         d = Vector((side * 1.1 + rnd.gauss(0, 0.1), rnd.uniform(-0.4, 0.4), 1.0)).normalized()
         p = Vector((rnd.gauss(0, 0.04), 0, 0))
         L = rnd.uniform(1.4, 1.9) * (1 - 0.25 * abs(side))
@@ -283,10 +302,10 @@ def build_fern(path):
             c, e = leaf.verts.new(q - sd * w), leaf.verts.new(q + sd * w)
             leaf.faces.new((a, b, c, e))
             if s > 1:
-                ll = L * 0.2 * math.sin(math.pi * (s + 1) / (steps + 1)) ** 0.8 + 0.02
+                ll = L * 0.12 * math.sin(math.pi * (s + 1) / (steps + 1)) ** 0.8 + 0.015
                 for sg in (-1, 1):
                     ld = (sd * sg + d * 0.45 + Vector((0, 0, -0.15))).normalized()
-                    leaf_shape(leaf, q, ld, ld.cross(Vector((0, 1, 0))).normalized(), ll, ll * 0.22, curl=-0.2,
+                    leaf_shape(leaf, q, ld, ld.cross(Vector((0, 1, 0))).normalized(), ll, ll * 0.2, curl=-0.25,
                                normal=Vector((0, -1, 0)), segs=4, fold=0.2)
             p = q
     # fiddleheads
@@ -330,7 +349,7 @@ def build_mushrooms(path):
     samp = [(p * k, n) for p, n in samp]
     scene(200, 200, samples=80, cz=1.0)
     obj("stems", stem, mat_dark("mst", "#0d0b09", 0.6, 0.3, 0.3))
-    obj("caps", cap, mat_cap("mcap"))
+    subsurf(obj("caps", cap, mat_cap("mcap")), 2)
     obj("mound", mound, mat_stone("mnd", "#050504", "#121210", "#1a2410", 1.0, 3, 0.3))
     hair("moss", moss_strands(samp, rnd, 0.05, 0.006, tuft=6, spread=0.014),
          mat_moss_hair("mm", "#030402", "#1d2a10", "#7a8a48", 0.3, sheen=0.3))
@@ -360,8 +379,8 @@ def build_vine(path):
             a = t * 2.5 * math.pi * 0.6
             pts.append(p0 + Vector((sd * (0.25 * t + 0.05 * math.sin(a * 2)), 0, -0.35 * t)))
         tube(wood, pts, [0.014 * (1 - t / 20) + 0.004 for t in range(20)], ring=5)
-        leaves_on_path_v(leaf, rnd, pts, 0.1, 0.12)
-    leaves_on_path_v(leaf, rnd, main, 0.07, 0.17)
+        leaves_on_path_v(leaf, rnd, pts, 0.12, 0.17)
+    leaves_on_path_v(leaf, rnd, main, 0.11, 0.26)
     scene(128, 512, samples=64, cz=-2.56)
     obj("vine", wood, mat_bark("vb", "#080605", "#1e1712", "#1a2410", 0.4, 6, stretch=(1, 1, 3), bump=0.3))
     obj("leaves", leaf, mat_foliage("vl", "#050804", "#5a6a30", 0.35))
@@ -385,6 +404,6 @@ def leaves_on_path_v(bm, rnd, pts, every, size):
         pet = p + Vector((sd * s * 0.35, -0.03, -s * 0.05))
         tube(bm, [p, pet], [0.006, 0.004], ring=4)
         f = Vector((sd * rnd.uniform(0.3, 0.8), rnd.uniform(-0.5, 0.1), -1)).normalized()
-        heart = lambda t: (math.sin(math.pi * min(1, t * 1.25) ** 0.55) * (1 - t) ** 0.35 + 0.05)  # noqa: E731
-        leaf_shape(bm, pet, f, Vector((1, 0, sd * 0.2)).normalized(), s, s * 0.5, prof=heart, curl=0.15,
+        side = Vector((-f.z, 0, f.x)).normalized()
+        leaf_shape(bm, pet, f, side, s, s * 0.32, curl=0.15,
                    normal=Vector((0, -1, 0.1)).normalized(), segs=7, fold=0.25)

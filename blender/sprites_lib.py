@@ -477,7 +477,7 @@ def mat_leaf(name="leaf", col="#0b1006", trans="#4a6420", trans_amt=0.3, vein=Tr
     n1 = noise_tex(nb, 30, 3, 0.5, oc)
     c = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol(col)), (0.8, hexcol("#141a0a"))])
     nrm = bump_node(nb, n1.outputs["Fac"], 0.2, 0.01)
-    d = principled(nb, c, rough, 0.5, nrm, sheen=0.3, sheen_col=hexcol("#fff0dc"))
+    d = principled(nb, c, rough + 0.15, 0.25, nrm, sheen=0.3, sheen_col=hexcol("#fff0dc"))
     tr = translucent(nb, hexcol(trans))
     nb.finish(mix_shader(nb, trans_amt, d, tr))
     return mat

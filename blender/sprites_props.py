@@ -310,7 +310,7 @@ def build_log(path):
         area(Vector((sx * 3.0, 2.0, 0.6)), Vector((sx * 2.0, 0, 0)), 220, size=2.0, color=RIM_COL)
         area(Vector((sx * 0.5, 2.0, 0.6)), Vector((sx * 0.5, 0, 0)), 120, size=2.0, color=RIM_COL)
     area(Vector((0, 1.0, 2.5)), Vector((0, 0, 0)), 260, size=7.0, color=RIM_COL, shape="RECTANGLE", size_y=1.0)
-    area(Vector((-1.5, -4, 2.5)), Vector((0, 0, 0)), 30, size=6, color=FILL_COL)
+    area(Vector((-1.5, -4, 2.5)), Vector((0, 0, 0)), 1300, size=6, color=FILL_COL)
     render(path)
 
 
@@ -378,16 +378,28 @@ def mat_trap(name="trap"):
     n1 = noise_tex(nb, 20, 6, 0.6, oc)
     geo = nb.n("ShaderNodeNewGeometry")
     outc = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#040603")), (0.8, hexcol("#121a0a"))])
-    outer = principled(nb, outc, 0.4, 0.5, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), sheen=0.3, sheen_col=hexcol("#fff0dc"))
+    outer = principled(nb, outc, 0.6, 0.25, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), sheen=0.3, sheen_col=hexcol("#fff0dc"))
     v = voronoi(nb, 40, oc)
     dots = nb.math("LESS_THAN", v.outputs["Distance"], 0.18)
     inc = nb.mix_rgb(dots, hexcol("#5a0f10"), hexcol("#a8381c"))
     inner = principled(nb, inc, 0.35, 0.5, emis=nb.mix_rgb(dots, hexcol("#8a1a14"), hexcol("#ff7a40")), emis_str=0.55)
-    nb.finish(mix_shader(nb, geo.outputs["Backfacing"], outer, inner))
+    nb.finish(mix_shader(nb, geo.outputs["Backfacing"], inner, outer))
     return mat
 
 
-def jaw(bm, L, W, H, sign, teeth_bm, teeth_tips, rnd, open_deg, head_rot, centre, teeth=True):
+def mat_maw():
+    mat = new_mat("maw")
+    nb = NB(mat)
+    oc = coord(nb, "Object")
+    v = voronoi(nb, 40, oc)
+    dots = nb.math("LESS_THAN", v.outputs["Distance"], 0.2)
+    n1 = noise_tex(nb, 12, 4, 0.6, oc)
+    inc = nb.mix_rgb(dots, nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#1e0405")), (0.7, hexcol("#3e0c0a"))]), hexcol("#7a2a14"))
+    nb.finish(principled(nb, inc, 0.35, 0.5, emis=nb.mix_rgb(dots, hexcol("#4a0c0a"), hexcol("#ff7a40")), emis_str=0.3))
+    return mat
+
+
+def jaw(bm, L, W, H, sign, teeth_bm, teeth_tips, rnd, open_deg, head_rot, centre, teeth=True, inner=1.0):
     """One clam-shell lobe. Local frame: hinge at origin, extends +X, depth Y, bulges sign*Z."""
     R = Matrix.Translation(centre) @ head_rot @ Matrix.Rotation(math.radians(open_deg * sign), 4, "Y").inverted()
     nu, nv = 18, 16
@@ -405,7 +417,7 @@ def jaw(bm, L, W, H, sign, teeth_bm, teeth_tips, rnd, open_deg, head_rot, centre
             py = W * math.cos(a) * -1
             # shrink toward the midline (y->0) as we rise to the crown
             k = math.sin(t * math.pi / 2)
-            q = Vector((px, py * (1 - k), sign * H * math.sin(t * math.pi / 2) * math.sin(a) ** 0.6))
+            q = Vector((px * (0.985 if inner < 1 else 1), py * (1 - k) * (0.97 if inner < 1 else 1), sign * H * inner * math.sin(t * math.pi / 2) * math.sin(a) ** 0.6))
             row.append(bm.verts.new(R @ q))
         grid.append(row)
     for i in range(nu):
@@ -434,17 +446,20 @@ def build_flytrap(path, shut=False):
     scene(256, 256, samples=96)
     rnd = random.Random(31)
     head_c = Vector((-0.04, 0, 0.16))
-    head_rot = Matrix.Rotation(math.radians(-28), 4, "X") @ Matrix.Rotation(math.radians(-14), 4, "Y")
+    head_rot = Matrix.Rotation(math.radians(-30), 4, "X") @ Matrix.Rotation(math.radians(-14), 4, "Y")
     skin = mat_trap()
     bm = bmesh.new()
     tb = bmesh.new()
     tips = []
-    L, W, Hh = 0.98, 0.48, 0.34
+    L, W, Hh = 0.92, 0.56, 0.32
     op = 6 if shut else 38
     hinge = head_c + Vector((-0.5, 0, 0))
-    jaw(bm, L, W, Hh, 1, tb, tips, rnd, op, head_rot, hinge)
-    jaw(bm, L, W, Hh, -1, tb, tips, rnd, op, head_rot, hinge)
+    ib = bmesh.new()
+    for sg in (1, -1):
+        jaw(bm, L, W, Hh, sg, tb, tips, rnd, op, head_rot, hinge)
+        jaw(ib, L, W, Hh, sg, None, None, rnd, op, head_rot, hinge, teeth=False, inner=0.86)
     obj("jaws", bm, skin)
+    obj("maw", ib, mat_maw())
     to = obj("teeth", tb, mat_thorn_wood("teeth"))
     add_attr(to, "tip", [t * 0.6 for t in tips])
     # stem from the base up into the hinge
@@ -462,7 +477,7 @@ def build_flytrap(path, shut=False):
         f = Vector((math.sin(a), -0.2, math.cos(a))).normalized()
         leaf_shape(lb, p, f, Vector((f.z, 0, -f.x)), 0.22, 0.06, curl=-0.2, segs=6, fold=0.2)
     obj("stem", sb, mat_bark("stemb", "#060805", "#18200d", "#1d2a12", 0.0, 6, stretch=(1, 1, 3), bump=0.3))
-    obj("leaves", lb, mat_leaf("tl", "#070b04", "#6a7a38", 0.3))
+    obj("leaves", lb, mat_leaf("tl", "#050804", "#3a4a20", 0.2))
     # interior glow light (soft) when open
     if not shut:
         ld = bpy.data.lights.new("in", "POINT")
@@ -484,103 +499,104 @@ def build_gate(path):
     Ri, Ro = 1.24, 1.66
     stone = mat_stone("gst", "#0e0e10", "#2a2a31", "#1c2a12", 1.0, 1.5, 0.7, lichen=0.35)
     bm = bmesh.new()
-    n = 15
-    gap = 0.018
-    broken = {4}
-    for i in range(n):
-        if i in broken:
-            continue
-        a0 = 2 * math.pi * i / n + gap - math.pi / 2 + math.pi / n
-        a1 = 2 * math.pi * (i + 1) / n - gap - math.pi / 2 + math.pi / n
-        key = (i == (n // 2) + 0) if False else False
-        ro = Ro + (0.1 if abs(((a0 + a1) / 2) - math.pi / 2) < 0.2 else 0) + rnd.uniform(-0.03, 0.03)
-        ri = Ri + rnd.uniform(-0.02, 0.02)
-        dep = 0.5
-        seg = 8
-        vs = []
-        for s in range(seg + 1):
-            a = a0 + (a1 - a0) * s / seg
-            for r in (ri, ro):
-                for y in (-dep / 2, dep / 2):
-                    vs.append((Vector((math.cos(a) * r, y, math.sin(a) * r)) + C))
-        # build as a lofted box
-        ring_v = []
-        for s in range(seg + 1):
-            ring_v.append([bm.verts.new(vs[s * 4 + k]) for k in (0, 1, 3, 2)])  # ri-front, ri-back, ro-back, ro-front
-        for s in range(seg):
-            for k in range(4):
-                a, b = ring_v[s], ring_v[s + 1]
-                bm.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
-        bm.faces.new(list(reversed(ring_v[0])))
-        bm.faces.new(ring_v[-1])
-    # pillars/base: two stacked plinths each side + a stepped threshold
-    for sx in (-1, 1):
-        for j, (w, hgt, z) in enumerate(((0.62, 0.5, -1.62), (0.7, 0.42, -2.08))):
-            m = Matrix.Translation((sx * 1.42 + rnd.uniform(-0.02, 0.02), 0, z)) @ Matrix.Diagonal((w, 0.6 + j * 0.06, hgt, 1))
-            bmesh.ops.create_cube(bm, size=1.0, matrix=m)
-    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0.05, -2.42)) @ Matrix.Diagonal((3.6, 0.8, 0.28, 1)))
-    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0.0, -2.2)) @ Matrix.Diagonal((2.3, 0.7, 0.18, 1)))
-    # subdivide + roughen everything (chipped stone)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=True)
+    # voussoirs with irregular spans; one missing (fallen) on the upper right
+    spans = []
+    a = -math.pi / 2 + 0.05
+    while a < 1.5 * math.pi - 0.2:
+        w = rnd.uniform(0.36, 0.52)
+        spans.append((a, a + w))
+        a += w
+    spans[-1] = (spans[-1][0], 1.5 * math.pi + 0.05)
+    broken = {len(spans) // 4 + 1}
     off = Vector((2, 5, 1))
-    for v in bm.verts:
-        v.co += Vector((noise.noise(v.co * 3 + off), noise.noise(v.co * 3 + off * 2), noise.noise(v.co * 3 + off * 3))) * 0.035
-    bm.normal_update()
-    samp = surface_samples(bm, 2600, rnd, weight=lambda f: max(0.0, f.normal.z - 0.35) * (0.3 + max(0, noise.noise(f.calc_center_median() * 1.1))))
-    go = obj("ring", bm, stone)
-    bevel(go, 0.03, 2)
-    # fallen voussoir fragment near the base (right)
-    fb = bmesh.new()
-    blob(fb, (1.55, -0.3, -2.33), 0.18, 6, squash=(1.3, 1, 0.7), subdiv=2, rough=0.2)
-    obj("frag", fb, stone)
-    # faint runes on the stones (inner face of the ring, facing camera)
-    rb = bmesh.new()
-    for i in range(n):
+    for i, (a0, a1) in enumerate(spans):
         if i in broken:
             continue
-        a = 2 * math.pi * (i + 0.5) / n - math.pi / 2 + math.pi / n
-        r = (Ri + Ro) / 2
-        p = C + Vector((math.cos(a) * r, -0.26, math.sin(a) * r))
-        t = Vector((-math.sin(a), 0, math.cos(a)))
-        rd = Vector((math.cos(a), 0, math.sin(a)))
-        glyph = rnd.choice([[(-1, 0), (1, 0)], [(0, -1), (0, 1)], [(-1, -1), (0, 1), (1, -1)], [(-1, 1), (0, -1), (1, 1)]])
-        pts = [p + t * gx * 0.07 + rd * gz * 0.09 for gx, gz in glyph]
-        dense = []
-        for k in range(len(pts) - 1):
-            dense += [pts[k].lerp(pts[k + 1], s / 4) for s in range(5)]
-        tube(rb, dense, [0.011] * len(dense), ring=5, cap=True, cap_base=True)
-    obj("runes", rb, mat_emit("grune", "#bfe8d4", 0.45))
+        mid = (a0 + a1) / 2
+        key = abs(mid - math.pi / 2) < (a1 - a0) / 2
+        g = rnd.uniform(0.0, 0.003)
+        a0 += g
+        a1 -= g
+        ro = Ro + (0.14 if key else rnd.uniform(-0.05, 0.04))
+        ri = Ri + (-0.04 if key else rnd.uniform(-0.03, 0.02))
+        dep = 0.56 + (0.08 if key else rnd.uniform(-0.06, 0.04))
+        sub = bmesh.new()
+        seg = 8
+        ring_v = []
+        for s_ in range(seg + 1):
+            aa = a0 + (a1 - a0) * s_ / seg
+            row = []
+            for (r, y) in ((ri, -dep / 2), (ri, dep / 2), (ro, dep / 2), (ro, -dep / 2)):
+                row.append(sub.verts.new(Vector((math.cos(aa) * r, y, math.sin(aa) * r))))
+            ring_v.append(row)
+        for s_ in range(seg):
+            for k in range(4):
+                A, B = ring_v[s_], ring_v[s_ + 1]
+                sub.faces.new((A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]))
+        sub.faces.new(list(reversed(ring_v[0])))
+        sub.faces.new(ring_v[-1])
+        bmesh.ops.subdivide_edges(sub, edges=sub.edges[:], cuts=3, use_grid_fill=True)
+        # weathering: rounded/chipped edges + surface noise
+        cen = Vector((math.cos(mid) * (ri + ro) / 2, 0, math.sin(mid) * (ri + ro) / 2))
+        for v in sub.verts:
+            d = v.co - cen
+            v.co += Vector((noise.noise(v.co * 3 + off), noise.noise(v.co * 3 + off * 2), noise.noise(v.co * 3 + off * 3))) * 0.03
+            v.co -= d.normalized() * max(0.0, noise.noise(v.co * 4.5 + off * i) + 0.1) * 0.06
+        # settle: each stone slightly displaced / rotated in the plane (age)
+        jr = Matrix.Rotation(rnd.uniform(-0.025, 0.025), 4, "Y")
+        jt = Matrix.Translation(Vector((math.cos(mid), 0, math.sin(mid))) * rnd.uniform(-0.03, 0.03) + Vector((0, rnd.uniform(-0.04, 0.04), 0)))
+        M = Matrix.Translation(C) @ jt @ Matrix.Translation(cen) @ jr @ Matrix.Translation(-cen)
+        for v in sub.verts:
+            v.co = M @ v.co
+        tmpme = bpy.data.meshes.new("t")
+        sub.to_mesh(tmpme)
+        sub.free()
+        bm.from_mesh(tmpme)
+        bpy.data.meshes.remove(tmpme)
+    bm.normal_update()
+    ring_samp = surface_samples(bm, 900, rnd, weight=lambda f: max(0.0, f.normal.z - 0.45) * (0.2 + max(0, noise.noise(f.calc_center_median() * 1.1))))
+    go = obj("ring", bm, stone)
+    subsurf(go, 2)
+    # half-buried in an earthen, mossy mound with rubble
+    mb = bmesh.new()
+    blob(mb, (0, 0.1, -2.5), 1.0, 3, squash=(1.62, 0.8, 1.2), subdiv=5, rough=0.14, freq=1.8)
+    for x, z, r in ((-1.45, -2.2, 0.32), (1.5, -2.25, 0.36), (-0.75, -2.35, 0.2), (0.95, -2.0, 0.22), (1.62, -2.42, 0.16), (-1.62, -2.45, 0.17)):
+        blob(mb, (x, -0.25, z), r, int(x * 10), squash=(1.2, 0.9, 0.8), subdiv=3, rough=0.25)
+    mb.normal_update()
+    samp = surface_samples(mb, 3000, rnd, weight=lambda f: max(0.0, f.normal.z - 0.2))
+    samp += ring_samp
+    obj("mound", mb, mat_stone("mnd", "#080706", "#1c1814", "#1c2a12", 1.0, 1.8, 0.5))
+    # a single faint glyph on the keystone
+    rb = bmesh.new()
+    kc = C + Vector((0, -0.33, Ro - 0.13))
+    pts = [kc + Vector((0.07 * math.cos(t), 0, 0.07 * math.sin(t))) for t in [k * 2 * math.pi / 32 for k in range(33)]]
+    tube(rb, pts, [0.009] * 33, ring=5, cap=False)
+    bmesh.ops.create_icosphere(rb, subdivisions=2, radius=0.018, matrix=Matrix.Translation(kc))
+    obj("runes", rb, mat_emit("grune", "#bfe8d4", 0.35))
     # roots: thick gnarled roots climbing from the base around both sides of the ring
     wood = mat_bark("groot", "#090705", "#221a12", "#1d2a12", 0.8, 4)
     wb = bmesh.new()
     lb = bmesh.new()
     rootpaths = []
-    for sx, a_end, thick in ((-1, 2.25, 0.085), (-1, 1.75, 0.05), (1, 0.55, 0.075), (1, 1.1, 0.045)):
+    for a_start, a_len, thick, rr0 in ((math.pi + 0.35, 1.2, 0.07, 0.0), (-0.3, 1.0, 0.06, 0.05), (1.9, 0.7, 0.04, -0.06),
+                                       (math.pi * 1.5 + 0.1, 0.45, 0.05, 0.0)):
         pts, rr = [], []
-        start_a = math.pi if sx < 0 else 0.0
-        steps = 40
-        a_end_abs = a_end if sx > 0 else a_end
-        for s in range(steps + 1):
-            t = s / steps
-            if t < 0.3:  # climb up the pillar
-                tt = t / 0.3
-                p = Vector((sx * (1.72 + 0.05 * math.sin(tt * 6)), -0.32, -2.3 + tt * 2.3)) + C * 0
-            else:
-                tt = (t - 0.3) / 0.7
-                a = (start_a + (a_end_abs - start_a) * tt)
-                r = Ro + 0.02 + 0.06 * math.sin(tt * 9 + sx)
-                p = C + Vector((math.cos(a) * r, -0.32 + 0.12 * math.sin(tt * 7), math.sin(a) * r))
+        steps = 36
+        for s_ in range(steps + 1):
+            t = s_ / steps
+            a = a_start + a_len * t
+            r = (Ri + Ro) / 2 + rr0 + 0.17 * math.sin(t * 7.0 + a_start) + 0.04 * math.sin(t * 23)
+            p = C + Vector((math.cos(a) * r, -0.33 - 0.03 * math.sin(t * 9) ** 2, math.sin(a) * r))
             pts.append(p)
-            rr.append(thick * (1 - 0.75 * t) + 0.01)
-        # smooth junction
+            rr.append(thick * (1 - 0.8 * t) + 0.008)
         rootpaths.append(pts)
-        tube(wb, pts, rr, ring=7, bark=0.2, bark_f=12, seed=sx)
+        tube(wb, pts, rr, ring=7, bark=0.2, bark_f=12, seed=a_start)
     # base root flare
-    for k in range(9):
+    for k in range(0):
         sx = rnd.choice((-1, 1))
-        b = Vector((sx * rnd.uniform(1.0, 1.85), -0.35, rnd.uniform(-1.9, -1.4)))
-        d = Vector((sx * rnd.uniform(0.2, 1.0), rnd.uniform(-0.4, 0), -1)).normalized()
-        pts = [b, b + d * 0.3 + Vector((0, 0, 0.05)), b + d * 0.6, Vector((b.x + d.x * 0.8, b.y, -2.56))]
+        b = Vector((sx * rnd.uniform(0.7, 1.35), -0.35, rnd.uniform(-1.75, -1.45)))
+        d = Vector((sx * rnd.uniform(0.1, 0.4), rnd.uniform(-0.4, 0), -1)).normalized()
+        pts = [b, b + d * 0.25 + Vector((0, 0, 0.05)), b + d * 0.5, b + d * 0.75]
         pts = bezier(*pts, 10)
         tube(wb, pts, [0.05 * (1 - 0.6 * i / 10) for i in range(11)], ring=6, bark=0.2, bark_f=12)
         rootpaths.append(pts)
@@ -664,16 +680,16 @@ def build_lantern(path):
     lw = nb.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.4
     gl = principled(nb, hexcol("#ffd9a0"), 0.25, 0.5, trans=1.0)
-    gl_em = nb.emission(nb.ramp(lw.outputs["Facing"], [(0.0, hexcol("#ffcf86")), (1.0, hexcol("#a8501c"))]), 0.9)
+    gl_em = nb.emission(nb.ramp(lw.outputs["Facing"], [(0.0, hexcol("#ffcf86")), (1.0, hexcol("#8a3c14"))]), 0.45)
     nb.finish(add_shader(nb, gl, gl_em))
     go = obj("glass", gb, gm)
     # wick flame / glowing seed inside
     fb = bmesh.new()
     bmesh.ops.create_uvsphere(fb, u_segments=16, v_segments=10, radius=0.055,
                               matrix=Matrix.Translation(C + Vector((0, 0, -0.02))) @ Matrix.Diagonal((0.8, 0.8, 1.35, 1)))
-    obj("flame", fb, mat_emit("flame", "#fff0c8", 4.0))
+    obj("flame", fb, mat_emit("flame", "#ffcf80", 2.6))
     ld = bpy.data.lights.new("lamp", "POINT")
-    ld.energy = 3.5
+    ld.energy = 2.0
     ld.color = hexcol("#ffb860")[:3]
     ld.shadow_soft_size = 0.05
     lo = bpy.data.objects.new("lamp", ld)

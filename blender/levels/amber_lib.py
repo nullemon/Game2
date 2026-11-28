@@ -276,7 +276,7 @@ def rand_unit(rnd):
 
 
 def clump(buf, rnd, center, rx, rz, n, size, ry=None, flat_bottom=0.45, droop=0.55, fine=False,
-          shell=0.35, aspect=0.42, core=False):
+          shell=0.22, aspect=0.42, core=False):
     """Leaf clump: leaves fill a domed ellipsoid, biased to its shell, cards point
     outward and droop -> reads as a mass with a leafy silhouette edge."""
     ry = ry or rx * 0.8
@@ -334,7 +334,7 @@ OAK = dict(seg=0.25, wiggle=0.14, photo=0.05, droop=0.08, taper=0.6, depth=3, mi
 
 def broadleaf(wood, leaves, rnd, base, height, lean=0.0, spread=1.0, leaf_n=1.0, leaf_size=0.1,
               crown_w=0.55, P=None, trunk_frac=0.45, roots=True, ring=10, clumpiness=1.0, fine=False,
-              bark=0.12, core=True, clump_r=(0.09, 0.15)):
+              bark=0.12, core=False, clump_r=(0.09, 0.15)):
     """Mature broadleaf tree: lofted trunk with root flare, branch system,
     and leaf clumps at branch tips (clumps sized so crown is varied/lumpy)."""
     P = dict(OAK, **(P or {}))
@@ -890,7 +890,16 @@ def hide_from_camera(ob):
     return ob
 
 
-def cloud_gobo(x0, x1, y0, y1, z, cell=0.5, thresh=0.1, scale=0.18, seed=1, name="CloudGobo", stretch=(1.0, 1.0)):
+def beam_hole(target, to_sun, zg, r):
+    """Gobo hole that sends a beam onto `target` (x, y, z)."""
+    t = Vector(target)
+    s = Vector(to_sun).normalized()
+    p = t + s * ((zg - t.z) / s.z)
+    return (p.x, p.y, r)
+
+
+def cloud_gobo(x0, x1, y0, y1, z, cell=0.5, thresh=0.1, scale=0.18, seed=1, name="CloudGobo", stretch=(1.0, 1.0),
+               holes=()):
     """Holey horizontal plane above the frame, invisible to camera: sunlight
     falling through its holes becomes god-ray shafts in the volume."""
     rnd = random.Random(seed)
@@ -906,7 +915,33 @@ def cloud_gobo(x0, x1, y0, y1, z, cell=0.5, thresh=0.1, scale=0.18, seed=1, name
                 n = noise.fractal(Vector((x * scale * stretch[0], y * scale * stretch[1], 0)) + off, 0.6, 2.0, 4)
                 if n > thresh:
                     continue
+                if any((x - hx) ** 2 + (y - hy) ** 2 < hr * hr for hx, hy, hr in holes):
+                    continue
                 q = [b.add((x0 + i * cell, y0 + j * cell, z)), b.add((x0 + (i + 1) * cell, y0 + j * cell, z)),
                      b.add((x0 + (i + 1) * cell, y0 + (j + 1) * cell, z)), b.add((x0 + i * cell, y0 + (j + 1) * cell, z))]
                 b.face(q)
     return gobo(fill, name)
+
+
+def masonry(buf, rnd, x0, x1, y, z0, top_fn, course=0.42, depth=0.62, wmin=0.4, wmax=0.85, missing=0.05,
+            jitter=0.025, chip=0.09):
+    """Coursed ashlar masonry between x0..x1 with an irregular broken top
+    (top_fn(x) -> top z) and staggered joints."""
+    k = 0
+    while True:
+        zc = z0 + k * course
+        if zc > max(top_fn(x0), top_fn(x1), top_fn((x0 + x1) / 2)) + course:
+            break
+        x = x0 - (rnd.uniform(0, wmax) if k % 2 else 0.0)
+        while x < x1:
+            w = rnd.uniform(wmin, wmax)
+            a, b = max(x, x0), min(x + w, x1)
+            if b - a > 0.12:
+                xm = (a + b) / 2
+                if zc + course * 0.5 < top_fn(xm) and rnd.random() > missing:
+                    hh = course * rnd.uniform(0.9, 0.98)
+                    stone_block(buf, rnd, Vector((xm + rnd.gauss(0, jitter), y + rnd.gauss(0, jitter), zc + course / 2)),
+                                ((b - a) * 0.97, depth * rnd.uniform(0.92, 1.05), hh), rot_y=rnd.gauss(0, 0.025),
+                                chip=chip)
+            x += w
+        k += 1

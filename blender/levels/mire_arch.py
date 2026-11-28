@@ -498,3 +498,175 @@ def ruined_archway(mats, rnd, C, s=1.0, ivy_amt=1.0, key="stone2"):
                style=dict(spread=(0.6, 1.3), droop=0.2))
     tobs = tb.build(mats)
     return dict(arch=arch, ivy=iobs, tree=tobs, spring=spring, wall_top=wall_top, half=half, gable=gz1)
+
+
+# ===================================================================== DISTANT CITY
+def spire_tower(bag, rnd, key, base, w, h, spire=1.0, broken=False, roof_key=None, lit=None, dome=False):
+    """Square tower in stages with corner buttresses, belfry openings (cut as
+    dark recesses) and a tall needle spire (or a broken stump)."""
+    B = Vector(base)
+    b = bag.begin(key)
+    stages = 3
+    z = 0.0
+    ww = w
+    for i in range(stages):
+        hh = h * (0.42, 0.33, 0.25)[i]
+        box(b, B + Vector((0, 0, z + hh / 2)), (ww, ww, hh))
+        # string course
+        box(b, B + Vector((0, 0, z + hh)), (ww * 1.1, ww * 1.1, h * 0.015))
+        # corner buttresses (lower stages)
+        if i < 2:
+            for sx in (-1, 1):
+                vs = box(b, B + Vector((sx * ww * 0.5, -ww * 0.5, z + hh * 0.45)), (ww * 0.16, ww * 0.16, hh * 0.9))
+        z += hh
+        ww *= 0.86
+    if broken:
+        vs = box(b, B + Vector((ww * 0.2, 0, z + h * 0.05)), (ww * 0.7, ww * 0.9, h * 0.12),
+                 rot=Matrix.Rotation(0.3, 3, "Y"))
+        jitter_verts(vs, ww * 0.12, 3, B.x)
+    elif dome:
+        lathe(b, B + Vector((0, 0, z)), [(ww * 0.55, 0), (ww * 0.58, h * 0.04)] +
+              [(ww * 0.58 * math.cos(a), h * 0.04 + ww * 0.75 * math.sin(a)) for a in (0.4, 0.8, 1.2, 1.45)] +
+              [(ww * 0.06, h * 0.04 + ww * 0.78), (0.0, h * 0.04 + ww * 1.3)], segs=12, cap_bot=True)
+    else:
+        # corner pinnacles + spire
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                lathe(b, B + Vector((sx * ww * 0.45, sy * ww * 0.45, z)), [(ww * 0.09, 0), (0.0, h * 0.14 * spire)], segs=4,
+                      cap_bot=True)
+        lathe(b, B + Vector((0, 0, z)), [(ww * 0.56, 0), (ww * 0.44, h * 0.07), (ww * 0.2, h * 0.32 * spire), (0.0, h * 0.5 * spire)], segs=8,
+              a0=math.pi / 8, a1=math.pi / 8 + 2 * math.pi, cap_bot=True)
+    bag.end(key, rnd.random())
+    # belfry openings: recessed dark arches on the front face
+    ob = bag.begin("void")
+    z_b = h * 0.42 + h * 0.33 * 0.35
+    for sx in ((-0.22, 0.22) if w > 0.5 else (0.0,)):
+        pts = arch_outline(w * 0.18, h * 0.1, pointed=0.3, z0=0.0)
+        prism(ob, [(B.x + sx * w + x, B.z + z_b + zz) for x, zz in pts], B.y - w * 0.43 - 0.02, B.y - w * 0.4)
+    bag.end("void", 0.0)
+    if lit:
+        gb = bag.begin("glow")
+        pts = arch_outline(w * 0.13, h * 0.045, pointed=0.3, z0=0.0)
+        zz0 = h * lit
+        prism(gb, [(B.x + x, B.z + zz0 + zz) for x, zz in pts], B.y - w * 0.52, B.y - w * 0.5)
+        bag.end("glow", rnd.random())
+        return B + Vector((0, -w * 0.6, zz0 + h * 0.06))
+    return None
+
+
+def round_tower(bag, rnd, key, base, r, h, roof=True, broken=False, roof_key="roof"):
+    B = Vector(base)
+    b = bag.begin(key)
+    if broken:
+        ph = rnd.uniform(0, 6)
+        top = lambda a: B.z + h - h * 0.25 * (0.5 + 0.5 * math.sin(a + ph)) * (0.6 + 0.4 * math.sin(a * 3 + ph))
+        tower_shell(b, B, r, r * 0.18, B.z, B.z + h, segs=20, top_fn=top, rnoise=0.02, nz=4)
+    else:
+        lathe(b, B, [(r * 1.05, 0), (r, h * 0.1), (r * 0.97, h)], segs=16)
+        lathe(b, B + Vector((0, 0, h)), [(r * 0.97, 0), (r * 1.12, h * 0.03), (r * 1.12, h * 0.07), (r * 0.9, h * 0.08)],
+              segs=16)
+    bag.end(key, rnd.random())
+    if roof and not broken:
+        rb = bag.begin(roof_key)
+        lathe(rb, B + Vector((0, 0, h + h * 0.07)), [(r * 1.18, 0), (r * 0.5, h * 0.25), (0.0, h * 0.6)], segs=12,
+              cap_bot=True)
+        bag.end(roof_key, rnd.random())
+
+
+def cathedral(bag, rnd, key, base, s=1.0, roof_key="roof"):
+    """Ruined cathedral: nave with clerestory and flying buttresses, a partly
+    collapsed roof (bare ribs), twin west towers — one spired, one broken."""
+    B = Vector(base)
+    L, Wn, Hn = 6.0 * s, 1.6 * s, 2.6 * s
+    b = bag.begin(key)
+    # nave walls (along X), aisle walls lower
+    box(b, B + Vector((L / 2, 0, Hn / 2)), (L, Wn, Hn))
+    box(b, B + Vector((L / 2, 0, Hn * 0.3)), (L, Wn * 1.8, Hn * 0.6))
+    # flying buttresses
+    for i in range(6):
+        x = B.x + 0.5 * s + i * L / 6
+        for sy in (-1,):
+            box(b, Vector((x, B.y + sy * Wn * 1.05, B.z + Hn * 0.45)), (0.18 * s, 0.25 * s, Hn * 0.9))
+            vs = box(b, Vector((x, B.y + sy * Wn * 0.75, B.z + Hn * 0.82)), (0.09 * s, 0.6 * s, 0.09 * s),
+                     rot=Matrix.Rotation(-0.6, 3, "X"))
+            lathe(b, Vector((x, B.y + sy * Wn * 1.05, B.z + Hn * 0.9)), [(0.07 * s, 0), (0.0, 0.45 * s)], segs=4,
+                  cap_bot=True)
+    bag.end(key, rnd.random())
+    # roof: intact gable over the east third, bare ribs over the rest
+    rb = bag.begin(roof_key)
+    x0, x1 = B.x + L * 0.62, B.x + L
+    prism(rb, [(-Wn * 0.6, 0), (Wn * 0.6, 0), (0, Hn * 0.45)], 0, 1,
+          Matrix.Translation((x1, B.y, B.z + Hn)) @ Matrix.Rotation(math.pi / 2, 4, "Z") @
+          Matrix.Diagonal((1, x1 - x0, 1, 1)))
+    bag.end(roof_key, rnd.random())
+    wb = bag.begin("wood")
+    for i in range(9):
+        x = B.x + 1.6 * s + i * 0.3 * s
+        if rnd.random() < 0.3:
+            continue
+        pts = [Vector((x, B.y - Wn * 0.55, B.z + Hn)), Vector((x, B.y, B.z + Hn + Hn * 0.45)),
+               Vector((x, B.y + Wn * 0.55, B.z + Hn))]
+        if rnd.random() < 0.4:
+            pts = pts[:2]
+        tube(wb, pts, [0.03 * s] * len(pts), ring=4, bark=0.0)
+    bag.end("wood", 0.5)
+    # west towers
+    spire_tower(bag, rnd, key, (B.x - 0.5 * s, B.y - 0.2 * s, B.z), 1.0 * s, 4.6 * s, spire=1.1)
+    spire_tower(bag, rnd, key, (B.x - 0.5 * s, B.y + 1.4 * s, B.z), 1.0 * s, 3.8 * s, broken=True)
+    # crossing tower stump
+    round_tower(bag, rnd, key, (B.x + L * 0.55, B.y, B.z + Hn), 0.55 * s, 1.0 * s, broken=True)
+
+
+def aqueduct(bag, rnd, key, x0, x1, y, z, h, span=1.4, depth=0.5, tiers=2, gaps=(), ruin_fn=None):
+    """Two-tier arcade bridge; `gaps` = list of (xa, xb) collapsed stretches."""
+    def gapped(x):
+        return any(a <= x <= b for a, b in gaps)
+    n = int((x1 - x0) / span)
+    th = h / tiers
+    for t in range(tiers):
+        zz = z + t * th
+        sp = span / (1 + t)
+        m = int((x1 - x0) / sp)
+        for i in range(m):
+            xa = x0 + i * sp
+            xc = xa + sp / 2
+            if gapped(xc):
+                continue
+            b = bag.begin(key)
+            pw = sp * 0.22
+            box(b, (xa + pw / 2, y, zz + th * 0.35), (pw, depth, th * 0.7))
+            if not gapped(xa + sp) and i == m - 1:
+                box(b, (xa + sp - pw / 2, y, zz + th * 0.35), (pw, depth, th * 0.7))
+            # arch spandrel block with arch hole: approximate with voussoirs + top deck
+            bag.end(key, rnd.random())
+            pointed_voussoirs(bag, rnd, key, (xc + pw / 2 - pw / 2, y, zz + th * 0.7 - (sp / 2 - pw / 2) * 0.1),
+                              sp / 2 - pw / 2, 0.0, th * 0.12, depth, n=7, keystone=1.0, gap=0.0, jit=0.0)
+            b = bag.begin(key)
+            box(b, (xc, y, zz + th - th * 0.06), (sp, depth * 1.05, th * 0.12))
+            # fill spandrels
+            box(b, (xa + pw * 0.9, y, zz + th * 0.84), (pw * 1.4, depth * 0.95, th * 0.2))
+            bag.end(key, rnd.random())
+    # ragged ends at gaps
+    for a, bb in gaps:
+        for xe, sgn in ((a, -1), (bb, 1)):
+            b = bag.begin(key)
+            for k in range(4):
+                vs = box(b, (xe + sgn * rnd.uniform(0, 0.25), y, z + h * rnd.uniform(0.5, 1.0)),
+                         (0.25, depth, rnd.uniform(0.1, 0.3)))
+                jitter_verts(vs, 0.05, 3, xe + k)
+            bag.end(key, rnd.random())
+
+
+def house(bag, rnd, key, base, w, d, h, roof_key="roof", ruined=False):
+    B = Vector(base)
+    b = bag.begin(key)
+    box(b, B + Vector((0, 0, h / 2)), (w, d, h))
+    bag.end(key, rnd.random())
+    rb = bag.begin(roof_key)
+    if ruined:
+        prism(rb, [(-w * 0.55, 0), (w * 0.1, 0), (-w * 0.05, h * 0.55)], B.y - d * 0.55, B.y + d * 0.55,
+              Matrix.Translation((B.x, 0, B.z + h)))
+    else:
+        prism(rb, [(-w * 0.58, 0), (w * 0.58, 0), (0, h * 0.7)], B.y - d * 0.55, B.y + d * 0.55,
+              Matrix.Translation((B.x, 0, B.z + h)))
+    bag.end(roof_key, rnd.random())

@@ -26,15 +26,35 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
         fl = 0.0
         for la, amp in lobes:
             fl += amp * max(0.0, math.cos(a - la - 0.15 * zz)) ** 8
-        rr = r * (1 - 0.04 * zz / 10) * (1 + fl * 1.5 * math.exp(-zz * 1.3) + 0.35 * math.exp(-zz * 1.6))
+        rr = r * (1 - 0.06 * zz / 10) * (1 + fl * 1.5 * math.exp(-zz * 1.3) + 0.35 * math.exp(-zz * 1.6))
+        rr *= 1 + 0.09 * noise.noise(off + Vector((0, 0, p.z * 0.45)))
         q = Vector((math.cos(a) * 2.0, math.sin(a) * 2.0, p.z * 0.3)) + off
         bark = 0.05 * noise.fractal(q, 0.6, 2.0, 4) + 0.02 * math.sin(a * 18 + p.z * 0.6)
         return rr * (1 + bark)
 
     L.sweep(wood, pts, rf, ring=72, cap=False)
+    # broken branch stubs and burls breaking the silhouette
+    for k in range(rnd.randint(2, 4)):
+        bz = rnd.uniform(ground + 2.5, 9.5)
+        side = rnd.choice((-1, 1))
+        cxz = x + lean * (bz - ground) + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
+        st = Vector((cxz + side * r * 0.7, y - 0.1, bz))
+        d = Vector((side, rnd.uniform(-0.4, 0.1), rnd.uniform(0.2, 0.9))).normalized()
+        ln = rnd.uniform(0.4, 1.2) * r
+        L.tube(wood, [st, st + d * ln * 0.5, st + d * ln], [r * 0.22, r * 0.16, r * 0.1], ring=8, bark=0.2)
+        if leaves is not None and rnd.random() < 0.7:
+            L.clump(leaves, rnd, st + d * ln + Vector((0, 0, 0.1)), 0.35, 0.22, 40, 0.16, fine=True, aspect=0.45)
+    # moss tufts / epiphytes hugging the trunk edges
+    if ivy is not None:
+        for k in range(int(10 * ivy_amt) + 2):
+            bz = rnd.uniform(ground + 0.5, 10.5)
+            side = rnd.choice((-1, 1))
+            cxz = x + lean * (bz - ground) + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
+            p = Vector((cxz + side * r * rnd.uniform(0.85, 1.05), y - r * 0.3, bz))
+            L.clump(ivy, rnd, p, rnd.uniform(0.15, 0.35), rnd.uniform(0.1, 0.2), 35, 0.12, fine=True, aspect=0.55)
     # ivy climbing up the front face in wandering strands
     if ivy is not None and ivy_amt > 0:
-        for s in range(int(3 * ivy_amt) + 1):
+        for s in range(int(5 * ivy_amt) + 1):
             a0 = rnd.uniform(-2.2, -0.9)   # front-ish side (-y)
             zc = rnd.uniform(ground - 0.2, ground + 1.0)
             ztop = rnd.uniform(4, 11)
@@ -46,7 +66,7 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
                 z += 0.12
                 p = Vector((x + lean * (z - ground) + r * 1.04 * math.cos(a), y + r * 1.04 * math.sin(a), z))
                 curve.append(p)
-            L.ivy_on_curve(ivy, rnd, curve, density=5 * ivy_amt, size=0.16, spread=0.12)
+            L.ivy_on_curve(ivy, rnd, curve, density=9 * ivy_amt, size=0.17, spread=0.16)
     if branch and leaves is not None:
         for (bz, dirx, ln) in branch:
             st = Vector((x + lean * (bz - ground), y, bz))
@@ -57,7 +77,7 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
                 L.tube(wood, pts_, rr, ring=10 - 2 * lv, bark=0.12)
             for (p, dd, rr, lv) in tips:
                 cr = rnd.uniform(0.8, 1.3)
-                L.clump(leaves, rnd, p + Vector((0, 0, cr * 0.2)), cr * 1.3, cr * 0.65, int((cr / 0.24) ** 2 * 2.4),
+                L.clump(leaves, rnd, p + Vector((0, 0, cr * 0.2)), cr * 1.3, cr * 0.65, int((cr / 0.24) ** 2 * 10),
                         0.24, fine=True, aspect=0.45)
 
 
@@ -97,7 +117,7 @@ def canopy_mass(leaves, wood, vines, rnd, x0, x1, zlow, y=1.0, n_clumps=8, leaf=
         cz = zlow + 1.2 - 0.45 * sag + rnd.uniform(-0.3, 0.4) + (1 - sag) * 0.4
         cr = rnd.uniform(0.75, 1.35)
         L.clump(leaves, rnd, Vector((cx, y + rnd.uniform(-0.6, 0.6), cz)), cr * 1.35, cr * 0.75,
-                int((cr / leaf) ** 2 * 3.2), leaf, flat_bottom=0.6, droop=0.75, fine=True, aspect=0.45, shell=0.4)
+                int((cr / leaf) ** 2 * 12), leaf, flat_bottom=0.6, droop=0.75, fine=True, aspect=0.45, shell=0.4)
     for v in range(vine_n):
         sx = rnd.uniform(x0 + 0.3, x1 - 0.3)
         L.hanging_vine(vines, rnd, Vector((sx, y - 0.6, zlow + 0.9)), rnd.uniform(*vine_len), width=0.02,
@@ -113,9 +133,9 @@ def ground_cover(plants, grass, caps, stems, rnd, x0, x1, gz_fn, y_range=(-1.5, 
         gz = gz_fn(x)
         r = rnd.random()
         if r < 0.32:
-            L.fern(plants, rnd, Vector((x, y, gz - 0.05)), rnd.uniform(0.6, 1.3) * scale, droop=0.15)
+            L.fern(plants, rnd, Vector((x, y, gz - 0.05)), rnd.uniform(0.8, 1.6) * scale, droop=0.15)
         elif r < 0.5:
-            L.broad_leaf_plant(plants, rnd, Vector((x, y, gz - 0.05)), rnd.uniform(0.5, 1.0) * scale)
+            L.broad_leaf_plant(plants, rnd, Vector((x, y, gz - 0.05)), rnd.uniform(0.7, 1.3) * scale)
         else:
             for _ in range(rnd.randint(5, 14)):
                 L.grass_blade(grass, rnd, Vector((x + rnd.gauss(0, 0.12), y, gz - 0.05)),

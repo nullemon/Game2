@@ -64,7 +64,7 @@ def build_sky():
     cam.rotation_euler = (math.radians(90 + 9), 0, 0)
     s.camera = cam
     to_sun = Vector((0.30, 1.0, 0.035)).normalized()
-    L.sun(-to_sun, 5.0, hexcol("#ffcf90"), 3.0)
+    L.sun(-to_sun, 6.0, hexcol("#ffc883"), 3.0)
     # world: dusky teal-grey zenith -> warm cream-gold horizon + haze-diffused sun glow
     w = s.world
     w.use_nodes = True
@@ -76,9 +76,12 @@ def build_sky():
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Generated"], sep.inputs[0])
-    grad = nb.ramp(sep.outputs[2], [
-        (0.00, hexcol("#e7c18a")), (0.03, hexcol("#f2d6a0")), (0.09, hexcol("#d8b587")),
-        (0.20, hexcol("#9c917f")), (0.36, hexcol("#5f7078")), (0.6, hexcol("#3a4b5a")), (1.0, hexcol("#26313f"))])
+    zz = nb.math("DIVIDE", nb.math("ADD", sep.outputs[2], 0.12), 1.12)
+    P = lambda z: (z + 0.12) / 1.12
+    grad = nb.ramp(zz, [
+        (0.0, hexcol("#4e4438")), (P(-0.03), hexcol("#a8845c")), (P(0.0), hexcol("#dcb682")),
+        (P(0.025), hexcol("#e9c690")), (P(0.08), hexcol("#c49c72")),
+        (P(0.18), hexcol("#7f786c")), (P(0.32), hexcol("#4b5d68")), (P(0.55), hexcol("#2e3e4c")), (1.0, hexcol("#1c2430"))])
     dp = nt.nodes.new("ShaderNodeVectorMath")
     dp.operation = "DOT_PRODUCT"
     nt.links.new(tc.outputs["Generated"], dp.inputs[0])
@@ -92,7 +95,7 @@ def build_sky():
     col = nb.mix_rgb(nb.math("MINIMUM", glow, 1.0), grad, hexcol("#ffe2a8"), "ADD")
     bg = nt.nodes.new("ShaderNodeBackground")
     nt.links.new(col, bg.inputs[0])
-    bg.inputs[1].default_value = 1.0
+    bg.inputs[1].default_value = 0.62
     nt.links.new(bg.outputs[0], out.inputs[0])
 
     # cloud deck: stratocumulus banks, lit from below by the low sun
@@ -117,16 +120,21 @@ def build_sky():
     prof = cb.math("MULTIPLY", cb.math("SUBTRACT", 1.0, zp.outputs[0]), 1.0)
     cov = cb.math("ADD", cb.math("MULTIPLY", n0.outputs["Fac"], 0.7), 0.0)
     dens = cb.math("SUBTRACT", cb.math("ADD", n1.outputs["Fac"], cb.math("MULTIPLY", cov, 0.55)),
-                   cb.math("ADD", 0.78, cb.math("MULTIPLY", cb.math("SUBTRACT", 1.0, prof), 0.45)))
-    dens = cb.math("MULTIPLY", cb.math("MAXIMUM", dens, 0.0), 2.2)
+                   cb.math("ADD", 0.69, cb.math("MULTIPLY", cb.math("SUBTRACT", 1.0, prof), 0.4)))
+    hfp = cb.n("ShaderNodeVectorMath", operation="MULTIPLY")
+    cb.l(g.outputs["Position"], hfp.inputs[0])
+    hfp.inputs[1].default_value = (0.05, 0.03, 0.12)
+    hf = L._noise(cb, hfp.outputs[0], 1.0, 6, 0.6)
+    dens = cb.math("SUBTRACT", dens, cb.math("MULTIPLY", hf.outputs["Fac"], 0.12))
+    dens = cb.math("MULTIPLY", cb.math("MAXIMUM", dens, 0.0), 5.0)
     bottom = cb.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
     cb.l(sepz.outputs[2], bottom.inputs["Value"])
     bottom.inputs["From Min"].default_value = 30
     bottom.inputs["From Max"].default_value = 37
     dens = cb.math("MULTIPLY", dens, bottom.outputs[0])
     pv = cb.n("ShaderNodeVolumePrincipled")
-    pv.inputs["Color"].default_value = hexcol("#f4ead8")
-    pv.inputs["Anisotropy"].default_value = 0.45
+    pv.inputs["Color"].default_value = hexcol("#dfe3e8")
+    pv.inputs["Anisotropy"].default_value = 0.5
     cb.l(dens, pv.inputs["Density"])
     cb.l(pv.outputs[0], cb.out.inputs["Volume"])
     me = bpy.data.meshes.new("CloudBox")
@@ -146,8 +154,8 @@ def build_sky():
     birds = Buf()
     rb = random.Random(5)
     for i in range(9):
-        p = Vector((-30 + i * 3.2 + rb.uniform(-1.5, 1.5), 160, 24 + i * 0.7 + rb.uniform(-1.5, 1.5)))
-        span = rb.uniform(0.6, 0.9)
+        p = Vector((-16 + i * 2.0 + rb.uniform(-1.0, 1.0), 95, 14 + i * 0.45 + rb.uniform(-1.0, 1.0)))
+        span = rb.uniform(0.9, 1.3)
         flap = rb.uniform(-0.25, 0.35)
         pts = [p + Vector((-span, 0, span * flap)), p + Vector((-span * 0.45, 0, span * 0.12)), p,
                p + Vector((span * 0.45, 0, span * 0.12)), p + Vector((span, 0, span * flap))]
@@ -306,8 +314,8 @@ def build_mid():
     pct, spp = cfg(48)
     L.new_scene(6400, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=3.0)
-    L.set_world(None, 0.22, top=hexcol("#46687a"), bottom=hexcol("#3a3a2c"))
-    L.sun(SUN_MID, 5.5, SUN_COL, 1.0)
+    L.set_world(None, 0.36, top=hexcol("#46687a"), bottom=hexcol("#3a3a2c"))
+    L.sun(SUN_MID, 6.0, SUN_COL, 1.0)
     rnd = random.Random(23)
     rf = L.periodic_fn(W, [(1, 0.25), (3, 0.3), (7, 0.15), (13, 0.07), (29, 0.03)], 5)
 
@@ -334,7 +342,7 @@ def build_mid():
     for x, y, h, lean, cw in trees:
         far = y > 20
         L.broadleaf(wood, leaves, rnd, Vector((x, y, ground(x, y))), h, lean=lean, crown_w=cw,
-                    leaf_size=0.1 if not far else 0.13, leaf_n=2.4 if not far else 1.4, ring=12 if not far else 8,
+                    leaf_size=0.13 if not far else 0.16, leaf_n=9 if not far else 6, ring=12 if not far else 8,
                     bark=0.14, clump_r=(0.1, 0.16))
     # undergrowth bushes, irregular
     for i in range(90):
@@ -343,7 +351,7 @@ def build_mid():
             continue
         y = rnd.uniform(1, 14)
         s = rnd.uniform(0.3, 0.9) * (1.3 if rnd.random() < 0.2 else 1)
-        L.clump(leaves, rnd, Vector((x, y, ground(x, y) + s * 0.35)), s * 1.3, s * 0.7, int((s / 0.09) ** 2 * 3), 0.09)
+        L.clump(leaves, rnd, Vector((x, y, ground(x, y) + s * 0.35)), s * 1.3, s * 0.7, int((s / 0.11) ** 2 * 14), 0.11)
     # boulders
     for i in range(26):
         x = rnd.uniform(0, W)
@@ -370,8 +378,8 @@ def build_mid():
 
     m_bark = L.mat_bark("MidBark", dark="#2b241c", light="#6e604e", moss="#3f5a22", moss_light="#879a3e",
                         moss_lo=0.0, moss_hi=0.55, bump=0.8, streak=(3.0, 3.0, 0.35))
-    m_leaf = L.mat_leaf("MidLeaf", dark="#23381a", light="#557030", trans="#d8b648", trans_amt=0.45,
-                        edge_gold="#8a8a34")
+    m_leaf = L.mat_leaf("MidLeaf", dark="#1c3420", light="#3c6634", trans="#cdb450", trans_amt=0.38,
+                        edge_gold="#6f7f34")
     wood.obj("MidWood", m_bark)
     leaves.obj("MidLeaves", m_leaf)
     vines.obj("MidVines", L.mat_simple("MidVine", "#3a3a22", 0.8))
@@ -384,9 +392,12 @@ def build_mid():
     bleaf.obj("MidFern", L.mat_leaf("MidFernM", dark="#24391a", light="#4d6a2a", trans="#c0b040", trans_amt=0.4))
 
     vm = L.mat_volume("MidHaze", 0.035, "#eedcc0", 0.65, falloff=(2.0, 0.7, 3.0), noise_amt=0.5,
-                      noise_scale=0.25, W=W, zdecay=10.0, ydepth=(0, 30, 0.3))
+                      noise_scale=0.25, W=W, zdecay=4.5, ydepth=(0, 30, 0.3))
     L.volume_box((W / 2, 18, 6.0), (W + 2, 44, 14), vm)
-    L.cloud_gobo(-8, W + 8, -10, 60, 18, cell=0.3, thresh=0.12, scale=0.32, seed=9, stretch=(1.0, 0.6))
+    holes = [L.beam_hole((47.2, 4.5, 4.5), -SUN_MID, 18, 1.6), L.beam_hole((44.0, 3.0, 2.5), -SUN_MID, 18, 1.0),
+             L.beam_hole((24.0, 4.0, 3.0), -SUN_MID, 18, 2.5), L.beam_hole((15.0, 3.0, 2.5), -SUN_MID, 18, 1.4)]
+    L.cloud_gobo(-8, W + 8, -10, 60, 18, cell=0.3, thresh=-0.05, scale=0.32, seed=9, stretch=(1.0, 0.6),
+                 holes=holes)
     L.wrap_scene(W)
     return render(f"{SCR}/mid.png")
 
@@ -401,9 +412,9 @@ def build_near():
     pct, spp = cfg(40)
     L.new_scene(10240, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
-    L.set_world(None, 0.12, top=hexcol("#3e5a66"), bottom=hexcol("#2a2a20"))
-    L.sun(SUN_MID, 4.5, SUN_COL, 1.0, name="Dapple")
-    L.sun(RIM_DIR, 2.6, hexcol("#ffc27a"), 2.0, name="Rim")
+    L.set_world(None, 0.22, top=hexcol("#3e5a66"), bottom=hexcol("#2a2a20"))
+    L.sun(SUN_MID, 5.0, SUN_COL, 1.0, name="Dapple")
+    L.sun(RIM_DIR, 3.2, hexcol("#ffc27a"), 2.0, name="Rim")
     rnd = random.Random(37)
     gf = L.periodic_fn(W, [(3, 0.25), (7, 0.2), (13, 0.12), (31, 0.06), (61, 0.03)], 8)
 
@@ -431,13 +442,14 @@ def build_near():
                     ivy_amt=1.0 if r > 0.9 else 0.4)
         N.roots_from(wood, rnd, x, y, r, gz, n=4 if r > 0.9 else 2)
     # overhanging canopy masses entering from the top (x0, x1, zlow, vines)
-    for (x0, x1, zl, nv, cl) in ((-1.5, 9.0, 9.4, 7, 7), (15.0, 25.5, 9.0, 9, 8), (38.0, 52.0, 9.2, 10, 10),
-                                 (58.5, 67.5, 9.7, 5, 6), (70.5, 79.0, 9.3, 7, 6), (89.0, 101.0, 9.0, 9, 9),
-                                 (27.0, 33.0, 10.2, 2, 3), (83.5, 87.0, 10.4, 2, 2)):
+    for (x0, x1, zl, nv, cl) in ((-1.5, 9.5, 8.6, 9, 10), (15.0, 26.0, 8.3, 11, 11), (37.5, 52.5, 8.4, 12, 14),
+                                 (58.5, 68.0, 9.0, 6, 9), (70.5, 79.5, 8.6, 9, 9), (88.5, 101.5, 8.2, 11, 12),
+                                 (27.0, 34.0, 9.4, 3, 6), (83.0, 87.5, 9.6, 3, 4), (9.0, 15.5, 9.8, 2, 5),
+                                 (52.0, 58.5, 9.9, 2, 5), (79.0, 88.5, 10.1, 1, 6)):
         N.canopy_mass(leaves, wood, vines, rnd, x0, x1, zl, y=rnd.uniform(0.5, 2.5), n_clumps=cl, vine_n=nv,
                       vine_len=(0.8, 3.4))
     # ground cover
-    N.ground_cover(plants, grass, caps, stems, rnd, 0, W, gz, y_range=(-2.5, 1.5), density=1.0,
+    N.ground_cover(plants, grass, caps, stems, rnd, 0, W, gz, y_range=(-2.5, 1.5), density=1.8,
                    tall_fern_x=(1.0, 12.5, 23.0, 36.0, 52.5, 57.0, 69.0, 79.5, 90.0, 99.0),
                    mush_x=(5.6, 21.8, 47.6, 66.1, 96.8))
     for i in range(34):
@@ -445,7 +457,7 @@ def build_near():
         r = rnd.uniform(0.25, 0.8)
         L.blob(rocks, rnd, Vector((x, rnd.uniform(-1.5, 2.0), gz(x) + r * 0.05)), r, squash=0.55, sub=3, rough=0.35)
 
-    m_bark = L.mat_bark("NearBark", dark="#16120e", light="#3d3328", moss="#26381a", moss_light="#5d6e2c",
+    m_bark = L.mat_bark("NearBark", dark="#1e1a15", light="#4f4436", moss="#26381a", moss_light="#5d6e2c",
                         moss_lo=-0.2, moss_hi=0.5, bump=1.0, streak=(2.5, 2.5, 0.3))
     m_leaf = L.mat_leaf("NearLeaf", dark="#121d0e", light="#2d4119", trans="#b09030", trans_amt=0.5,
                         edge_gold="#4a5620", hue_var=0.04)
@@ -462,7 +474,7 @@ def build_near():
     gnd.obj("NearGround", L.mat_simple("NearGnd", "#10120c", 0.95))
     vm = L.mat_volume("NearHaze", 0.012, "#eedcc0", 0.65, falloff=(1.0, 0.6, 2.0), noise_amt=0.5, noise_scale=0.3, W=W)
     L.volume_box((W / 2, 1.0, 5.4), (W + 2, 10, 12), vm)
-    L.cloud_gobo(-8, W + 8, -10, 40, 16, cell=0.25, thresh=0.32, scale=0.5, seed=21, stretch=(1.0, 0.7))
+    L.cloud_gobo(-8, W + 8, -10, 14, 16, cell=0.25, thresh=0.05, scale=0.5, seed=21, stretch=(1.0, 0.7))
     L.wrap_scene(W)
     return render(f"{SCR}/near.png")
 
@@ -525,13 +537,13 @@ LAYERS = {
 }
 
 
-def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000)):
+def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000), scratch=False):
     """Mimic the game: 1280x720 view, layers scaled 2/3, parallax offsets."""
     from PIL import Image
     A = os.path.join(ROOT, "game", "assets")
     VW, VH = 1280, 720
     def ld(k):
-        p = os.path.join(A, LAYERS[k][0])
+        p = f"{SCR}/{k}.png" if scratch else os.path.join(A, LAYERS[k][0])
         return Image.open(p).convert("RGBA") if os.path.exists(p) else None
     sky, far, mid, near, front = (ld(k) for k in ("sky", "far", "mid", "near", "front"))
     os.makedirs(REVIEW, exist_ok=True)
@@ -542,7 +554,7 @@ def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000)):
             k = max(VW * 1.15 / sky.width, VH / sky.height)
             s2 = sky.resize((int(sky.width * k), int(sky.height * k)), Image.LANCZOS)
             sx = -min(s2.width - VW, camX * 0.02)
-            im.alpha_composite(s2, (int(sx), (VH - s2.height) // 2)) if sx >= 0 else im.paste(s2, (int(sx), (VH - s2.height) // 2))
+            im.paste(s2, (int(sx), (VH - s2.height) // 2))
         for lay, par in ((far, 0.12), (mid, 0.3), (near, 0.55)):
             if lay is None:
                 continue
@@ -583,7 +595,7 @@ BUILDERS = {"sky": build_sky, "far": build_far, "mid": build_mid, "near": build_
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--comp" in sys.argv:
-        composite()
+        composite("_wip" if "--scratch" in sys.argv else "", scratch="--scratch" in sys.argv)
         return
     todo = args or ["sky", "far", "mid", "near", "front"]
     times = {}
