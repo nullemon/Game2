@@ -18,7 +18,7 @@ BASE_APK = os.path.join(ROOT, 'the-room-i-never-should-have-v1.apk')
 GAME = os.path.join(ROOT, 'game')
 import fnmatch, re
 # files the game never requests at runtime (measured over a full playthrough) - keep the APK lean
-KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker)')
+KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker|cinzel)')
 EXCLUDE = ['packs/physics-3d/*', 'pixelfork/physics-3d.js', 'packs/sfx/*/files/packs/*', 'packs/sfx/*/files/casual.json', 'assets/screenshot_*']
 def excluded(rel):
     if any(fnmatch.fnmatch(rel, pat) for pat in EXCLUDE):
