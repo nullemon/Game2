@@ -111,8 +111,8 @@ export class UI {
   }
 
   drawTitle(t, pal, muted) {
-    const a = Math.min(1, t / 1.5);
-    this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26, alpha: 0.86 * a });
+    const k = Math.min(1, Math.max(0, (t - 0.6) / 3.2)), a = k * k * (3 - 2 * k);
+    this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26 + (1 - a) * 18, alpha: 0.86 * a });
     this.line(520, 372, 760, 372, pal.rim, 0.45 * a);
     this.text('a flight through the hollows', 640, 402, { size: 24, italic: true, alpha: 0.7 * a });
     const blink = 0.45 + 0.35 * Math.sin(t * 2.2);

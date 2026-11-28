@@ -240,7 +240,7 @@ export class Game {
     for (const m of this.moss) {
       if (!m.alive) continue;
       const b = m.body, v = b.velocity;
-      const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.94 : 1);
+      const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.8 : 1);
       const vx = v.x + Math.max(0, camStep * 1.5 - v.x) * 0.45 + 0.25;
       Body.setVelocity(b, { x: vx, y: vy });
       Body.setAngularVelocity(b, b.angularVelocity * 0.5);
@@ -284,6 +284,7 @@ export class Game {
     const pal = this.level.palette;
     this.parts.burst(o.x, o.y, { n: 24, kind: 'spark', color: pal.accent, speed: 200, life: 1, size: 3.5 });
     this.parts.add({ x: o.x, y: o.y, kind: 'ring', color: pal.accent, size: o.r * 1.4, life: 0.7 });
+    this.parts.add({ x: o.x, y: o.y, kind: 'ring', color: pal.rim, size: o.r * 2.2, life: 1.2 });
     this.hook('pickup', o.kind);
     const { x, y } = m.body.position;
     switch (o.kind) {
@@ -353,7 +354,7 @@ export class Game {
       // gentle forward drive (slightly slower than the camera: you must flap to keep up)
       // cancel Matter's horizontal air drag (it is meant for vertical floatiness only)
       vx /= (1 - AIR);
-      vx += ((camMoving ? camStep * 0.9 : 0.6) - vx) * 0.03;
+      vx += ((camMoving ? camStep * 0.9 : 0.6) - vx) * 0.05;
       if (vy > 9) vy = 9;
       const lim = rightLimit - m.r;
       if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;

@@ -26,11 +26,84 @@ export class Renderer {
       this.motes.push({ x: Math.random() * 1400, y: Math.random() * 720, d: 0.25 + Math.random() * 1.1, ph: Math.random() * TAU, s: 0.6 + Math.random() * 1.8, sp: 0.3 + Math.random() * 0.7 });
     }
     this.leaves = [];
-    for (let i = 0; i < 9; i++) this.leaves.push(this.newLeaf(true));
+    for (let i = 0; i < 12; i++) this.leaves.push(this.newLeaf(true));
+    this.birds = null;
+    this.birdTimer = 6 + Math.random() * 10;
+    this.rcam = null;
+    this.quality = 2; // 2 high, 1 medium (no shafts/grain), 0 low (also fewer mist bands)
     this.makeStatic();
   }
 
+  makeMist() {
+    const W = 1024, H = 200, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 46; i++) {
+      const x = rnd() * W, y = H * (0.35 + rnd() * 0.3), rx = 80 + rnd() * 160, ry = 26 + rnd() * 40, a = 0.12 + rnd() * 0.2;
+      for (const ox of [-W, 0, W]) {
+        g.save(); g.translate(x + ox, y); g.scale(rx / ry, 1);
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry);
+        gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, ry, 0, TAU); g.fill(); g.restore();
+      }
+    }
+    this.mistBase = c;
+  }
+
+  mist(color) {
+    const key = 'mist' + color;
+    let c = this.glows.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = this.mistBase.width; c.height = this.mistBase.height;
+      const g = c.getContext('2d');
+      g.drawImage(this.mistBase, 0, 0);
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+      this.glows.set(key, c);
+    }
+    return c;
+  }
+
+  // Soft horizontal fog band, tiled, drifting slowly.
+  drawMist(camX, pal, time, y, h, parallax, drift, alpha) {
+    const ctx = this.ctx, img = this.mist(pal.fog);
+    const k = h / img.height, tw = img.width * k * 1.6;
+    ctx.globalAlpha = alpha;
+    let x = -((((camX * parallax + time * drift) % tw) + tw) % tw);
+    for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, y, tw + 1, h);
+    ctx.globalAlpha = 1;
+  }
+
+  updateBirds(dt) {
+    if (this.birds) {
+      const b = this.birds;
+      b.x += b.vx * dt; b.t += dt; b.y += Math.sin(b.t * 0.4) * 4 * dt;
+      if ((b.vx > 0 && b.x > VIEW_W + 300) || (b.vx < 0 && b.x < -300)) { this.birds = null; this.birdTimer = 22 + Math.random() * 25; }
+    } else if ((this.birdTimer -= dt) <= 0) {
+      const dir = Math.random() < 0.5 ? 1 : -1, n = 4 + ((Math.random() * 6) | 0);
+      const members = [];
+      for (let i = 0; i < n; i++) members.push({ dx: -dir * (i * 26 + Math.random() * 12), dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11 + Math.random() * 8, ph: Math.random() * TAU, s: 0.7 + Math.random() * 0.5 });
+      this.birds = { x: dir > 0 ? -200 : VIEW_W + 200, y: 90 + Math.random() * 150, vx: dir * (40 + Math.random() * 25), t: 0, m: members };
+    }
+  }
+
+  drawBirds() {
+    const b = this.birds; if (!b) return;
+    const ctx = this.ctx;
+    ctx.strokeStyle = 'rgba(16,12,12,0.55)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    for (const m of b.m) {
+      const x = b.x + m.dx, y = b.y + m.dy + Math.sin(b.t * 1.3 + m.ph) * 3;
+      const f = Math.sin(b.t * 9 * m.s + m.ph), w = 7 * m.s;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y - f * 4 * m.s); ctx.quadraticCurveTo(x - w * 0.4, y - 2 - f * 2, x, y);
+      ctx.quadraticCurveTo(x + w * 0.4, y - 2 - f * 2, x + w, y - f * 4 * m.s);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  }
+
   makeStatic() {
+    this.makeMist();
     const v = document.createElement('canvas'); v.width = 640; v.height = 360;
     const g = v.getContext('2d');
     const gr = g.createRadialGradient(320, 180, 90, 320, 180, 400);
@@ -149,25 +222,42 @@ export class Renderer {
     return c;
   }
 
+  // Pre-rendered half-resolution strip of slanted beams (cheap to draw each frame).
+  shaftLayer(color, seed) {
+    const key = `shafts${color}${seed}`;
+    let c = this.glows.get(key);
+    if (!c) {
+      const SPAN = 1900, H = 720, k = 0.5;
+      c = document.createElement('canvas'); c.width = SPAN * k; c.height = H * k;
+      const g = c.getContext('2d'), img = this.beam(color);
+      g.scale(k, k); g.globalCompositeOperation = 'lighter';
+      let r = seed * 9301 + 49297;
+      const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+      for (let i = 0; i < 5; i++) {
+        const x = (i + 0.2 + rnd() * 0.6) * (SPAN / 5), w = 60 + rnd() * 120;
+        for (const ox of [-SPAN, 0, SPAN]) {
+          g.save(); g.globalAlpha = 0.5 + rnd() * 0.5;
+          g.translate(x + ox, -40); g.rotate(-0.36 - rnd() * 0.08);
+          g.drawImage(img, -w / 2, 0, w, 900); g.restore();
+        }
+      }
+      c.span = SPAN;
+      this.glows.set(key, c);
+    }
+    return c;
+  }
+
   // Slanted soft light shafts, additive, very low alpha, slowly drifting.
   drawShafts(camX, pal, time, strength = 1) {
-    const ctx = this.ctx, img = this.beam(pal.shaft || pal.rim);
-    ctx.save();
+    if (this.quality < 2) return;
+    const ctx = this.ctx;
     ctx.globalCompositeOperation = 'lighter';
-    const span = 1900;
-    for (let i = 0; i < 7; i++) {
-      const base = i * 271 + (i % 3) * 57;
-      const x = ((((base - camX * 0.4 + time * (6 + i)) % span) + span) % span) - 300;
-      const w = 70 + (i % 4) * 45;
-      const a = (0.02 + 0.012 * Math.sin(time * 0.23 + i * 1.7)) * strength;
-      if (a <= 0) continue;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.translate(x, -40); ctx.rotate(-0.38 - (i % 2) * 0.06);
-      ctx.drawImage(img, -w / 2, 0, w, 860);
-      ctx.restore();
+    for (const [seed, par, drift, ph] of [[1, 0.35, 6, 0], [2, 0.5, -4, 2.1]]) {
+      const layer = this.shaftLayer(pal.shaft || pal.rim, seed), span = layer.span;
+      ctx.globalAlpha = (0.05 + 0.03 * Math.sin(time * 0.21 + ph)) * strength;
+      let x = -((((camX * par - time * drift) % span) + span) % span);
+      for (; x < VIEW_W; x += span) ctx.drawImage(layer, x, 0, span + 1, VIEW_H);
     }
-    ctx.restore();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -185,10 +275,10 @@ export class Renderer {
       let x = -((camX * PARALLAX[l]) % tw);
       for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, 0, tw + 0.5, VIEW_H);
       if (l === 'far' && pal) {
-        const g = ctx.createLinearGradient(0, 200, 0, 720);
-        g.addColorStop(0, rgba(pal.fog, 0)); g.addColorStop(1, rgba(pal.fog, 0.12));
-        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        if (pal.birds) this.drawBirds();
+        if (this.quality > 0) this.drawMist(camX, pal, time, 190, 230, 0.2, 5, 0.1);
       }
+      if (l === 'mid' && pal) this.drawMist(camX, pal, time, 340, 280, 0.42, 9, 0.17);
     }
     // overall grade: keep the world dusky so gameplay silhouettes read
     ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(8,6,5,0.16)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -201,7 +291,10 @@ export class Renderer {
     const h = 280, kk = h / img.height, tw = img.width * kk;
     ctx.globalAlpha = 0.95;
     let x = -((camX * 1.3) % tw);
+    const sk = Math.sin((this.time || 0) * 0.9) * 0.025 + Math.sin((this.time || 0) * 2.3) * 0.008;
+    ctx.save(); ctx.transform(1, 0, sk, 1, -sk * VIEW_H, 0);
     for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, VIEW_H - h + 6, tw + 0.5, h);
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 
@@ -209,12 +302,20 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'lighter';
     const W = VIEW_W + 120;
-    for (const m of this.motes) {
-      const x = ((((m.x - camX * m.d * 0.6 - time * 8 * m.sp) % W) + W) % W) - 60;
-      const y = m.y + Math.sin(time * 0.4 * m.sp + m.ph) * 26;
-      const fl = 0.5 + 0.5 * Math.sin(time * 1.7 * m.sp + m.ph * 3);
+    const ff = pal.life === 'fireflies';
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
+      if (ff && i % 2) continue;
+      const wander = ff ? Math.sin(time * 0.31 * m.sp + m.ph * 2) * 60 : 0;
+      const x = ((((m.x - camX * m.d * 0.6 - time * 8 * m.sp + wander) % W) + W) % W) - 60;
+      const y = m.y + Math.sin(time * 0.4 * m.sp + m.ph) * (ff ? 40 : 26);
+      let fl = 0.5 + 0.5 * Math.sin(time * 1.7 * m.sp + m.ph * 3);
       const r = m.s * (1 + m.d * 1.4);
-      this.drawGlow(x, y, r * 4, pal.ambient, 0.09 + fl * 0.15 * Math.min(1, m.d));
+      if (ff) {
+        fl = Math.max(0, Math.sin(time * 0.9 * m.sp + m.ph * 5)) ** 3;
+        this.drawGlow(x, y, r * 7, pal.firefly || pal.ambient, 0.05 + fl * 0.32);
+        this.drawGlow(x, y, r * 1.6, '#fffbe0', fl * 0.4);
+      } else this.drawGlow(x, y, r * 4, pal.ambient, 0.07 + fl * 0.13 * Math.min(1, m.d));
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -226,10 +327,16 @@ export class Renderer {
       l.y += l.vy * dt;
       if (l.y > 740 || l.x < -40) { this.leaves[i] = this.newLeaf(false); this.leaves[i].x = Math.random() * 1500; continue; }
       if (l.x > 1400) l.x -= 1440;
+      if (pal.life === 'fireflies' && i > 3) continue;
       ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.r); ctx.scale(1, Math.sin(l.ph * 2.2));
-      ctx.fillStyle = 'rgba(14,10,8,0.85)';
-      ctx.beginPath(); ctx.ellipse(0, 0, l.s, l.s * 0.45, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = rgba(pal.rim, 0.25); ctx.lineWidth = 0.8; ctx.stroke();
+      if (pal.life === 'petals') {
+        ctx.fillStyle = rgba(pal.petal || pal.rim, 0.5);
+        ctx.beginPath(); ctx.moveTo(-l.s, 0); ctx.quadraticCurveTo(0, -l.s * 0.8, l.s, 0); ctx.quadraticCurveTo(0, l.s * 0.5, -l.s, 0); ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(14,10,8,0.85)';
+        ctx.beginPath(); ctx.ellipse(0, 0, l.s, l.s * 0.45, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = rgba(pal.rim, 0.22); ctx.lineWidth = 0.8; ctx.stroke();
+      }
       ctx.restore();
     }
     this._lastCam = camX;
@@ -256,9 +363,15 @@ export class Renderer {
         ctx.globalCompositeOperation = 'source-over';
       }
     }
+    if (pal && pal.grade) {
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.globalAlpha = 0.32; ctx.fillStyle = pal.grade; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.globalAlpha = 1;
     ctx.drawImage(this.vignette, 0, 0, VIEW_W, VIEW_H);
     // film grain
+    if (this.quality < 2) return;
     ctx.save();
     ctx.globalAlpha = 0.045; ctx.globalCompositeOperation = 'overlay';
     ctx.translate((Math.random() * 128) | 0, (Math.random() * 128) | 0);
@@ -271,7 +384,11 @@ export class Renderer {
   drawGame(game, dt) {
     const ctx = this.ctx, L = game.level, pal = L.palette, A = this.A;
     this.prepareLevel(game);
-    const cam = Math.round(game.camX * 2) / 2, t = game.time;
+    if (this.rcam == null || Math.abs(game.camX - this.rcam) > 300) this.rcam = game.camX;
+    else this.rcam += (game.camX - this.rcam) * Math.min(1, dt * 14 + 0.02);
+    const cam = Math.round(this.rcam * 2) / 2, t = game.time;
+    this.time = t;
+    this.updateBirds(dt);
     const x0 = cam - 200, x1 = cam + VIEW_W + 200;
     const vis = (x, m = 0) => x > x0 - m && x < x1 + m;
 
@@ -287,6 +404,8 @@ export class Renderer {
       const k = d.h / img.height, w = img.width * k;
       if (!vis(d.x, w)) continue;
       ctx.save(); ctx.translate(d.x, d.y);
+      const amp = d.k === 'vine' ? 0.05 : d.k.startsWith('tree') ? 0.012 : 0.03;
+      ctx.rotate(Math.sin(t * (d.k === 'vine' ? 1.1 : 0.7) + d.x * 0.013) * amp);
       if (d.flip) ctx.scale(-1, 1);
       ctx.globalAlpha = 1;
       if (d.top) ctx.drawImage(img, -w / 2, 0, w, d.h);
@@ -325,6 +444,8 @@ export class Renderer {
       ctx.save(); ctx.translate(s.ax, s.ay); ctx.rotate(s.ang);
       const h = s.h, sink = h * 0.13;
       if (s.hanging) ctx.scale(1, -1);
+      const sk = Math.sin(t * 1.3 + s.ax * 0.004) * 0.09 + Math.sin(t * 2.9 + s.ax * 0.011) * 0.03;
+      ctx.transform(1, 0, s.hanging ? -sk * 0.6 : sk, 1, 0, 0);
       let done = 0;
       while (done < s.len - 0.01) {
         const uu = (s.u + done) % tile;
@@ -473,7 +594,7 @@ export class Renderer {
       if (!m.alive) continue;
       const { x, y } = m.body.position;
       ctx.globalCompositeOperation = 'lighter';
-      this.drawGlow(x, y, m.r * 2.8, pal.rim, 0.14);
+      this.drawGlow(x, y, m.r * 3.4, pal.halo || '#ffcf94', 0.13 + 0.03 * Math.sin(t * 2 + m.seed * 9));
       ctx.globalCompositeOperation = 'source-over';
       let frame;
       if (m.flapT < 0.25) frame = 1 + Math.min(6, Math.floor((m.flapT / 0.25) * 7));
@@ -511,6 +632,11 @@ export class Renderer {
       }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+
+    ctx.restore();
+    // low mist in front of the terrain
+    this.drawMist(cam, pal, t, 540, 220, 1.08, 14, 0.13);
+    ctx.save(); ctx.translate(-cam, 0);
 
     // toast
     if (game.toast) {
@@ -556,7 +682,10 @@ export class Renderer {
 
   // Title / menu backdrop: a slowly drifting level-1 panorama.
   drawPanorama(key, pal, camX, time, dt, shafts = 1) {
+    this.time = time;
+    this.updateBirds(dt);
     this.drawBackdrop(key, camX, pal, shafts, time);
+    this.drawMist(camX, pal, time, 540, 220, 1.08, 14, 0.12);
     this.drawAmbient(dt, camX, pal, time);
     this.drawFront(key, camX);
     this.drawPost(time, null, pal);

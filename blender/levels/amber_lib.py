@@ -501,34 +501,44 @@ def blob(buf, rnd, center, radius, squash=1.0, sub=3, rough=0.3, freq=1.4, scale
 
 
 # ====================================================================== karst spire
-def spire(buf, rnd, base, height, r0, lean=0.0, rings=110, seg=40, terraces=5, depth_squash=0.8,
-          flare=0.25, top_r=0.75):
-    """Tall vertical karst pillar: near-vertical noise-carved walls with
-    horizontal strata ledges, vertical erosion grooves and a rounded top."""
+def spire(buf, rnd, base, height, r0, lean=0.0, rings=110, seg=44, terraces=5, depth_squash=0.8,
+          flare=0.25, crag=1.0):
+    """Tall vertical karst pillar: craggy noise-carved walls with strata
+    notches, vertical erosion grooves, overhang shelves and a jagged broken
+    crown (per-angle top height).  Returns (top centre, list of crown points)."""
     ox = Vector((rnd.uniform(0, 99), rnd.uniform(0, 99), rnd.uniform(0, 99)))
     ph = rnd.random()
+    # per-angle crown height (jagged)
+    tops = []
+    for k in range(seg):
+        a = 2 * math.pi * k / seg
+        q = Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, 0)) + ox
+        n = noise.fractal(q, 0.7, 2.3, 4)
+        tops.append(1.0 - crag * (0.06 + 0.08 * n) - crag * 0.05 * abs(math.sin(a * 2.0 + ph * 6)))
     rows = []
-    cxs = []
+    centres = []
     for i in range(rings + 1):
         t = i / rings
-        z = base.z + t * height
-        prof = 1 + flare * (1 - t) ** 3            # wider base
-        prof *= 1 - 0.18 * t                     # slight taper
-        prof *= 1 + 0.22 * noise.noise(ox + Vector((0, 0, t * 2.2)))   # bulges
+        prof = 1 + flare * (1 - t) ** 3
+        prof *= 1 - 0.12 * t
+        prof *= 1 + 0.28 * crag * noise.fractal(ox + Vector((0, 0, t * height * 0.35)), 0.5, 2.0, 3)
         fr = (t * terraces + ph) % 1.0
-        prof *= 1 - 0.07 * smoothstep(0.75, 1.0, fr)                   # strata step
-        top = smoothstep(0.86, 1.0, t)
-        prof *= math.sqrt(max(0.0, 1 - top ** 2 * 0.985)) * (1 - top * (1 - top_r) * 0.3)
-        cx = base.x + lean * height * t ** 2 + 0.15 * r0 * noise.noise(ox * 2 + Vector((0, 0, t * 3)))
-        cxs.append(cx)
+        prof *= 1 - 0.10 * smoothstep(0.82, 1.0, fr) + 0.04 * smoothstep(0.0, 0.1, fr) * (1 - smoothstep(0.1, 0.3, fr))
+        cx = base.x + lean * height * t ** 2 + 0.25 * r0 * noise.noise(ox * 2 + Vector((0, 0, t * 2.5)))
+        centres.append(cx)
         row = []
         for k in range(seg):
             a = 2 * math.pi * k / seg
+            zt = tops[k]
+            tt = t * zt
+            z = base.z + tt * height
+            close = smoothstep(zt - 0.04, zt, tt) if t > 0.9 else 0.0
             dv = Vector((math.cos(a), math.sin(a), 0))
-            q = Vector((math.cos(a) * 1.3, math.sin(a) * 1.3, z * 0.35)) + ox
-            g = noise.fractal(Vector((q.x * 2.0, q.y * 2.0, z * 0.12)) + ox, 0.55, 2.0, 4)  # grooves
-            n2 = noise.fractal(q * 1.6, 0.6, 2.2, 5)
-            rr = r0 * prof * (1 + 0.22 * g + 0.12 * n2)
+            q = Vector((math.cos(a) * 1.2, math.sin(a) * 1.2, 0)) + ox
+            g = noise.ridged_multi_fractal(Vector((q.x * 2.2, q.y * 2.2, z * 0.09)) + ox, 0.9, 2.1, 4, 1.0, 2.0)
+            n2 = noise.fractal(Vector((q.x * 1.5, q.y * 1.5, z * 0.7)), 0.6, 2.2, 5)
+            n3 = noise.noise(Vector((q.x * 4, q.y * 4, z * 1.8)))
+            rr = r0 * prof * (1 + crag * (0.10 * g + 0.16 * n2 + 0.05 * n3)) * (1 - 0.55 * close)
             row.append(buf.add((cx + dv.x * rr, base.y + dv.y * rr * depth_squash, z)))
         rows.append(row)
     for i in range(rings):
@@ -536,10 +546,12 @@ def spire(buf, rnd, base, height, r0, lean=0.0, rings=110, seg=40, terraces=5, d
         for k in range(seg):
             k1 = (k + 1) % seg
             buf.face((a[k], a[k1], b[k1], b[k]))
-    tip = buf.add((cxs[-1], base.y, base.z + height + r0 * 0.04))
+    ztop = base.z + height * (sum(tops) / seg - 0.02)
+    tip = buf.add((centres[-1], base.y, ztop))
     for k in range(seg):
         buf.face((rows[-1][k], rows[-1][(k + 1) % seg], tip))
-    return Vector((cxs[-1], base.y, base.z + height))
+    crown = [Vector(buf.v[rows[-1][k]]) for k in range(0, seg, 2)]
+    return Vector((centres[-1], base.y, ztop)), crown
 
 
 # ====================================================================== architecture

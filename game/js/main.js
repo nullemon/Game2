@@ -153,7 +153,14 @@ function frame(now) {
   if (dt > 0.1) dt = 0.1;
   if (dt <= 0) dt = 0.0001;
   fpsAcc += dt; fpsN++;
-  if (fpsAcc > 0.5) { S.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  if (fpsAcc > 0.5) {
+    S.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    // adaptive quality: step down if the device struggles for a few seconds
+    if (renderer && !document.hidden) {
+      S.slow = S.fps < 45 ? (S.slow || 0) + 1 : 0;
+      if (S.slow >= 6 && renderer.quality > 0) { renderer.quality--; S.slow = 0; console.info(`[mosswing] quality -> ${renderer.quality}`); }
+    }
+  }
   S.t += dt;
 
   if (S.state !== 'loading') handleInput();
@@ -201,7 +208,7 @@ function draw(dt) {
     ui.drawLoading(S.load);
   } else if (S.state === 'title' || S.state === 'select') {
     const L = LEVELS[0];
-    S.panX += dt * 34;
+    S.panX += dt * 26;
     renderer.drawPanorama(L.key, L.palette, S.panX, S.t, dt, L.shafts);
     if (S.state === 'title') ui.drawTitle(S.t, L.palette, sound.muted);
     else ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted);
@@ -211,7 +218,7 @@ function draw(dt) {
     else if (S.state === 'pause') ui.drawPause(S.game.level.palette);
     else if (S.state === 'result') ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1);
   }
-  if (S.fade > 0) { ctx.fillStyle = `rgba(6,5,4,${S.fade})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   ctx.restore();
 }
 
@@ -226,6 +233,7 @@ window.__mw = {
   get game() { return S.game; },
   get S() { return S; },
   levels: LEVELS,
+  get renderer() { return renderer; },
   start(n) { startLevel(n - 1); },
   teleport(x, y) {
     const g = S.game; if (!g) return;
@@ -243,6 +251,7 @@ window.__mw = {
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
+  if (params.get('q')) renderer.quality = +params.get('q');
   sound.setMusic(LEVELS[0].music);
   if (START_LEVEL >= 1 && START_LEVEL <= LEVELS.length) startLevel(START_LEVEL - 1);
   else { S.state = 'title'; S.t = 0; }

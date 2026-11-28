@@ -93,20 +93,20 @@ function amberHollow() {
     [2800, 630], [3200, 618], [3550, 600], [3700, 545], [3850, 600], [4200, 625],
     [4450, 622, 's'], [5150, 622, 's'], [5400, 615], [5800, 622, 's'], [6250, 622, 's'],
     [6290, 660], [6330, 790, 's'], [6470, 790, 's'], [6510, 650], [6560, 622],
-    [7000, 618], [7400, 622], [7560, 560], [7640, 512, 's'], [8060, 512, 's'], [8160, 600],
+    [7000, 618], [7380, 622], [7640, 422, 's'], [7940, 422, 's'], [8140, 610],
     [8600, 615], [9000, 605], [9400, 622, 's'], [9800, 622, 's'],
   ], { seed: 11, amp: 12 });
   const ceiling = organic([
     [0, 70], [1500, 85], [2600, 92], [3400, 100], [3700, 235], [3900, 110], [4300, 95],
     [4450, 360, 's'], [5150, 360, 's'], [5350, 110], [5780, 110], [5940, 382, 's'], [6460, 382, 's'],
-    [6620, 120], [7300, 110], [7500, 300], [7640, 472, 's'], [8060, 472, 's'], [8200, 200],
+    [6620, 120], [7280, 110], [7640, 382, 's'], [7940, 382, 's'], [8140, 160],
     [8500, 90], [9800, 80],
   ], { seed: 12, amp: 14 });
   return {
     id: 1, key: 'amber', name: 'Amber Hollow', length: 9800, shafts: 1,
     palette: {
       rim: '#ffcf8a', fog: '#ea9b63', ambient: '#ffc27a', accent: '#ffe0b0',
-      sky: ['#5b3a33', '#f0a565'], text: '#ead8bf',
+      sky: ['#5b3a33', '#f0a565'], text: '#ead8bf', life: 'leaves', birds: true, grade: '#ff9a50', halo: '#ffcf94',
     },
     music: { chords: [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62, 66], [45, 52, 57, 61, 64]], len: 9, wave: 'triangle' },
     speed: [{ x: 0, s: 96 }, { x: 4000, s: 102 }, { x: 7300, s: 96 }, { x: 8300, s: 108 }],
@@ -172,12 +172,12 @@ function lanternMire() {
     [5250, 300, 's'], [5450, 100], [7700, 82, 's'], [8800, 82, 's'], [8950, 300, 's'],
     [9350, 300, 's'], [9500, 95], [10200, 80],
   ], { seed: 22, amp: 12 });
-  const crusher = (x, phase, extra = {}) => stone(x, 230, 150, 300, { to: [x, 486], period: 3.4, phase, ...extra });
+  const crusher = (x, phase, extra = {}) => stone(x, 230, 120, 300, { to: [x, 486], period: 4.4, phase, ...extra });
   return {
     id: 2, key: 'mire', name: 'Lantern Mire', length: 10200, shafts: 0.7,
     palette: {
       rim: '#a2ffe2', fog: '#4a9c94', ambient: '#7fe0c8', accent: '#ffc46b',
-      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b',
+      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b', life: 'fireflies', firefly: '#d9ffa8', grade: '#2a6f78', halo: '#ffd59a',
     },
     music: { chords: [[45, 52, 55, 60, 64], [41, 48, 53, 57, 64], [38, 45, 50, 53, 57, 60], [40, 47, 52, 55, 59]], len: 10, wave: 'sine' },
     speed: [{ x: 0, s: 100 }, { x: 2600, s: 104 }, { x: 4300, s: 98 }, { x: 5600, s: 108 }, { x: 7600, s: 104 }],
@@ -239,12 +239,12 @@ function rosefall() {
     [5600, 400, 's'], [5750, 120], [5880, 300, 's'], [6200, 300, 's'], [6350, 70],
     [7600, 40], [8600, 50], [10800, 46],
   ], { seed: 42, amp: 14 });
-  const crusher = (x, phase) => stone(x, 230, 150, 300, { to: [x, 520], period: 3.0, phase });
+  const crusher = (x, phase) => stone(x, 230, 120, 300, { to: [x, 520], period: 3.8, phase });
   return {
     id: 3, key: 'rose', name: 'Rosefall', length: 10800, shafts: 1,
     palette: {
       rim: '#ffd8e4', fog: '#efb1ad', ambient: '#ffc8d4', accent: '#fff0f4',
-      sky: ['#6f5677', '#f7c0b2'], text: '#eed8d4',
+      sky: ['#6f5677', '#f7c0b2'], text: '#eed8d4', life: 'petals', petal: '#e8a7b5', birds: true, grade: '#d9809a', halo: '#ffd6c4',
     },
     music: { chords: [[41, 48, 53, 57, 60, 67], [40, 48, 52, 55, 59], [38, 45, 50, 53, 57, 64], [46, 53, 58, 62, 65, 69]], len: 8, wave: 'triangle' },
     speed: [{ x: 0, s: 108 }, { x: 3300, s: 88 }, { x: 4500, s: 108 }, { x: 7600, s: 100 }, { x: 8700, s: 112 }],
