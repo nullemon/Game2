@@ -642,14 +642,25 @@ export class Renderer {
     for (const o of this.levelCache.occ) {
       const sx = o.x - cam * P;
       if (sx < -o.w - 100 || sx > VIEW_W + 100) continue;
-      const img = this.occluderCanvas(o.kind, o.idx);
-      const w = o.w, h = w * (img.height / img.width);
+      // Blender occluders are authored with their anchor edge: a, c, e hang from the top; b, d rise from the bottom.
+      const sprIdx = o.top ? [0, 2, 4][o.idx % 3] : [1, 3][o.idx % 2];
+      const spr = this.A.get(`occluder_${'abcdef'[sprIdx]}`);
       ctx.save();
       ctx.globalAlpha = 0.9;
-      // only the outer ~55% pokes into view from the frame edge
-      ctx.translate(sx + w / 2, o.top ? h / 2 - h * 0.45 : VIEW_H - h / 2 + h * 0.45);
-      ctx.scale(o.flip ? -1 : 1, o.top ? -1 : 1);
-      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      if (spr) {
+        const img = this.blurred('occ_spr' + sprIdx, spr);
+        const w = o.w * 1.45, h = w * (img.height / img.width);
+        // only the outer ~55% pokes into view from the frame edge
+        ctx.translate(sx + w / 2, 0);
+        if (o.flip) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w / 2, o.top ? -h * 0.45 : VIEW_H - h * 0.55, w, h);
+      } else {
+        const img = this.occluderCanvas(o.kind, o.idx);
+        const w = o.w, h = w * (img.height / img.width);
+        ctx.translate(sx + w / 2, o.top ? h / 2 - h * 0.45 : VIEW_H - h / 2 + h * 0.45);
+        ctx.scale(o.flip ? -1 : 1, o.top ? -1 : 1);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      }
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -798,7 +809,7 @@ export class Renderer {
     ctx.save();
     ctx.translate(-cam + sx, sy);
 
-    // back silhouettes (trees): black but slightly translucent so they sit behind the collision plane
+    // back silhouettes (trees): solid black, part of the dark gameplay frame
     for (const d of lc.trees) {
       const img = this.dark(`decor_${d.k}`, 0.92);
       if (!img) continue;
@@ -807,7 +818,6 @@ export class Renderer {
       ctx.save(); ctx.translate(d.x, d.y);
       ctx.rotate(Math.sin(t * 0.6 + d.x * 0.013) * 0.01 * swayK);
       if (d.flip) ctx.scale(-1, 1);
-      ctx.globalAlpha = 0.72;
       ctx.drawImage(img, -w / 2, -d.h, w, d.h);
       ctx.restore();
     }

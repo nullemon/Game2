@@ -153,7 +153,7 @@ const TRACKS = {
   // A minor with a lydian lift (F#), 60 bpm, night: deep pad, square bells, distant lead.
   mire: {
     bpm: 60, meter: 4, scale: 'aeolian', leadRoot: 69, seed: 37, dly: 0.75, fb: 0.5, rev: 1.25,
-    inst: { pad: { det: 13, lp: 800, level: 0.5 }, bass: { level: 0.4, lp: 700 }, arp: { wave: 'p12', dec: 0.3, level: 0.22, lp: 1800 } },
+    inst: { pad: { det: 13, lp: 800, level: 0.4 }, bass: { level: 0.4, lp: 700 }, arp: { wave: 'p12', dec: 0.3, level: 0.22, lp: 1800 } },
     chords: {
       Am9: [45, [48, 52, 55, 59]], F7s11: [41, [48, 52, 57, 59]], C7s11: [36, [52, 54, 55, 59]], G6: [43, [50, 52, 55, 59]],
       Em7: [40, [50, 55, 59, 62]], Esus: [40, [50, 52, 57, 59]], Dm9: [38, [48, 52, 53, 57]],
@@ -331,7 +331,7 @@ export class Music {
     this.res = resources(ctx);
     this.songs = [];
     this.volume = 1;
-    this.level = 0.42;          // calibrated so peaks sit near -18 dBFS
+    this.level = 0.18;          // calibrated so peaks sit near -18 dBFS
     this.intensity = 0;
     this.lookahead = 0.15;
     this.lastTick = 0;
