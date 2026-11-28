@@ -22,6 +22,8 @@ X, Y, Z = np.eye(3)
 WALK_T = 2.4                 # s per creeping cycle (two steps)
 WALK_V = .36                 # m/s root speed for watcher_walk at 1x
 LUNGE_Z = .55                # m the root travels forward during watcher_lunge
+LUNGE_FACE_ELEV = .06        # rad: face direction during the lunge (0 = level, + = up)
+HAIR_PART, HAIR_BACK = .97, .62   # lunge hair sweep (aim = sideways part, -1 down, backward)
 SKIN = (.66, .66, .65)       # sRGB median skin tone: pale grey
 
 
@@ -113,7 +115,7 @@ def watcher_skin_texture(h, rig, size):
     try:
         inner = mh.mask_img('sys/textures/mpfb_inside-mouth.jpg', size)
         inner = inner * (x < .45) * (y > 6.2) * (y < 7.0)
-        lin = lin * (1 - inner[..., None]) + np.array([.035, .012, .014]) * inner[..., None]
+        lin = lin * (1 - inner[..., None]) + np.array([.012, .006, .007]) * inner[..., None]
     except Exception:
         pass
     for nm in ('mpfb_fingernails.jpg', 'mpfb_toenails.jpg'):
@@ -286,9 +288,10 @@ def build_body(tier):
                                            alpha=True, double=True))
     teeth = mh.fit('data/teeth/teeth_base/teeth_base.mhclo', h)
     teeth.W = rig.asset_weights(teeth)
-    teeth = mh.decimate_asset(teeth, .1 if tier == 'light' else .3, 'teeth_dec')
+    teeth = mh.decimate_asset(teeth, .25 if tier == 'light' else .6, 'teeth_dec')
     timg = mh.load_img(mh.asset('data/teeth/teeth_base/teeth.png'), 256)
-    tl = s2l(timg[..., :3]) * np.array([.85, .8, .62])
+    tl = s2l(timg[..., :3])
+    tl = (tl * [.2126, .7152, .0722]).sum(-1, keepdims=True) * np.array([.8, .74, .58])     # grey-yellow, no pink gums
     P.add('teeth', teeth, mh.tex_material(f'watcher_teeth_{tier}', mh.save_img(l2s(tl), 'watcher_teeth_256'), rough=.3))
     # dark mouth cavity (upper half on the head, lower half on the jaw: it opens with the jaw)
     jc = rig.head['jaw']
@@ -297,7 +300,7 @@ def build_body(tier):
     lowj = cv[:, 1] < jc[1] - .05
     cw_[lowj, rig.bi['jaw']] = 1
     cw_[~lowj, rig.bi['head']] = 1
-    P.add('mouth', mh.gen_asset(cv, cf, cuv * 0, cw_, 'mouth'), mh.flat_material('watcher_mouth', (.015, .004, .004), rough=.9))
+    P.add('mouth', mh.gen_asset(cv, cf, cuv * 0, cw_, 'mouth'), mh.flat_material('watcher_mouth', (.003, .002, .002), rough=1.0))
     return P
 
 
@@ -548,8 +551,8 @@ def clips(ctx):
 
     # ---------------- lunge (1.0 s): anticipation, head snaps up, hair parts, arms rise, mouth gapes
     TL = 1.0
-    reachL = A.ArmPose((.55, .9, 6.2), nrm((.12, .15, 1)), nrm((.1, -1, .25)), (.6, -.7, -.5), claw('l'))
-    reachR = A.ArmPose((-.55, 1.3, 6.4), nrm((-.12, .2, 1)), nrm((-.1, -1, .25)), (-.6, -.7, -.5), claw('r'))
+    reachL = A.ArmPose((.35, 2.4, 5.6), nrm((.1, .35, 1)), nrm((.1, -1, .25)), (.6, -.7, -.5), claw('l'))
+    reachR = A.ArmPose((-.35, 2.8, 5.7), nrm((-.1, .4, 1)), nrm((-.1, -1, .25)), (-.6, -.7, -.5), claw('r'))
 
     def lunge(rig, t):
         fw_k = A.keys(t, [(0, 0), (.18, -.04), (.55, 1.0), (1.0, 1.03)])
@@ -558,7 +561,14 @@ def clips(ctx):
         spine(rig, pitch=A.keys(t, [(0, 0), (.16, .12), (.45, .05), (.7, .14), (1.0, .14)]))
         snap = A.keys(t, [(0, 0), (.17, -.08), (.27, 1.0), (.33, .92), (1.0, 1.0)])
         jit = .03 * math.sin(t * 57) * (t > .3)
-        look(rig, pitch=-.85 * snap + .05 * (1 - snap) + jit, roll=.12 * snap - .04 + jit, yaw=.08 * math.sin(t * 31) * (t > .45), neck_share=.55)
+        look(rig, pitch=-.30 * snap + .05 * (1 - snap) + jit, roll=.08 * snap - .04 + jit, yaw=.06 * math.sin(t * 31) * (t > .45), neck_share=.55)
+        # the snap ends with the FACE toward the camera (level, a touch up), whatever the torso pitch:
+        # measure the head's facing elevation and correct the head bone toward LUNGE_FACE_ELEV
+        rig.fk()
+        f = rig.grot('head') @ np.array([0, 0, 1.])
+        elev = math.asin(max(-1, min(1, f[1])))
+        lat, up, fw = A.chest_axes(rig, 'head')
+        A.wrot(rig, 'head', lat, -(LUNGE_FACE_ELEV - elev) * snap)
         jaw = A.keys(t, [(0, 0), (.25, 0), (.42, .80), (.7, .88), (1.0, .84)]) + .03 * math.sin(t * 47) * (t > .45)
         rig.fk()
         lat, up, fw = A.chest_axes(rig, 'head')
@@ -576,9 +586,13 @@ def clips(ctx):
         st.legs(rig, ank, fR)
 
     def lunge_hair(t, rig):
-        part = A.keys(t, [(0, 0), (.24, 0), (.36, .22), (.5, .16), (1.0, .17)])
-        fwd = A.keys(t, [(0, 0), (.24, 0), (.36, .2), (1.0, .14)])
-        return hang(part, fwd, follow=A.keys(t, [(0, 0), (.2, 0), (.33, .25), (.5, .12), (1.0, .1)]))(t, rig)
+        # the reveal: both halves swept aside and back past the cheeks (clear eyes + mouth from ~0.3 s)
+        part = A.keys(t, [(0, 0), (.2, .05), (.34, HAIR_PART), (.5, HAIR_PART * .92), (1.0, HAIR_PART * .95)])
+        back = A.keys(t, [(0, 0), (.2, 0), (.34, HAIR_BACK), (1.0, HAIR_BACK * .9)])
+        out = {}
+        for s_, sx in (('l', 1), ('r', -1)):
+            out['hair_' + s_] = dict(aim_mh=np.array([sx * part, -1, -back]), follow=0.0)
+        return out
 
     def walk_hair(t, rig):
         p = (warp(t) / WALK_T) % 1.0
@@ -600,6 +614,10 @@ def previews(arm, tier):
         A.clip_strip(os.path.join(PREV, f'anim_{clip}_front{tag}.png'), arm, clip, n, (.5, 1.45, -3.0), (0, .95, 0), res=(200, 340), samples=10, lens=32)
         A.clip_strip(os.path.join(PREV, f'anim_{clip}_side{tag}.png'), arm, clip, n, (-3.2, 1.2, -.6), (0, .9, -.3), res=(200, 340), samples=10, lens=30)
     # key poses: face close-ups (the jumpscare frame) and a full-body still in the baked light
+    lunge_check(arm, os.path.join(PREV, f'anim_watcher_lunge_headcam{tag}.png'))
+    lunge_check(arm, os.path.join(PREV, f'anim_watcher_lunge_headcam_wide{tag}.png'), dist=1.1)
+    if tier == 'hd':
+        face_flash(arm)
     A.play(arm, 'watcher_lunge', 24)
     mh.qa_render(os.path.join(PREV, f'anim_watcher_lunge_face{tag}.png'), (0, 1.7, -1.45), (0, 1.62, -.5), lens=40, res=(540, 540), samples=24)
     A.play(arm, 'watcher_lunge', 30)
@@ -613,6 +631,79 @@ def previews(arm, tier):
     bpy.data.objects['watcher_hair'].hide_render = False
 
 
+def head_cam(arm, dist=.45, up=.09):
+    """game-like jumpscare framing: camera `dist` m in front (-Z) of the head bone, looking at it"""
+    import bpy
+    bpy.context.view_layer.update()
+    hb = arm.matrix_world @ arm.pose.bones['head'].head
+    g = np.array([hb.x, hb.z, -hb.y]) + np.array([0, up, 0])
+    return tuple(g + np.array([0, .02, -dist])), tuple(g)
+
+
+def lunge_check(arm, path, times=(.2, .3, .4, .6, .8, 1.0), dist=.45, lens=24, res=(260, 300), samples=10):
+    from PIL import Image, ImageDraw
+    ims = []
+    for t in times:
+        A.play(arm, 'watcher_lunge', round(t * A.FPS))
+        eye, look_ = head_cam(arm, dist)
+        p = os.path.join(bl.WORK, 'tmp_strip', f'lc_{t:.1f}.png')
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        mh.qa_render(p, eye, look_, lens=lens, res=res, samples=samples)
+        im = Image.open(p).convert('RGB')
+        ImageDraw.Draw(im).text((6, 6), f'lunge {t:.1f}s cam {dist} m', fill=(255, 40, 40))
+        ims.append(im)
+    out = Image.new('RGB', (res[0] * len(ims), res[1]))
+    for i, im in enumerate(ims):
+        out.paste(im, (i * res[0], 0))
+    out.save(path)
+    A.rest(arm)
+
+
+SCARES = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'assets', 'scares')
+
+
+def face_flash(arm, t=.42, path=None):
+    """standalone 1024x1024 face close-up for the 2D face-flash scare: cold harsh key, black background,
+    edges faded to black, eyes pushed toward overexposure"""
+    import bpy
+    from PIL import Image, ImageFilter
+    path = path or os.path.join(SCARES, 'watcher_face.png')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    sc = bpy.context.scene
+    A.play(arm, 'watcher_lunge', round(t * A.FPS))
+    eye, look_ = head_cam(arm, .58, up=.0)
+    w = sc.world.node_tree.nodes['Background']
+    old = tuple(w.inputs[0].default_value), w.inputs[1].default_value
+    w.inputs[0].default_value = (.004, .005, .007, 1)
+    hidden = [o for o in sc.objects if o.type == 'LIGHT' or o.name.startswith('occ_')]
+    for o in hidden:
+        o.hide_render = True
+    c = np.array(look_)
+    lights = [bl.spot(tuple(c + [.06, .22, -.62]), tuple(c), color=(.72, .84, 1.0), power=45, angle=.7, blend=.35, radius=.02, name='flash_key'),
+              bl.point(tuple(c + [-.35, .05, -.3]), color=(.55, .65, .85), power=4, radius=.05, name='flash_fill'),
+              bl.point(tuple(c + [0, .25, .35]), color=(.6, .7, .9), power=12, radius=.05, name='flash_rim')]
+    tmp = os.path.join(bl.WORK, 'tmp_strip', 'face_flash_raw.png')
+    bl.preview(tmp, eye, look_, lens=42, res=(1024, 1024), samples=96)
+    for o in lights:
+        bpy.data.objects.remove(o)
+    for o in hidden:
+        o.hide_render = False
+    w.inputs[0].default_value, w.inputs[1].default_value = old[0], old[1]
+    im = np.asarray(Image.open(tmp).convert('RGB'), np.float32) / 255
+    lum = im.mean(-1, keepdims=True)
+    im = np.clip(im * 1.25 + np.clip(lum - .45, 0, 1) ** 1.2 * 1.6, 0, 1)     # harsh, highlights blow out
+    im = lum * .35 + im * .65                                                 # nearly monochrome, cold
+    im *= np.array([.92, .97, 1.06])
+    H = im.shape[0]
+    yy, xx = np.mgrid[0:H, 0:H] / (H - 1) - .5
+    r = np.sqrt(xx ** 2 + (yy * 1.1) ** 2)
+    vig = np.clip(1 - mh.smoothstep(.26, .5, r), 0, 1)[..., None]
+    im = np.clip(im * vig, 0, 1)
+    Image.fromarray((im * 255 + .5).astype(np.uint8)).save(path)
+    A.rest(arm)
+    print('[watcher] face flash ->', path, flush=True)
+
+
 def face_only(tier):
     """quick look at the face (debug): FACE=1"""
     import bpy
@@ -624,6 +715,11 @@ def face_only(tier):
     A.attach(body, arm)
     A.attach(hair, arm)
     A.bake_clips(arm, ctx['rig'], ctx['sp'], ctx['bind'], clips(ctx), extra_bones=[('hair_l',), ('hair_r',)])
+    lunge_check(arm, os.path.join(PREV, 'anim_watcher_lunge_headcam.png'))
+    lunge_check(arm, os.path.join(PREV, 'anim_watcher_lunge_headcam_wide.png'), dist=1.1)
+    if os.environ.get('FLASH') == '1':
+        face_flash(arm)
+    return
     for clip, f, eye, look_ in (('watcher_lunge', 30, (0, 1.55, -1.6), (0, 1.5, -.4)), ('watcher_lunge', 12, (1.2, 1.5, -2.0), (0, 1.4, -.2)),
                                 ('watcher_idle', 95, (.4, 1.5, -2.2), (0, 1.3, 0)), ('watcher_walk', 30, (1.6, 1.5, -1.8), (0, 1.3, 0))):
         A.play(arm, clip, f)
