@@ -43,6 +43,7 @@ MOON = "#cfe6ff"
 WARM = (1.0, 0.63, 0.27)
 # moon direction (travel) shared by every layer: from upper-left, slightly behind
 MOON_DIR = (0.7, 0.28, -0.6)
+FILL_DIR = (-0.55, 0.6, -0.45)
 
 
 # ============================================================================ SKY
@@ -258,12 +259,13 @@ def emissive_grad(name, top, bot, ztop, zbot, strength=1.0):
 # ============================================================================ shared
 def base_mats():
     return dict(
-        stone=stone_mat("stone", base="#6f7975", dark="#232b2b", wet_z=0.6, moss_amt=0.6),
-        stone2=stone_mat("stone2", base="#7a827c", dark="#273030", course=0.2, brick_w=0.45, moss_amt=0.5),
+        stone=stone_mat("stone", base="#596360", dark="#1a2121", moss="#2c3f22", wet_z=0.6, moss_amt=0.6),
+        far_stone=stone_mat("far_stone", base="#3f4948", dark="#161c1d", moss="#24301f", moss_amt=0.3),
+        stone2=stone_mat("stone2", base="#646c67", dark="#1e2626", moss="#2c3f22", course=0.2, brick_w=0.45, moss_amt=0.5),
         roof=stone_mat("roof", base="#3b4346", dark="#121618", course=0.07, brick_w=0.12, moss_amt=0.3, mortar=0.08),
         far_rock=stone_mat("far_rock", base="#4a5458", dark="#1a2226", course=3.0, brick_w=3.0, moss_amt=0.2,
                            mortar=0.0, bump=0.5),
-        rock=stone_mat("rock", base="#4c5553", dark="#161c1c", course=3.0, brick_w=3.0, moss_amt=0.9, mortar=0.0,
+        rock=stone_mat("rock", base="#3b4341", dark="#101414", moss="#26361e", course=3.0, brick_w=3.0, moss_amt=0.9, mortar=0.0,
                        bump=0.9),
         glow=glow_mat("glow", strength=10),
         void=matte_mat("void", "#020303", rough=1.0),
@@ -272,7 +274,7 @@ def base_mats():
         bark=bark_mat("bark", base="#2b2924", dark="#0f0f0d"),
         ivy=leaf_mat("ivy", "#1d3819", "#3b5e27", trans="#6f9a3a"),
         ivystem=matte_mat("ivystem", "#1a1813"),
-        moss=leaf_mat("moss", "#454f43", "#646f5c", trans="#8a9a7c", trans_amt=0.5, rough=0.85),
+        moss=leaf_mat("moss", "#4a5249", "#6b7465", trans="#9aab90", trans_amt=0.55, rough=0.85),
         treeleaf=leaf_mat("treeleaf", "#1b301d", "#34512b", trans="#55803a"),
         reed=leaf_mat("reed", "#1e2a17", "#3d4a26", trans="#6b7a3a", trans_amt=0.25),
         cattail=matte_mat("cattail", "#1e130c", rough=0.9),
@@ -318,7 +320,7 @@ def build_far(o):
         t = (y - 54) / 8
         return zw - 0.3 + max(0.0, (0.5 + hills(x)) * math.sin(math.pi * min(1, max(0, t))) ** 0.7)
     heightfield(bag, "far_rock", -6, W + 6, 54, 62, 200, 8, hill)
-    S = "stone"
+    S = "far_stone"
     # ---- left: the drowned old town, a dense skyline of spires and towers
     islet(bag, rnd, "rock", (6.0, 33, zw - 0.15), 4.6, 3.2, 0.55)
     for (x, y, w, h, kw) in [(3.0, 32, 0.42, 3.0, {}), (4.5, 36, 0.36, 2.3, dict(broken=True)),
@@ -370,7 +372,8 @@ def build_far(o):
     for p in lamps:
         point(p, 3.0, WARM, radius=0.05)
     water_plane("water", -6, W + 6, -60, 75, zw, base="#020506", rough=0.08, ripple=0.05)
-    sun(MOON_DIR, 4.5, hexcol(MOON), angle=0.6)
+    sun(MOON_DIR, 3.6, hexcol(MOON), angle=0.6)
+    sun(FILL_DIR, 0.3, hexcol("#5f86a8"), angle=8, name="Fill")
     gobo("gobo", -10, W + 10, -10, 90, 18, W, scale=0.22, th=0.48)
     fog_volume("fog", -8, W + 8, 18, 95, zw - 0.5, 16, W, color="#8eaeb9", dens=0.02, low=0.09, low_h=0.9,
                z_water=zw, patch_scale=0.3, patch_amt=0.75, aniso=0.5, emission="#2f5462", emission_strength=0.75, dens_h=2.6)
@@ -435,17 +438,17 @@ def build_mid(o):
     tb = Bag("mid_trees")
     for (x, y, h, lean, st, moss, lv) in [
         (2.6, 14.0, 4.2, 0.15, 0, 1.3, 0.3),                                               # dead, left
-        (12.0, 16.5, 4.6, -0.12, 7, 1.2, 0.8), (16.4, 13.0, 3.0, 0.25, 5, 0.9, 0.6),      # mangroves
+        (12.0, 16.5, 4.6, -0.12, 0, 1.2, 0.8), (16.4, 13.0, 3.0, 0.25, 4, 0.6, 0.6),      # mangroves
         (31.6, 25.0, 5.4, 0.05, 0, 1.4, 0.3),                                              # quiet middle (in mist)
-        (38.8, 19.5, 4.4, 0.12, 7, 1.3, 0.8),                                              # before the arch
-        (57.4, 16.0, 4.4, -0.18, 6, 1.3, 0.8), (62.6, 13.5, 3.0, 0.22, 4, 1.0, 0.5),       # right / wrap
+        (38.8, 19.5, 4.4, 0.12, 0, 1.3, 0.8),                                              # before the arch
+        (57.4, 16.0, 4.4, -0.18, 5, 1.0, 0.8), (62.6, 13.5, 3.0, 0.22, 4, 1.0, 0.5),       # right / wrap
     ]:
         swamp_tree(tb, rnd, (x, y, 0.0), h, lean=lean, moss=moss, leaves=lv, stilts=st, r0=h * 0.042,
                    leaf_size=h * 0.018, moss_len=1.2, buttress=0.9 if st == 0 else 0.5)
     # background trees deep in the mist (bridge to the far layer)
     for i, x in enumerate([7.5, 17.0, 35.5, 52.0, 61.0]):
         swamp_tree(tb, rnd, (x + rnd.uniform(-1, 1), rnd.uniform(29, 33), 0.0), rnd.uniform(3.5, 5.0),
-                   lean=rnd.uniform(-0.2, 0.2), moss=1.0, leaves=0.5, stilts=rnd.choice([0, 5]), r0=0.2,
+                   lean=rnd.uniform(-0.2, 0.2), moss=1.0, leaves=0.5, stilts=0, r0=0.2,
                    leaf_size=0.09)
     # ---------------- small ruins: broken wall pieces, round stump, fallen column
     sb = Bag("mid_ruins")
@@ -467,7 +470,6 @@ def build_mid(o):
             step.append((px, pz))
         prism(sb.bm("stone"), step, y - 0.18, y + 0.18)
         sb.end("stone", rnd.random())
-    A.round_tower(sb, rnd, "stone", (59.0, 24.0, -0.2), 0.7, 2.0, broken=True)
     # ---------------- reeds, cattails, lily pads
     for (x, y, h, n) in [(3.0, 8.0, 1.3, 30), (7.0, 6.0, 1.1, 20), (11.0, 9.5, 1.4, 30), (17.5, 10.0, 1.2, 26),
                          (20.0, 17.6, 1.0, 22), (25.2, 18.0, 0.9, 18), (29.5, 12.5, 1.2, 24), (36.0, 10.5, 1.3, 28),
@@ -490,11 +492,266 @@ def build_mid(o):
         point(pnt, pw, WARM, radius=0.06)
     # ---------------- environment
     water_plane("water", -8, W + 8, -10, 36, 0.0, fade=(25.0, 34.0), base="#010304", rough=0.05, ripple=0.08)
-    sun(MOON_DIR, 5.0, hexcol(MOON), angle=0.5)
+    sun(MOON_DIR, 3.8, hexcol(MOON), angle=0.5)
+    sun(FILL_DIR, 0.35, hexcol("#5f86a8"), angle=8, name="Fill")
     gobo("gobo", -12, W + 12, -15, 60, 18, W, scale=0.2, th=0.57)
     fog_volume("fog", -8, W + 8, -4, 40, -0.3, 13, W, color="#a3c2cc", dens=0.008, low=0.11, low_h=0.55,
                patch_scale=0.33, patch_amt=0.85, aniso=0.55, emission="#24404c", emission_strength=0.5, dens_h=1.6)
     wrap_duplicates(W)
+
+
+
+# ============================================================================ NEAR
+def ground_mat(name="ground"):
+    return stone_mat(name, base="#3a3f33", dark="#0f120e", moss="#33492a", moss_amt=1.0, course=5.0, brick_w=5.0,
+                     mortar=0.0, bump=1.0)
+
+
+def build_near(o):
+    W = 102.4
+    setup(10240, 1080, samples=o.samples or 32, pct=o.pct, threads=o.threads)
+    cam = Cam(3)
+    cam.make(W / 2, W)
+    world_sky(horizon="#244652", zenith="#050e18", ground="#020406", strength=0.35)
+    mats = base_mats()
+    mats["ground"] = ground_mat()
+    mats["bark"] = bark_mat("bark", base="#26241f", dark="#0b0b09", moss="#2f4524", moss_amt=0.8)
+    rnd = random.Random(77)
+    lamps = []
+    # ---------------- ground bank along the bottom (periodic), with pools
+    prof = periodic_profile_local(W, [(3, 0.25), (5, 0.2), (8, 0.15), (13, 0.1), (21, 0.06), (34, 0.03)], 11)
+    pools = [(12.5, 2.2), (33.0, 2.6), (56.5, 3.0), (80.0, 2.4), (99.0, 1.8)]
+
+    def gz(x, y):
+        h = 0.75 + prof(x)
+        for (px, pw) in pools:
+            dx = min(abs(x - px), W - abs(x - px))
+            h -= 1.1 * math.exp(-(dx / pw) ** 4)
+        h += 0.25 * noise.fractal(Vector((x * 0.7, y * 0.7, 0.3)), 0.6, 2.0, 4)
+        t = (y - 0.0) / 3.5
+        return h * (1 - 0.25 * t) - 0.35 * max(0.0, t - 0.7)
+    gb = Bag("near_ground")
+    heightfield(gb, "ground", -4, W + 4, -1.0, 4.0, 900, 10, gz)
+    # ---------------- great swamp trees (trunk positions hand-placed; tops leave the frame)
+    tb = Bag("near_trees")
+    trees = [  # x, y, height, lean, r0
+        (5.5, 2.2, 15.0, 0.06, 0.5), (26.0, 1.6, 13.0, -0.08, 0.42), (47.5, 2.8, 16.0, 0.1, 0.55),
+        (70.5, 1.8, 14.0, -0.05, 0.46), (90.0, 2.5, 12.5, 0.12, 0.38),
+    ]
+    tree_pts = []
+    for (x, y, h, lean, r0) in trees:
+        pts, br, tips = swamp_tree(tb, rnd, (x, y, gz(x, y) - 0.1), h, lean=lean, moss=0.8, leaves=0.9, stilts=0,
+                                   r0=r0, trunk_frac=0.72, leaf_size=0.16, moss_len=0.55, buttress=1.2, moss_w=0.035,
+                                   moss_minz=8.6,
+                                   style=dict(spread=(1.15, 1.6), droop=0.04, wiggle=0.14, seg=0.35, min_r=0.03,
+                                              len_ratio=(0.5, 0.8), photo=0.02))
+        tree_pts.append(pts)
+    # thin saplings / dead snags between
+    for (x, y, h) in [(15.5, 1.0, 5.0), (37.0, 0.9, 4.2), (60.0, 1.2, 5.5), (83.0, 0.8, 4.0), (98.5, 1.3, 4.8)]:
+        swamp_tree(tb, rnd, (x, y, gz(x, y) - 0.1), h, lean=rnd.uniform(-0.25, 0.25), moss=0.5, leaves=0.4,
+                   r0=0.09, trunk_frac=0.55, leaf_size=0.12, buttress=0.5, moss_w=0.025, moss_len=0.6)
+    tobs = tb.build(mats)
+    # ivy climbing the big trunks
+    surf = SurfaceBVH([tobs["bark"]])
+    ib = Bag("near_ivy")
+    for (x, y, h, lean, r0) in trees:
+        for k in range(10):
+            st = Vector((x + rnd.uniform(-r0, r0) * 1.6, y - r0 * 1.4, gz(x, y) + rnd.uniform(0.0, 0.5)))
+            ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(30, 90)), step=0.12, up_bias=0.9, leaf=0.17,
+                      density=1.8, branch=0.08, wander=0.35, max_gap=0.6, off=0.04)
+    # ---------------- hanging vines & moss curtains from the top edge
+    vb = Bag("near_vines")
+    for i in range(34):
+        x = (i + rnd.uniform(-0.3, 0.3)) * W / 34
+        top = 11.6
+        L = rnd.uniform(0.8, 2.2) if rnd.random() < 0.8 else rnd.uniform(2.2, 3.4)
+        if rnd.random() < 0.35:
+            vb.begin("moss")
+            spanish_moss(vb.bm("moss"), rnd, (x, rnd.uniform(0.5, 3.0), top - rnd.uniform(0.6, 1.2)), L * 0.7,
+                         width=0.035, strands=rnd.randint(10, 20), sway=0.12)
+            vb.end("moss", rnd.random())
+        else:
+            p = Vector((x, rnd.uniform(0.3, 2.5), top))
+            pts = [p.copy()]
+            lb = vb.bm("ivy")
+            n = int(L / 0.12)
+            ph = rnd.uniform(0, 6)
+            for j in range(n):
+                p = p + Vector((math.sin(j * 0.3 + ph) * 0.03, 0, -0.12))
+                pts.append(p.copy())
+                for q in range(2):
+                    vb.begin("ivy")
+                    card(lb, p + rand_dir(rnd) * 0.06, (Vector((0, -1, 0)) + rand_dir(rnd) * 0.6).normalized(),
+                         (Vector((0, 0, -1)) + rand_dir(rnd) * 0.5).normalized(), 0.15 * rnd.uniform(0.6, 1.2) *
+                         (1 - 0.4 * j / n), K.IVY, cup=0.1)
+                    vb.end("ivy", rnd.random())
+            tube(vb.bm("ivystem"), pts, [0.012] * len(pts), ring=4, bark=0.0, cap=False)
+    # leafy canopy masses along the very top (dark, broken by gaps)
+    for i in range(60):
+        x = rnd.uniform(0, W)
+        if any(abs(x - c) < 2.0 for c in (16, 37, 60, 82)) and rnd.random() < 0.7:
+            continue  # open sky gaps for the moon shafts
+        c = Vector((x, rnd.uniform(0.5, 3.0), rnd.uniform(10.9, 12.0)))
+        for k in range(110):
+            q = c + Vector((rnd.gauss(0, 1.1), rnd.gauss(0, 0.4), rnd.gauss(0, 0.35)))
+            vb.begin("treeleaf")
+            card(vb.bm("treeleaf"), q, (Vector((0, -1, 0)) + rand_dir(rnd) * 0.7).normalized(),
+                 (Vector((0, 0, -1)) + rand_dir(rnd) * 0.7).normalized(), rnd.uniform(0.13, 0.24), K.LANCE, aspect=1.3)
+            vb.end("treeleaf", rnd.random())
+    # ---------------- ruined balustrade + a wall niche
+    sb = Bag("near_stone")
+    bx0, bx1 = 38.5, 45.5
+    by = 0.9
+    bz = gz((bx0 + bx1) / 2, by) - 0.05
+    balustrade(sb, rnd, "stone2", bx0, bx1, by, bz, h=1.05, spacing=0.3, broken=[(41.8, 43.4)])
+    for xx in (bx0 - 0.25, bx1 + 0.25):
+        sb.begin("stone2")
+        box(sb.bm("stone2"), (xx, by, bz + 0.65), (0.5, 0.5, 1.3))
+        box(sb.bm("stone2"), (xx, by, bz + 1.35), (0.62, 0.62, 0.12))
+        sb.end("stone2", rnd.random())
+    # urn on the right pier
+    lathe(sb.bm("stone2"), (bx1 + 0.25, by, bz + 1.41), [(0.12, 0), (0.08, 0.08), (0.2, 0.25), (0.22, 0.35), (0.12, 0.5),
+                                                       (0.17, 0.55), (0.0, 0.56)], segs=16)
+    # fallen balusters
+    for k in range(3):
+        p = Vector((42.0 + k * 0.5, by - 0.4 - k * 0.15, bz + 0.1))
+        sb.begin("stone2")
+        lathe(sb.bm("stone2"), (0, 0, 0), [(0.07, 0), (0.1, 0.2), (0.05, 0.45), (0.07, 0.5)], segs=10, cap_top=True,
+              cap_bot=True)
+        sb.end("stone2", rnd.random())
+    # ---------------- lantern posts (crooked) with warm lanterns
+    lb = Bag("near_lamps")
+    for (x, y, h, lean) in [(18.5, 1.2, 3.4, 0.1), (bx1 + 0.25, by, 0.0, 0.0), (62.0, 1.0, 3.0, -0.12),
+                            (86.0, 1.4, 3.6, 0.08)]:
+        if h == 0.0:
+            hook = Vector((x + 0.45, y, bz + 2.9))
+            tube(lb.bm("iron"), [Vector((x, y, bz + 1.4)), Vector((x + 0.05, y, bz + 2.5)), Vector((x + 0.1, y, bz + 3.0)),
+                                 Vector((x + 0.45, y, bz + 3.0))], [0.03, 0.025, 0.02, 0.018], ring=5, bark=0.0)
+        else:
+            z0 = gz(x, y) - 0.3
+            pts = [Vector((x + math.sin(lean * t * 3) * 0.4, y, z0 + h * t)) for t in (0, 0.25, 0.5, 0.75, 1.0)]
+            lb.begin("wood")
+            tube(lb.bm("wood"), pts, [0.11, 0.1, 0.09, 0.08, 0.07], ring=7, bark=0.2)
+            lb.end("wood", rnd.random())
+            top = pts[-1]
+            d = 1 if lean <= 0 else -1
+            arm = [top + Vector((0, 0, -0.15)), top + Vector((d * 0.35, 0, 0.0)), top + Vector((d * 0.65, 0, -0.05))]
+            tube(lb.bm("wood"), arm, [0.05, 0.045, 0.04], ring=5, bark=0.15)
+            hook = arm[-1] + Vector((0, 0, -0.05))
+        c = lantern(lb, rnd, hook - Vector((0, 0, 0.12)), s=1.6)
+        chain(lb, hook, hook - Vector((0, 0, 0.12)))
+        lamps.append(c)
+        # moss on the lamp arm
+        lb.begin("moss")
+        spanish_moss(lb.bm("moss"), rnd, hook + Vector((-0.2 * (1 if lean <= 0 else -1), 0, 0)), 0.8, width=0.06)
+        lb.end("moss", rnd.random())
+    # ---------------- reeds, ferns, lily pads along the bank
+    for i in range(70):
+        x = rnd.uniform(0, W)
+        y = rnd.uniform(0.0, 2.5)
+        reed_clump(sb, rnd, (x, y, gz(x, y)), rnd.uniform(1.0, 2.0), n=rnd.randint(10, 26), spread=0.35,
+                   cattails=rnd.randint(0, 3))
+    for i in range(40):
+        x = rnd.uniform(0, W)
+        y = rnd.uniform(0.0, 2.0)
+        sb.begin("reed")
+        fern_(sb.bm("reed"), rnd, Vector((x, y, gz(x, y))), rnd.uniform(0.7, 1.3))
+        sb.end("reed", rnd.random())
+    for (px, pw) in pools:
+        for k in range(int(pw * 8)):
+            x = px + rnd.gauss(0, pw * 0.4)
+            sb.begin("lily")
+            lily_pad(sb.bm("lily"), rnd, (x, rnd.uniform(0.0, 2.5), -0.3), rnd.uniform(0.15, 0.32))
+            sb.end("lily", rnd.random())
+    fireflies(sb, rnd, "firefly", 50, 0, W, -0.5, 2.0, 1.0, 4.5, r=0.025)
+    for bag in (gb, ib, vb, sb, lb):
+        bag.build(mats)
+    for c in lamps:
+        point(c, 14.0, WARM, radius=0.08)
+    water_plane("water", -6, W + 6, -6, 8, -0.3, base="#010203", rough=0.06, ripple=0.06)
+    sun(MOON_DIR, 3.4, hexcol(MOON), angle=0.6)
+    sun(FILL_DIR, 0.3, hexcol("#5f86a8"), angle=8, name="Fill")
+    fog_volume("fog", -6, W + 6, -3, 6, -0.4, 12.5, W, color="#a3c2cc", dens=0.012, low=0.06, low_h=0.6,
+               z_water=-0.3, patch_scale=0.4, patch_amt=0.8, aniso=0.6, emission="#1c3440", emission_strength=0.3,
+               dens_h=6.0)
+    wrap_duplicates(W)
+
+
+def fern_(bm, rnd, base, size):
+    """Arching fern fronds with paired leaflets (facing the camera)."""
+    for f in range(rnd.randint(5, 8)):
+        side = rnd.uniform(-1, 1)
+        d = Vector((side * 0.9, rnd.uniform(-0.3, 0.3), 1.0)).normalized()
+        p = base.copy()
+        L = size * rnd.uniform(0.7, 1.1)
+        steps = 10
+        for st in range(steps):
+            d = (d + Vector((side * 0.06, 0, -0.17))).normalized()
+            q = p + d * L / steps
+            ll = L * 0.2 * math.sin(math.pi * (st + 1) / (steps + 1)) + 0.01
+            sd = d.cross(Vector((0, 1, 0))).normalized()
+            for sg in (-1, 1):
+                ld = (sd * sg + d * 0.5 + Vector((0, 0, -0.2))).normalized()
+                card(bm, q, Vector((0, -1, 0)), ld, ll, K.LANCE, aspect=1.6)
+            p = q
+
+
+# ============================================================================ FRONT
+def build_front(o):
+    W, H = 25.6, 4.2
+    sc = setup(2560, 420, samples=o.samples or 32, pct=o.pct, threads=o.threads)
+    cam = Cam(0)
+    cam.make(W / 2, W, height=H)
+    world_sky(horizon="#16303a", zenith="#050c14", ground="#010203", strength=0.25)
+    dark = leaf_mat("frontleaf", "#030504", "#07100b", trans="#2f5a5c", trans_amt=0.45, rough=0.45, spec=0.6)
+    mats = dict(f=dark, g=matte_mat("fground", "#020302", rough=0.9), cattail=matte_mat("fcat", "#030202"))
+    rnd = random.Random(5)
+    bag = Bag("front")
+    prof = periodic_profile_local(W, [(2, 0.08), (3, 0.06), (7, 0.05), (13, 0.03), (29, 0.015)], 2)
+    heightfield(bag, "g", -2, W + 2, -0.5, 0.5, 600, 2, lambda x, y: 0.28 + prof(x) - abs(y) * 0.2)
+    fb = bag.bm("f")
+    # dense swamp grass along the whole strip with taller clumps at chosen spots
+    tall = [(1.5, 1.0), (6.8, 1.4), (11.0, 0.8), (15.2, 1.6), (20.4, 1.1), (24.0, 0.9)]
+    for i in range(1400):
+        x = rnd.uniform(-0.5, W + 0.5)
+        boost = sum(a * math.exp(-((x - c) / 0.9) ** 2) for c, a in tall)
+        h = rnd.uniform(0.25, 0.75) * (1 + boost * 1.3)
+        bag.begin("f")
+        reed(fb, rnd, Vector((x, rnd.uniform(-0.4, 0.4), 0.15)), h, lean=rnd.gauss(0, 0.25),
+             w=h * rnd.uniform(0.02, 0.035), bend=0.5)
+        bag.end("f", rnd.random())
+    # reeds with cattails
+    for (c, a) in tall:
+        for k in range(int(10 * a)):
+            x = c + rnd.gauss(0, 0.4)
+            bag.begin("f")
+            reed(fb, rnd, Vector((x, rnd.uniform(-0.3, 0.3), 0.1)), rnd.uniform(1.6, 2.9) * a, lean=rnd.gauss(0, 0.12),
+                 w=0.025, bend=0.3)
+            bag.end("f", rnd.random())
+        for k in range(rnd.randint(1, 3)):
+            cattail(bag, rnd, (c + rnd.gauss(0, 0.3), 0.0, 0.1), rnd.uniform(2.0, 3.0) * a, stem_key="f", head_key="cattail")
+    # ferns
+    for x in (3.6, 9.4, 17.6, 22.2):
+        bag.begin("f")
+        fern_(fb, rnd, Vector((x, 0.0, 0.2)), rnd.uniform(1.0, 1.5))
+        bag.end("f", rnd.random())
+    # arrowhead / lily leaves on arching stalks
+    for x in (5.2, 13.2, 19.0):
+        for k in range(rnd.randint(3, 5)):
+            base = Vector((x + rnd.gauss(0, 0.25), 0, 0.15))
+            top = base + Vector((rnd.uniform(-0.5, 0.5), rnd.uniform(-0.2, 0.2), rnd.uniform(0.6, 1.2)))
+            tube(fb, [base, base.lerp(top, 0.5) + Vector((0, 0, 0.05)), top], [0.018, 0.014, 0.01], ring=4, bark=0.0)
+            nrm = (Vector((0, -1, 0)) + rand_dir(rnd) * 0.5).normalized()
+            bag.begin("f")
+            card(fb, top, nrm, (Vector((rnd.uniform(-0.6, 0.6), 0, 1))).normalized(), rnd.uniform(0.35, 0.55),
+                 [(0, -0.3), (0.3, -0.15), (0.42, 0.2), (0.3, 0.6), (0, 1.0), (-0.3, 0.6), (-0.42, 0.2), (-0.3, -0.15),
+                  (-0.08, -0.05)], cup=0.1)
+            bag.end("f", rnd.random())
+    bag.build(mats)
+    # back light (moon from behind) for a faint cool rim, very little fill
+    sun((0.45, -0.75, -0.45), 4.0, hexcol("#bfe0ff"), angle=1.0)
+    sun((0.0, 0.5, -0.8), 0.15, hexcol("#4d6f8a"), angle=10, name="Fill")
+    wrap_duplicates(W, margin=3.0)
 
 
 # ============================================================================ post / export / review
@@ -625,7 +882,7 @@ def render_to(path, border=None):
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = border
     r.filepath = path
     t = time.time()
-    if r.film_transparent:
+    if r.film_transparent and any(ob.name.startswith('fog') for ob in bpy.context.scene.objects):
         K.render_clean_alpha(path, alpha_samples=32)
     else:
         bpy.ops.render.render(write_still=True)
@@ -634,7 +891,7 @@ def render_to(path, border=None):
     return dt
 
 
-BUILDERS = {"sky": build_sky, "far": build_far, "mid": build_mid}
+BUILDERS = {"sky": build_sky, "far": build_far, "mid": build_mid, "near": build_near, "front": build_front}
 
 
 def main():

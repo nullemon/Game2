@@ -100,11 +100,42 @@ def lathe(radius_fn, z0, z1, rings=80, segs=96, cap_top=True, cap_bot=True):
     return bm
 
 
+def _strata(rnd, height, hmin=0.25, hmax=0.8, amp=0.12):
+    """Random stepped strata: list of (z_top, factor)."""
+    out = []
+    z = 0.0
+    while z < height:
+        z += rnd.uniform(hmin, hmax)
+        out.append((z, 1.0 + rnd.uniform(-amp, amp)))
+    return out
+
+
+def _step(strata, z, soft=0.06):
+    for k, (zt, f) in enumerate(strata):
+        if z <= zt:
+            nxt = strata[k + 1][1] if k + 1 < len(strata) else f
+            a = max(0.0, min(1.0, (z - (zt - soft)) / soft))
+            return f * (1 - a) + nxt * a
+    return strata[-1][1]
+
+
+def _blocky(th, seed, sq=3.0, wob=0.18, nlobes=5):
+    """Irregular, slightly squarish cross-section multiplier."""
+    c, s_ = math.cos(th), math.sin(th)
+    se = (abs(c) ** sq + abs(s_) ** sq) ** (-1.0 / sq)  # superellipse
+    n = noise.noise(Vector((c * 1.3 + seed, s_ * 1.3, seed * 0.3)))
+    return se * (1.0 + wob * n)
+
+
 def spire(name, x, y, base_z, height, width, rnd, depth_ratio=0.7, lean=0.0, mat_=None,
-          strata_amp=0.06, flute=0.12, crown=None, coll=None):
-    """Colossal tapered cliff spire with vertical fluting, ledges and a lumpy crown."""
+          strata_amp=0.12, flute=0.1, crown=None, coll=None, grooves=4, top_round=0.12):
+    """Colossal pillar: blocky section, stepped strata ledges, deep vertical
+    cracks, slight taper, rounded-off vegetated top."""
     seed = rnd.uniform(0, 100)
-    prof = crown or [(0.0, 1.0), (0.25, 0.82), (0.55, 0.62), (0.8, 0.5), (0.93, 0.42), (1.0, 0.05)]
+    prof = crown or [(0.0, 1.3), (0.1, 1.0), (0.45, 0.8), (0.8, 0.62), (1.0, 0.5)]
+    strata = _strata(rnd, height, 0.22 * width, 0.7 * width, strata_amp)
+    gro = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.05, 0.14), rnd.uniform(0.08, 0.2)) for _ in range(grooves)]
+    sq = rnd.uniform(2.2, 3.5)
 
     def pr(t):
         for k in range(len(prof) - 1):
@@ -115,23 +146,29 @@ def spire(name, x, y, base_z, height, width, rnd, depth_ratio=0.7, lean=0.0, mat
         return prof[-1][1]
 
     def rf(th, t):
-        r = width * 0.5 * pr(t)
+        z = t * height
+        r = width * 0.5 * pr(t) * _step(strata, z) * _blocky(th, seed, sq)
+        for (g, w, dpt) in gro:
+            dth = math.atan2(math.sin(th - g), math.cos(th - g))
+            r *= 1.0 - dpt * math.exp(-(dth / w) ** 2)
+        # round off the top edge
+        tt = (z - (height - top_round * width)) / (top_round * width)
+        if tt > 0:
+            r *= math.sqrt(max(0.0, 1 - min(1.0, tt) ** 2)) * 0.9 + 0.1 * (1 - min(1.0, tt))
         return r, r * depth_ratio
 
-    bm = lathe(rf, 0.0, height, rings=max(40, int(height * 5)), segs=72)
+    rings = max(60, int(height / (0.025 * width) ))
+    bm = lathe(rf, 0.0, height, rings=min(rings, 260), segs=96)
     ob = L.bm_to_obj(name, bm, mat_, coll=coll)
-    L.subdivide(ob, 1)
 
     def disp(co, nrm):
         t = max(0.0, min(1.0, co.z / height))
-        q = Vector((co.x / width, co.y / width, co.z / height))
-        n_big = L.fbm(Vector((q.x * 2.0 + seed, q.y * 2.0, q.z * 3.0)), 4)
-        n_flute = L.ridged(Vector((q.x * 9.0 + seed, q.y * 9.0, q.z * 1.2)), 3)
-        ledge = math.sin(co.z * 2.6 + 2.0 * noise.noise(Vector((q.x * 3, seed, q.z * 4)))) * strata_amp * width
-        n_fine = L.fbm(Vector((co.x * 1.5 + seed, co.y * 1.5, co.z * 1.5)), 4)
-        h = width * (0.22 * n_big + flute * (n_flute - 0.6)) + ledge + 0.06 * width * n_fine
-        h *= 1.0 - 0.6 * t * t
-        horiz = Vector((nrm.x, nrm.y, nrm.z * 0.3))
+        q = Vector((co.x / width, co.y / width, co.z / width))
+        n_big = L.fbm(Vector((q.x * 1.2 + seed, q.y * 1.2, q.z * 0.6)), 3)
+        n_fl = L.ridged(Vector((q.x * 7.0 + seed, q.y * 7.0, q.z * 0.5)), 3)
+        n_fine = L.fbm(Vector((q.x * 6 + seed, q.y * 6, q.z * 6)), 3)
+        h = width * (0.10 * n_big + flute * (n_fl - 0.55) + 0.025 * n_fine)
+        horiz = Vector((nrm.x, nrm.y, 0.0))
         new = co + horiz * h
         new.x += lean * co.z * co.z / height
         return new
@@ -141,58 +178,68 @@ def spire(name, x, y, base_z, height, width, rnd, depth_ratio=0.7, lean=0.0, mat
     return ob
 
 
-def floating_island(name, x, y, z, R, rnd, depth=None, mat_=None, lobes=5, top_rough=0.08, coll=None,
-                    depth_ratio=0.75):
-    """Flat grassy top slab with a long, multi-lobed, dripping underside."""
+def floating_island(name, x, y, z, R, rnd, depth=None, mat_=None, lobes=3, top_rough=0.06, coll=None,
+                    depth_ratio=0.7):
+    """Grassy top slab with a stepped, tapering, multi-drip underside: one main
+    inverted spire + secondary hanging spikes, voxel-merged and eroded."""
     depth = depth or R * 1.7
     seed = rnd.uniform(0, 100)
-    lob = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.25, 0.6), rnd.uniform(0.3, 0.9)) for _ in range(lobes)]
+    parts = []
 
-    def rf(th, t):
-        # t: 0 = bottom tip, 1 = top rim
-        u = 1 - t  # 0 top -> 1 bottom
-        base = (1 - u) ** 0.55 if u < 0.995 else 0.0
-        top_round = 1.0 - max(0.0, (t - 0.93) / 0.07) ** 2 * 0.12
-        lobe = 0.0
-        for (ph, w, strength) in lob:
-            dth = math.atan2(math.sin(th - ph), math.cos(th - ph))
-            lobe += strength * math.exp(-(dth / w) ** 2) * u
-        r = R * (base * (0.55 + 0.45 * (1 - u) ** 0.3) + 0.0) * top_round
-        r *= 1.0 + 0.25 * lobe
-        r = max(r, 0.02 * R)
-        return r, r * depth_ratio
+    def carrot(cx, cy, top_z, rr, dd, p_exp, nm):
+        strata = _strata(rnd, dd, 0.08 * R, 0.3 * R, 0.1)
+        sq = rnd.uniform(1.8, 2.8)
+        sd = rnd.uniform(0, 50)
 
-    bm = lathe(rf, -depth, 0.0, rings=70, segs=80)
-    ob = L.bm_to_obj(name, bm, mat_, coll=coll)
-    L.subdivide(ob, 1)
+        def rf(th, t):
+            u = 1 - t
+            zz = u * dd
+            taper = (1 - u) ** p_exp
+            rim = 1.0 if t < 0.96 else 1.0 - 0.25 * ((t - 0.96) / 0.04) ** 2
+            r = rr * max(0.015, taper) * _step(strata, zz) * _blocky(th, sd, sq, 0.22) * rim
+            return r, r * depth_ratio
+
+        bm = lathe(rf, -dd, 0.0, rings=60, segs=64)
+        o = L.bm_to_obj(nm, bm)
+        o.location = (cx, cy, top_z)
+        return o
+
+    parts.append(carrot(0, 0, 0, R, depth, rnd.uniform(0.9, 1.3), name + "_c0"))
+    for k in range(lobes):
+        ang = rnd.uniform(0, 2 * math.pi)
+        off = R * rnd.uniform(0.25, 0.55)
+        rr = R * rnd.uniform(0.3, 0.5)
+        top_z = -R * rnd.uniform(0.05, 0.25)
+        parts.append(carrot(math.cos(ang) * off, math.sin(ang) * off * depth_ratio, top_z, rr,
+                            depth * rnd.uniform(0.35, 0.7), rnd.uniform(0.8, 1.3), name + f"_c{k + 1}"))
+    ob = L.join_objects(parts, name)
+    L.voxel_remesh(ob, R * 0.022)
 
     def disp(co, nrm):
-        u = max(0.0, min(1.0, -co.z / depth))
         q = co / R
-        if co.z > -0.08 * R and nrm.z > 0.5:
-            # top: gentle hummocks
-            return co + Vector((0, 0, top_rough * R * L.fbm(Vector((q.x * 2 + seed, q.y * 2, 0)), 4)))
-        n_drip = L.ridged(Vector((q.x * 5 + seed, q.y * 5, q.z * 0.7)), 3)
-        n_big = L.fbm(Vector((q.x * 1.6 + seed, q.y * 1.6, q.z * 1.6)), 4)
-        n_fine = L.fbm(co * 2.2 + Vector((seed, 0, 0)), 3)
-        ledge = math.sin(co.z * 3.1 / max(R * 0.2, 0.1) + 2 * noise.noise(q * 2)) * 0.03 * R
-        h = R * (0.18 * n_big + 0.14 * (n_drip - 0.6) * u) + 0.035 * R * n_fine + ledge
-        horiz = Vector((nrm.x, nrm.y, min(nrm.z, 0.0) * 0.5))
-        new = co + horiz * h
-        # stalactite drip: pull points near lobes further down
-        new.z -= max(0.0, n_drip - 0.75) * R * 0.9 * u
-        return new
+        u = max(0.0, min(1.0, -co.z / depth))
+        if co.z > -0.06 * R and nrm.z > 0.4:
+            return co + Vector((0, 0, top_rough * R * L.fbm(Vector((q.x * 2 + seed, q.y * 2, 0)), 3)))
+        n_big = L.fbm(Vector((q.x * 1.4 + seed, q.y * 1.4, q.z * 0.9)), 3)
+        n_fl = L.ridged(Vector((q.x * 6 + seed, q.y * 6, q.z * 0.6)), 3)
+        n_fine = L.fbm(q * 7 + Vector((seed, 0, 0)), 2)
+        h = R * (0.08 * n_big + 0.07 * (n_fl - 0.55) + 0.02 * n_fine) * (0.4 + 0.6 * u)
+        return co + Vector((nrm.x, nrm.y, min(0.0, nrm.z) * 0.3)) * h
 
     L.displace_verts(ob, disp)
+    if mat_:
+        ob.data.materials.append(mat_)
+    for pg in ob.data.polygons:
+        pg.use_smooth = True
     ob.location = (x, y, z)
     return ob
 
 
 def outcrop(name, x, y, z, w, h, rnd, mat_=None, coll=None, depth_ratio=0.8, prof=None):
     """Chunky lakeside/near-ground rock, flat-ish top, overhanging fluted sides."""
-    return spire(name, x, y, z, h, w, rnd, depth_ratio=depth_ratio, mat_=mat_, strata_amp=0.03,
-                 flute=0.1, crown=prof or [(0.0, 1.0), (0.4, 1.02), (0.75, 0.92), (0.92, 0.75), (1.0, 0.1)],
-                 coll=coll)
+    return spire(name, x, y, z, h, w, rnd, depth_ratio=depth_ratio, mat_=mat_, strata_amp=0.08,
+                 flute=0.08, crown=prof or [(0.0, 1.0), (0.4, 1.02), (0.75, 0.95), (1.0, 0.85)],
+                 coll=coll, top_round=0.35)
 
 
 # ------------------------------------------------------------------ roots / waterfalls

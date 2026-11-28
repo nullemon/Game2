@@ -176,8 +176,8 @@ def build_sky():
 # ============================================================================ FAR
 # to-sun direction: high right and behind -> rim light on right-facing edges,
 # forward-scattered shafts toward camera
-SUN_DIR = Vector((-0.70, -0.42, -0.50))
-SUN_MID = Vector((-0.42, -0.50, -0.76))   # steeper for the forest shafts
+SUN_DIR = Vector((-0.60, -0.65, -0.45))
+SUN_MID = Vector((-0.35, -0.80, -0.50))   # steeper for the forest shafts
 
 
 def far_vegetation(leaves, wood, rnd, crown, top, r, scale=1.0):
@@ -323,7 +323,7 @@ def build_mid():
     pct, spp = cfg(48)
     L.new_scene(6400, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=3.0)
-    L.set_world(None, 0.42, top=hexcol("#3f6a80"), bottom=hexcol("#34402e"))
+    L.set_world(None, 0.55, top=hexcol("#3a6c86"), bottom=hexcol("#2e4234"))
     L.sun(SUN_MID, 6.0, SUN_COL, 1.0)
     rnd = random.Random(23)
     rf = L.periodic_fn(W, [(1, 0.25), (3, 0.3), (7, 0.15), (13, 0.07), (29, 0.03)], 5)
@@ -336,17 +336,24 @@ def build_mid():
     L.ground_slab(gnd, W, ground, -2.0, 18, z_base=-2, dx=0.1, rows=16, x0=-0.2, x1=W + 0.2)
 
     # --- the colossal tree (40 %)
-    M.giant_tree(wood, leaves, vines, rnd, 25.6, 6.0, ground(25.6, 6.0) - 0.05, ground=ground)
+    M.giant_tree(wood, leaves, vines, rnd, 25.6, 6.0, min(ground(25.6 + d * 0.5, 6.0 + e) for d in range(-7, 8) for e in (-2, 0, 2)) - 0.05,
+                 ground=ground)
+    for i in range(14):   # undergrowth hugging the giant's root flare
+        x = 25.6 + rnd.uniform(-4.5, 4.5)
+        y = rnd.uniform(1.5, 4.0)
+        L.fern(bleaf, rnd, Vector((x, y, ground(x, y) - 0.05)), rnd.uniform(0.5, 0.9))
+        if i % 2:
+            s_ = rnd.uniform(0.3, 0.6)
+            L.clump(leaves, rnd, Vector((x, y + 0.5, ground(x, y) + s_ * 0.3)), s_ * 1.4, s_ * 0.7,
+                    int((s_ / 0.11) ** 2 * 14), 0.11)
     # --- ruins (74 %)
     M.arch_ruin(stone, wood, leaves, vines, rnd, 47.2, 4.5, ground(47.2, 4.5))
 
     # --- the forest: hand-placed mature trees (x, y, height, lean, crown width, leaf size)
     trees = [
-        (2.4, 8, 8.6, 0.04, 0.75), (8.8, 6.0, 6.2, 0.1, 0.75),
-        (5.6, 26, 7.0, 0.0, 0.6), (12.6, 30, 7.2, 0.0, 0.6),
-        (37.2, 8, 5.6, -0.12, 0.75), (40.5, 28, 7.0, 0.03, 0.6),
-        (55.0, 27, 7.0, 0.02, 0.6), (57.4, 9, 9.6, -0.05, 0.72), (61.6, 14, 6.4, 0.06, 0.7),
-        (31.8, 30, 6.4, 0.0, 0.6),
+        (2.4, 8, 8.6, 0.04, 0.75), (8.8, 6.0, 6.2, 0.1, 0.75), (14.2, 22, 5.6, 0.02, 0.55),
+        (37.2, 8, 5.6, -0.12, 0.75),
+        (57.4, 9, 9.6, -0.05, 0.72), (61.6, 14, 6.4, 0.06, 0.7),
     ]
     for x, y, h, lean, cw in trees:
         far = y > 20
@@ -400,9 +407,11 @@ def build_mid():
                                        color2="#6f7a36"))
     bleaf.obj("MidFern", L.mat_leaf("MidFernM", dark="#24391a", light="#4d6a2a", trans="#c0b040", trans_amt=0.4))
 
-    vm = L.mat_volume("MidHaze", 0.075, "#ece2cc", 0.62, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
-                      noise_scale=0.25, W=W, zdecay=2.8, ydepth=(0, 26, 0.25))
-    L.volume_box((W / 2, 18, 6.0), (W + 2, 44, 14), vm)
+    vm = L.mat_volume("MidHaze", 0.036, "#ece2cc", 0.7, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
+                      noise_scale=0.25, W=W, zdecay=6.0)
+    L.volume_box((W / 2, 9, 6.0), (W + 2, 26, 14), vm)
+    rim = L.sun(Vector((-0.6, -0.75, -0.25)), 6.0, hexcol("#ffc580"), 2.0, name="RimMid")
+    rim.visible_volume_scatter = False
     holes = [L.beam_hole((47.2, 4.5, 4.5), -SUN_MID, 18, 1.6), L.beam_hole((44.0, 3.0, 2.5), -SUN_MID, 18, 1.0),
              L.beam_hole((24.0, 4.0, 3.0), -SUN_MID, 18, 2.5), L.beam_hole((15.0, 3.0, 2.5), -SUN_MID, 18, 1.4)]
     L.cloud_gobo(-8, W + 8, -10, 60, 18, cell=0.3, thresh=-0.22, scale=0.3, seed=9, stretch=(1.0, 0.6),
@@ -412,7 +421,7 @@ def build_mid():
 
 
 # ============================================================================ NEAR
-RIM_DIR = Vector((-0.78, -0.55, -0.22))   # low back-light that slips under the canopy gobo
+RIM_DIR = Vector((-0.55, -0.80, -0.20))   # low back-light that slips under the canopy gobo
 
 
 def build_near():
@@ -421,9 +430,9 @@ def build_near():
     pct, spp = cfg(40)
     L.new_scene(10240, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
-    L.set_world(None, 0.22, top=hexcol("#355a6a"), bottom=hexcol("#1e261c"))
-    L.sun(SUN_MID, 5.0, SUN_COL, 1.0, name="Dapple")
-    L.sun(RIM_DIR, 9.0, hexcol("#ffc27a"), 2.0, name="Rim")
+    L.set_world(None, 0.28, top=hexcol("#30627a"), bottom=hexcol("#1a2a22"))
+    L.sun(SUN_MID, 3.5, SUN_COL, 1.0, name="Dapple")
+    L.sun(RIM_DIR, 10.0, hexcol("#ffc27a"), 2.0, name="Rim")
     rnd = random.Random(37)
     gf = L.periodic_fn(W, [(3, 0.25), (7, 0.2), (13, 0.12), (31, 0.06), (61, 0.03)], 8)
 
@@ -451,9 +460,8 @@ def build_near():
                     ivy_amt=1.0 if r > 0.9 else 0.4)
         N.roots_from(wood, rnd, x, y, r, gz, n=4 if r > 0.9 else 2)
     # overhanging canopy masses entering from the top (x0, x1, zlow, vines)
-    for (x0, x1, zl, nv, cl) in ((-1.0, 8.0, 8.0, 9, 9), (16.0, 24.5, 7.8, 10, 10), (39.0, 51.5, 8.0, 12, 13),
-                                 (61.0, 67.0, 8.8, 5, 6), (71.0, 78.5, 8.3, 8, 8), (90.0, 100.5, 7.9, 10, 11),
-                                 (28.0, 31.5, 9.8, 2, 3), (84.0, 86.5, 10.0, 2, 2)):
+    for (x0, x1, zl, nv, cl) in ((-1.0, 7.0, 8.0, 9, 8), (18.0, 23.0, 8.6, 6, 5), (40.0, 50.5, 8.0, 12, 11),
+                                 (72.0, 77.5, 8.6, 7, 6), (91.0, 99.5, 7.9, 10, 9)):
         N.canopy_mass(leaves, wood, vines, rnd, x0, x1, zl, y=rnd.uniform(0.5, 2.5), n_clumps=cl, vine_n=nv,
                       vine_len=(0.8, 3.4))
     # ground cover
@@ -467,20 +475,20 @@ def build_near():
 
     m_bark = L.mat_bark("NearBark", dark="#1e1a15", light="#4f4436", moss="#26381a", moss_light="#5d6e2c",
                         moss_lo=-0.2, moss_hi=0.5, bump=1.0, streak=(2.5, 2.5, 0.3))
-    m_leaf = L.mat_leaf("NearLeaf", dark="#0e1d12", light="#22401f", trans="#9aa838", trans_amt=0.5,
+    m_leaf = L.mat_leaf("NearLeaf", dark="#0b1a10", light="#1d3a1e", trans="#7a8a30", trans_amt=0.4,
                         edge_gold="#3c5222", hue_var=0.04)
     wood.obj("NearWood", m_bark)
     ivy.obj("NearIvy", L.mat_leaf("NearIvyM", dark="#15230f", light="#34481c", trans="#a08a30", trans_amt=0.45))
     leaves.obj("NearLeaves", m_leaf)
     vines.obj("NearVines", L.mat_simple("NearVine", "#1d1a12", 0.8))
-    plants.obj("NearPlants", L.mat_leaf("NearPlantM", dark="#0f190c", light="#273a16", trans="#a08830", trans_amt=0.5))
-    grass.obj("NearGrass", L.mat_simple("NearGrassM", "#1e2a10", 0.7, trans="#9a8a30", trans_amt=0.4, color2="#33401a"))
+    plants.obj("NearPlants", L.mat_leaf("NearPlantM", dark="#0a160c", light="#1c3016", trans="#5e6e26", trans_amt=0.35))
+    grass.obj("NearGrass", L.mat_simple("NearGrassM", "#16220e", 0.7, trans="#6a6a28", trans_amt=0.35, color2="#26341a"))
     caps.obj("NearCaps", L.mat_simple("NearCapM", "#5a3a22", 0.5, trans="#e0a060", trans_amt=0.4, color2="#7a4a26"))
     stems.obj("NearStems", L.mat_simple("NearStemM", "#5c5446", 0.6))
     rocks.obj("NearRocks", L.mat_rock("NearRockM", dark="#1c1b18", light="#433e35", moss="#22361a", moss_light="#4f602a",
                                       moss_lo=0.0, moss_hi=0.5))
     gnd.obj("NearGround", L.mat_simple("NearGnd", "#10120c", 0.95))
-    vm = L.mat_volume("NearHaze", 0.012, "#eedcc0", 0.65, falloff=(1.0, 0.6, 2.0), noise_amt=0.5, noise_scale=0.3, W=W)
+    vm = L.mat_volume("NearHaze", 0.0035, "#eedcc0", 0.6, falloff=(1.0, 0.6, 3.0), noise_amt=0.6, noise_scale=0.3, W=W)
     L.volume_box((W / 2, 1.0, 5.4), (W + 2, 10, 12), vm)
     L.cloud_gobo(-8, W + 8, -10, 14, 16, cell=0.25, thresh=0.05, scale=0.5, seed=21, stretch=(1.0, 0.7))
     L.wrap_scene(W)

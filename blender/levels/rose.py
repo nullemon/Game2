@@ -61,6 +61,7 @@ def run_layer(layer, a):
     else:
         mod = __import__(f"rose_{layer}")
         s = mod.build(a.samples or FINAL_SAMPLES[layer], a.pct)
+        print(f"[{layer}] scene built in {time.time() - t0:.0f}s", flush=True)
         w = SIZES[layer][0]
         rng = (a.x0, a.x1) if a.x0 is not None else None
         L.render_strip(out, w, None, a.samples or FINAL_SAMPLES[layer], pct=a.pct, x_range=rng,

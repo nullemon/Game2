@@ -223,7 +223,7 @@ def build(pose, qual):
     bm = bmesh.new()
     for t in tips:
         bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.055, matrix=Matrix.Translation(t))
-    objs.append(obj("bulbs", bm, emit_mat("bulb", "#d8ff70", 7.0)))
+    objs.append(obj("bulbs", bm, emit_mat("bulb", "#b8f040", 3.2)))
     # tassel: bead + silk threads (hair curves) swinging back in flight
     bead_c = Vector((0, 0, -1.12))
     bm = bmesh.new()

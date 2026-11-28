@@ -17,13 +17,16 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=4.0, R0=1.4, limbs=
     massive limbs splitting into a broad layered crown of leaf clumps with
     gaps between masses (for god rays)."""
     n = 64
-    pts = [Vector((x0 + 0.25 * math.sin(i / n * 2.4), y0, z0 - 1.5 + i / n * (trunk_h + 1.5))) for i in range(n + 1)]
+    pts = [Vector((x0 + 0.25 * math.sin(i / n * 2.4), y0, z0 - 0.5 + i / n * (trunk_h + 0.5))) for i in range(n + 1)]
     nl = 7
     lobes = [(2 * math.pi * k / nl + rnd.uniform(-0.25, 0.25), rnd.uniform(0.7, 1.25)) for k in range(nl)]
+    # fins pointing at the camera read as a flat ledge: tame them
+    lobes = [(la, amp * (0.45 if math.sin(la) < -0.6 else 1.0)) for la, amp in lobes]
     off = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
 
     def rf(i, t, a, p):
-        z = max(p.z - z0, -0.5)
+        zr = p.z - z0
+        z = max(zr, -0.5)
         h = max(z, 0) / trunk_h
         r = R0 * (1.0 - 0.18 * h)
         fl = 0.0
@@ -31,10 +34,10 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=4.0, R0=1.4, limbs=
             ang = a - la - 0.8 * h
             c = max(0.0, math.cos(ang)) ** 12
             fl += amp * c
-        fl *= 2.4 * math.exp(-max(z, 0) * 1.05)
+        fl *= 1.6 * (math.exp(-zr * 0.7) if zr >= 0 else math.exp(zr * 0.9))
         r *= 1 + fl + 0.45 * math.exp(-max(z, 0) * 1.4) + 0.25 * h ** 3
         q = Vector((math.cos(a) * 2.0, math.sin(a) * 2.0, p.z * 0.35)) + off
-        bark = 0.05 * noise.fractal(q, 0.6, 2.0, 4) + 0.025 * math.sin(a * 22 + p.z * 0.9 + 0.6 * noise.noise(q * 2))
+        bark = 0.05 * noise.fractal(q, 0.6, 2.0, 4) + (0.025 + 0.04 * math.exp(-max(z, 0) * 0.8)) * math.sin(a * 22 + p.z * 0.9 + 0.6 * noise.noise(q * 2))
         bark += 0.04 * noise.noise(Vector((math.cos(a) * 6, math.sin(a) * 6, p.z * 2.5)) + off)  # burls
         return r * (1 + bark)
 
@@ -76,10 +79,13 @@ def giant_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=4.0, R0=1.4, limbs=
                                leaf_size=0.07, leafy=0.5, sway=0.08)
     # crown: clumps at tips, plus secondary clumps along outer branches
     zmin = z0 + trunk_h + 0.6
+    goff = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), rnd.uniform(0, 50)))
     for (p, d, r, lv) in tips:
-        if p.z < zmin:
+        low = p.z < zmin
+        # crown-scale noise opens windows in the canopy for the god rays
+        if not low and noise.noise(p * 0.45 + goff) > 0.15:
             continue
-        cr = rnd.uniform(1.0, 1.7)
+        cr = rnd.uniform(0.55, 0.9) if low else rnd.uniform(1.0, 1.6)
         c = p + d * cr * 0.3 + Vector((0, 0, cr * 0.2))
         c = c + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.4), rnd.gauss(0, 0.25)))
         L.clump(leaves, rnd, c, cr * rnd.uniform(1.0, 1.3), cr * rnd.uniform(0.7, 0.9),

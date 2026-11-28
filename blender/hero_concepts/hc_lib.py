@@ -236,6 +236,7 @@ def eyes(look=(0.5, -0.85, 0.12), lid_col="#0a0806", lid=True, body_r=R, embed=0
                 v.co *= 1.0 + 0.07 * t * t
         ob = obj("eye", bm, em)
         ob.matrix_world = Matrix.Translation(c) @ q @ Matrix.Scale(er, 4)
+        ob.visible_glossy = False   # no smeary eye reflections on glossy bodies
         out.append(ob)
         if lid:
             bm = bmesh.new()
@@ -250,6 +251,7 @@ def eyes(look=(0.5, -0.85, 0.12), lid_col="#0a0806", lid=True, body_r=R, embed=0
                                       matrix=Matrix.Translation(front + o2 * er + Vector((0, -0.02, 0))))
             h = obj("hl", bm, hl)
             h.visible_shadow = False
+            h.visible_glossy = False
             out.append(h)
     return out
 

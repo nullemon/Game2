@@ -31,7 +31,7 @@ SCRATCH = "/tmp/claude-0/rose"
 
 # ------------------------------------------------------------------ palette
 # Global light: low rose-gold sun from behind-right, lavender sky fill.
-SUN_DIR = Vector((0.52, 0.78, 0.36)).normalized()     # direction TOWARDS the sun
+SUN_DIR = Vector((0.8, 0.45, 0.36)).normalized()     # direction TOWARDS the sun
 SUN_COL = "#ffbe94"
 # early, dim dawn: deep lavender-blue above, rose-gold only near the horizon
 SKY_ZEN = "#323a78"
@@ -413,11 +413,21 @@ def subdivide(ob, levels=1, simple=False):
 
 
 def displace_verts(ob, fn):
-    """fn(co, normal) -> new co (world-ish local coords)."""
+    """fn(co, normal) -> new co (local coords).  Normals are read once up front
+    (touching v.normal after moving verts recomputes all normals: O(n^2))."""
+    import numpy as np
     me = ob.data
-    me.calc_normals_split() if hasattr(me, "calc_normals_split") else None
-    for v in me.vertices:
-        v.co = fn(v.co.copy(), v.normal.copy())
+    n = len(me.vertices)
+    co = np.empty(n * 3)
+    nr = np.empty(n * 3)
+    me.vertices.foreach_get("co", co)
+    me.vertices.foreach_get("normal", nr)
+    co = co.reshape(-1, 3)
+    nr = nr.reshape(-1, 3)
+    out = np.empty_like(co)
+    for i in range(n):
+        out[i] = fn(Vector(co[i]), Vector(nr[i]))
+    me.vertices.foreach_set("co", out.ravel())
     me.update()
 
 
@@ -426,7 +436,7 @@ def join_objects(obs, name):
     bm = bmesh.new()
     for o in obs:
         tmp = o.data.copy()
-        tmp.transform(o.matrix_world)
+        tmp.transform(o.matrix_basis)
         bm.from_mesh(tmp)
         bpy.data.meshes.remove(tmp)
     for o in obs:
@@ -469,7 +479,7 @@ def wrap_duplicates(width, margin=10.0, objs=None):
     objs = objs if objs is not None else [o for o in bpy.context.scene.objects
                                           if o.type in ("MESH", "CURVE") and not o.get("no_wrap")]
     made = []
-    dg = bpy.context.evaluated_depsgraph_get()
+    bpy.context.view_layer.update()
     for o in objs:
         if o.get("no_wrap"):
             continue

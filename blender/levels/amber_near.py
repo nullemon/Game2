@@ -42,7 +42,7 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
         d = Vector((side, rnd.uniform(-0.4, 0.1), rnd.uniform(0.5, 1.2))).normalized()
         ln = rnd.uniform(0.6, 1.5) * r
         bp = [st + d * ln * t + Vector((0, 0, 0.15 * ln * t * t)) for t in (0, 0.25, 0.5, 0.75, 1.0)]
-        L.tube(wood, bp, [r * 0.13, r * 0.1, r * 0.075, r * 0.05, r * 0.02], ring=8, bark=0.2)
+        L.tube(wood, bp, [r * 0.14, r * 0.12, r * 0.105, r * 0.095, r * 0.085], ring=8, bark=0.25)
         if leaves is not None and rnd.random() < 0.7:
             L.clump(leaves, rnd, st + d * ln + Vector((0, 0, 0.1)), 0.35, 0.22, 40, 0.16, fine=True, aspect=0.45)
     # moss tufts / epiphytes hugging the trunk edges
@@ -115,10 +115,10 @@ def canopy_mass(leaves, wood, vines, rnd, x0, x1, zlow, y=1.0, n_clumps=8, leaf=
         t = (k + rnd.uniform(0.1, 0.9)) / n_clumps
         cx = x0 + span * t
         sag = math.sin(t * math.pi)
-        cz = zlow + 1.2 - 0.45 * sag + rnd.uniform(-0.3, 0.4) + (1 - sag) * 0.4
+        cz = zlow + 1.2 - 0.55 * sag + rnd.uniform(-0.7, 0.5) + (1 - sag) * 0.4
         cr = rnd.uniform(0.9, 1.6)
         L.clump(leaves, rnd, Vector((cx, y + rnd.uniform(-0.6, 0.6), cz)), cr * 1.35, cr * 0.75,
-                int((cr / leaf) ** 2 * 34), leaf, flat_bottom=0.6, droop=0.75, fine=True, aspect=0.45, shell=0.4)
+                int((cr / leaf) ** 2 * 34), leaf, flat_bottom=0.9, droop=0.75, fine=True, aspect=0.45, shell=0.4)
     for v in range(vine_n):
         sx = rnd.uniform(x0 + 0.3, x1 - 0.3)
         L.hanging_vine(vines, rnd, Vector((sx, y - 0.6, zlow + 0.9)), rnd.uniform(*vine_len), width=0.02,

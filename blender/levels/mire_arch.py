@@ -122,13 +122,13 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
                     box(tw, p, (0.09 * s, 0.14 * s, 0.2 * s), rot_z=a)
     # stair turret on the right with a conical slate roof (partly broken)
     ta = 0.12
-    tc = C + Vector((math.cos(ta) * 1.1 * s, math.sin(ta) * 1.1 * s, 0))
-    tr = 0.42 * s
-    tz0, tz1 = 0.9 * s, 7.05 * s
+    tc = C + Vector((math.cos(ta) * 1.02 * s, math.sin(ta) * 1.02 * s, 0))
+    tr = 0.32 * s
+    tz0, tz1 = 3.0 * s, 7.05 * s
     start = len(tw.verts)
     tower_shell(tw, tc + Vector((0, 0, 0)), tr, 0.08 * s, C.z + tz0, C.z + tz1, segs=24, rnoise=0.015, seed=9.0)
     # corbelled base (cone) under the turret
-    lathe(tw, (tc.x, tc.y, C.z + tz0), [(0.05 * s, -0.7 * s), (tr * 0.6, -0.4 * s), (tr * 1.02, 0.0)], segs=24)
+    lathe(tw, (tc.x, tc.y, C.z + tz0), [(0.05 * s, -0.9 * s), (tr * 0.5, -0.55 * s), (tr * 1.02, 0.0)], segs=24)
     # machicolation ring + roof
     lathe(tw, (tc.x, tc.y, C.z + tz1), [(tr, -0.25 * s), (tr + 0.1 * s, -0.05 * s), (tr + 0.12 * s, 0.08 * s),
                                          (tr * 0.9, 0.1 * s)], segs=24)
@@ -436,16 +436,6 @@ def ruined_archway(mats, rnd, C, s=1.0, ivy_amt=1.0, key="stone2"):
             ax = bx + span / 2
             pointed_voussoirs(bag, rnd, key, (ax, by + 0.19 * s, C.z - 0.1 * s + hh + 0.1 * s), span / 2 - 0.05 * s,
                               0.25 * s, 0.17 * s, 0.32 * s, n=11, keystone=1.1, missing=() if k < 1 else {7, 8, 9, 10})
-            if k == 0:
-                b = bag.begin(key)
-                # wall above the first bay arch, ragged top
-                ap = math.sqrt((span / 2 - 0.05 * s + 0.25 * s + 0.17 * s) ** 2 - (0.25 * s) ** 2)
-                zz = C.z - 0.1 * s + hh + 0.1 * s
-                wpts = [(bx - 0.1 * s, zz), (bx - 0.1 * s, zz + ap + 0.35 * s), (bx + span * 0.35, zz + ap + 0.5 * s),
-                        (bx + span * 0.6, zz + ap + 0.2 * s), (bx + span + 0.05 * s, zz + ap - 0.1 * s),
-                        (bx + span + 0.05 * s, zz)]
-                prism(b, wpts, by + 0.32 * s, by + 0.48 * s)
-                bag.end(key, 0.5)
     # a fallen column leaning against the last standing one
     b = bag.begin(key)
     fx = x0 + 5.3 * s

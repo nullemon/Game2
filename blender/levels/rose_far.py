@@ -36,7 +36,7 @@ def massif(name, y, zbase, hmax, seed, mat_, period_terms):
             th = 2 * math.pi * x / W
             pc = Vector((math.cos(th) * W / 6.283, math.sin(th) * W / 6.283, v * 3 + seed))
             ridge_h = hmax * (0.55 + 0.45 * prof(x) / max(1e-3, sum(a for _, a in period_terms)))
-            detail = 0.35 * hmax * (L.ridged(pc * 0.5, 4) - 0.55)
+            detail = 0.16 * hmax * (L.ridged(pc * 0.32, 4) - 0.55) + 0.1 * hmax * L.fbm(pc * 0.15, 2)
             hh = max(0.0, ridge_h + detail) * (1 - v) ** 0.8 * (0.9 + 0.1 * math.sin(v * 3))
             row.append(bm.verts.new((x, y + v * 6.0, zbase + hh)))
         grid.append(row)
@@ -95,7 +95,7 @@ def build(samples=32, pct=100):
     bg.inputs[1].default_value = 0.9
     sb.finish(bg.outputs[0])
     L.strip_camera(W / 2, 25.6, tilt_deg=TILT)
-    L.add_sun(energy=3.2)
+    L.add_sun(energy=5.0)
     rnd = random.Random(31)
 
     # --- distant massif (two ranges) ---------------------------------------
@@ -108,9 +108,9 @@ def build(samples=32, pct=100):
 
     # --- spire cluster A (left third): three colossal fluted spires -------------
     mA = R.rock_material("spireA", base="#b3a1ad", dark="#5e5070", moss_amt=0.55,
-                         fog=fog(0.42, mist=(3.4, 5.8)), scale=1.0)
+                         fog=fog(0.5, mist=(3.4, 6.0)), scale=1.0)
     mA2 = R.rock_material("spireA2", base="#ab9aab", dark="#5c5070", moss_amt=0.5,
-                          fog=fog(0.55, mist=(3.4, 6.0), lo="#d39aa3"), scale=1.0)
+                          fog=fog(0.64, mist=(3.4, 6.3), lo="#d39aa3"), scale=1.0)
     spires = [
         # x, y, base_z, height, width, mat, lean
         (8.6, 10.0, 2.6, 7.6, 2.6, mA, 0.05),
@@ -149,8 +149,8 @@ def build(samples=32, pct=100):
     # --- crowns of greenery on spire tops: small blossom trees + shrubs -------
     tmpl_coll = bpy.data.collections.new("tmpl_far")
     s.collection.children.link(tmpl_coll)
-    pet = T.petal_material("petal_far", pink="#e7a3bb", white="#f6d9e0", deep="#c56f92",
-                           fog=fog(0.35, mist=(3.4, 5.0)))
+    pet = T.petal_material("petal_far", pink="#f0aac2", white="#ffe6ec", deep="#d77fa0",
+                           fog=fog(0.3, mist=(3.4, 5.0)), glow=0.15)
     lf = T.leaf_material("leaf_far", green="#5e7c48", dark="#38503a", fog=fog(0.4, mist=(3.4, 5.0)))
     for k in range(4):
         o = T.blossom_cluster(f"bcl_far{k}", 0.16, rnd, flowers=6, petal_mat=pet, leaf_mat=lf, leaves=1)
@@ -159,7 +159,7 @@ def build(samples=32, pct=100):
         tmpl_coll.objects.link(o)
     templates = {"coll": tmpl_coll, "unit": 0.16}
     bark = T.bark_material("bark_far", base="#3d3040", fog=fog(0.45, mist=(3.4, 5.0)))
-    core = T.crown_core_material("core_far", col="#a86685", dark="#5a3550", fog=fog(0.4, mist=(3.4, 5.0)))
+    core = T.crown_core_material("core_far", col="#c27a98", dark="#7a4a6a", fog=fog(0.4, mist=(3.4, 5.0)))
     mats = {"bark": bark, "core": core}
     shrub_m = T.crown_core_material("shrub_far", col="#5b7a49", dark="#2f4434", fog=fog(0.45, mist=(3.4, 5.0)))
 
@@ -205,6 +205,6 @@ def build(samples=32, pct=100):
             R.waterfall(f"wf{k}", Vector((x + fx * r, y - 0.55 * r, zt - 0.05)), fw, drop, rnd, wf_m, arc=0.15)
 
     # --- mist ----------------------------------------------------------------
-    mist_volume("mist_low", 2.0, 5.2, 0.09, ycen=6.0, ydepth=10.0, scale=0.3, cover=0.42)
+    mist_volume("mist_low", 2.0, 5.4, 0.07, ycen=6.0, ydepth=10.0, scale=0.45, cover=0.5)
     L.wrap_duplicates(W * 1.0, margin=6.0)
     return s

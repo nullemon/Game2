@@ -81,12 +81,12 @@ def main():
     d = ImageDraw.Draw(sheet)
     # header
     d.text((90, 62), "MOSSWING", font=font("DejaVuSans-Bold.ttf", 46), fill=(232, 222, 200))
-    d.text((90 + 290, 76), "hero concepts  —  six directions for the flying seed-creature", font=font("DejaVuSans.ttf", 26),
+    d.text((90 + 330, 74), "hero concepts  —  six directions for the flying seed-creature", font=font("DejaVuSans.ttf", 26),
            fill=(150, 150, 160))
     d.text((W - 90, 80), "Blender · Cycles", font=font("DejaVuSans.ttf", 20), fill=(110, 112, 122), anchor="ra")
     d.line((90, 140, W - 90, 140), fill=(60, 62, 72), width=1)
-    cw, ch = 740, 655
-    gx, gy = 90, 170
+    cw, ch = 716, 640
+    gx, gy = 90, 168
     gapx = (W - 2 * gx - 3 * cw) // 2
     for i, (key, name, tag, sw) in enumerate(CONCEPTS):
         col, row = i % 3, i // 3
@@ -104,12 +104,16 @@ def main():
         acc = hexrgb(sw[0])
         g = radial_glow((560, 560), acc, 60)
         sheet.alpha_composite(g, (x0 + 245 - 280, y0 + 250 - 280))
-        big = Image.open(hero).convert("RGBA").resize((500, 500), Image.LANCZOS)
+        big = Image.open(hero).convert("RGBA")
+        m = (big.width - int(big.width * 0.9)) // 2
+        big = big.crop((m, m, big.width - m, big.height - m)).resize((500, 500), Image.LANCZOS)
         sheet.alpha_composite(big, (x0 + 245 - 250, y0 + 245 - 250))
         # right column: flight pose + in-game thumb
-        rx = x0 + 480
+        rx = x0 + 462
         if os.path.exists(act):
-            a = Image.open(act).convert("RGBA").resize((230, 230), Image.LANCZOS)
+            a = Image.open(act).convert("RGBA")
+            m = (a.width - int(a.width * 0.82)) // 2
+            a = a.crop((m, m, a.width - m, a.height - m)).resize((230, 230), Image.LANCZOS)
             sheet.alpha_composite(radial_glow((230, 230), acc, 40), (rx, y0 + 18))
             sheet.alpha_composite(a, (rx, y0 + 18))
         d.text((rx + 115, y0 + 252), "FLIGHT", font=font("DejaVuSans.ttf", 14), fill=(120, 122, 134), anchor="ma")
@@ -123,9 +127,9 @@ def main():
         d.text((x0 + 104, cy + 2), name, font=font("DejaVuSerif.ttf", 34), fill=(238, 232, 218))
         d.text((x0 + 106, cy + 52), tag, font=font("DejaVuSans.ttf", 17), fill=(140, 142, 152))
         for k, c in enumerate(sw):
-            cx_ = x0 + cw - 120 + k * 30
+            cx_ = x0 + cw - 112 + k * 28
             d.ellipse((cx_, cy + 14, cx_ + 20, cy + 34), fill=hexrgb(c), outline=(90, 92, 104))
-    d.text((W / 2, H - 42), "Every concept shares the round body and the signature big amber-iris eyes facing right; "
+    d.text((W / 2, H - 38), "Every concept shares the round body and the signature big amber-iris eyes facing right; "
            "each brings its own silhouette accessory for readability against dark, moody levels.",
            font=font("DejaVuSans.ttf", 18), fill=(110, 112, 124), anchor="ma")
     sheet.convert("RGB").save(f"{D}/concept_sheet.jpg", quality=93)

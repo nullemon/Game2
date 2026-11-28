@@ -841,7 +841,7 @@ def grow(rnd, start, direction, length, radius, depth, P, out_branches, out_tips
 
 def swamp_tree(bag, rnd, base, height, lean=0.0, moss=1.0, leaves=1.0, stilts=0, style=None,
                wood="bark", moss_key="moss", leaf_key="treeleaf", trunk_frac=0.45, r0=None,
-               leaf_size=None, moss_len=1.0, buttress=0.9):
+               leaf_size=None, moss_len=1.0, buttress=0.9, moss_w=None, moss_minz=-1e9):
     """Gnarled swamp cypress / mangrove: buttressed flaring trunk, optional
     arching stilt roots into the water, crooked sideways boughs, sparse leaf
     sprays, and lots of hanging moss."""
@@ -915,10 +915,11 @@ def swamp_tree(bag, rnd, base, height, lean=0.0, moss=1.0, leaves=1.0, stilts=0,
         mb = bag.bm(moss_key)
         for bp, br, dep in branches:
             for j in range(1, len(bp), 2):
-                if rnd.random() < 0.45 * moss and br[j] < r0 * 0.9:
+                if rnd.random() < 0.45 * moss and br[j] < r0 * 0.9 and bp[j].z > moss_minz:
                     bag.begin(moss_key)
                     spanish_moss(mb, rnd, bp[j] - Vector((0, 0, br[j] * 0.6)),
-                                 height * rnd.uniform(0.06, 0.22) * moss_len, width=height * 0.008)
+                                 height * rnd.uniform(0.06, 0.22) * moss_len, width=moss_w or height * 0.0045,
+                                 strands=rnd.randint(8, 18))
                     bag.end(moss_key, rnd.random())
     return pts, branches, tips
 
