@@ -141,7 +141,7 @@ def branch_overhang(prefix, rnd, start, end, r0, mats, templates, vines_coll, ba
         tips.append((q, d, 0.01))
         tips.append((base + Vector((0, 0, 0.3)), Vector((0, 0, 1)), 0.01))
     wood = T.build_wood(prefix + "_wood", branches, bark)
-    shell = T.crown_shell(prefix + "_crown", tips, rnd, rnd.uniform(0.9, 1.2), mats["core"], squash=0.7)
+    shell = T.crown_shell(prefix + "_crown", tips, rnd, rnd.uniform(0.75, 1.0), mats["core"], squash=0.5)
     L.scatter(shell, None, density=1.0 / templates["unit"] ** 2 * 2.2, scale=(0.7, 1.4),
               offset=(-0.12, 0.1), seed=rnd.randint(0, 999), collection=templates["coll"], keep_base=False)
     # hanging vines
@@ -226,7 +226,7 @@ def build(samples=32, pct=100):
     # ------------- overhanging limbs and vines between the trees
     for i, (sx, ex, ez) in enumerate(((17.0, 23.5, 9.8), (64.5, 70.0, 9.9), (86.0, 90.5, 10.0))):
         branch_overhang(f"limb{i}", rnd, Vector((sx, 0.5, 12.2)), Vector((ex, 0.2, ez)), 0.2, tmats, templates,
-                        vines, bark, clumps=4, sag=0.6)
+                        vines, bark, clumps=6, sag=0.6)
 
     # ------------- fallen petals on the ground
     bm = bmesh.new()

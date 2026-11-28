@@ -16,7 +16,11 @@ VIEW_CZ = 0.15
 
 
 def backdrop(name, box, size, dark=0.55):
-    im = Image.open(BG + name).convert("RGB").crop(box).resize(size, Image.LANCZOS)
+    import os
+    path = BG + name
+    if not os.path.exists(path):
+        path = os.path.splitext(path)[0] + ".webp"
+    im = Image.open(path).convert("RGB").crop(box).resize(size, Image.LANCZOS)
     im = ImageEnhance.Brightness(im).enhance(dark)
     # vignette
     w, h = size

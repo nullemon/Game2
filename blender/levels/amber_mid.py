@@ -182,7 +182,7 @@ def bezier(p0, p1, p2, p3, n):
     return out
 
 
-def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, span=10.5, crown_h=4.4,
+def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, span=10.5, crown_h=4.0,
                   leaf_size=0.13, leaf_n=11.0, ground=None):
     """Art-directed colossal tree: a gnarled, twisted, buttressed trunk; seven
     hand-shaped limbs sweeping out to a broad domed crown (explicit end points),
@@ -254,7 +254,7 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
         for k in range(rnd.randint(4, 6)):
             i = rnd.randint(7, 21)
             d = (lp[min(i + 1, 22)] - lp[i]).normalized()
-            side = Vector((rnd.uniform(-1, 1), rnd.uniform(-0.8, 0.8), rnd.uniform(0.3, 1.0))).normalized()
+            side = Vector((rnd.uniform(-1, 1), rnd.uniform(-0.8, 0.8), rnd.uniform(-0.3, 0.35))).normalized()
             nd = (d * 0.5 + side).normalized()
             L.grow(rnd, lp[i], nd, rnd.uniform(1.2, 2.4), rr[i] * 0.55, 2,
                    dict(GIANT, seg=0.25, min_r=0.02), branches, tips, 1)
@@ -269,10 +269,10 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
     # leaf masses: at every tip + along limbs, kept inside a dome envelope
     def envelope(x):
         u = (x - x0) / (span * 1.15)
-        return top.z + crown_h * math.sqrt(max(0.0, 1 - u * u)) + 0.3
+        return top.z + crown_h * math.sqrt(max(0.0, 1 - u * u)) * (0.85 + 0.3 * noise.noise(Vector((x * 0.45, 7.7, 0.0)))) + 0.3
 
     def mass(c, cr):
-        if noise.noise(c * 0.42 + goff) > 0.22:      # windows in the crown for the rays
+        if noise.noise(c * 0.5 + goff) > 0.12:      # windows in the crown for the rays
             return
         c = c.copy()
         c.z = min(c.z, envelope(c.x) - cr * 0.5)
@@ -281,5 +281,10 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
     for (p, d, r, lv) in tips:
         mass(p + Vector((0, 0, 0.35)), rnd.uniform(0.9, 1.5))
     for lp in limb_pts:
+        for i in range(8, 20, 4):     # heavy masses sagging under the limbs break the underside
+            c = lp[i] + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.5), -rnd.uniform(0.1, 0.5)))
+            cr = rnd.uniform(0.6, 1.0)
+            L.clump(leaves, rnd, c, cr * 1.3, cr * 0.8, int(leaf_n * (cr / leaf_size) ** 2 * 1.6), leaf_size,
+                    flat_bottom=0.9, shell=0.3, droop=0.8)
         for i in range(10, 23, 3):
             mass(lp[i] + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.4), rnd.uniform(0.5, 1.0))), rnd.uniform(1.0, 1.6))
