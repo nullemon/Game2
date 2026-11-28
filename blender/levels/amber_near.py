@@ -72,7 +72,7 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
                 rz = r * (1 - taper * min(max(z - ground, 0), 11) / 11)
                 p = Vector((x + lean * (z - ground) + curve * max(z - ground, 0) ** 2 / 10 + rz * 1.04 * math.cos(a), y + rz * 1.04 * math.sin(a), z))
                 curvep.append(p)
-            L.ivy_on_curve(ivy, rnd, curvep, density=14 * ivy_amt, size=0.18, spread=0.16)
+            L.ivy_on_curve(ivy, rnd, curvep, density=18 * ivy_amt, size=0.21, spread=0.18)
     if branch and leaves is not None:
         for (bz, dirx, ln) in branch:
             st = Vector((x + lean * (bz - ground) + curve * (bz - ground) ** 2 / 10, y, bz))

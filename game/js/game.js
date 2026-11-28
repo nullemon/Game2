@@ -1,7 +1,7 @@
 // Core simulation: builds the Matter world from level data, runs the flock,
 // camera, hazards, power-ups, checkpoints and the exit gate.
 
-import { yAt, triangulate, convexMerge, centroid, clamp } from './geom.js';
+import { yAt, triangulate, convexMerge, centroid, clamp, simplify, simplifyClosed } from './geom.js';
 import { Particles } from './particles.js';
 import { SPR } from './assets.js';
 
@@ -29,7 +29,9 @@ export class Game {
   constructor(level, hooks = {}) {
     this.level = level;
     this.hooks = hooks;
-    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0 };
+    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0, glimmers: 0 };
+    this.glimmerTotal = level.entities.filter((e) => e.type === 'glimmer').length;
+    this.glimmersTaken = new Set();
     this.cpIndex = -1;
     this.result = null;
     this.build();
@@ -55,6 +57,11 @@ export class Game {
     this.staticBodies = [];
     this.toast = null;
     this.flash = 0;
+    this.shake = 0;
+    this.slowmo = 0;
+    this.pulse = 0;
+    this.impacts = [];   // {x,y,s} for renderer (bend/leaf), drained each frame
+    this.ripples = [];
 
     // terrain
     const addStatic = (b) => { this.staticBodies.push(b); Composite.add(this.world, b); };
@@ -70,13 +77,13 @@ export class Game {
         addStatic(Bodies.rectangle(cx, cy, len + 6, EDGE_T, { ...terrainOpts, angle: Math.atan2(dy, dx) }));
       }
     };
-    edges(L.floor, true);
-    edges(L.ceiling, false);
+    edges(simplify(L.floor, 2.5), true);
+    edges(simplify(L.ceiling, 2.5), false);
     // end walls
     addStatic(Bodies.rectangle(L.length + 40, 360, 80, 1200, terrainOpts));
     addStatic(Bodies.rectangle(-240, 360, 80, 1200, terrainOpts));
     for (const poly of L.rocks) {
-      const pieces = convexMerge(triangulate(poly));
+      const pieces = convexMerge(triangulate(simplifyClosed(poly, 2)));
       for (const piece of pieces) {
         const [cx, cy] = centroid(piece);
         const b = Bodies.fromVertices(cx, cy, [piece.map(([x, y]) => ({ x, y }))], terrainOpts);
@@ -86,7 +93,30 @@ export class Game {
 
     // entities
     this.orbs = []; this.wheels = []; this.traps = []; this.props = []; this.stones = [];
-    for (const e of L.entities) this.addEntity(e);
+    this.vents = []; this.sleepers = []; this.glimmers = [];
+    L.entities.forEach((e, i) => this.addEntity(e, i));
+    this.water = (L.water || []).map(([x0, x1, y]) => ({ x0, x1, y }));
+
+    // impact feedback (thud, spores, leaves)
+    M.Events.on(this.engine, 'collisionStart', (ev) => {
+      for (const p of ev.pairs) {
+        const A = p.bodyA.parent, B = p.bodyB.parent;
+        const m = (A.plugin && A.plugin.moss) || (B.plugin && B.plugin.moss);
+        const other = m && (m.body === A ? B : A);
+        if (!m || (other.plugin && other.plugin.moss)) continue;
+        const rel = Math.hypot(m.body.velocity.x - (other.velocity ? other.velocity.x : 0), m.body.velocity.y - (other.velocity ? other.velocity.y : 0));
+        if (rel < 2.2 || this.time - (m.lastHit || 0) < 0.18) continue;
+        m.lastHit = this.time;
+        const sp = p.collision.supports && p.collision.supports[0];
+        const x = sp ? sp.x : m.body.position.x, y = sp ? sp.y : m.body.position.y;
+        const k = Math.min(1, (rel - 2) / 7);
+        this.parts.burst(x, y, { n: 3 + Math.round(k * 6), kind: 'puff', color: L.palette.fog, speed: 50 + k * 80, life: 0.7, size: 4 + k * 4, drag: 0.9 });
+        if (k > 0.25) this.parts.burst(x, y, { n: 1 + Math.round(k * 2), kind: 'leaf', color: L.palette.petal || L.palette.rim, speed: 60, life: 2.6, size: 5, grav: 40, drag: 0.96 });
+        this.impacts.push({ x, y, s: k });
+        if (k > 0.75) this.shake = Math.max(this.shake, 2 * k);
+        this.hook('thud', k, x - this.camX);
+      }
+    });
 
     this.checkpoints = L.checkpoints.map((c, i) => {
       const baseY = c.isle != null ? this.probe(c.x, c.isle, 1) : yAt(L.floor, c.x) + 6;
@@ -126,9 +156,21 @@ export class Game {
     return y;
   }
 
-  addEntity(e) {
+  addEntity(e, idx = 0) {
     const L = this.level;
     switch (e.type) {
+      case 'vent': {
+        const ceil = !!e.ceil;
+        const baseY = ceil ? yAt(L.ceiling, e.x) - 2 : yAt(L.floor, e.x) + 4;
+        this.vents.push({ x: e.x, baseY, dir: ceil ? 1 : -1, h: e.h, power: e.power, mouthY: baseY + (ceil ? 34 : -34) });
+        break;
+      }
+      case 'sleeper':
+        this.sleepers.push({ x: e.x, y: e.y, awake: false, ph: Math.random() * 6 });
+        break;
+      case 'glimmer':
+        if (!this.glimmersTaken.has(idx)) this.glimmers.push({ x: e.x, y: e.y, idx, ph: Math.random() * 6 });
+        break;
       case 'orb':
         this.orbs.push({ ...e, r: e.big ? 36 : SCALES.orbR, phase: Math.random() * 6, taken: false, n: e.n ?? 3 });
         break;
@@ -221,7 +263,7 @@ export class Game {
     Composite.add(this.world, body);
     const m = {
       body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8,
-      tilt: 0, born: this.time, seed: Math.random(), spinPhase: Math.random() * 8, spinRate: 5,
+      tilt: 0, born: this.time, seed: Math.random(), spinPhase: Math.random() * 8, spinRate: 5, lastHit: 0, inWater: false,
     };
     body.plugin.moss = m;
     this.moss.push(m);
@@ -277,6 +319,8 @@ export class Game {
       this.parts.add({ x, y, kind: 'ring', color: pal.rim, size: m.r, life: 0.5 });
     }
     this.hook('death', cause);
+    if (cause === 'crush') this.shake = Math.max(this.shake, 3);
+    if (!this.completing && this.aliveCount() === 0) { this.slowmo = 0.4; this.pulse = 1; }
   }
 
   save(m) {
@@ -384,6 +428,18 @@ export class Game {
     for (const s of this.stones) {
       if (!s.b) continue;
       const e = this.stoneE(s, this.time);
+      const u = ((((this.time / s.period) + s.phase) % 1) + 1) % 1;
+      s.pre = u > 0.33 && u < 0.45 ? (u - 0.33) / 0.12 : 0;
+      if (s.pre > 0 && !s.rumbled) {
+        s.rumbled = true;
+        const bx = s.body.position.x;
+        if (bx > this.camX - 100 && bx < this.camX + VIEW_W + 100) this.hook('rumble', bx - this.camX);
+      }
+      if (u < 0.3) s.rumbled = false;
+      if (s.pre > 0 && Math.random() < 0.35) {
+        const bx = s.body.position.x + (Math.random() - 0.5) * s.w * 0.8, by = s.body.position.y + s.h / 2;
+        this.parts.add({ x: bx, y: by, vx: (Math.random() - 0.5) * 10, vy: 30 + Math.random() * 40, kind: 'puff', color: this.level.palette.fog, size: 2.5, life: 1, grav: 120, drag: 0.98 });
+      }
       const pe = s.e ?? e;
       s.e = e;
       Body.setPosition(s.body, { x: s.a[0] + (s.b[0] - s.a[0]) * e, y: s.a[1] + (s.b[1] - s.a[1]) * e }, true);
@@ -413,6 +469,38 @@ export class Game {
         w.x = w.orbit[0] + Math.cos(a) * w.orbit[2]; w.y = w.orbit[1] + Math.sin(a) * w.orbit[2];
       }
     }
+
+    // updraft vents push creatures along their column
+    for (const v of this.vents) {
+      for (const m of this.moss) {
+        if (!m.alive) continue;
+        const { x, y } = m.body.position;
+        const dx = Math.abs(x - v.x);
+        if (dx > 52) continue;
+        const along = (v.mouthY - y) * -v.dir; // distance along the column
+        if (along < -20 || along > v.h) continue;
+        const k = (1 - dx / 52) * (1 - Math.max(0, along) / v.h) * v.power;
+        const vy = m.body.velocity.y + v.dir * 0.55 * k;
+        Body.setVelocity(m.body, { x: m.body.velocity.x, y: clamp(vy, -7, 7) });
+      }
+    }
+    // mire water: drag + buoyancy, ripples
+    for (const w of this.water) {
+      for (const m of this.moss) {
+        if (!m.alive) continue;
+        const { x, y } = m.body.position;
+        const inW = x > w.x0 && x < w.x1 && y + m.r * 0.6 > w.y;
+        if (inW) {
+          const v = m.body.velocity;
+          Body.setVelocity(m.body, { x: v.x * 0.94, y: v.y * 0.88 - 0.22 });
+          if (!m.inWater) { this.ripples.push({ x, y: w.y, t: 0, s: Math.min(1, Math.abs(v.y) / 5 + 0.3) }); this.hook('plop', x - this.camX); }
+          else if (Math.random() < 0.04) this.ripples.push({ x, y: w.y, t: 0, s: 0.3 });
+        }
+        m.inWater = inW;
+      }
+    }
+    for (const r of this.ripples) r.t += DT;
+    if (this.ripples.length && this.ripples[0].t > 1.6) this.ripples.shift();
 
     Engine.update(this.engine, STEP_MS);
 
@@ -447,7 +535,7 @@ export class Game {
       if (!dead) {
         for (const t of this.traps) {
           const dx = x - t.mx, dy = y - t.my, d2 = dx * dx + dy * dy;
-          if (t.state === 'open' && d2 < 110 * 110) { t.state = 'snap'; t.t = 0; t.pop = 1; this.hook('snap'); }
+          if (t.state === 'open' && d2 < 110 * 110) { t.state = 'arm'; t.t = 0; this.hook('arm', t.x - this.camX); }
           if (t.state === 'snap' && d2 < (t.kr + m.r * 0.8) ** 2) { dead = true; break; }
         }
       }
@@ -458,6 +546,32 @@ export class Game {
         const oy = o.y + Math.sin(this.time * 2 + o.phase) * 6;
         const dx = x - o.x, dy = y - oy, rr = o.r + m.r;
         if (dx * dx + dy * dy < rr * rr) this.applyOrb(o, m);
+      }
+      // sleepers wake on touch
+      for (const sl of this.sleepers) {
+        if (sl.awake) continue;
+        const dx = x - sl.x, dy = y - sl.y, rr = m.r + BASE_R + 6;
+        if (dx * dx + dy * dy < rr * rr) {
+          sl.awake = true;
+          const nm = this.addMoss(sl.x, sl.y, m.body.velocity.x * 0.5, -2.5);
+          if (nm) nm.squash = 1;
+          this.parts.burst(sl.x, sl.y, { n: 16, kind: 'spark', color: L.palette.halo || L.palette.rim, speed: 110, life: 1, size: 3 });
+          this.parts.add({ x: sl.x, y: sl.y, kind: 'ring', color: L.palette.rim, size: BASE_R * 1.2, life: 0.8 });
+          this.setToast('+1', sl.x, sl.y);
+          this.hook('wake');
+        }
+      }
+      // glimmers
+      for (let gi = this.glimmers.length - 1; gi >= 0; gi--) {
+        const g = this.glimmers[gi];
+        const dx = x - g.x, dy = y - g.y, rr = m.r + 14;
+        if (dx * dx + dy * dy < rr * rr) {
+          this.glimmers.splice(gi, 1);
+          this.glimmersTaken.add(g.idx);
+          this.stats.glimmers = this.glimmersTaken.size;
+          this.parts.burst(g.x, g.y, { n: 8, kind: 'spark', color: L.palette.accent, speed: 70, life: 0.7, size: 2.5 });
+          this.hook('glimmer', this.stats.glimmers);
+        }
       }
       // gate
       if (x >= this.gate.x) { this.save(m); continue; }
@@ -476,11 +590,14 @@ export class Game {
     // flytrap timers
     for (const t of this.traps) {
       t.t += DT; t.pop *= 0.88;
-      if (t.state === 'snap' && t.t > 1.2) { t.state = 'cool'; t.t = 0; }
+      if (t.state === 'arm' && t.t > 0.35) { t.state = 'snap'; t.t = 0; t.pop = 1; this.hook('snap', t.x - this.camX); }
+      else if (t.state === 'snap' && t.t > 1.2) { t.state = 'cool'; t.t = 0; }
       else if (t.state === 'cool' && t.t > 0.9) { t.state = 'open'; t.t = 0; }
     }
     for (const c of this.checkpoints) c.glow += ((c.lit ? 1 : 0) - c.glow) * 0.04;
     this.gate.pulse += DT;
+    this.shake *= 0.86; if (this.shake < 0.05) this.shake = 0;
+    this.pulse *= 0.96;
     if (this.toast) { this.toast.t += DT; if (this.toast.t > 1.4) this.toast = null; }
 
     const alive = this.aliveCount();
@@ -493,7 +610,7 @@ export class Game {
         if (!this.result) {
           this.stats.saved = this.savedNow;
           const stars = L.stars.filter((s) => this.savedNow >= s).length;
-          this.result = { saved: this.savedNow, max: this.stats.maxReached, time: this.stats.time, stars };
+          this.result = { saved: this.savedNow, max: this.stats.maxReached, time: this.stats.time, stars, glimmers: this.stats.glimmers, glimmerTotal: this.glimmerTotal };
           this.hook('complete', this.result);
         }
       }
@@ -533,7 +650,8 @@ export class Game {
 
   restartLevel() {
     this.cpIndex = -1;
-    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0 };
+    this.stats = { time: 0, maxReached: 1, deaths: 0, saved: 0, retries: 0, glimmers: 0 };
+    this.glimmersTaken = new Set();
     this.result = null;
     this.overFired = false;
     this.build();

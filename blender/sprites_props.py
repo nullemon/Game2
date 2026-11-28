@@ -378,7 +378,7 @@ def mat_trap(name="trap"):
     n1 = noise_tex(nb, 20, 6, 0.6, oc)
     geo = nb.n("ShaderNodeNewGeometry")
     outc = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#040603")), (0.8, hexcol("#121a0a"))])
-    outer = principled(nb, outc, 0.6, 0.25, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), sheen=0.3, sheen_col=hexcol("#fff0dc"))
+    outer = principled(nb, outc, 0.5, 0.25, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), coat=0.25, sheen=0.3, sheen_col=hexcol("#fff0dc"))
     v = voronoi(nb, 40, oc)
     dots = nb.math("LESS_THAN", v.outputs["Distance"], 0.18)
     inc = nb.mix_rgb(dots, hexcol("#5a0f10"), hexcol("#a8381c"))
@@ -395,7 +395,8 @@ def mat_maw():
     dots = nb.math("LESS_THAN", v.outputs["Distance"], 0.2)
     n1 = noise_tex(nb, 12, 4, 0.6, oc)
     inc = nb.mix_rgb(dots, nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#1e0405")), (0.7, hexcol("#3e0c0a"))]), hexcol("#7a2a14"))
-    nb.finish(principled(nb, inc, 0.35, 0.5, emis=nb.mix_rgb(dots, hexcol("#4a0c0a"), hexcol("#ff7a40")), emis_str=0.3))
+    sh = principled(nb, inc, 0.3, 0.5, coat=0.6, emis=nb.mix_rgb(dots, hexcol("#5a100c"), hexcol("#ff7a40")), emis_str=0.5)
+    nb.finish(sh)
     return mat
 
 
@@ -446,13 +447,13 @@ def build_flytrap(path, shut=False):
     scene(256, 256, samples=96)
     rnd = random.Random(31)
     head_c = Vector((-0.04, 0, 0.16))
-    head_rot = Matrix.Rotation(math.radians(-30), 4, "X") @ Matrix.Rotation(math.radians(-14), 4, "Y")
+    head_rot = Matrix.Rotation(math.radians(-40), 4, "X") @ Matrix.Rotation(math.radians(-10), 4, "Y")
     skin = mat_trap()
     bm = bmesh.new()
     tb = bmesh.new()
     tips = []
     L, W, Hh = 0.92, 0.56, 0.32
-    op = 6 if shut else 38
+    op = 5 if shut else 44
     hinge = head_c + Vector((-0.5, 0, 0))
     ib = bmesh.new()
     for sg in (1, -1):
@@ -481,7 +482,7 @@ def build_flytrap(path, shut=False):
     # interior glow light (soft) when open
     if not shut:
         ld = bpy.data.lights.new("in", "POINT")
-        ld.energy = 2.0
+        ld.energy = 3.0
         ld.color = hexcol("#ff6a3a")[:3]
         ld.shadow_soft_size = 0.2
         lo = bpy.data.objects.new("in", ld)
@@ -707,14 +708,17 @@ def jobs(P, T):
     import sprites_orbs as O
     import sprites_flora as F
     import sprites_rock as RK
+    import sprites_props2 as P2
     return {
         "thornwheel": lambda: build_thornwheel(P("thornwheel.png")),
         "boulder": lambda: build_boulder(P("boulder.png")),
         "crate": lambda: build_crate(P("crate.png")),
-        "log": lambda: build_log(P("log.png")),
+        "log": lambda: P2.build_log2(P("log.png")),
         "stone": lambda: build_stone(P("stone.png")),
         "flytrap": lambda: (build_flytrap(P("flytrap_open.png")), build_flytrap(P("flytrap_shut.png"), True)),
-        "gate": lambda: build_gate(P("gate.png")),
+        "gate": lambda: P2.build_gate2(P("gate.png")),
+        "vent": lambda: P2.build_vent(P("vent.png")),
+        "occluders": lambda: P2.build_occluders(P),
         "lantern": lambda: build_lantern(P("lantern.png")),
         "orbs": lambda: O.build_all(P),
         "grass": lambda: F.build_grass(P("grass_strip.png")),

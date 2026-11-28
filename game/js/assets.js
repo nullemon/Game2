@@ -7,8 +7,10 @@ const SPRITES = [
   'flytrap_open', 'flytrap_shut', 'gate', 'lantern',
   'orb_clone', 'orb_grow', 'orb_shrink', 'orb_fast', 'orb_slow',
   'decor_tree_a', 'decor_tree_b', 'decor_tree_c', 'decor_tree_d',
-  'decor_fern', 'decor_mushroom', 'decor_vine',
+  'decor_fern', 'decor_mushroom', 'decor_vine', 'vent',
 ];
+// Optional sprites: no fallback here (the renderer draws procedural ones).
+const OPTIONAL = ['occluder_a', 'occluder_b', 'occluder_c', 'occluder_d', 'occluder_e', 'occluder_f'];
 
 // Native sprite metrics (binding contract with the art).
 export const SPR = {
@@ -116,6 +118,7 @@ export class Assets {
     add('rock', 'assets/tex/rock.png');
     for (let i = 0; i < 8; i++) add(`hero_${i}`, `assets/sprites/hero_${i}.png`);
     for (const s of SPRITES) add(s, `assets/sprites/${s}.png`);
+    for (const s of OPTIONAL) add(s, `assets/sprites/${s}.png`);
     let done = 0;
     await Promise.all(jobs.map(async ([key, paths]) => {
       let im = null;
@@ -164,7 +167,7 @@ export class Assets {
       orb_fast: () => fbOrb('fast'), orb_slow: () => fbOrb('slow'),
       decor_tree_a: () => fbTree(1, 300, 520), decor_tree_b: () => fbTree(2, 260, 440),
       decor_tree_c: () => fbTree(3, 360, 600), decor_tree_d: () => fbTree(4, 200, 340),
-      decor_fern: fbFern, decor_mushroom: fbMushroom, decor_vine: fbVine,
+      decor_fern: fbFern, decor_mushroom: fbMushroom, decor_vine: fbVine, vent: fbVent,
     };
     for (const [k, f] of Object.entries(fb)) if (!I[k]) I[k] = f();
   }
@@ -396,6 +399,16 @@ function fbTree(seed, w, h) {
     } else { g.beginPath(); g.ellipse(x2, y2, 14 + r() * 16, 10 + r() * 12, r() * 3, 0, 7); g.fill(); }
   };
   branch(w / 2, h, -Math.PI / 2, h * 0.36, w * 0.07, 5);
+  return c;
+}
+
+function fbVent() {
+  // mossy stone blowhole, 256x128, opening at top-centre
+  const c = canvas(256, 128), g = c.getContext('2d');
+  g.fillStyle = '#0a0908';
+  g.beginPath(); g.moveTo(10, 128); g.quadraticCurveTo(30, 40, 96, 22); g.lineTo(160, 22); g.quadraticCurveTo(226, 40, 246, 128); g.closePath(); g.fill();
+  g.fillStyle = '#000'; g.beginPath(); g.ellipse(128, 26, 34, 10, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(140,200,170,0.35)'; g.lineWidth = 2; g.beginPath(); g.ellipse(128, 26, 36, 11, 0, Math.PI, Math.PI * 2); g.stroke();
   return c;
 }
 

@@ -116,3 +116,30 @@ export function centroid(pts) {
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
+
+// Douglas-Peucker simplification of an open polyline.
+export function simplify(pts, tol = 2.5) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    let best = -1, bd = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((pts[i][0] - ax) * dy - (pts[i][1] - ay) * dx) / len;
+      if (d > bd) { bd = d; best = i; }
+    }
+    if (best >= 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+export function simplifyClosed(pts, tol = 2) {
+  if (pts.length < 8) return pts.slice();
+  const half = pts.length >> 1;
+  const a = simplify(pts.slice(0, half + 1), tol), b = simplify(pts.slice(half).concat([pts[0]]), tol);
+  return a.slice(0, -1).concat(b.slice(0, -1));
+}

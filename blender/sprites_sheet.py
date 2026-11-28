@@ -21,7 +21,8 @@ out = args[2] if len(args) > 2 else "/tmp/claude-0/review/sprites_sheet.jpg"
 ORDER = [f"hero_{i}" for i in range(8)] + ["hero_dead", "orb_clone", "orb_grow", "orb_shrink", "orb_fast",
          "orb_slow", "thornwheel", "boulder", "crate", "stone", "log", "flytrap_open", "flytrap_shut",
          "lantern", "gate", "grass_strip", "decor_fern", "decor_mushroom", "decor_vine", "decor_tree_a",
-         "decor_tree_b", "decor_tree_c", "decor_tree_d"]
+         "decor_tree_b", "decor_tree_c", "decor_tree_d", "vent", "occluder_a", "occluder_b", "occluder_c",
+         "occluder_d", "occluder_e"]
 names = [n for n in ORDER if os.path.exists(os.path.join(sdir, n + ".png"))]
 if only:
     names = [n for n in names if any(n.startswith(o) for o in only)]

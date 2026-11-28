@@ -32,6 +32,7 @@ def torus_coords(nb, scale):
     nb.l(cx, comb.inputs[0])
     nb.l(sx, comb.inputs[1])
     nb.l(cy, comb.inputs[2])
+    torus_coords.ty = ty
     return comb.outputs[0], sy
 
 
@@ -43,34 +44,53 @@ def build_rock(path):
     cam.data.ortho_scale = T
     # plane 3x3 tiles, finely subdivided
     bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=600, y_segments=600, size=1.5 * T)
+    bmesh.ops.create_grid(bm, x_segments=450, y_segments=450, size=1.5 * T)
     ob = obj("ground", bm, None, smooth=True)
     mat = new_mat("rock")
     nb = NB(mat)
     v1, w1 = torus_coords(nb, 1.0)
-    # large slabs / cracks (voronoi), fractal rock, pebbles, moss patches
-    big = None
-    edge = voronoi(nb, 1.3, v1, "DISTANCE_TO_EDGE", "4D", w=w1)
-    rock = noise_tex(nb, 1.6, 10, 0.62, v1, "4D", 0.3, w=w1)
+    ty = torus_coords.ty
+    # domain warp (periodic, because the warp noise is itself evaluated on the torus)
+    wn = noise_tex(nb, 0.9, 3, 0.5, v1, "4D", 0.0, w=w1)
+    vw = nb.n("ShaderNodeVectorMath", operation="ADD")
+    nb.l(v1, vw.inputs[0])
+    sc = nb.n("ShaderNodeVectorMath", operation="SCALE")
+    nb.l(wn.outputs["Color"], sc.inputs[0])
+    sc.inputs["Scale"].default_value = 0.7
+    nb.l(sc.outputs[0], vw.inputs[1])
+    v2 = vw.outputs[0]
+    w2 = nb.math("ADD", w1, nb.math("MULTIPLY", wn.outputs["Fac"], 0.7))
+    rock = noise_tex(nb, 1.4, 10, 0.62, v2, "4D", 0.4, w=w2)
     fine = noise_tex(nb, 9.0, 6, 0.6, v1, "4D", 0.0, w=w1)
-    peb = voronoi(nb, 5.0, v1, "F1", "4D", w=w1)
-    mossn = noise_tex(nb, 0.7, 5, 0.6, v1, "4D", 0.5, w=w1)
-    cmask = nb.math("GREATER_THAN", noise_tex(nb, 0.8, 2, 0.5, v1, "4D", 0.0, w=w1).outputs["Fac"], 0.5)
-    crack = nb.math("ADD", nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 22.0), 1.0), nb.math("SUBTRACT", 1.0, cmask))
-    crack = nb.math("MINIMUM", crack, 1.0)
-    pebble = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", peb.outputs["Distance"], 3.2), 1.0)), 0.6)
-    pebble = nb.math("MULTIPLY", pebble, nb.math("GREATER_THAN", peb.outputs["Distance"], -1.0))
-    h = nb.math("ADD", nb.math("MULTIPLY", rock.outputs["Fac"], 0.7), nb.math("MULTIPLY", fine.outputs["Fac"], 0.2))
-    h = nb.math("MULTIPLY", h, nb.math("POWER", crack, 0.35))
-    h = nb.math("MAXIMUM", h, nb.math("MULTIPLY", pebble, 0.75))
-    mossm = nb.math("SMOOTHSTEP" if False else "GREATER_THAN", mossn.outputs["Fac"], 0.56)
+    # organic strata: wavy bands along Y (integer frequency on the torus angle -> tiles)
+    band = nb.math("SINE", nb.math("ADD", nb.math("MULTIPLY", ty, 7.0), nb.math("MULTIPLY", wn.outputs["Fac"], 9.0)))
+    strata = nb.math("POWER", nb.math("ABSOLUTE", band), 0.5)
+    # sparse irregular cracks
+    edge = voronoi(nb, 1.1, v2, "DISTANCE_TO_EDGE", "4D", w=w2)
+    cm = noise_tex(nb, 1.1, 2, 0.5, v1, "4D", 0.0, w=w1)
+    cmask = nb.math("GREATER_THAN", cm.outputs["Fac"], 0.56)
+    crack = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 40.0), 1.0)), cmask))
+    # pebbles of varied size, only in some cells
+    peb = voronoi(nb, 6.0, v2, "F1", "4D", w=w2)
+    sepc = nb.n("ShaderNodeSeparateColor")
+    nb.l(peb.outputs["Color"], sepc.inputs[0])
+    rsz = sepc.outputs[0]
+    pr = nb.math("ADD", 0.12, nb.math("MULTIPLY", rsz, 0.16))
+    pebble = nb.math("POWER", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", peb.outputs["Distance"], pr)), 0.0), 0.5)
+    pebble = nb.math("MULTIPLY", pebble, nb.math("GREATER_THAN", sepc.outputs[1], 0.55))
+    h = nb.math("ADD", nb.math("MULTIPLY", rock.outputs["Fac"], 0.6), nb.math("MULTIPLY", fine.outputs["Fac"], 0.15))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", strata, 0.18))
+    h = nb.math("MULTIPLY", h, nb.math("POWER", crack, 0.5))
+    h = nb.math("MAXIMUM", h, nb.math("MULTIPLY", pebble, 0.85))
+    mossn = noise_tex(nb, 0.7, 5, 0.6, v2, "4D", 0.5, w=w2)
     mm = nb.n("ShaderNodeMapRange")
-    mm.inputs["From Min"].default_value = 0.5
-    mm.inputs["From Max"].default_value = 0.66
+    mm.inputs["From Min"].default_value = 0.52
+    mm.inputs["From Max"].default_value = 0.68
     nb.l(mossn.outputs["Fac"], mm.inputs["Value"])
     mossm = nb.math("MULTIPLY", mm.outputs[0], nb.math("SUBTRACT", 1.0, pebble))
     col = nb.ramp(h, [(0.0, hexcol("#020202")), (0.35, hexcol("#0b0a0a")), (0.7, hexcol("#1c1a1c")), (1.0, hexcol("#2a2726"))])
-    col = nb.mix_rgb(nb.math("MULTIPLY", pebble, 0.6), col, hexcol("#242226"))
+    col = nb.mix_rgb(nb.math("MULTIPLY", strata, 0.25), col, hexcol("#16120f"))
+    col = nb.mix_rgb(nb.math("MULTIPLY", pebble, 0.6), col, nb.mix_rgb(rsz, hexcol("#1e1c20"), hexcol("#2a2622")))
     col = nb.mix_rgb(mossm, col, nb.ramp(fine.outputs["Fac"], [(0.3, hexcol("#070a04")), (0.7, hexcol("#16200e"))]))
     nrm = bump_node(nb, nb.math("ADD", h, nb.math("MULTIPLY", fine.outputs["Fac"], 0.3)), 0.6, 0.02)
     nb.finish(principled(nb, col, 0.85, 0.3, nrm))
@@ -98,8 +118,7 @@ def build_rock(path):
     # keep it a silhouette fill: map max luminance to ~0.2
     lum = rgb.mean(axis=2)
     hi = np.percentile(lum, 99.7)
-    if hi > 0.2:
-        rgb *= 0.2 / hi
+    rgb *= 0.1 / max(hi, 1e-4)
     a[:, :, :3] = np.clip(rgb, 0, 1)
     a[:, :, 3] = 1.0
     save_rgba(a, path, alpha=False)

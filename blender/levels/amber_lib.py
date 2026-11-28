@@ -950,3 +950,23 @@ def masonry(buf, rnd, x0, x1, y, z0, top_fn, course=0.42, depth=0.62, wmin=0.4, 
                                 chip=chip)
             x += w
         k += 1
+
+
+def flower(petals_buf, centre_buf, stem_buf, rnd, base, h, r, n_pet=None, facing=None):
+    """Daisy-like wildflower: thin stem, ring of slightly cupped petals, domed centre."""
+    lean = rnd.uniform(-0.25, 0.25)
+    top = base + Vector((lean * h, 0, h))
+    grass_blade(stem_buf, rnd, base, h, lean=lean, width=r * 0.06, segs=3)
+    nrm = (facing or Vector((rnd.uniform(-0.3, 0.3), -0.75, 0.6))).normalized()
+    side = nrm.cross(Vector((0, 0, 1)))
+    if side.length < 1e-4:
+        side = Vector((1, 0, 0))
+    side.normalize()
+    up = side.cross(nrm).normalized()
+    n_pet = n_pet or rnd.randint(9, 14)
+    for k in range(n_pet):
+        a = 2 * math.pi * k / n_pet + rnd.uniform(-0.1, 0.1)
+        d = (side * math.cos(a) + up * math.sin(a)).normalized()
+        dd = (d - nrm * 0.25).normalized()        # slight cup
+        leaf(petals_buf, top + d * r * 0.12, nrm, dd, r * rnd.uniform(0.85, 1.05), aspect=0.32, fold=0.1, fine=True)
+    blob(centre_buf, rnd, top + nrm * r * 0.03, r * 0.2, squash=0.6, sub=1, rough=0.2)

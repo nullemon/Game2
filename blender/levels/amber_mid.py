@@ -232,9 +232,9 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
             p = p + d * Lr / 13
         L.tube(wood, rp, rr, ring=9, bark=0.15, seed=la)
     # limbs: (end dx, end dz, y offset, base radius)
-    ends = [(-span, 2.3, -0.6, 0.85), (-span * 0.72, 3.5, 0.9, 0.95), (-span * 0.36, 4.2, -0.9, 0.8),
-            (span * 0.05, 4.45, 0.7, 0.75), (span * 0.4, 4.15, -0.8, 0.8), (span * 0.74, 3.4, 0.8, 0.95),
-            (span, 2.2, -0.5, 0.85)]
+    ends = [(-span, 1.9, -0.6, 0.85), (-span * 0.72, 2.9, 0.9, 0.95), (-span * 0.36, 3.4, -0.9, 0.8),
+            (span * 0.05, 3.5, 0.7, 0.75), (span * 0.4, 3.3, -0.8, 0.8), (span * 0.74, 2.8, 0.8, 0.95),
+            (span, 1.8, -0.5, 0.85)]
     goff = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), rnd.uniform(0, 50)))
     branches, tips = [], []
     limb_pts = []
@@ -279,8 +279,7 @@ def colossal_tree(wood, leaves, vines, rnd, x0, y0, z0, trunk_h=3.8, R0=1.8, spa
         L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.4), cr * rnd.uniform(0.65, 0.85),
                 int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.55, shell=0.3)
     for (p, d, r, lv) in tips:
-        c = p + Vector((0, 0, 0.3))
-        c.z = min(c.z, envelope(c.x) - 0.4)
+        c = p + d * 0.3 + Vector((0, 0, 0.25))
         cr = rnd.uniform(0.8, 1.3)
         L.clump(leaves, rnd, c, cr * rnd.uniform(1.1, 1.4), cr * rnd.uniform(0.65, 0.85),
                 int(leaf_n * (cr / leaf_size) ** 2 * 2.0), leaf_size, flat_bottom=0.55, shell=0.3)

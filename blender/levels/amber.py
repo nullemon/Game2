@@ -99,12 +99,12 @@ def build_sky():
     g1 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 600.0)    # tight core
     g2 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 40.0)     # halo
     g3 = nb.math("POWER", nb.math("MAXIMUM", d, 0.0), 6.0)      # broad warm wash
-    glow = nb.math("ADD", nb.math("ADD", nb.math("MULTIPLY", g1, 5.0), nb.math("MULTIPLY", g2, 0.9)),
-                   nb.math("MULTIPLY", g3, 0.35))
+    glow = nb.math("ADD", nb.math("ADD", nb.math("MULTIPLY", g1, 6.0), nb.math("MULTIPLY", g2, 1.4)),
+                   nb.math("MULTIPLY", g3, 0.6))
     col = nb.mix_rgb(nb.math("MINIMUM", glow, 1.0), grad, hexcol("#ffe2a8"), "ADD")
     bg = nt.nodes.new("ShaderNodeBackground")
     nt.links.new(col, bg.inputs[0])
-    bg.inputs[1].default_value = 0.62
+    bg.inputs[1].default_value = 0.9
     nt.links.new(bg.outputs[0], out.inputs[0])
 
     # cloud deck: stratocumulus banks, lit from below by the low sun
@@ -217,8 +217,9 @@ def build_far():
     pct, spp = cfg(32)
     L.new_scene(3840, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
-    L.set_world(None, 0.22, top=hexcol("#56707e"), bottom=hexcol("#5c4c38"))
-    L.sun(SUN_DIR, 7.0, SUN_COL, 1.5)
+    bpy.context.scene.view_settings.exposure = 0.6
+    L.set_world(None, 0.3, top=hexcol("#56707e"), bottom=hexcol("#6c5a40"))
+    L.sun(SUN_DIR, 12.0, SUN_COL, 1.5)
     rnd = random.Random(11)
     rock, wood, leaves = Buf(), Buf(), Buf()
     # hand-placed spire clusters: list of (x, y, base z, height, radius, lean, terraces, crag)
@@ -323,8 +324,13 @@ def build_mid():
     pct, spp = cfg(32)
     L.new_scene(6400, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=3.0)
-    L.set_world(None, 0.55, top=hexcol("#3a6c86"), bottom=hexcol("#2e4234"))
-    L.sun(SUN_MID, 6.0, SUN_COL, 1.0)
+    s = bpy.context.scene
+    s.view_settings.exposure = 0.7
+    L.set_world(None, 0.55, top=hexcol("#3a6c86"), bottom=hexcol("#3a4a30"))
+    L.sun(SUN_MID, 10.0, SUN_COL, 1.0)
+    # warm front fill (no haze contribution): reveals moss, bark and leaf detail in the lit band
+    ff = L.sun(Vector((-0.35, 0.75, -0.55)), 1.5, hexcol("#ffd890"), 3.0, name="FrontFill")
+    ff.visible_volume_scatter = False
     rnd = random.Random(23)
     rf = L.periodic_fn(W, [(1, 0.25), (3, 0.3), (7, 0.15), (13, 0.07), (29, 0.03)], 5)
 
@@ -352,7 +358,7 @@ def build_mid():
     # --- the forest: hand-placed mature trees (x, y, height, lean, crown width, leaf size)
     trees = [
         (2.4, 8, 8.6, 0.04, 0.75), (8.0, 6.0, 6.2, 0.1, 0.75),
-        (40.2, 8, 5.6, -0.12, 0.75),
+        (41.8, 8, 5.6, -0.12, 0.75),
         (57.4, 9, 9.6, -0.05, 0.72), (61.6, 14, 6.4, 0.06, 0.7),
     ]
     for x, y, h, lean, cw in trees:
@@ -386,6 +392,17 @@ def build_mid():
         y = rnd.uniform(-0.5, 7)
         hh = rnd.uniform(0.25, 0.75) * (0.6 + 0.6 * gdens(xs))
         L.grass_blade(grass, rnd, Vector((xs, y, ground(xs, y) - 0.05)), hh, lean=rnd.gauss(-0.15, 0.3))
+    # wildflowers catching the light in the meadows
+    pet, cen, stm = Buf(), Buf(), Buf()
+    for i in range(420):
+        x = rnd.uniform(0, W)
+        if rnd.random() > gdens(x) / 1.4:
+            continue
+        y = rnd.uniform(-0.5, 5)
+        L.flower(pet, cen, stm, rnd, Vector((x, y, ground(x, y) - 0.05)), rnd.uniform(0.25, 0.6), rnd.uniform(0.06, 0.1))
+    pet.obj("MidPetals", L.mat_simple("MidPetalM", "#f4efe0", 0.5, trans="#fff0c0", trans_amt=0.45, color2="#f6dca0"))
+    cen.obj("MidFlowerC", L.mat_simple("MidFlowerCM", "#e0a820", 0.6))
+    stm.obj("MidStems", L.mat_simple("MidStemM", "#3f5a28", 0.7))
     # mid-strip ferns / broad leaves near the trees
     for i in range(60):
         x = rnd.uniform(0, W)
@@ -401,13 +418,13 @@ def build_mid():
     vines.obj("MidVines", L.mat_simple("MidVine", "#3a3a22", 0.8))
     stone.obj("MidStone", L.mat_stone("MidStoneM", dark="#4d4a42", light="#a59a84", moss="#435f24",
                                       moss_light="#8fa040"))
-    gnd.obj("MidGround", L.mat_rock("MidGnd", dark="#1c2a1a", light="#344a26", moss="#2f5030", moss_amt=0.6,
+    gnd.obj("MidGround", L.mat_rock("MidGnd", dark="#0f170c", light="#1f2c16", moss="#24381c", moss_amt=0.6,
                                      bump=0.3, scale=2.0))
     grass.obj("MidGrass", L.mat_simple("MidGrassM", "#3f5a28", 0.7, trans="#c0b850", trans_amt=0.4,
                                        color2="#6f7a36"))
     bleaf.obj("MidFern", L.mat_leaf("MidFernM", dark="#24391a", light="#4d6a2a", trans="#c0b040", trans_amt=0.4))
 
-    vm = L.mat_volume("MidHaze", 0.036, "#ece2cc", 0.7, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
+    vm = L.mat_volume("MidHaze", 0.05, "#f6e4b4", 0.7, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
                       noise_scale=0.25, W=W, zdecay=6.0)
     L.volume_box((W / 2, 9, 6.0), (W + 2, 26, 14), vm)
     rim = L.sun(Vector((-0.6, -0.75, -0.25)), 6.0, hexcol("#ffc580"), 2.0, name="RimMid")
@@ -475,6 +492,16 @@ def build_near():
         r = rnd.uniform(0.25, 0.8)
         L.blob(rocks, rnd, Vector((x, rnd.uniform(-1.5, 2.0), gz(x) + r * 0.05)), r, squash=0.55, sub=3, rough=0.35)
 
+    # clusters of white wildflowers glowing in the backlight
+    pet, cen, stm = Buf(), Buf(), Buf()
+    for cx in (9.5, 16.0, 33.5, 50.5, 55.0, 70.0, 87.5, 100.0):
+        for k in range(rnd.randint(3, 6)):
+            x = cx + rnd.uniform(-1.0, 1.0)
+            L.flower(pet, cen, stm, rnd, Vector((x, rnd.uniform(-1.5, 0.5), gz(x) - 0.05)), rnd.uniform(0.5, 1.1),
+                     rnd.uniform(0.14, 0.24))
+    pet.obj("NearPetals", L.mat_simple("NearPetalM", "#cfc8b4", 0.5, trans="#ffe6b0", trans_amt=0.5))
+    cen.obj("NearFlowerC", L.mat_simple("NearFlowerCM", "#a07418", 0.6))
+    stm.obj("NearStems", L.mat_simple("NearStemM2", "#1a2a12", 0.7))
     m_bark = L.mat_bark("NearBark", dark="#1e1a15", light="#4f4436", moss="#26381a", moss_light="#5d6e2c",
                         moss_lo=-0.2, moss_hi=0.5, bump=1.0, streak=(2.5, 2.5, 0.3))
     m_leaf = L.mat_leaf("NearLeaf", dark="#0b1a10", light="#1d3a1e", trans="#7a8a30", trans_amt=0.4,
@@ -532,10 +559,39 @@ def build_front():
 
 
 # ============================================================================ export / composite
-def export(png, dst, size, opaque=False):
+GRADE = {  # (top factor, band start, band end, bottom factor): painterly vertical value falloff
+    "sky": (0.62, 0.30, 0.72, 0.8),
+    "far": (0.7, 0.28, 0.75, 0.75),
+    "mid": (0.62, 0.30, 0.70, 0.5),
+}
+
+
+def grade(im, key):
+    """Darken RGB toward the top and bottom edges (glow concentrated in the central band)."""
+    if key not in GRADE:
+        return im
+    import numpy as np
+    from PIL import Image
+    top, b0, b1, bot = GRADE[key]
+    a = np.asarray(im).astype(np.float32)
+    h = a.shape[0]
+    y = (np.arange(h) + 0.5) / h
+    f = np.ones(h, np.float32)
+    up = y < b0
+    t = y[up] / b0
+    f[up] = top + (1 - top) * (t * t * (3 - 2 * t))
+    dn = y > b1
+    t = (1 - y[dn]) / (1 - b1)
+    f[dn] = bot + (1 - bot) * (t * t * (3 - 2 * t))
+    a[..., :3] *= f[:, None, None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), im.mode)
+
+
+def export(png, dst, size, opaque=False, key=None):
     from PIL import Image
     im = Image.open(png)
     im = im.convert("RGB" if opaque else "RGBA")
+    im = grade(im, key)
     if im.size != size:
         im = im.resize(size, Image.LANCZOS)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -562,7 +618,10 @@ def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000), scratch=False):
     VW, VH = 1280, 720
     def ld(k):
         p = f"{SCR}/{k}.png" if scratch else os.path.join(A, LAYERS[k][0])
-        return Image.open(p).convert("RGBA") if os.path.exists(p) else None
+        if not os.path.exists(p):
+            return None
+        im = Image.open(p).convert("RGBA")
+        return grade(im, k) if scratch else im
     sky, far, mid, near, front = (ld(k) for k in ("sky", "far", "mid", "near", "front"))
     os.makedirs(REVIEW, exist_ok=True)
     shots = []
@@ -638,7 +697,7 @@ def main():
     for k in todo:
         times[k] = BUILDERS[k]()
         dst = os.path.join(ROOT, "game", "assets", LAYERS[k][0])
-        export(f"{SCR}/{k}.png", dst, LAYERS[k][1], LAYERS[k][2])
+        export(f"{SCR}/{k}.png", dst, LAYERS[k][1], LAYERS[k][2], key=k)
     print("[amber] render times:", {k: round(v) for k, v in times.items()})
     composite()
 

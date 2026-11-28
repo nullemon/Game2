@@ -745,6 +745,14 @@ def build_front(o):
     gfb = Bag("front_ground")
     prof = periodic_profile_local(W, [(2, 0.08), (3, 0.06), (7, 0.05), (13, 0.03), (29, 0.015)], 2)
     heightfield(gfb, "g", -8, W + 8, -0.5, 0.5, 800, 2, lambda x, y: 0.28 + prof(x) - abs(y) * 0.2)
+    # solid silhouette fill under the bank down past the frame bottom
+    b = gfb.begin("g")
+    xs = [-8 + (W + 16) * i / 800 for i in range(801)]
+    top = [b.verts.new((x, -0.45, 0.28 + prof(x) - 0.09)) for x in xs]
+    bot = [b.verts.new((x, -0.45, -1.0)) for x in xs]
+    for i in range(800):
+        b.faces.new((bot[i], bot[i + 1], top[i + 1], top[i]))
+    gfb.end("g", 0.5)
     fb = bag.bm("f")
     # dense swamp grass along the whole strip with taller clumps at chosen spots
     tall = [(1.5, 1.0), (6.8, 1.4), (11.0, 0.8), (15.2, 1.6), (20.4, 1.1), (24.0, 0.9)]
