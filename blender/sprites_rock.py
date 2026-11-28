@@ -112,13 +112,25 @@ def build_rock(path):
         o.rotation_euler = Vector(d).normalized().to_track_quat("-Z", "Y").to_euler()
     tmp = SCRATCH + "/rock_raw.png"
     render(tmp)
-    import numpy as np
-    a = load_rgba(tmp)
-    rgb = a[:, :, :3]
-    # keep it a silhouette fill: map max luminance to ~0.2
-    lum = rgb.mean(axis=2)
-    hi = np.percentile(lum, 99.7)
-    rgb *= 0.1 / max(hi, 1e-4)
-    a[:, :, :3] = np.clip(rgb, 0, 1)
-    a[:, :, 3] = 1.0
-    save_rgba(a, path, alpha=False)
+    rock_post(tmp, path)
+
+
+POST = r"""
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(np.float64) / 255.0
+lum = a.mean(axis=2)
+hi = np.percentile(lum, 99.8)
+a = a / max(hi, 1e-4)              # 0..~1 relative
+a = np.clip(a, 0, 1.15) ** 1.35     # deepen the darks
+a = 0.10 * (a / (1 + 0.15 * a))     # soft shoulder so nothing exceeds ~10 %
+Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8), "RGB").save(sys.argv[2])
+print("rock: max %.3f mean %.3f" % (a.mean(axis=2).max(), a.mean()))
+"""
+
+
+def rock_post(raw, path):
+    """Brightness remap with PIL (system python3): max ~10 %, deep darks; keeps tiling (pointwise op)."""
+    import subprocess
+    subprocess.run(["python3", "-c", POST, raw, path], check=True)
