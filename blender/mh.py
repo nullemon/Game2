@@ -332,7 +332,7 @@ def nrm(v):
 
 class Rig:
     def __init__(self, human, rig='sys/rigs/standard/rig.game_engine.json',
-                 weights='sys/rigs/standard/weights.game_engine.json'):
+                 weights='sys/rigs/standard/weights.game_engine.json', jaw=True):
         self.human = human
         R = json.load(open(asset(rig)))
         self.names = list(R.keys())
@@ -373,10 +373,53 @@ class Rig:
         s = self.W.sum(1, keepdims=True)
         s[s == 0] = 1
         self.W /= s
+        if jaw:
+            self._add_jaw()
         self.reset()
+
+    def _add_jaw(self):
+        """add a `jaw` bone (child of `head`) from the MakeHuman default rig: head at the mouth joint,
+        weights = the default rig's jaw + its descendants (lower lip, tongue), shared out of the others."""
+        R = json.load(open(asset('sys/rigs/standard/rig.default.json')))
+        Wd = json.load(open(asset('sys/rigs/standard/weights.default.json')))['weights']
+        h = self.human
+        # pivot at the jaw hinge (in front of the ears, above the mouth line), not at the default rig's
+        # mouth joint (which sits below the lips and would slide the lower lip backward instead of opening)
+        b = h.base['v']
+        side = [int(np.argmin(np.linalg.norm(b - np.array([sx * .72, 6.86, .32]), axis=1))) for sx in (1, -1)]
+        hinge = h.co[side].mean(0)
+        self.head['jaw'] = hinge
+        self.tail['jaw'] = h.co[R['jaw']['tail']['vertex_index']]
+        self.parent['jaw'] = 'head'
+        self.order.append('jaw')
+        self.bi['jaw'] = len(self.order) - 1
+        sub = {'jaw'}
+        grow = True
+        while grow:
+            grow = False
+            for n, d in R.items():
+                if n not in sub and d['parent'] in sub:
+                    sub.add(n)
+                    grow = True
+        nv = len(h.co)
+        tot, jw = np.zeros(nv), np.zeros(nv)
+        for b, lst in Wd.items():
+            if not lst:
+                continue
+            a = np.array(lst)
+            ix = a[:, 0].astype(int)
+            np.add.at(tot, ix, a[:, 1])
+            if b in sub:
+                np.add.at(jw, ix, a[:, 1])
+        tot[tot == 0] = 1
+        jw = (jw / tot).astype(np.float32)
+        # only where the game-engine rig gives the vertex to the head (not the neck/chest)
+        jw *= self.W[:, self.bi['head']]
+        self.W = np.concatenate([self.W * (1 - jw)[:, None], jw[:, None]], 1)
 
     def reset(self):
         self.R = {n: np.eye(3) for n in self.order}
+        self.T = np.zeros(3)      # whole-body translation (MH dm), applied to the root bones
 
     def rotate(self, bone, R):
         """rotate a bone (in the rest-world frame, applied before its parents' rotations)"""
@@ -391,6 +434,8 @@ class Rig:
             M[:3, :3] = self.R[n]
             M[:3, 3] = h - self.R[n] @ h
             p = self.parent[n]
+            if not p:
+                M[:3, 3] += getattr(self, 'T', 0)
             D[n] = (D[p] @ M) if p else M
         self.D = D
         return D
@@ -1711,8 +1756,18 @@ def pose_driver(P, lean=.12, hip_z=.10):
         dzs.append(wt[2] + math.sqrt(max(R * R - dx * dx - dy * dy, .01)) - S[2])
     off = off + np.array([0, 0, np.mean(dzs)])
     print(f'[mh] driver slid {np.mean(dzs) * 100:.1f} cm along z (hip z {hip_z + np.mean(dzs):.3f})', flush=True)
-    for s, sx in (('r', 1), ('l', -1)):         # game +x = person's right
-        radial = nrm(np.array([sx * .866, .474, -.157]))
+    grip_wheel(P, off, 0.0, verbose=True)
+    return off
+
+
+def grip_wheel(P, off, steer=0.0, sides=(('r', 1), ('l', -1)), verbose=False, iters=5):
+    """both hands grip the wheel rim (wheel turned by `steer` rad about its axis, + = counter-clockwise
+    seen by the driver). Uses the rig's current torso pose."""
+    rig = P.rig
+    body = P.pieces[0].asset
+    rig.fk()
+    for s, sx in sides:         # game +x = person's right
+        radial = rotm(WHEEL_AX, steer) @ nrm(np.array([sx * .866, .474, -.157]))
         grip = WHEEL_C + radial * WHEEL_R
         tang = np.cross(WHEEL_AX, radial)
         # palm on the outer side of the rim, fingers over the front, thumb inside
@@ -1727,7 +1782,7 @@ def pose_driver(P, lean=.12, hip_z=.10):
         wrist = to_mh(palm_t, off) - Rh @ (pr - H0)
         sel = (body.W[:, rig.bi['hand_' + s]] > .6)
         knuck_t = to_mh(grip + WHEEL_AX * (RIM_R + .011) + radial * .006, off)
-        for it in range(5):
+        for it in range(iters):
             ik_arm(rig, s, wrist, (-sx * 1.0, -.8, -.4), hand_dir, palm_n, twist_share=.5)
             K = (rig.gpos(f'index_01_{s}') + rig.gpos(f'pinky_01_{s}')) / 2
             err = knuck_t - K
@@ -1739,11 +1794,11 @@ def pose_driver(P, lean=.12, hip_z=.10):
         for f, m in (('index', 1.0), ('middle', 1.05), ('ring', 1.1), ('pinky', 1.15)):
             curl(rig, s, f, (GRIP[0] * m, GRIP[1] * m, GRIP[2]))
         curl(rig, s, 'thumb', (.25, .55, .45))
-        hv = to_game(rig.skin(body.v[sel | fsel], body.W[sel | fsel]), off=off)
-        print(f'[mh] driver hand {s}: grip {best}, min rim dist {rim_dist(hv).min() * 100:.1f} cm '
-              f'(tube r {RIM_R * 100:.1f}), palm err {np.linalg.norm(err) * 10:.1f} cm', flush=True)
+        if verbose:
+            hv = to_game(rig.skin(body.v[sel | fsel], body.W[sel | fsel]), off=off)
+            print(f'[mh] driver hand {s}: grip {best}, min rim dist {rim_dist(hv).min() * 100:.1f} cm '
+                  f'(tube r {RIM_R * 100:.1f}), palm err {np.linalg.norm(err) * 10:.1f} cm', flush=True)
     rig.fk()
-    return off
 
 
 MUM_AT = (-.48, .246, -.366)      # node positions inside the car group (world.js)
@@ -1920,7 +1975,7 @@ def nearest_weights(rig, src_v, src_W, pts, k=6):
     return W
 
 
-def build_skirt(h, rig, nseg=48, nring=24):
+def build_skirt(h, rig, nseg=48, nring=24, flare=(.10, .20), pleat_amp=.055, hem=None):
     """saree lower drape (petticoat + pleats) in rest space, skinned from the nearest body verts"""
     ids = h.group_verts('body')
     bv = h.co[ids]
@@ -1928,7 +1983,8 @@ def build_skirt(h, rig, nseg=48, nring=24):
     noarm = (arm_weight(rig, bW, 'l') < .25) & (arm_weight(rig, bW, 'r') < .25)
     bv, bW = bv[noarm], bW[noarm]
     y_w = rig.head['spine_01'][1] + .15
-    y_h = rig.head['foot_l'][1] - .30
+    y_h = rig.head['foot_l'][1] - .30 if hem is None else hem
+    flare0, flare1 = flare
     A = np.linspace(-math.pi, math.pi, nseg + 1)[:-1]
     vs, uv = [], []
     for j in range(nring + 1):
@@ -1952,8 +2008,8 @@ def build_skirt(h, rig, nseg=48, nring=24):
         oo = np.argsort(da)
         rad = np.interp(A, da[oo], dr[oo], period=2 * math.pi)
         front = np.cos(A - math.pi / 2)                # +z is the front (angle pi/2)
-        flare = .10 + .20 * t ** 1.3 + 0 * nseg
-        pleat = np.where(front > .55, .055 * (.3 + t) * np.sin(A * 26) * smoothstep(.55, .75, front), 0)
+        flare = flare0 + flare1 * t ** 1.3
+        pleat = np.where(front > .55, pleat_amp * (.3 + t) * np.sin(A * 26) * smoothstep(.55, .75, front), 0)
         rad = rad + flare + pleat + .04 * t * np.clip(front, 0, 1)
         cz = c[1] + .05 * t
         for i, a in enumerate(A):

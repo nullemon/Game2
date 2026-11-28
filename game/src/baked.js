@@ -24,9 +24,13 @@ if (listed) for (const n of listed) AVAILABLE.add(n);
 else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back'].map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
+/* optional scenes made by other pipelines (animated Watcher, story props): light up as soon as their manifest exists */
+await Promise.all(['watcher', 'props'].filter(n => !AVAILABLE.has(n)).map(async n => {
+  try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not made yet */ }
+}));
 
 /** shared tuning, changed live by world.js (lightning, story lighting) */
-export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75 };
+export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75, dim: 1 };
 /** 'light' = unlit baked look for every phone; 'hd' = PBR detail maps + wet reflections for good phones */
 export let TIER = 'light';
 export function setTier(t) { TIER = t === 'hd' ? 'hd' : 'light'; }
@@ -88,6 +92,9 @@ function convert(mesh, lightmaps, man) {
   all.add(m);
   // basic materials never use normals: free them
   if (!m.isMeshStandardMaterial) for (const a of ['normal', 'tangent']) if (mesh.geometry.attributes[a]) mesh.geometry.deleteAttribute(a);
+  /* skinned characters: MeshBasicMaterial skins fine (three picks skinning from the object); their rest-pose bounds
+     don't follow the animation, so never frustum-cull them */
+  if (mesh.isSkinnedMesh) mesh.frustumCulled = false;
 }
 
 /* Rain puddles: dark water that mirrors the overcast sky, with animated rain ripples (one cheap shader). */
@@ -125,7 +132,7 @@ float ripples(vec2 p){
   return m;
 }
 
-/** Load one baked scene. Returns {root, nodes:{dynName: Object3D}, dispose()} */
+/** Load one baked scene. Returns {root, nodes:{dynName: Object3D}, animations: AnimationClip[], bones:{name: Bone}, dispose()} */
 export async function loadBaked(name) {
   const man = await (await fetch(new URL(`${name}.json`, BASE))).json();
   const lightmaps = {};
@@ -136,25 +143,32 @@ export async function loadBaked(name) {
     lightmaps[g] = t;
   }));
   const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href);
-  const root = gltf.scene, nodes = {};
+  const root = gltf.scene, nodes = {}, bones = {};
+  const animated = gltf.animations && gltf.animations.length > 0;
   root.traverse(o => {
-    if (o.isMesh) { convert(o, lightmaps, man); o.matrixAutoUpdate = !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
+    /* skinned/animated scenes keep every matrix live (bones and animated nodes move every frame) */
+    if (o.isMesh) { convert(o, lightmaps, man); o.matrixAutoUpdate = animated || o.isSkinnedMesh || !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
+    if (o.isBone && !bones[o.name]) bones[o.name] = o;
     if (o.userData && o.userData.dyn && !nodes[o.userData.dyn]) nodes[o.userData.dyn] = o;
   });
+  /* the contract names nodes by their glTF name too (e.g. the skinned root 'dad'); fall back to names when no dyn tag */
+  root.traverse(o => { if (o.name && !nodes[o.name] && !o.isBone) nodes[o.name] = o; });
   root.updateMatrixWorld(true);
   const dispose = () => {
     root.removeFromParent();
-    root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); all.delete(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); all.delete(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); } });
     for (const t of Object.values(lightmaps)) t.dispose();
   };
-  return { root, nodes, dispose };
+  return { root, nodes, bones, animations: gltf.animations || [], dispose };
 }
 
 /** Apply exposure / lightning flash to every baked material (cheap: uniforms only). */
 export function applyLook(indoor) {
   for (const m of all) {
-    const b = m.userData.base; if (!b || m.userData.glow) continue;
-    const f = 1 + LOOK.flash * (indoor || m.userData.sheltered ? .25 : 1.1);
+    const b = m.userData.base; if (!b) continue;
+    if (m.userData.glow) { if (m.userData.sheltered) m.color.copy(b.color).multiplyScalar(.25 + .75 * LOOK.dim); continue; }
+    /* dim: the lanterns gutter when the Watcher is near (indoor / sheltered surfaces only) */
+    const f = (1 + LOOK.flash * (indoor || m.userData.sheltered ? .25 : 1.1)) * (m.userData.sheltered ? LOOK.dim : 1);
     if (m.lightMap) m.lightMapIntensity = b.lmi * f; else m.color.copy(b.color).multiplyScalar(f);
   }
 }

@@ -1,0 +1,7 @@
+{
+ "scene": "watcher",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "watcher_hd.glb"
+}

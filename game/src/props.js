@@ -1,0 +1,138 @@
+/* Story props (STORY.md §5): post box + flap, key, gate chain, crow, combo lock + wheels, radio dial, photo_alt,
+   and the Watcher stand-in figure. Simple placeholder meshes now; when props.glb loads its nodes take over (same
+   animation parameters), and the placeholders hide. */
+import * as T from 'three';
+import { tex, halo } from './scenery.js';
+const basic=(c,o={})=>new T.MeshBasicMaterial({color:c,fog:true,...o});
+const BOX=new T.BoxGeometry(1,1,1),CYL=new T.CylinderGeometry(1,1,1,10),TOR=new T.TorusGeometry(1,.22,5,10);
+function add(p,g,m,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;}
+/** the pale, too-thin woman (placeholder painting until watcher.glb ships): a canvas cut-out on a yaw billboard */
+export function watcherTexture(){
+  return tex(256,640,(c,w,h)=>{
+    c.clearRect(0,0,w,h);
+    const g=c.createLinearGradient(0,h*.2,0,h);g.addColorStop(0,'#cfd3d0');g.addColorStop(.6,'#a9b0ae');g.addColorStop(1,'#5d6462');
+    // saree body: narrow, long
+    c.fillStyle=g;c.beginPath();c.moveTo(w*.40,h*.20);c.quadraticCurveTo(w*.30,h*.45,w*.36,h*.97);c.lineTo(w*.64,h*.97);c.quadraticCurveTo(w*.70,h*.45,w*.60,h*.20);c.closePath();c.fill();
+    // wet folds
+    c.strokeStyle='rgba(60,68,70,.45)';c.lineWidth=2;for(let i=0;i<7;i++){c.beginPath();c.moveTo(w*(.40+i*.03),h*.3);c.quadraticCurveTo(w*(.38+i*.035),h*.65,w*(.39+i*.035),h*.96);c.stroke();}
+    // arms: too long, hanging
+    c.strokeStyle='#d9dcd6';c.lineCap='round';c.lineWidth=7;for(const sx of [-1,1]){c.beginPath();c.moveTo(w*(.5+sx*.11),h*.22);c.quadraticCurveTo(w*(.5+sx*.2),h*.45,w*(.5+sx*.17),h*.66);c.stroke();
+      c.lineWidth=3;for(let f=0;f<4;f++){c.beginPath();c.moveTo(w*(.5+sx*.17),h*.66);c.lineTo(w*(.5+sx*(.155+f*.01)),h*(.70+f*.006));c.stroke();}c.lineWidth=7;}
+    // head + long wet black hair over the face, down to the waist
+    c.fillStyle='#e6e6df';c.beginPath();c.ellipse(w*.5,h*.12,w*.085,h*.055,0,0,7);c.fill();
+    c.fillStyle='#070808';c.beginPath();c.moveTo(w*.40,h*.07);c.quadraticCurveTo(w*.5,h*.035,w*.60,h*.07);c.lineTo(w*.66,h*.46);c.quadraticCurveTo(w*.5,h*.52,w*.34,h*.46);c.closePath();c.fill();
+    c.strokeStyle='rgba(10,10,10,.9)';c.lineWidth=2;for(let i=0;i<26;i++){const x0=w*(.40+i*.0078);c.beginPath();c.moveTo(x0,h*.08);c.quadraticCurveTo(x0+Math.sin(i*1.7)*6,h*.3,x0+Math.sin(i)*9,h*(.46+(i%5)*.012));c.stroke();}
+    // a sliver of face and one eye through the hair
+    c.fillStyle='#d8d9d1';c.fillRect(w*.505,h*.105,w*.03,h*.05);c.fillStyle='#000';c.beginPath();c.ellipse(w*.52,h*.12,3,2.2,0,0,7);c.fill();
+    // fade the feet into the dark
+    c.globalCompositeOperation='destination-out';const f=c.createLinearGradient(0,h*.82,0,h);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(0,0,0,1)');c.fillStyle=f;c.fillRect(0,h*.8,w,h*.2);
+  },1,1);
+}
+/** the jumpscare face (fallback when neither the Watcher model nor the mirror apparition is loaded) */
+export function faceCanvas(){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=512;const c=cv.getContext('2d');if(!c)return cv;
+  c.fillStyle='#000';c.fillRect(0,0,512,512);
+  const g=c.createRadialGradient(256,250,20,256,260,190);g.addColorStop(0,'#d9dbd2');g.addColorStop(.7,'#9da19a');g.addColorStop(1,'#20221f');
+  c.fillStyle=g;c.beginPath();c.ellipse(256,265,128,175,0,0,7);c.fill();
+  c.fillStyle='#050505';for(const x of [200,312]){c.beginPath();c.ellipse(x,230,34,40,0,0,7);c.fill();}
+  c.fillStyle='#e8e2d0';for(const x of [204,308]){c.beginPath();c.arc(x,232,3,0,7);c.fill();}
+  c.fillStyle='#0a0303';c.beginPath();c.ellipse(256,362,40,62,0,0,7);c.fill();
+  c.strokeStyle='rgba(4,4,4,.92)';c.lineWidth=5;for(let i=0;i<46;i++){const x=110+i*6.6;c.beginPath();c.moveTo(x,40);c.bezierCurveTo(x+Math.sin(i)*30,170,x-20+Math.cos(i*1.3)*40,320,x+Math.sin(i*2.1)*25,512);c.stroke();}
+  return cv;
+}
+export function makeProps(scene,glow){
+  const root=new T.Group();scene.add(root);
+  const rust=basic(0x2c1a14),iron=basic(0x3a3d3e),brass=basic(0x7a5a2c),black=basic(0x060607),dark=basic(0x0d0a09);
+  /* post box on the left gate pillar (below the name plaque, on the render face at z 8.45), flap hinged at the top */
+  const post=new T.Group();post.position.set(-1.40,.99,8.51);root.add(post);
+  add(post,BOX,rust,0,0,0,.24,.30,.12);add(post,BOX,dark,0,.05,.061,.16,.022,.004);add(post,BOX,rust,0,.16,0,.27,.025,.14);
+  const flap=new T.Group();flap.position.set(0,.075,.063);post.add(flap);add(flap,BOX,rust,0,-.035,0,.19,.07,.01);
+  /* key: glows faintly once dropped */
+  const key=new T.Group();key.position.set(-1.35,.03,8.80);root.add(key);
+  add(key,BOX,iron,0,0,0,.11,.012,.014);const ring=add(key,TOR,iron,-.07,0,0,.022,.022,.022);ring.rotation.x=Math.PI/2;add(key,BOX,iron,.05,0,.012,.012,.01,.022);
+  const keyGlow=halo(key,glow,0,.04,0,.32,.45);key.visible=false;
+  /* chain + padlock across the gate at the latch */
+  const chain=new T.Group();chain.position.set(0,1.0,8.20);root.add(chain);
+  const steel=basic(0x6a6c6a);
+  for(let i=0;i<11;i++){const l=add(chain,TOR,steel,-.30+i*.06,Math.sin(i/10*Math.PI)*-.07,0,.04,.028,.04);l.rotation.y=i%2?Math.PI/2:0;}
+  add(chain,BOX,brass,0,-.17,.03,.10,.11,.04);const shk=add(chain,TOR,steel,0,-.10,.03,.032,.04,.032);
+  /* crow: body + two wings, bursts out of the box toward the camera */
+  const crow=new T.Group();root.add(crow);crow.visible=false;
+  const ds=new T.MeshBasicMaterial({color:0x060607,fog:true,side:T.DoubleSide});
+  add(crow,BOX,black,0,0,0,.07,.07,.2);add(crow,BOX,black,0,.025,-.12,.05,.05,.06);add(crow,BOX,basic(0x2a2a26),0,.02,-.165,.012,.012,.04);
+  const tail=new T.BufferGeometry();tail.setAttribute('position',new T.Float32BufferAttribute([0,0,.08, -.06,0,.22, .06,0,.22],3));add(crow,tail,ds,0,0,0);
+  const wingGeo=sx=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,-.06, 0,0,.07, sx*.16,0,-.04, sx*.16,0,-.04, 0,0,.07, sx*.31,0,.05],3));return g;};
+  const wings=[-1,1].map(sx=>{const wg=new T.Group();wg.position.set(sx*.03,.02,0);crow.add(wg);add(wg,wingGeo(sx),ds,0,0,0);return wg;});
+  /* combination padlock on the back-room door hasp, 4 wheels */
+  const lock=new T.Group();lock.position.set(.55,1.05,-7.50);root.add(lock);
+  add(lock,BOX,brass,0,0,0,.075,.095,.035);const shackle=add(lock,TOR,iron,0,.07,0,.026,.034,.026);
+  const wheels=[0,1,2,3].map(i=>{const w=add(lock,CYL,brass,-.027+i*.018,-.018,.02,.008,.014,.008);w.rotation.z=Math.PI/2;return w;});
+  /* photo_alt: the child is gone (canvas painting, unlit, over the portrait under glass) */
+  const altTex=tex(256,320,(c,w,h)=>{c.fillStyle='#6e5a3f';c.fillRect(0,0,w,h);const g=c.createRadialGradient(w*.5,h*.45,10,w*.5,h*.5,w*.7);g.addColorStop(0,'#c4a77a');g.addColorStop(1,'#4a3a26');c.fillStyle=g;c.fillRect(6,6,w-12,h-12);
+    c.fillStyle='#2b2016';c.beginPath();c.ellipse(w*.33,h*.33,w*.07,h*.065,0,0,7);c.fill();c.fillRect(w*.24,h*.39,w*.18,h*.5);
+    c.fillStyle='rgba(30,22,14,.35)';c.beginPath();c.ellipse(w*.66,h*.6,w*.09,h*.25,0,0,7);c.fill();
+    for(let i=0;i<900;i++){c.fillStyle=`rgba(${Math.random()<.5?20:240},${Math.random()<.5?15:220},10,${Math.random()*.12})`;c.fillRect(Math.random()*w,Math.random()*h,2,2);}},1,1);
+  const alt=new T.Mesh(new T.PlaneGeometry(.33,.40),new T.MeshBasicMaterial({map:altTex,fog:true,color:0x9a9088}));
+  const altPivot=new T.Group();altPivot.position.set(-1.10,1.225,-3.30);altPivot.rotation.x=-.16;altPivot.add(alt);alt.position.z=.012;root.add(altPivot);altPivot.visible=false;
+  /* the Watcher stand-in, the figure in the upstairs window, the corridor runner */
+  const wTex=watcherTexture();
+  const figMat=new T.MeshBasicMaterial({map:wTex,transparent:true,alphaTest:.35,fog:true,color:0xb9c0c0,side:T.DoubleSide});
+  const figGeo=new T.PlaneGeometry(.62,1.78);figGeo.translate(0,.89,0);
+  const fig=new T.Mesh(figGeo,figMat);fig.visible=false;root.add(fig);
+  const winFig=new T.Mesh(figGeo,figMat);winFig.scale.setScalar(.55);winFig.position.set(1.23,3.62,.18);winFig.visible=false;root.add(winFig);
+  const runner=new T.Mesh(figGeo,new T.MeshBasicMaterial({map:wTex,transparent:true,alphaTest:.35,fog:true,color:0x4c5050}));runner.visible=false;root.add(runner);
+  let glb=null;const base=new Map();
+  const P={post,flap,key,chain,crow,lock,wheels,altPivot};
+  /* drive placeholder or glb node: n = glb node name, ph = placeholder */
+  const node=n=>glb&&glb.nodes[n]||null;
+  function attach(b){glb=b;for(const [n,o] of Object.entries(b.nodes))base.set(n,{p:o.position.clone(),r:o.rotation.clone(),v:o.visible});
+    if(node('postbox'))post.visible=false;if(node('key'))key.visible=false;if(node('gate_chain'))chain.visible=false;if(node('crow'))crow.visible=false;if(node('combo_lock'))lock.visible=false;if(node('photo_alt'))altPivot.visible=false;
+    const pa=node('photo_alt');if(pa)pa.visible=false;const k=node('key');if(k)k.visible=false;const c=node('crow');if(c)c.visible=false;}
+  function release(){glb=null;base.clear();}
+  const v3=new T.Vector3(),cam=new T.Vector3();
+  let flapA=0,chainY=0,chainT=-1,lockT=-1;
+  /** f: per-frame story values from main (see world.fx) */
+  function apply(s,f,camera,dt,age){
+    const k=Math.min(1,dt*8);
+    flapA+=((s.key>0?-1.15:0)-flapA)*k;
+    const gl=!!glb;
+    /* post box */
+    const pb=node('postbox'),pf=node('postbox_flap');
+    if(pf){const b0=base.get('postbox_flap');pf.rotation.x=b0.r.x+flapA;}else flap.rotation.x=flapA;
+    if(!pb)post.visible=true;
+    /* key: falls out of the box (0.35 s), then lies glowing; hidden once picked up */
+    const kn=node('key')||key,kb=base.get('key');
+    const kt=f.keyT>=0?Math.min(1,f.keyT/.35):1;
+    kn.visible=s.key===1;
+    if(s.key===1){const y=(1-kt*kt)*.95;if(kb){kn.position.copy(kb.p);kn.position.y+=y;}else key.position.y=.03+y;kn.rotation.y=(1-kt)*6;
+      if(!node('key'))keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
+    /* chain: drops when the gate is unlocked */
+    const cn=node('gate_chain')||chain,cb=base.get('gate_chain');
+    if(s.gateOpen){if(chainT<0)chainT=0;chainT+=dt;chainY=Math.min(.95,chainT*chainT*4.9);cn.visible=chainT<.55;}else{chainT=-1;chainY=0;cn.visible=true;}
+    if(cb){cn.position.copy(cb.p);cn.position.y-=chainY;}else chain.position.y=1.0-chainY;
+    if(!node('gate_chain'))shk.position.y=s.key===2&&s.gateOpen?-.03:-.07;
+    /* crow: 0.8 s burst from the box toward (and past) the camera */
+    const cr=node('crow')||crow;
+    if(f.crowT>=0&&f.crowT<.8){const t=f.crowT/.8;cr.visible=true;camera.getWorldPosition(cam);v3.set(-1.40,1.0,8.6);
+      v3.lerp(cam,Math.min(1,t*1.08));v3.y+=Math.sin(t*Math.PI)*.35-.1*t;v3.x+=(t*t)*.6;cr.position.copy(v3);cr.lookAt(cam);
+      const fl=Math.sin(f.crowT*48);if(!node('crow')){wings[0].rotation.z=fl*.9;wings[1].rotation.z=-fl*.9;}else{const s2=.9+.2*Math.abs(fl);cr.scale.set(1,s2,1);}}
+    else cr.visible=false;
+    /* combination lock: wheels show the digits, rattles on a wrong code, falls when opened */
+    const ln=node('combo_lock')||lock,lb=base.get('combo_lock');
+    if(s.lockDone){if(lockT<0)lockT=0;lockT+=dt;}else lockT=-1;
+    ln.visible=lockT<0||lockT<.5;
+    const rat=f.rattleT>=0&&f.rattleT<.45?Math.sin(f.rattleT*70)*.012*(1-f.rattleT/.45):0;
+    if(lb){ln.position.copy(lb.p);ln.position.x+=rat;if(lockT>0)ln.position.y-=lockT*lockT*4.9;}else{lock.position.set(.55+rat,1.05-(lockT>0?lockT*lockT*4.9:0),-7.50);shackle.position.y=s.lockDone?.09:.07;}
+    for(let i=0;i<4;i++){const wn=node(`combo_wheel_${i}`),d=(s.lockDigits?s.lockDigits[i]:0)*Math.PI/5;
+      if(wn){const b0=base.get(`combo_wheel_${i}`);wn.rotation.x=b0.r.x+d;}else wheels[i].rotation.x=d;}
+    /* radio dial needle */
+    const rd=node('radio_dial');if(rd&&s.radio){const b0=base.get('radio_dial');rd.rotation.z=b0.r.z-(s.radio.p-.5)*2.4;}
+    /* the photo changes: the child is gone */
+    const pa=node('photo_alt');if(pa)pa.visible=s.photoAlt;else altPivot.visible=s.photoAlt;
+    /* window figure (0.4 s), corridor runner (0.3 s) */
+    winFig.visible=f.winT>=0&&f.winT<.4;if(winFig.visible){camera.getWorldPosition(cam);winFig.rotation.y=Math.atan2(cam.x-winFig.position.x,cam.z-winFig.position.z);}
+    runner.visible=f.runT>=0&&f.runT<.3;if(runner.visible){const t=f.runT/.3;runner.position.set(-1.25+2.5*t,0,-7.2);runner.rotation.y=0;}
+    if(gl&&!node('postbox'))post.visible=true;
+  }
+  return {root,attach,release,apply,fig,figMat,P};
+}

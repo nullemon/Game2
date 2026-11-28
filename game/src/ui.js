@@ -1,4 +1,4 @@
-const icons={pause:'<path d="M8 5v14m8-14v14" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>', volume:'<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q4 4 0 8m3-11q6 7 0 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',rain:'<path d="M5 13h14a3.1 3.1 0 0 0 0-6h-1a5.2 5.2 0 0 0-10-.8A3.4 3.4 0 0 0 5 13Z M8 16l-1 3m5-3l-1 4m6-4l-1 3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>',sun:'<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" stroke="currentColor" fill="none" stroke-width="1.55" stroke-linecap="round"/>',view:'<path d="M2 12q10-12 20 0-10 12-20 0z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="12" cy="12" r="3.7" fill="currentColor"/>',check:'<path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>'};
+const icons={pause:'<path d="M8 5v14m8-14v14" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>', volume:'<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q4 4 0 8m3-11q6 7 0 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',rain:'<path d="M5 13h14a3.1 3.1 0 0 0 0-6h-1a5.2 5.2 0 0 0-10-.8A3.4 3.4 0 0 0 5 13Z M8 16l-1 3m5-3l-1 4m6-4l-1 3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>',sun:'<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" stroke="currentColor" fill="none" stroke-width="1.55" stroke-linecap="round"/>',view:'<path d="M2 12q10-12 20 0-10 12-20 0z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="12" cy="12" r="3.7" fill="currentColor"/>',check:'<path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>',diya:'<path class="tr-flame" d="M12 2.2c2.3 3.2 2.9 5.6.1 8.2-2.8-2.6-2.3-5-.1-8.2z"/><path class="tr-flame-core" d="M12 6c.9 1.4 1 2.5 0 3.5-1-1-.9-2.1 0-3.5z"/><path class="tr-bowl" d="M2.6 12.6h18.8c-.8 4.1-4.6 6.6-9.4 6.6s-8.6-2.5-9.4-6.6z"/><path class="tr-foot" d="M8.6 19.6h6.8l1 1.9H7.6z"/>',eye:'<path d="M2 12q10-11 20 0-10 11-20 0z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>',shut:'<path d="M2.5 10.5q9.5 8 19 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5.5 13.8l-1.6 2.3M9.3 15.6l-.8 2.6M14.7 15.6l.8 2.6M18.5 13.8l1.6 2.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'};
 const ico=(id)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
 const btn=(id,name,p=false)=>`<button type="button" data-tr-action="${id}" class="tr-btn${p?' tr-primary':''}">${name}</button>`;
 const slide=(id,name,icon)=>`<label class="tr-slider"><span>${name}</span><span class="tr-slide-row">${icon?ico(icon):''}<input type="range" data-tr-setting="${id}" min="0" max="1" step=".01"></span></label>`;
@@ -13,13 +13,13 @@ export function makeUI(root,images){
   <p class="tr-note tr-menu-note">Some doors<br>should stay closed.</p>
  </section>
  <section class="tr-hud" aria-label="First-person game" hidden>
-  <div class="tr-vignette"></div><div class="tr-black"></div>
-  <div class="tr-top"><div class="tr-top-left"><div class="tr-clock">8:30 PM</div><div class="tr-obj"><div><b class="tr-ticks"></b><span class="tr-objective"></span></div></div></div><button type="button" class="tr-round tr-pause-btn" aria-label="Pause" data-tr-action="pause">${ico('pause')}</button></div>
+  <div class="tr-vignette"></div><div class="tr-pulse"></div><div class="tr-black"></div><div class="tr-dust" hidden></div>
+  <div class="tr-top"><div class="tr-top-left"><div class="tr-clock">8:30 PM</div><div class="tr-obj"><div><b class="tr-lives" aria-label="Lives">${ico('diya').repeat(3)}</b><b class="tr-ticks"></b><span class="tr-objective"></span></div></div></div><button type="button" class="tr-round tr-pause-btn" aria-label="Pause" data-tr-action="pause">${ico('pause')}</button></div>
   <div class="tr-cross" aria-hidden="true"></div><div class="tr-way" hidden aria-hidden="true"><i></i><span></span></div>
   <div class="tr-ride-label" hidden><span>May 2016</span><b>Rural Maharashtra, India</b></div>
   <div class="tr-dialog" hidden role="status"><b></b><span></span></div>
   <div class="tr-hint" hidden><svg viewBox="0 0 46 22" aria-hidden="true"><path d="M2 11h42M8 5l-6 6 6 6m30-12 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
-  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div>
+  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div><div class="tr-eyelid" aria-hidden="true"></div><div class="tr-eyes" hidden><span class="tr-eyes-label">Close your eyes</span><button type="button" class="tr-round tr-eyes-btn" aria-label="Hold to close your eyes (C)">${ico('eye')}${ico('shut')}</button><span class="tr-eyes-sub">Hold</span></div><div class="tr-scare" aria-hidden="true" hidden><div class="tr-scare-face"></div></div>
  </section>
  <section class="tr-page tr-pause" data-tr-page="pause" hidden aria-label="Paused">
   <div class="tr-pause-fog"></div><div class="tr-frame"></div><div class="tr-lamp"></div>
@@ -31,12 +31,17 @@ export function makeUI(root,images){
   <div class="tr-frame"></div><header class="tr-heading"><h1>Settings</h1><div class="tr-rule"></div></header>
   <div class="tr-settings-inner"><div class="tr-setting-group"><h2>Audio</h2>${slide('master','Master','volume')}${slide('ambience','Rain &amp; ambience','rain')}${slide('effects','SFX','volume')}</div>
   <div class="tr-setting-group"><h2>Controls</h2>${slide('sensitivity','Look sensitivity')}${check('invert','Invert Y axis')}${check('vibration','Vibration')}</div>
-  <div class="tr-setting-group"><h2>Display</h2>${slide('brightness','Brightness','sun')}${check('hd','HD graphics (powerful phones)')}</div>${btn('back','Back')}</div>
+  <div class="tr-setting-group"><h2>Display</h2>${slide('brightness','Brightness','sun')}${check('hd','HD graphics (powerful phones)')}${check('jumpscares','Jumpscares (flashes, shakes)')}</div>${btn('back','Back')}</div>
  </section>
  <section class="tr-page tr-end" data-tr-page="end" hidden aria-label="Chapter complete">
   <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Chapter Complete</h1><div class="tr-rule"></div></header>
-  <div class="tr-end-body"><p class="tr-end-line">The face in the mirror was yours.<br>It smiled before you did.</p><output class="tr-number">0 / 5</output><div class="tr-end-label">Chapter milestones</div><div class="tr-best"></div></div>
+  <div class="tr-end-body"><p class="tr-end-line">The face in the mirror was yours.<br>It smiled before you did.</p><output class="tr-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
   <div class="tr-end-nav">${btn('start','Play Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">The door is still open.</p>
+ </section>
+ <section class="tr-page tr-end tr-over" data-tr-page="over" hidden aria-label="Game over">
+  <div class="tr-frame"></div><div class="tr-over-lamps">${ico('diya').repeat(3)}</div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Game Over</h1><div class="tr-rule"></div></header>
+  <div class="tr-end-body"><p class="tr-end-line tr-over-line">She found you.</p><output class="tr-over-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div></div>
+  <div class="tr-end-nav">${btn('retry','Try Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">Every lamp went out.</p>
  </section>`;
  root.append(el);
  const q=(s)=>el.querySelector(s);
@@ -72,4 +77,49 @@ const style=`
 /* landscape phones: keep HUD and controls clear of the camera notch on the left/right edge */
 .tr-hud{position:absolute;top:0;bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
 .tr-menu-nav,.tr-pause-nav,.tr-end-nav{margin-left:env(safe-area-inset-left,0px)}
+/* ---- horror redesign: lives, close-your-eyes, jumpscare, puzzles, game over ---- */
+.tr-lives{display:flex;gap:2px;margin-right:2px}.tr-lives svg{width:17px;height:17px;transition:opacity .4s,filter .4s}.tr-lives .tr-bowl,.tr-over-lamps .tr-bowl{fill:#c08c48}.tr-lives .tr-foot,.tr-over-lamps .tr-foot{fill:#8e6533}.tr-lives .tr-flame{fill:#f2a44a;filter:drop-shadow(0 0 3px #ffb35a)}.tr-lives .tr-flame-core{fill:#ffe9b0}
+.tr-lives svg.tr-out .tr-flame,.tr-lives svg.tr-out .tr-flame-core{display:none}.tr-lives svg.tr-out{opacity:.5;filter:grayscale(.7)}.tr-lives svg.tr-snuff{animation:tr-snuff 1.1s ease-out}
+@keyframes tr-snuff{0%{transform:scale(1.6);filter:brightness(2)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.tr-pulse{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,transparent 30%,#1a0606aa 70%,#050101f2)}
+.tr-eyelid{position:absolute;inset:0;pointer-events:none;background:#000;opacity:0;z-index:4}
+.tr-dialog{z-index:5}
+.tr-eyes{position:absolute;z-index:6;right:17px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px + 103px + 22px);display:grid;justify-items:center;gap:4px;pointer-events:none}
+.tr-eyes-btn{width:96px;height:96px;border-width:3px;border-color:#e6c9a2c0;background:radial-gradient(circle,#2a1c18e8,#0d0b0cf0);box-shadow:0 0 0 0 #e7a46a80;animation:tr-eyepulse 1s ease-in-out infinite;touch-action:none;pointer-events:auto}
+.tr-eyes-btn svg{width:54px;height:54px}.tr-eyes-btn svg+svg{display:none}.tr-eyes.tr-held .tr-eyes-btn svg{display:none}.tr-eyes.tr-held .tr-eyes-btn svg+svg{display:block}
+.tr-eyes.tr-held .tr-eyes-btn{animation:none;opacity:.55;border-color:#8d7a68a0;transform:scale(.95)}
+.tr-eyes-label,.tr-eyes-sub{font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:#f3dcc0;text-shadow:0 0 6px #000,0 1px 2px #000;white-space:nowrap}.tr-eyes-sub{font-size:13px;color:#cdb59c}
+.tr-eyes.tr-held .tr-eyes-label{opacity:.4}
+@keyframes tr-eyepulse{0%,100%{box-shadow:0 0 0 0 #e7a46a90;transform:scale(1)}50%{box-shadow:0 0 0 14px #e7a46a00;transform:scale(1.06)}}
+.tr-scare{position:absolute;inset:0;z-index:7;background:#000;overflow:hidden;pointer-events:none}.tr-scare-face{position:absolute;inset:-4%;background:center/cover no-repeat;transform:scale(.5);opacity:0}
+.tr-scare.tr-go .tr-scare-face{animation:tr-lunge 1s cubic-bezier(.5,0,.9,.6) forwards}.tr-scare.tr-blink .tr-scare-face{animation:tr-blinkface .22s steps(2) forwards}
+@keyframes tr-lunge{0%{transform:scale(.45) rotate(-2deg);opacity:0;filter:brightness(.4)}12%{opacity:1;filter:brightness(1.5) contrast(1.4)}30%{filter:brightness(.8) contrast(1.6)}60%{transform:scale(1.15) rotate(1.5deg);filter:brightness(1.3) contrast(1.8)}100%{transform:scale(1.9) rotate(-1deg);opacity:1;filter:brightness(.6) contrast(2)}}
+@keyframes tr-blinkface{0%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:scale(1.2)}}
+.tr-dust{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#b9ab9333,transparent 55%);animation:tr-dustfall 1.8s ease-out forwards}
+@keyframes tr-dustfall{0%{opacity:0}20%{opacity:1}100%{opacity:0;translate:0 30px}}
+.tr-puzzle{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:12px 150px 12px 150px;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#05070866,#030405cc)}
+.tr-pz-card{pointer-events:auto;width:min(100%,540px);background:linear-gradient(170deg,#1b1715f2,#121011f5);border:1px solid #8c6a4a70;border-left:2px solid #8c4a36;border-radius:4px;padding:12px 16px 14px;box-shadow:0 10px 40px #000c;display:grid;gap:10px;animation:tr-enter .22s ease-out}
+.tr-pz-card header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-transform:uppercase}.tr-pz-card header b{font-weight:400;font-size:19px;letter-spacing:.12em;color:#ecd2b4}.tr-pz-card header span{font-size:13px;letter-spacing:.14em;color:#a99482}
+.tr-pz-btn{pointer-events:auto;min-width:56px;min-height:52px;border:1px solid #c9b29560;border-radius:4px;background:linear-gradient(175deg,#3a3330,#262220);color:#f0dcc2;font-size:26px!important;line-height:1;cursor:pointer;touch-action:none}.tr-pz-btn:active{filter:brightness(1.35);transform:scale(.97)}
+.tr-pz-row{display:flex;align-items:center;gap:12px}
+.tr-dial{position:relative;height:78px;border-radius:6px;background:linear-gradient(180deg,#d9b779,#b48a4c 60%,#8a6534);box-shadow:inset 0 2px 8px #0008,inset 0 0 0 2px #4a3520;overflow:hidden;cursor:ew-resize;touch-action:none}
+.tr-dial-scale span{position:absolute;top:8px;translate:-50% 0;font-size:14px;color:#2b1d10;letter-spacing:.04em}
+.tr-dial-ticks{position:absolute;left:0;right:0;bottom:8px;height:22px;background:repeating-linear-gradient(90deg,#2b1d10 0 1px,transparent 1px 2.5%),repeating-linear-gradient(90deg,#2b1d10 0 2px,transparent 2px 10%);background-size:100% 10px,100% 22px;background-repeat:no-repeat;background-position:bottom,bottom;opacity:.75}
+.tr-needle{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-1.5px;background:#7d1610;box-shadow:0 0 4px #000a}
+.tr-dial-glow{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 120%,#ffd58a99,transparent 70%);pointer-events:none}
+.tr-signal{flex:1;display:flex;gap:4px;align-items:flex-end;height:30px}.tr-signal i{flex:1;background:#3a3431;border-radius:1px}.tr-signal i:nth-child(1){height:20%}.tr-signal i:nth-child(2){height:35%}.tr-signal i:nth-child(3){height:50%}.tr-signal i:nth-child(4){height:65%}.tr-signal i:nth-child(5){height:82%}.tr-signal i:nth-child(6){height:100%}.tr-signal i.tr-on{background:#e3a35c;box-shadow:0 0 6px #e3a35c88}
+.tr-freq{min-width:64px;text-align:right;font-size:26px;letter-spacing:.06em;color:#f2d7b3}.tr-freq::after{content:' kHz';font-size:12px;color:#a99482}
+.tr-pz-hint{margin:0;font-size:16px;letter-spacing:.05em;color:#cbb6a0}.tr-locked .tr-pz-hint{color:#f0bf7c}
+.tr-pz-close{font-size:18px!important;text-transform:uppercase;letter-spacing:.1em;justify-self:center;padding:0 22px;min-height:46px}
+.tr-wheels{display:flex;justify-content:center;gap:12px}.tr-wheel{display:grid;gap:6px;justify-items:center}.tr-wheel output{display:grid;place-items:center;width:62px;height:60px;border-radius:4px;font-size:40px;color:#2a1a0a;background:linear-gradient(180deg,#6b4c22,#e2bd72 30%,#f3d391 50%,#d5a95a 70%,#6b4c22);box-shadow:inset 0 0 0 2px #4b3417,0 2px 6px #0009}
+.tr-wheel .tr-pz-btn{width:62px;min-height:48px;font-size:20px!important}
+.tr-pz-actions{justify-content:center}.tr-pz-pull{font-size:19px!important;text-transform:uppercase;letter-spacing:.1em;padding:0 18px;background:linear-gradient(176deg,#6b2422,#8a352f 56%,#521f20)}
+.tr-rattle{animation:tr-rattle .42s linear}
+@keyframes tr-rattle{0%,100%{translate:0 0}15%{translate:-9px 0}30%{translate:8px 0}45%{translate:-6px 0}60%{translate:5px 0}75%{translate:-3px 0}}
+.tr-over{background:radial-gradient(ellipse at 50% 6%,#2a0f0d,#120d10 42%,#080a0d 84%)}.tr-over-lamps{position:absolute;top:6%;left:50%;transform:translateX(-50%);display:flex;gap:10px;opacity:.75}.tr-over-lamps svg{width:34px;height:34px}.tr-over-lamps .tr-flame,.tr-over-lamps .tr-flame-core{display:none}
+.tr-over-line{font-size:34px!important;color:#e0b49a!important}.tr-over-number{display:block;margin-top:12px;color:#dec19e;font-size:32px;letter-spacing:.1em}.tr-end-lives{font-size:13px;text-transform:uppercase;color:#c79a6a;letter-spacing:.14em;margin-top:5px}
+@media(orientation:portrait){.tr-puzzle{padding:calc(env(safe-area-inset-top,0px) + 90px) 12px 270px;align-items:start}.tr-pz-card{width:100%}}
+@media(orientation:landscape) and (max-height:620px){.tr-eyes{bottom:calc(env(safe-area-inset-bottom,0px) + 20px + 92px + 12px);right:14px}.tr-eyes-btn{width:84px;height:84px}.tr-eyes-btn svg{width:46px;height:46px}.tr-eyes-label{font-size:14px}
+ .tr-puzzle{padding:8px 132px}.tr-pz-card{gap:7px;padding:9px 14px 10px}.tr-dial{height:64px}.tr-pz-btn{min-height:46px}.tr-wheel output{height:50px;font-size:34px}.tr-wheel .tr-pz-btn{min-height:42px}.tr-pz-close{min-height:40px}
+ .tr-over-lamps{left:27%;top:4%}.tr-over-lamps svg{width:24px;height:24px}.tr-over-line{font-size:30px!important}}
 `;

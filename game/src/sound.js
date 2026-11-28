@@ -1,20 +1,52 @@
+/* Procedural audio (Web Audio) + optional recorded SFX (assets/audio/sfx/index.json) + positional helpers.
+   Buses: master ← amb (rain, night, engine; ducked under voices) · fx (effects) · vo (voices, follows the effects volume).
+   Positional: listen(x,z,yaw) once a frame; play(name,{x,z}) pans with a StereoPanner and muffles sounds behind you.
+   Loops driven every frame with cheap AudioParam ramps: radio(level,clear), breath(level,x,z), heart(rate). */
 import { AUDIO } from '../pixelfork/audio.js';
+const SFX_BASE=new URL('assets/audio/sfx/',document.baseURI);
+/** tolerant index reader: [{id,file}], {lines:[...]}, {id:{file}}, {id:"file.mp3"} → Map id → {file, ...entry} */
+export function readIndex(j){
+  const out=new Map();if(!j)return out;
+  const list=Array.isArray(j)?j:Array.isArray(j.lines)?j.lines:Array.isArray(j.sfx)?j.sfx:Array.isArray(j.items)?j.items:null;
+  const add=(id,e)=>{if(!id)return;if(typeof e==='string')e={file:e};e=e||{};out.set(String(id),{...e,file:e.file||e.path||e.src||e.mp3||`${id}.mp3`});};
+  if(list)for(const e of list){if(e&&typeof e==='object')add(e.id||e.name,e);}
+  else for(const [k,v] of Object.entries(j))if(v&&(typeof v==='string'||typeof v==='object'))add(k,v);
+  return out;
+}
 export function sound(settings){
- let a,master,amb,fx,rainFilter,rainGain,engine,engineGain,noise,night,nightFilter,nightTimer=0,mode='quiet',nextAt={};let muted=false;
- const cut=(f,q=1)=>{const b=a.createBiquadFilter();b.type=f==='band'?'bandpass':'lowpass';b.Q.value=q;return b;};
- function volume(){if(a){master.gain.setTargetAtTime(AUDIO.muted||muted?0:settings.master*.79,a.currentTime,.10);amb.gain.setTargetAtTime(settings.ambience,a.currentTime,.1);fx.gain.setTargetAtTime(settings.effects,a.currentTime,.1);}}
+ let a,master,amb,fx,vo,rainFilter,rainGain,engine,engineGain,noise,night,nightFilter,nightTimer=0,mode='quiet',nextAt={};let muted=false,duck=1;
+ let lx=0,lz=0,lyaw=0;
+ const samples=new Map(),raw=new Map();let sfxIndex=new Map();
+ /* recorded sfx, if the sound designer shipped any (same names as the procedural sounds win over them) */
+ (async()=>{try{const r=await fetch(new URL('index.json',SFX_BASE));if(!r.ok)return;sfxIndex=readIndex(await r.json());
+   for(const [id,e] of sfxIndex){fetch(new URL(e.file,SFX_BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(b){raw.set(id,b);decodeAll();}}).catch(()=>{});}
+   console.info('[sfx] index',sfxIndex.size);}catch(e){/* no recorded sfx in this build */}})();
+ function decodeAll(){if(!a)return;for(const [id,b] of raw){raw.delete(id);a.decodeAudioData(b).then(buf=>samples.set(id,buf)).catch(()=>{});}}
+ const cut=(f,q=1)=>{const b=a.createBiquadFilter();b.type=f==='band'?'bandpass':f==='high'?'highpass':'lowpass';b.Q.value=q;return b;};
+ function volume(){if(a){const t=a.currentTime;master.gain.setTargetAtTime(AUDIO.muted||muted?0:settings.master*.79,t,.10);amb.gain.setTargetAtTime(settings.ambience*duck,t,.12);fx.gain.setTargetAtTime(settings.effects,t,.1);vo.gain.setTargetAtTime(Math.min(1,.45+settings.effects*.75),t,.1);}}
  AUDIO.onChange(volume);
+ /* persistent loops */
+ let radioGain,radioBand,whistle,whistleGain,breathGain,bufGain,breathFilter,breathPan,breathSrc=null,breathBuf=null,heartNext=0,heartRate=0,breathPhase=0;
  function unlock(){
   if(!a){
    try{a=new AudioContext();}catch{return;}
    noise=a.createBuffer(1,a.sampleRate*3,a.sampleRate);const b=noise.getChannelData(0);let n=0;
    for(let i=0;i<b.length;i++){const white=Math.random()*2-1;n=(n+.023*white)/1.023;b[i]=white*.69+n*3.9;}
-   master=a.createGain();amb=a.createGain();fx=a.createGain();amb.connect(master);fx.connect(master);master.connect(a.destination);master.gain.value=0;
+   master=a.createGain();amb=a.createGain();fx=a.createGain();vo=a.createGain();amb.connect(master);fx.connect(master);vo.connect(master);master.connect(a.destination);master.gain.value=0;
    rainFilter=cut('low',.29);rainGain=a.createGain();rainGain.gain.value=0;const src=a.createBufferSource();src.buffer=noise;src.loop=true;src.connect(rainFilter).connect(rainGain).connect(amb);src.start();
    /* night life: crickets, monsoon frogs, house gecko — synthesised, scheduled a little ahead */
    nightFilter=cut('low',.4);nightFilter.frequency.value=9000;night=a.createGain();night.gain.value=0;night.connect(nightFilter).connect(amb);
    nightTimer=setInterval(nightTick,120);
    engine=a.createOscillator();engine.type='triangle';engine.frequency.value=50;engineGain=a.createGain();engineGain.gain.value=0;engine.connect(engineGain).connect(amb);engine.start();
+   /* radio static + heterodyne whistle (puzzle 2) */
+   radioBand=cut('band',.7);radioBand.frequency.value=1900;radioGain=a.createGain();radioGain.gain.value=0;
+   const rs=a.createBufferSource();rs.buffer=noise;rs.loop=true;rs.playbackRate.value=1.7;rs.connect(radioBand).connect(radioGain).connect(fx);rs.start();
+   whistle=a.createOscillator();whistle.type='sine';whistle.frequency.value=900;whistleGain=a.createGain();whistleGain.gain.value=0;whistle.connect(whistleGain).connect(fx);whistle.start();
+   /* the Watcher's breathing: noise through a moving band-pass, gain shaped per breath, panned to her side */
+   breathFilter=cut('band',1.3);breathFilter.frequency.value=900;breathGain=a.createGain();breathGain.gain.value=0;
+   breathPan=a.createStereoPanner?a.createStereoPanner():a.createGain();
+   const bs=a.createBufferSource();bs.buffer=noise;bs.loop=true;bs.connect(breathFilter).connect(breathGain).connect(breathPan).connect(fx);bs.start();bufGain=a.createGain();bufGain.gain.value=0;bufGain.connect(breathPan);
+   decodeAll();
   }
   if(a.state==='suspended')void a.resume().catch(()=>{});volume();
  }
@@ -33,25 +65,118 @@ export function sound(settings){
    nextAt[k]=Math.max(nextAt[k]||0,now);while(nextAt[k]<ahead){cricket(nextAt[k],f+Math.random()*60,.09+.05*Math.random(),pn);nextAt[k]+=.42+Math.random()*.5+(Math.random()<.12?2.5*Math.random():0);}}
   nextAt.f=Math.max(nextAt.f||now+2,now);if(nextAt.f<ahead){const x=Math.random()*1.6-.8,f=180+Math.random()*140,n=2+Math.floor(Math.random()*4);for(let i=0;i<n;i++)frog(nextAt.f+i*(.33+Math.random()*.08),f,.13+.06*Math.random(),x);nextAt.f+=4+Math.random()*7;}
   nextAt.g=Math.max(nextAt.g||now+9,now);if(nextAt.g<ahead){if(mode==='inside')gecko(nextAt.g,.07);nextAt.g+=14+Math.random()*16;}}
- function bed(m,t){if(!a)return;mode=m;const time=a.currentTime,[nv,nf]=NIGHT[m]||NIGHT.quiet;night.gain.setTargetAtTime(nv,time,m==='quiet'?.05:.6);nightFilter.frequency.setTargetAtTime(nf,time,.3);rainGain.gain.setTargetAtTime(({drive:.25,inside:.105,out:.40,quiet:.0,park:.27})[m]||0,time,.165);rainFilter.frequency.setTargetAtTime(m==='drive'||m==='park'?850:m==='inside'?440:2900,time,.24);engineGain.gain.setTargetAtTime(m==='drive'?.078:m==='park'?.033:0,time,.22);engine.frequency.setTargetAtTime(39+(m==='drive'?11+3*Math.sin(t*1.19):0),time,.1);}
- function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at+d);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at+d);s.start(at,Math.random()*2.2);s.stop(at+d+.02);}
- function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at+d);o.start(at);o.stop(at+d+.02);}
- function play(name){if(!a)return;switch(name){
+ function bed(m,t){if(!a)return;mode=m;const time=a.currentTime,[nv,nf]=NIGHT[m]||NIGHT.quiet;night.gain.setTargetAtTime(nv,time,m==='quiet'?.05:.6);nightFilter.frequency.setTargetAtTime(nf,time,.3);rainGain.gain.setTargetAtTime(({drive:.25,inside:.105,out:.40,quiet:.0,park:.27})[m]||0,time,.165);rainFilter.frequency.setTargetAtTime(m==='drive'||m==='park'?850:m==='inside'?440:2900,time,.24);engineGain.gain.setTargetAtTime(m==='drive'?.078:m==='park'?.033:0,time,.22);engine.frequency.setTargetAtTime(39+(m==='drive'?11+3*Math.sin(t*1.19):0),time,.1);
+  if(m==='quiet')hush();}
+ /* ---------- positional helpers ---------- */
+ /** relative placement of a world point: pan -1..1, behind 0..1, distance */
+ function rel(x,z){const dx=x-lx,dz=z-lz,d=Math.hypot(dx,dz)||1e-3,fx_=-Math.sin(lyaw),fz=-Math.cos(lyaw),rx=Math.cos(lyaw),rz=-Math.sin(lyaw);
+  return {pan:Math.max(-1,Math.min(1,(dx*rx+dz*rz)/d)),behind:Math.max(0,-(dx*fx_+dz*fz)/d),d};}
+ /** a node chain for one sound at a world point (or a fixed pan): gain → (low-pass when behind) → panner → out */
+ function at(o,out=fx){
+  if(!o)return out;
+  let p=o.pan??0,behind=o.behind??0,g=o.gain??1;
+  if(o.x!==undefined){const r=rel(o.x,o.z);p=r.pan;behind=r.behind;g*=1/(1+Math.max(0,r.d-1)*(o.falloff??.32));}
+  const gn=a.createGain();gn.gain.value=g;let tail=gn;
+  if(behind>.25){const lp=cut('low',.6);lp.frequency.value=5200-3600*behind;tail.connect(lp);tail=lp;}
+  if(a.createStereoPanner){const pn=a.createStereoPanner();pn.pan.value=p;tail.connect(pn);tail=pn;}
+  tail.connect(out);return gn;
+ }
+ function sample(name,o,out=fx,rate=1){const buf=samples.get(name);if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(at(o,out));s.start();return true;}
+ function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at_=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at_);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at_+d);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2.2);s.stop(at_+d+.02);}
+ function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at_=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at_);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at_+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at_+d);o.start(at_);o.stop(at_+d+.02);}
+ /* a breathy whispered syllable: noise through two moving formants */
+ function syllable(t0,d,v,f1,f2,out){const g=a.createGain(),s=a.createBufferSource(),b1=cut('band',5),b2=cut('band',7);s.buffer=noise;s.loop=true;s.playbackRate.value=1.4;
+  s.connect(b1);s.connect(b2);b1.connect(g);b2.connect(g);g.connect(out);const at_=a.currentTime+t0;
+  b1.frequency.setValueAtTime(f1,at_);b1.frequency.linearRampToValueAtTime(f1*1.25,at_+d);b2.frequency.setValueAtTime(f2,at_);b2.frequency.linearRampToValueAtTime(f2*.85,at_+d);
+  g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(v,at_+d*.3);g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2);s.stop(at_+d+.05);}
+ function bell(f,delay,v,out){for(const [m,k] of [[1,1],[2.4,.45],[3.01,.3],[4.53,.18],[.5,.5]])tone(f*m,f*m*.995,2.6/m+.4,v*k,delay,'sine',out);}
+ function thump(delay,v,out=fx,f=62){tone(f,f*.6,.17,v,delay,'sine',out);hiss(.09,v*.35,300,delay,80,'low',out);}
+ /** play a named sound; o = {x,z} world point or {pan,behind,gain} */
+ function play(name,o){if(!a)return;
+ if(sample(name,o))return;
+ const out=o?at(o):fx;
+ switch(name){
  case 'tap': tone(280,159,.071,.041);break;
  case 'thunder': hiss(1.86,.78,207,0,51,'low',amb);hiss(.38,.25,916,.04,161,'low',amb);tone(59,33,1.51,.145,.09,'sine',amb);break;
  case 'rainstep': hiss(.202,.30,2600,0,440,'band');tone(96,40,.14,.095);break;
  case 'step': hiss(.139,.23,431,0,96);tone(117,56,.118,.13);hiss(.09,.061,1380,.018,750,'band');break;
  case 'wiper': hiss(.23,.10,1090,0,395,'band',amb);break;
  case 'exit': hiss(.32,.37,680,0,148);tone(118,44,.27,.22);break;
- case 'gate': hiss(.51,.32,990,0,348,'band');tone(408,368,.25,.075);tone(611,288,.19,.074,.11,'triangle');break;
- case 'ring': for(const t of [0,.24,1.69,1.93]){tone(416,408,.19,.064,t,'sine');tone(481,475,.19,.038,t,'sine');}break;
+ case 'gate': hiss(.51,.32,990,0,348,'band',out);tone(408,368,.25,.075,0,'sine',out);tone(611,288,.19,.074,.11,'triangle',out);break;
+ case 'chain': for(const t of [0,.07,.15,.26,.33])tone(1900+Math.random()*900,1500,.09,.05,t,'triangle',out);hiss(.4,.12,3200,0,1800,'band',out);break;
+ case 'unlock': tone(1300,1200,.05,.09,0,'square',out);tone(700,500,.08,.08,.06,'triangle',out);for(const t of [.25,.31,.4,.52,.6])tone(1700+Math.random()*800,1300,.1,.06,t,'triangle',out);hiss(.5,.18,2400,.22,900,'band',out);thump(.62,.12,out,140);break;
+ case 'key': for(const t of [0,.09,.2])tone(2600+Math.random()*400,2400,.12,.05,t,'triangle',out);break;
+ case 'crow': /* wings + caw, right at the box */
+  for(let i=0;i<9;i++)hiss(.07,.34-.02*i,1500,i*.085,500,'low',out);
+  for(const t of [.05,.34]){tone(560,360,.24,.16,t,'sawtooth',out);tone(1150,760,.2,.05,t,'square',out);}hiss(.3,.25,2800,.02,900,'band',out);
+  tone(150,40,.5,.2,0,'sine',out);break;
+ case 'ring': for(const t of [0,.24,1.69,1.93]){tone(416,408,.19,.064,t,'sine',out);tone(481,475,.19,.038,t,'sine',out);}break;
+ case 'ringinside': { /* an old phone bell, muffled behind the door */
+  const lp=cut('low',.7);lp.frequency.value=900;lp.connect(out);
+  for(let i=0;i<14;i++){const t=i*.045+(i>=7?.38:0);tone(880,870,.04,.06,t,'square',lp);tone(1320,1300,.04,.03,t,'square',lp);}break;}
  case 'knock': for(const t of [0,.23,.47]){hiss(.17,.33,495,t,190);tone(147,66,.145,.19,t);}break;
- case 'frontopen': case 'room': tone(88,152,.48,.12,0,'triangle');tone(205,104,.92,.081,.14,'triangle');hiss(1.07,.22,500,.02,176,'band');break;
+ case 'frontopen': case 'room': tone(88,152,.48,.12,0,'triangle',out);tone(205,104,.92,.081,.14,'triangle',out);hiss(1.07,.22,500,.02,176,'band',out);break;
+ case 'creak': {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',7);o2.type='sawtooth';const t=a.currentTime;o2.frequency.setValueAtTime(70,t);
+  for(let i=1;i<9;i++)o2.frequency.linearRampToValueAtTime(55+Math.random()*45,t+i*.16);bp.frequency.value=720;o2.connect(bp).connect(g).connect(out);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.2);g.gain.exponentialRampToValueAtTime(.0001,t+1.45);o2.start(t);o2.stop(t+1.5);break;}
+ case 'slam': hiss(1.3,.95,900,0,70,'low',out);tone(58,28,.7,.55,0,'sine',out);hiss(.25,.4,2600,0,600,'band',out);for(const t of [.12,.2,.31])tone(2100,1600,.06,.04,t,'triangle',out);break;
+ case 'wallknock': {const lp=cut('low',.7);lp.frequency.value=260;lp.connect(out);for(const t of [0,.52,1.04])thump(t,.32,lp,90);break;}
+ case 'above': {/* footsteps crossing the ceiling */const lp=cut('low',.7);lp.frequency.value=320;lp.connect(fx);
+  for(let i=0;i<7;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.7+i*.23;p.connect(lp);thump(i*.58,.3,p,70);}
+  play('creak',{pan:.2,gain:.4});break;}
+ case 'giggle': {const lp=cut('low',.7);lp.frequency.value=2400;lp.connect(out);
+  for(let i=0;i<5;i++){tone(1050-i*40,880-i*40,.11,.06-.007*i,i*.15,'triangle',lp);syllable(i*.15,.1,.05,1600,2900,lp);}break;}
+ case 'whisper': /* "be-ta…" */ syllable(0,.24,.32,900,2300,out);syllable(.27,.5,.26,700,1900,out);break;
+ case 'clock': for(let i=0;i<13;i++)bell(196,i*1.15,.07,out);break;
+ case 'gutter': for(let i=0;i<6;i++)hiss(.12,.08,700,i*.13+Math.random()*.05,300,'band',out);break;
+ case 'dust': hiss(1.6,.06,4000,0,1200,'band',out);play('creak',{pan:0,gain:.35});break;
+ case 'runner': for(let i=0;i<4;i++)thump(i*.09,.16,out,95);hiss(.35,.08,1600,0,600,'band',out);break;
  case 'photo': case 'note': hiss(.33,.23,1450,0,410,'band');tone(262,193,.16,.07);break;
  case 'window': hiss(.59,.15,1490,0,450,'band');break;
- case 'radio': hiss(.89,.37,1280,0,690,'band');tone(668,110,.31,.079,.11,'triangle');hiss(.27,.21,1980,.96,370,'band');break;
+ case 'radio': hiss(.89,.37,1280,0,690,'band',out);tone(668,110,.31,.079,.11,'triangle',out);hiss(.27,.21,1980,.96,370,'band',out);break;
+ case 'radio_on': hiss(.8,.35,2000,0,1400,'band',out);tone(900,1400,.4,.05,0,'sine',out);break;
+ case 'radio_off': tone(120,60,.05,.12,0,'square',out);break;
+ case 'hum': {/* a child humming a lullaby through the car radio (fallback for car_radio_hum) */
+  const bp=cut('band',1.2);bp.frequency.value=1200;bp.connect(out);const notes=[523,587,523,440,392,440,523,0,523,587,659,587,523];
+  notes.forEach((f,i)=>{if(f){tone(f,f*.99,.36,.07,.2+i*.34,'triangle',bp);}});hiss(4.8,.05,2200,0,1800,'band',bp);break;}
+ case 'lockrattle': for(const t of [0,.06,.13,.2,.27])tone(1500+Math.random()*900,1100,.07,.07,t,'triangle',out);thump(.02,.1,out,180);hiss(.35,.12,3000,0,1500,'band',out);break;
+ case 'wheel': tone(2300,2100,.03,.035,0,'triangle',out);break;
+ case 'lockopen': tone(1500,1400,.05,.1,0,'square',out);thump(.04,.18,out,160);tone(800,600,.18,.06,.1,'triangle',out);break;
+ case 'sting': for(const f of [220,233,311,466,494])tone(f*1.01,f*.92,1.1,.09,0,'sawtooth',out);hiss(.6,.5,3200,0,700,'band',out);tone(55,30,.9,.4,0,'sine',out);break;
+ case 'scream': {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',2.2),t=a.currentTime;o2.type='sawtooth';o2.frequency.setValueAtTime(700,t);o2.frequency.linearRampToValueAtTime(1350,t+.25);o2.frequency.linearRampToValueAtTime(900,t+1.1);
+  const vib=a.createOscillator(),vg=a.createGain();vib.frequency.value=11;vg.gain.value=60;vib.connect(vg).connect(o2.frequency);bp.frequency.value=2100;o2.connect(bp).connect(g).connect(out);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.45,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+1.2);o2.start(t);vib.start(t);o2.stop(t+1.25);vib.stop(t+1.25);
+  hiss(1.1,.55,3500,0,900,'band',out);play('sting',{gain:.9});break;}
+ case 'pass': {/* she walks past while your eyes are closed: wet steps left → right, whispers, a cold breath at the close point */
+  for(let i=0;i<7;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.9+i*.3;p.connect(fx);const g=1-Math.abs(i-3.5)/5;hiss(.16,.22*g,1100,i*.5,250,'band',p);thump(i*.5,.12*g,p,85);}
+  for(let i=0;i<8;i++){const p=a.createStereoPanner?a.createStereoPanner():a.createGain();if(p.pan)p.pan.value=-.8+i*.22;p.connect(fx);syllable(.2+i*.4,.3,.07+.05*(1-Math.abs(i-4)/4),800+Math.random()*500,2100+Math.random()*600,p);}
+  hiss(1.0,.32,700,1.55,200,'low',fx);break;}
+ case 'coldbreath': hiss(1.0,.32,700,0,200,'low',out);break;
+ case 'snuff': hiss(.5,.18,1200,0,300,'band',out);tone(180,90,.4,.05,0,'sine',out);break;
  case 'reveal': hiss(.68,.56,1450,0,260,'band');tone(71,38,1.56,.28,.24);tone(208,151,.79,.085,1.05,'triangle');tone(71,34,.39,.24,2.2);tone(70,37,.41,.30,2.66);hiss(1.3,.32,445,2.65,74);break;
  case 'end': tone(65,36,.81,.16);break;
+ case 'over': tone(55,27,2.2,.25);hiss(2.2,.2,500,0,60);break;
  }}
- return {unlock,bed,play,volume,quiet(v){muted=v;volume();}};
+ /* ---------- loops (call every frame; only AudioParam ramps, no allocations) ---------- */
+ function radio(level,clear){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(.32*level*(1-.92*clear),t,.06);radioBand.frequency.setTargetAtTime(1500+900*clear,t,.1);
+  whistleGain.gain.setTargetAtTime(level*.035*(clear>.05&&clear<.97?1:0),t,.06);whistle.frequency.setTargetAtTime(220+2600*(1-clear),t,.05);}
+ /** breathing at a world point (level 0 = silent); buf = a recorded loop (watcher_breath) when the voice pack ships one */
+ function breath(level,x,z,buf){if(!a)return;const t=a.currentTime;
+  if(buf&&buf!==breathBuf){if(breathSrc){try{breathSrc.stop();}catch(e){}}breathBuf=buf;breathSrc=a.createBufferSource();breathSrc.buffer=buf;breathSrc.loop=true;breathSrc.connect(bufGain);breathSrc.start();}
+  const r=rel(x,z);if(breathPan.pan)breathPan.pan.setTargetAtTime(r.pan,t,.08);
+  const near=1/(1+Math.max(0,r.d-1)*.25);
+  if(breathBuf){breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(level*near*.9,t,.08);return;}
+  /* ragged procedural breath: ~2.4 s cycle (inhale .9, exhale 1.3), a wet rattle on the exhale */
+  breathPhase=(t%2.4)/2.4;const inh=breathPhase<.38,k=inh?Math.sin(breathPhase/.38*Math.PI):Math.sin((breathPhase-.38)/.62*Math.PI);
+  breathGain.gain.setTargetAtTime(level*near*(inh?.10:.16)*k*(1+.35*Math.sin(t*41)),t,.03);breathFilter.frequency.setTargetAtTime(inh?1300:750,t,.1);}
+ /** heartbeat: rate in beats per minute (0 = off) */
+ function heart(rate,v=.5){if(!a)return;heartRate=rate;if(!rate){heartNext=0;return;}const now=a.currentTime;if(heartNext<now)heartNext=now+.05;
+  while(heartNext<now+.15){const d=heartNext-now;thump(d,.3*v,fx,55);thump(d+.19,.2*v,fx,48);heartNext+=60/rate;}}
+ function hush(){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
+  if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
+ return {unlock,bed,play,volume,radio,breath,heart,hush,at,rel,
+  quiet(v){muted=v;volume();},
+  listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
+  duck(v){if(v!==duck){duck=v;volume();}},
+  get ctx(){return a;},get voBus(){return vo;},get fxBus(){return fx;}};
 }

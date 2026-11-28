@@ -1,13 +1,23 @@
-"""Dad on the veranda (MakeHuman-based, see blender/mh.py). Two tiers, same nodes:
-   characters_dad.glb (light: proxy body, 512 textures) and characters_dad_hd.glb (HD).
-Nodes: dad (pivot 0,0,0), dad_arm_down / dad_arm (pivot = his left shoulder, -.172,1.372,.006;
-exactly one of the two is shown at runtime). Lighting baked to vertex colours ('vc')."""
+"""Dad (MakeHuman-based, see blender/mh.py), SKINNED + ANIMATED (blender/mh_anim.py).
+Two tiers, same skeleton + clips: characters_dad.glb (light: proxy body, 512 textures) and
+characters_dad_hd.glb (HD).
+Nodes: `dad` = armature root (node origin at the feet, facing -Z), meshes `dad_body` and `dad_phone`
+(the phone is skinned to the `phone` bone, a child of `hand_l`; its scale is keyed 1 in dad_phone and
+~0 in every other clip). Bind pose = the idle stance; vertex colours are baked in it.
+Clips: dad_idle, dad_walk (in place), dad_talk, dad_phone, dad_wave (one-shot)."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..')); import bl
+import math
+import numpy as np
 import mh
+import mh_anim as A
+from mh import rotm, nrm
 
 PREV = os.path.join(os.path.dirname(__file__), '..', 'out', 'previews')
 os.makedirs(PREV, exist_ok=True)
 TIERS = os.environ.get('TIERS', 'light,hd').split(',')
+WALK_T = 1.1          # s per cycle (two steps)
+WALK_V = 1.0          # m/s: the game moves the root along its path at this speed for dad_walk at 1x
+X, Y, Z = np.eye(3)
 
 
 def light_rig():
@@ -19,32 +29,239 @@ def light_rig():
     bl.area((1.6, 1.4, 1.2), (1.2, 1.2), (0, 1.2, 0), color=(.45, .55, .8), power=6, name='sky_fill')
 
 
+# ------------------------------------------------------------------ build
+
+def build(tier):
+    P = mh.build_man(tier, 'dad')
+    rig = P.rig
+    mh.pose_man_idle(rig)
+    bind = A.snapshot(rig)
+    down = P.posed()
+    ymin = down['body'][:, 1].min()
+    off = np.array([0, -ymin * .1 + mh.SOLE, 0])
+    D_bind = {k: v.copy() for k, v in rig.fk().items()}
+    st = A.Stand(P)
+    armL = A.ArmPose.capture(rig, 'l', (.3, 0, -1))
+    armR = A.ArmPose.capture(rig, 'r', (-.3, 0, -1))
+    # --- phone pose (left hand at the ear), expressed relative to the head
+    pc, L, Wd, N = mh.pose_man_phone(P)
+    rig.fk()
+    phone_snap = A.snapshot(rig)
+    Dh = rig.D['head']
+    Rh = rig.grot('hand_l')
+    _, hd0, pn0 = mh.hand_rest(rig, 'l')
+    inv_head = np.linalg.inv(Dh)
+    ph = dict(wr=(inv_head @ np.r_[rig.gpos('hand_l'), 1])[:3], hd=Dh[:3, :3].T @ (Rh @ hd0), pn=Dh[:3, :3].T @ (Rh @ pn0),
+              curls={f: [rig.R[f'{f}_0{k}_l'].copy() for k in (1, 2, 3)] for f in mh.FINGERS})
+    # phone mesh carried back to the bind pose by the hand
+    M = D_bind['hand_l'] @ np.linalg.inv(rig.D['hand_l'])
+    c_b, L_b, W_b, N_b = M[:3, :3] @ pc + M[:3, 3], M[:3, :3] @ L, M[:3, :3] @ Wd, M[:3, :3] @ N
+    A.restore(rig, bind)
+    sp = A.Space(off, (0, 0, 0))
+    extra = [('phone', 'hand_l', c_b, c_b + L_b * .8)]
+    arm = A.build_armature('dad', rig, sp, extra)
+    names = A.bone_names(rig, extra)
+    nb = len(names)
+    # --- meshes in the bind pose, weighted
+    objs = []
+    gd = {}
+    for p in P.pieces:
+        a = p.asset
+        g = mh.to_game(down[p.name], off=off)
+        gd[p.name] = g
+        o = mh.make_mesh(f'dad_{p.name}', g, a.faces, a.fuv, a.vt, p.mat)
+        A.set_weights(o, A.pad_W(a.W, nb), names)
+        objs.append(o)
+    bodyW = A.pad_W(P.pieces[0].asset.W, nb)
+    feet = bodyW[:, [names.index(b) for b in ('foot_l', 'foot_r', 'ball_l', 'ball_r')]].sum(1) > .3
+    for o in mh.feet_chappals(P, gd, 'dad'):
+        A.set_weights(o, A.near_W(gd['body'], bodyW, A.obj_verts_game(o), mask=feet), names)
+        objs.append(o)
+    body = A.finish_mesh(objs, 'dad_body', arm)
+    po = mh.phone_objs(c_b, L_b, W_b, N_b, off)
+    for o in po:
+        A.set_weights(o, A.onehot_W(len(o.data.vertices), names, 'phone'), names)
+    phone = A.finish_mesh(po, 'dad_phone', arm)
+    phone.visible_shadow = False
+    ctx = dict(P=P, rig=rig, bind=bind, st=st, armL=armL, armR=armR, ph=ph, phone_snap=phone_snap, off=off)
+    print('[dad]', tier, 'tris body', mh.ob_tris(body), 'phone', mh.ob_tris(phone), 'bones', nb, flush=True)
+    return arm, body, phone, sp, ctx
+
+
+# ------------------------------------------------------------------ clips
+
+from mh_anim import breathe, look, hips, spine
+
+
+def clips(ctx):
+    st, armL, armR, ph = ctx['st'], ctx['armL'], ctx['armR'], ctx['ph']
+    rig0 = ctx['rig']
+
+    def open_hand(s, k=1.0):
+        return {f: A.curl_R(rig0, s, f, [x * k for x in a]) for f, a in
+                (('index', (.10, .14, .08)), ('middle', (.12, .16, .1)), ('ring', (.16, .2, .12)),
+                 ('pinky', (.2, .24, .14)), ('thumb', (.0, .12, .08)))}
+
+    # ---------------- idle: weight shift + breathing + small looks (4.0 s loop)
+    TI = 4.0
+
+    def idle(rig, t):
+        w = math.sin(2 * math.pi * t / TI)
+        w2 = math.sin(4 * math.pi * t / TI + .6)
+        hips(rig, shift=(.28 * w, -.06 * abs(w) - .02, .03 * w2), roll=.035 * w, yaw=.02 * w2)
+        spine(rig, roll=-.05 * w, yaw=-.02 * w2, pitch=.01 * w2)
+        breathe(rig, t, TI)
+        look(rig, yaw=.10 * A.loop_noise(t, TI, 3, .5) + .04 * w, pitch=.04 * A.loop_noise(t, TI, 7, .6), roll=.03 * w)
+        A.apply_arm(rig, 'l', armL.offset(d=(0, 0, .08 * w2)))
+        A.apply_arm(rig, 'r', armR.offset(d=(0, 0, -.08 * w2)))
+        st.legs(rig)
+
+    # ---------------- walk: in place, 1.1 s, stride = WALK_V * WALK_T
+    stride = WALK_V * WALK_T * 10
+
+    def walk(rig, t):
+        p = (t / WALK_T) % 1.0
+        c, s2 = math.cos(2 * math.pi * p), math.sin(2 * math.pi * p)
+        bob = -.20 * math.cos(4 * math.pi * p - .5)
+        hips(rig, shift=(.16 * math.sin(2 * math.pi * p - .3), -.52 + bob, .0), yaw=-.10 * c, roll=.045 * s2, pitch=.04)
+        spine(rig, yaw=.20 * c, roll=-.05 * s2, pitch=.03)
+        lat, up, fw = A.chest_axes(rig, 'spine_03')
+        # head stays level and looks ahead
+        rig.fk()
+        A.wrot(rig, 'neck_01', up, -.08 * c)
+        rig.set_world('head', rotm(X, .03 + .02 * math.cos(4 * math.pi * p)) @ st.headR)
+        ank, fR, bR = A.walk_feet(st, p, stride, step_w=.85, lift=.85)
+        ctx.setdefault('ik_err', []).append(st.legs(rig, ank, fR, bR))
+        for s, sx, arm0 in (('l', 1, armL), ('r', -1, armR)):
+            q = 2 * math.pi * (p - .04) + (0 if s == 'l' else math.pi)
+            fwd = -math.cos(q)                      # +1 = arm forward (opposite leg)
+            a = .30 * fwd - .04
+            Rx = rotm(X, -a)
+            fwn = max(0, fwd)
+            rel = Rx @ (arm0.rel + np.array([0, .25, .45]) * fwn)
+            A.apply_arm(rig, s, A.ArmPose(rel, Rx @ arm0.hd, Rx @ arm0.pn, arm0.pole, arm0.curls))
+
+    # ---------------- talk: gestures + nods (4.8 s loop)
+    TT = 4.8
+    gR1 = A.ArmPose((-.85, -3.0, 2.5), nrm((-.25, -.2, 1)), nrm((.35, 1, .1)), (-.4, -.6, -1), open_hand('r'))
+    gR2 = A.ArmPose((-1.55, -3.2, 2.1), nrm((-.65, -.15, 1)), nrm((.05, 1, .15)), (-.5, -.6, -1), open_hand('r', .6))
+    gL1 = A.ArmPose((.8, -3.5, 2.0), nrm((.3, -.25, 1)), nrm((-.35, 1, .1)), (.4, -.6, -1), open_hand('l'))
+    rest_R = armR.offset(d=(0, .15, .25))
+    rest_L = armL.offset(d=(0, .1, .2))
+
+    def talk(rig, t):
+        w = math.sin(2 * math.pi * t / TT)
+        hips(rig, shift=(.15 * w, -.03, 0), roll=.02 * w)
+        spine(rig, roll=-.03 * w, yaw=A.keys(t, [(0, 0), (1.2, -.06), (2.4, .02), (3.4, .07), (4.2, 0)], TT))
+        breathe(rig, t, TT / 2, .7)
+        nod = A.keys(t, [(0, 0), (.55, .02), (.75, .12), (1.0, .02), (1.45, .10), (1.75, 0), (2.3, .08), (2.6, -.02),
+                         (3.3, .09), (3.6, 0), (4.3, .03)], TT)
+        yaw = A.keys(t, [(0, 0), (1.0, -.08), (2.2, .05), (3.0, .10), (4.0, -.02)], TT)
+        look(rig, yaw=yaw, pitch=nod, roll=.04 * w)
+        A.apply_arm(rig, 'r', A.arm_keys(t, [(0, armR), (.5, rest_R), (.9, gR1), (1.5, gR2), (2.05, gR1), (2.7, rest_R),
+                                              (3.4, gR1.offset(d=(0, -.2, -.2))), (4.2, armR)], TT))
+        A.apply_arm(rig, 'l', A.arm_keys(t, [(0, armL), (1.0, rest_L), (2.4, rest_L), (2.9, gL1), (3.6, gL1.offset(d=(.3, .1, .1))),
+                                              (4.3, armL)], TT))
+        st.legs(rig)
+
+    # ---------------- phone: hand at the ear, anxious weight shifts, turning, a small step out and back (4.0 s)
+    TP = 4.0
+    psnap = ctx['phone_snap']
+    gRp = A.ArmPose((-1.2, -2.6, 2.2), nrm((-.4, .1, 1)), nrm((.2, 1, .2)), (-.5, -.6, -1), open_hand('r', .8))
+
+    def phone(rig, t):
+        A.restore(rig, psnap)
+        w = math.sin(2 * math.pi * t / TP)
+        turn = A.keys(t, [(0, 0), (.8, 0), (1.3, -.22), (2.6, -.22), (3.1, 0)], TP)
+        hips(rig, shift=(.22 * w, -.08 + -.04 * abs(w), 0), roll=.03 * w, yaw=turn * .6)
+        spine(rig, roll=-.04 * w, yaw=turn * .4 + .04 * A.loop_noise(t, TP, 5, .7), pitch=.03)
+        breathe(rig, t, TP / 2, 1.2)
+        look(rig, yaw=.12 * A.loop_noise(t, TP, 11, .5), pitch=.10 + .05 * A.loop_noise(t, TP, 13, .6), roll=.08)
+        rig.fk()
+        Dh = rig.D['head']
+        sh = rig.gpos('upperarm_l')
+        for f, Rs in ph['curls'].items():
+            for k, R in enumerate(Rs):
+                rig.R[f'{f}_0{k + 1}_l'] = R.copy()
+        mh.ik_arm(rig, 'l', Dh[:3, :3] @ ph['wr'] + Dh[:3, 3], (.55, -1, .45), Dh[:3, :3] @ ph['hd'], Dh[:3, :3] @ ph['pn'], twist_share=.55)
+        A.apply_arm(rig, 'r', A.arm_keys(t, [(0, armR), (1.6, armR), (2.0, gRp), (2.35, gRp.offset(d=(-.2, -.4, .2))),
+                                              (2.8, armR.offset(d=(0, 0, .2))), (3.4, armR)], TP))
+        # feet: the right foot steps out and turns with the body, then back
+        ank, fR = dict(st.ank), dict(st.footR)
+        k_out = A.keys(t, [(0, 0), (.9, 0), (1.35, 1), (2.6, 1), (3.05, 0)], TP)
+        lift = .5 * math.sin(math.pi * min(1, max(0, (t - .9) / .45))) + .5 * math.sin(math.pi * min(1, max(0, (t - 2.6) / .45)))
+        Ry = rotm(Y, -.35 * k_out)
+        ank['r'] = st.ank['r'] + np.array([-.55, lift, .9]) * k_out + np.array([0, lift * (1 - k_out), 0])
+        fR['r'] = Ry @ st.footR['r']
+        st.legs(rig, ank, fR)
+
+    # ---------------- wave: Indian "come here" beckon, palm down, fingers scooping (one-shot 2.8 s)
+    TW = 2.8
+    up = A.ArmPose((-1.0, -.6, 4.4), nrm((-.15, -.05, 1)), nrm((.1, -1, 0)), (-.6, -.7, -.6), open_hand('r', .5))
+
+    def wave(rig, t):
+        k = A.keys(t, [(0, 0), (.45, 1), (2.2, 1), (2.8, 0)])
+        spine(rig, yaw=-.08 * k, pitch=-.02 * k)
+        hips(rig, shift=(-.1 * k, -.02 * k, 0))
+        look(rig, yaw=-.12 * k, pitch=-.04 * k + .06 * A.keys(t, [(0, 0), (.4, 1), (.7, 0), (1.3, 1), (1.6, 0)]))
+        breathe(rig, t, TW, .6)
+        # beckon cycles: fingers curl in + wrist flexes down, 3 times between 0.5 and 2.1 s
+        b = 0.0
+        if .5 < t < 2.15:
+            b = .5 - .5 * math.cos(2 * math.pi * (t - .5) / .55)
+        pose = up.offset(rot=rotm(X, .55 * b), curls={f: A.curl_R(rig0, 'r', f, (.25 + 1.0 * b, .35 + .9 * b, .2 + .6 * b))
+                                                     for f in ('index', 'middle', 'ring', 'pinky')})
+        A.apply_arm(rig, 'r', A.blend_arm(armR, pose, k))
+        A.apply_arm(rig, 'l', armL)
+        st.legs(rig)
+
+    def phone_scale(name):
+        return lambda t, rig=None: {'phone': 1.0 if name == 'dad_phone' else .001}
+
+    out = [A.Clip('dad_idle', TI, idle), A.Clip('dad_walk', WALK_T, walk), A.Clip('dad_talk', TT, talk),
+           A.Clip('dad_phone', TP, phone), A.Clip('dad_wave', TW, wave, loop=False)]
+    for c in out:
+        c.extra = phone_scale(c.name)
+    return out
+
+
+# ------------------------------------------------------------------ previews
+
+def previews(arm, tier):
+    import bpy
+    tag = '' if tier == 'hd' else '_light'
+    views = {'front': ((.9, 1.35, -2.6), (0, .95, 0)), 'side': ((-2.8, 1.2, -.3), (0, .9, 0))}
+    for clip, n in (('dad_idle', 6), ('dad_walk', 8), ('dad_talk', 8), ('dad_phone', 8), ('dad_wave', 8)):
+        for v, (e, l) in views.items():
+            if clip in ('dad_idle',) and v == 'side':
+                continue
+            A.clip_strip(os.path.join(PREV, f'anim_{clip}_{v}{tag}.png'), arm, clip, n, e, l, res=(200, 340), samples=8, lens=32)
+
+
 def run(tier):
+    import bpy
     bl.reset(threads=2)
+    bpy.context.scene.render.fps = A.FPS
     mh.reset_cache()
     bl.world(color=(.012, .018, .034), strength=1.0)
-    dad, armd, arm, P, info = mh.dad_nodes(tier)
+    arm, body, phone, sp, ctx = build(tier)
     light_rig()
-    if tier == 'hd' and os.environ.get('NOPREV') != '1':
-        armd.hide_render = True
-        bl.preview(os.path.join(PREV, 'hd_char_dad_phone.png'), (.95, 1.6, -1.75), (0, 1.3, 0), lens=34)
-        mh.qa_render(os.path.join(PREV, 'hd_char_dad_face.png'), (.28, 1.62, -.5), (0, 1.57, 0), lens=55, res=(540, 540), samples=32)
-        mh.qa_render(os.path.join(PREV, 'hd_char_dad_phone_close.png'), (-.55, 1.62, -.45), (-.05, 1.55, 0), lens=50, res=(540, 540), samples=32)
-        armd.hide_render = False
-        arm.hide_render = True
-        bl.preview(os.path.join(PREV, 'hd_char_dad_front.png'), (.9, 1.55, -1.8), (0, 1.0, 0), lens=30)
-        for v, e in (('front', (0, 1.2, -2.6)), ('left', (-2.6, 1.2, 0)), ('back', (0, 1.2, 2.6))):
-            mh.qa_render(os.path.join(PREV, f'hd_char_qa_dad_idle_{v}.png'), e, (0, .9, 0), lens=35)
-        arm.hide_render = False
-        armd.hide_render = True
-        for v, e in (('front', (0, 1.2, -2.6)), ('left', (-2.6, 1.2, 0)), ('back', (0, 1.2, 2.6))):
-            mh.qa_render(os.path.join(PREV, f'hd_char_qa_dad_call_{v}.png'), e, (0, .9, 0), lens=35)
-        armd.hide_render = False
-        mh.qa_render(os.path.join(PREV, 'hd_char_qa_dad_feet.png'), (.4, .45, -.7), (0, .05, 0), hide=('dad_arm',), lens=40, res=(540, 540))
-    if os.environ.get('NOBAKE') == '1':
+    A.attach(body, arm)
+    A.attach(phone, arm)
+    if os.environ.get('NOBAKE') != '1':
+        A.bake_vc_two([body, phone], arm)
+    cl = clips(ctx)
+    rep = A.bake_clips(arm, ctx['rig'], sp, ctx['bind'], cl, extra_bones=[('phone',)])
+    if ctx.get('ik_err'):
+        print('[dad] walk leg IK max miss (dm):', round(max(ctx['ik_err']), 3), flush=True)
+    if os.environ.get('NOPREV') != '1' and (tier == 'hd' or os.environ.get('PREV_LIGHT') == '1'):
+        previews(arm, tier)
+    if os.environ.get('NOEXPORT') == '1':
         return
-    mh.export_tier('characters_dad', tier)
+    p = A.export('characters_dad', tier, [arm])
+    print('[dad] stats', tier, A.glb_stats(p), flush=True)
 
 
-for t in TIERS:
-    run(t)
+if __name__ == '__main__':
+    for t in TIERS:
+        run(t)

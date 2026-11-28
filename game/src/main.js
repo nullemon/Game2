@@ -4,9 +4,14 @@ import { startLoop } from '../pixelfork/loop.js';
 import { SAVE } from '../pixelfork/save.js';
 import { HAPTICS } from '../pixelfork/haptics.js';
 import CONFIG from './config.js';
-import { newRun,tick,move,findTarget,use,objectives,guides,targets } from './rules.js';
+import { newRun,tick,move,findTarget,use,objective,guide,targets,actionFor,solveRadio,openLock,respawn,MILESTONES } from './rules.js';
 import { makeWorld } from './world.js';
 import { sound } from './sound.js';
+import { makeVO } from './vo.js';
+import * as WATCH from './watcher.js';
+import * as DIR from './director.js';
+import { makePuzzles,newRadio,clarity,RADIO,CODE } from './puzzles.js';
+import { faceCanvas } from './props.js';
 import { makeUI } from './ui.js';
 import { detectTier } from './quality.js';
 import { HD_AVAILABLE } from './baked.js';
@@ -17,82 +22,209 @@ await ASSETS.load();
 const images={cover:ASSETS.image('menu_farmhouse'),title:ASSETS.image('title'),lantern:ASSETS.image('lantern'),hand:ASSETS.image('use_hand')};
 const ui=makeUI(root,images),q=ui.q;
 ui.el.style.setProperty('--tr-pause-art',`url("${images.cover.src}")`);
-const settings={master:.72,ambience:.61,effects:.73,sensitivity:.55,invert:false,vibration:HAPTICS.enabled,brightness:.60,...SAVE.get('settings',{})};
+const settings={master:.72,ambience:.61,effects:.73,sensitivity:.55,invert:false,vibration:HAPTICS.enabled,brightness:.60,jumpscares:true,...SAVE.get('settings',{})};
 /* graphics tier: auto-detected on first launch, then whatever the player chose */
 const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';if(!HD_AVAILABLE)settings.hd=false;console.info('[quality]',probe.tier,'·',probe.reason);
 const audio=sound(settings);
-let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',settingsFrom='menu',dialog=null,lastScore=-1,lastPhase='',lastTarget='',knownUse='',lastThunder=-1,lastWipe=-1,intro=0,endAnim=0,curInput='',didLook=!!SAVE.get('look-taught',false),didWalk=!!SAVE.get('walk-taught',false),aimId=null,stickId=null,lx=0,ly=0,jx=0,jy=0,best=SAVE.get('best',0),lastAudio='',needsFrame=true;
+const NAMES={DAD:'Dad',MUM:'Mum',YOU:'You',ALKA:'Aunt Alka',WATCHER:'',CHILD:''};
+const vlog=[];
+const vo=makeVO(audio,{onLine:(sp,text,d,id)=>{vlog.push([+s.age.toFixed(2),id]);say(NAMES[sp]??sp,text,d);}});
+let rand=Math.random;
+let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',settingsFrom='menu',dialog=null,lastScore=-1,lastLives=-1,lastPhase='',lastTarget='',lastObj='',knownUse='',lastThunder=-1,lastWipe=-1,intro=0,endAnim=0,curInput='',didLook=!!SAVE.get('look-taught',false),didWalk=!!SAVE.get('walk-taught',false),didEyes=!!SAVE.get('eyes-taught',false),aimId=null,stickId=null,lx=0,ly=0,jx=0,jy=0,best=SAVE.get('best',0),lastAudio='',needsFrame=true;
+/* story/horror runtime (reset by begin) */
+let speakUntil=0,speaker='',timers=[],rideCues=[],rideIx=0,overlay='',eyesPointer=false,eyesKey=false,eyesStudio=null,eyelid=0,lidShown=-1,respawnFade=0,shakeUntil=0,shakeAmp=0,gutterUntil=0,heartLevel=0,ringNext=0,saidGate=false,waved=false,photoSeen=false,lockCursor=0,rideHum=false;
+const fxT={crow:-1,key:-1,win:-1,run:-1,rattle:-1};
 if(!HD_AVAILABLE){const hdRow=ui.el.querySelector('[data-tr-setting=hd]');if(hdRow)hdRow.closest('label').style.display='none';}
-const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),tiles=q('.tr-ticks'),hint=q('.tr-hint'),cinema=q('.tr-black');
-tiles.innerHTML='<i></i>'.repeat(5);
-const waypointH={gate:1.03,dad:1.70,front:1.22,photo:1.21,room:1.27,mirror:1.48};
+const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),tiles=q('.tr-ticks'),hint=q('.tr-hint'),cinema=q('.tr-black'),
+ lives=[...q('.tr-lives').children],eyesBox=q('.tr-eyes'),eyesBtn=q('.tr-eyes-btn'),lid=q('.tr-eyelid'),pulse=q('.tr-pulse'),scare=q('.tr-scare'),scareFace=q('.tr-scare-face'),dust=q('.tr-dust');
+tiles.innerHTML='<i></i>'.repeat(MILESTONES);
+const puzzles=makePuzzles(hud,()=>s,{blocked:()=>eyesClosed()||WATCH.active(s.w)&&s.w.state!=='warn',close:()=>closeOverlay(),pull:lockPull,wheel:()=>audio.play('wheel',{x:.55,z:-7.5})});
+const waypointH={gate:1.03,postbox:1.25,key:.2,dad:1.70,front:1.22,photo:1.21,radio:1.2,note:1.0,room:1.1,mirror:1.48};
 const proj=new T.Vector3();
 const say=(speaker,line,d=4.8)=>{dialog={speaker,line,until:s.age+d};chatter.querySelector('b').textContent=speaker;chatter.querySelector('span').textContent=line;chatter.hidden=false;};
+/** a voiced line by id (subtitle + recording if shipped); o = {x,z} to place it in the world */
+function voice(id,o={}){const r=vo.play(id,o);speakUntil=Math.max(speakUntil,s.age+r.dur);speaker=r.speaker;return r.dur;}
+/** a sound-only line: the recording if the voice pack has it, else the procedural stand-in */
+function soundLine(id,fallback,o){if(vo.buffer(id)){vo.play(id,{...o,noDuck:true,owner:false});return true;}audio.play(fallback,o);return false;}
+const later=(sec,fn)=>timers.push({at:s.age+sec,fn});
+const speaking=()=>s.age<speakUntil;
+const eyesClosed=()=>eyesStudio!==null?eyesStudio:(eyesPointer||eyesKey);
 function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,settings.hd?'hd':'light');world.onTooSlow=()=>{settings.hd=false;SAVE.set('settings',settings);world.setGraphics('light');syncSettings();say('Graphics','Switched to Light graphics for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around the 3D farmhouse');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);}
-function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');}
+function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;eyesPointer=eyesKey=false;if(s.radio)s.radio.dir=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');}
 function surface(next){
  page=next;resetInput();
  for(const view of ui.pages)view.hidden=view.dataset.trPage!==next;
  hud.hidden=next!=='game';
  if(next==='game'){loop.resume();needsFrame=true;}else{loop.pause();audio.bed('quiet',s.age);lastAudio='';}
- if(next==='menu'){const rec=q('.tr-menu-record');rec.hidden=!best;rec.textContent=`Best · ${best} / 5 milestones`;}
+ if(next==='menu'){const rec=q('.tr-menu-record');rec.hidden=!best;rec.textContent=`Best · ${best} / ${MILESTONES} milestones`;}
  if(next==='settings')syncSettings();
 }
 function syncSettings(){for(const e of ui.settings){const k=e.dataset.trSetting;if(!k)continue;if(e.type==='checkbox')e.checked=!!settings[k];else{e.value=String(settings[k]);e.style.setProperty('--tr-range',`${settings[k]*100}%`);}}}
 function score(){if(s.score===lastScore)return;lastScore=s.score;[...tiles.children].forEach((e,i)=>e.classList.toggle('tr-lit',i<s.score));if(s.score)PF.report('score',{score:s.score});}
+function livesHud(){if(s.lives===lastLives)return;const was=lastLives;lastLives=s.lives;lives.forEach((e,i)=>{e.classList.toggle('tr-out',i>=s.lives);e.classList.toggle('tr-snuff',was>s.lives&&i===s.lives);});q('.tr-lives').setAttribute('aria-label',`${s.lives} of 3 lives`);}
+const RIDE_IDS=['car_mum_1','car_dad_1','car_radio_hum','car_dad_3','car_mum_2','car_dad_2','park_dad','you_exit','gate_dad','you_crow','gate_open_dad'];
 function start(){
  audio.unlock();audio.play('tap');HAPTICS.tap();
  try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='This phone can\'t run WebGL 2 graphics. Updating "Android System WebView" in the Play Store may help.';console.warn(String(e));return;}
  if(loading)return;loading=true;
- const btns=[...ui.el.querySelectorAll('[data-tr-action=start]')],labels=btns.map(b=>b.textContent);for(const b of btns){b.textContent='Loading…';b.disabled=true;}
- world.preload(['road','yard']).then(()=>{loading=false;btns.forEach((b,i)=>{b.textContent=labels[i];b.disabled=false;});if(page==='menu'||page==='end')begin();});
+ const btns=[...ui.el.querySelectorAll('[data-tr-action=start],[data-tr-action=retry]')],labels=btns.map(b=>b.textContent);for(const b of btns){b.textContent='Loading…';b.disabled=true;}
+ Promise.all([world.preload(['road','yard']),vo.ready(RIDE_IDS.slice(0,6),4000)]).then(()=>{loading=false;btns.forEach((b,i)=>{b.textContent=labels[i];b.disabled=false;});if(page==='menu'||page==='end'||page==='over')begin();});
 }
 let loading=false;
 function begin(){
- world.reset();s=newRun();yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastScore=-1;lastTarget=lastPhase='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
- surface('game');refresh();score();PF.report('started');
+ world.reset();s=newRun();s.w=WATCH.newWatcher();s.d=DIR.newDirector();s.radio=newRadio(rand);s.lockDigits=[0,0,0,0];
+ yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastScore=lastLives=-1;lastTarget=lastPhase=lastObj='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
+ speakUntil=0;speaker='';timers=[];rideIx=0;overlay='';eyesStudio=null;eyelid=0;lidShown=-1;respawnFade=0;shakeUntil=shakeAmp=0;gutterUntil=0;heartLevel=0;ringNext=0;saidGate=waved=photoSeen=rideHum=false;lockCursor=0;
+ for(const k in fxT)fxT[k]=-1;vo.stop();puzzles.show('');eyesBox.hidden=true;scare.hidden=true;vlog.length=0;
+ /* the drive: Mum and Dad talk; the radio switches itself on; Dad switches it off. Timed from the real line lengths. */
+ const L=id=>vo.length(id);let t=.8;rideCues=[];const cue=(id,gap)=>{rideCues.push([t,id]);t+=L(id)+gap;};
+ cue('car_mum_1',.35);cue('car_dad_1',.45);rideCues.push([t,'radio_on']);t+=.6;rideCues.push([t,'car_radio_hum']);t+=Math.min(L('car_radio_hum'),3.8)+.15;cue('car_dad_3',.7);cue('car_mum_2',.4);cue('car_dad_2',.5);
+ s.rideLen=Math.max(CONFIG.story.drive,t+.3);
+ vo.prefetch(RIDE_IDS);vo.prefetch(['watcher_breath','watcher_pass','watcher_scream','late_behind','call_dad','you_ring_inside','noanswer_dad','knock_you','door_alka','foyer_dad','slam_you']);
+ surface('game');refresh();score();livesHud();PF.report('started');
 }
 function finishChapter(){
  const record=s.score>best;if(record){best=s.score;SAVE.set('best',best);}
- q('.tr-best').textContent=record?'New personal best':`Personal best · ${best} / 5`;
- q('.tr-number').textContent='0 / 5';endAnim=performance.now();
+ q('.tr-best').textContent=record?'New personal best':`Personal best · ${best} / ${MILESTONES}`;
+ q('.tr-end-lives').textContent=`Lamps still lit · ${s.lives} / 3`;
+ q('.tr-number').textContent=`0 / ${MILESTONES}`;endAnim=performance.now();
  audio.play('end');HAPTICS.success();PF.report('gameover',{score:s.score});surface('end');
 }
+function gameOver(){
+ const record=s.score>best;if(record){best=s.score;SAVE.set('best',best);}
+ q('.tr-over-number').textContent=`${s.score} / ${MILESTONES}`;
+ closeOverlay();surface('over');audio.play('over');vo.play('gameover_alka');HAPTICS.fail();PF.report('gameover',{score:s.score});
+}
+const dadAt=()=>({x:s.dad.x,z:s.dad.z});
+/** a point behind the player (120–180° from the view), for whispers */
+function behind(dist=1.4){const a=Math.PI*(2/3+rand()/3)*(rand()<.5?-1:1),fx=-Math.sin(yaw),fz=-Math.cos(yaw),c=Math.cos(a),sn=Math.sin(a);return {x:s.x+(fx*c-fz*sn)*dist,z:s.z+(fx*sn+fz*c)*dist};}
+function shake(amp,sec){if(!settings.jumpscares)return;shakeAmp=Math.max(shakeAmp,amp);shakeUntil=Math.max(shakeUntil,s.age+sec);}
 function event(e){if(!e)return;
  switch(e){
- case 'parked':say('Dad','We’re here. Alka said to meet her at the door. Come with me.');break;
- case 'exit':yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('exit');say('You','The rain is warmer than the air in the car.',3.3);break;
- case 'gate':audio.play('gate');say('Dad','Over here, beta. Stay under the roof.',3.6);break;
- case 'call':audio.play('ring');say('Dad','Come on, Alka. Pick up.',4.4);break;
- case 'noanswer':say('Dad','No answer. Knock, will you? I’ll try her again from the car.',5.1);break;
- case 'knock':audio.play('knock');say('You','Three knocks. Then something brushed against the other side.',3.1);break;
- case 'frontopen':audio.play(e);HAPTICS.bump();say('Inside the house','“You’re late.”',2.8);break;
- case 'photo':audio.play(e);say('You','That’s Aunt Alka. But the child beside her is wearing what I’m wearing now.',5.15);break;
- case 'room':audio.play(e);say('You','I can hear the wipers again. The car is outside.',4.2);break;
- case 'note':audio.play(e);say('House ledger','16 May, 2016. “If you come back after dark, don’t let it see you in the glass.”',5.75);break;
- case 'radio':audio.play(e);say('Radio · through static','“Alka? It’s us. We’re at the farmhouse.” That’s Dad’s voice.',5.2);break;
- case 'window':audio.play(e);say('You','I can still see the headlights. There’s nobody behind the wheel.',4);break;
- case 'reveal':dialog=null;chatter.hidden=true;audio.play(e);HAPTICS.heavy();break;
+ case 'parked':voice('park_dad');break;
+ case 'exit':yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('exit');later(.5,()=>voice('you_exit'));later(1.6,()=>audio.play('thunder'));break;
+ case 'gatelocked':audio.play('chain',{x:0,z:8.2});if(!saidGate){saidGate=true;voice('gate_dad',dadAt());}break;
+ case 'gatelocked2':audio.play('chain',{x:0,z:8.2});say('You','Chained shut. The key must be in the post box.',2.6);break;
+ case 'crow':saidGate=true;audio.play('crow',{x:-1.4,z:8.4});fxT.crow=s.age;fxT.key=s.age+.12;shake(.035,.45);HAPTICS.heavy();
+  later(1.0,()=>voice('you_crow'));later(1.35,()=>{fxT.win=s.age;});break;
+ case 'key':audio.play('key');HAPTICS.tap();break;
+ case 'gate':audio.play('unlock',{x:0,z:8.2});later(.65,()=>audio.play('gate',{x:0,z:8.1}));later(1.0,()=>voice('gate_open_dad',dadAt()));later(1.3,()=>{s.dad.mode='in';s.dad.seg=0;});break;
+ case 'call':voice('call_dad',dadAt());ringNext=2.4;break;
+ case 'noanswer':voice('noanswer_dad',dadAt());break;
+ case 'knock':audio.play('knock',{x:0,z:0});later(.55,()=>{s.waitLen=.55+voice('knock_you')+.6;});s.waitLen=.55+vo.length('knock_you')+.6;break;
+ case 'frontopen':audio.play(e,{x:0,z:0});HAPTICS.bump();{const d=voice('door_alka',{x:0,z:-1.4});later(d+.9,()=>{const d2=voice('foyer_dad',dadAt());later(d2+.2,()=>{if(!s.slammed){s.dad.mode='out';s.dad.seg=0;}});});}break;
+ case 'slam':audio.play('slam',{x:0,z:0});shake(.03,.5);HAPTICS.heavy();later(.75,()=>voice('slam_you'));later(3.6,()=>audio.play('above'));WATCH.arm(s,s.w,rand);s.d.last=s.age;break;
+ case 'photo':audio.play(e);voice('photo_you');s.w.afterPhoto=s.age+18+rand()*14;break;
+ case 'photo_again':audio.play('photo');say('You','Aunt Alka… and the child, wearing my clothes.',3);break;
+ case 'photo_alt':audio.play('photo');say('You','The child is gone from the photo.',3);break;
+ case 'radio_open':openOverlay('radio');audio.play('radio',{x:2.82,z:-3.2});break;
+ case 'radio_hiss':audio.play('radio',{x:2.82,z:-3.2});say('You','Only static. It’s on, but nobody’s touched it.',3);break;
+ case 'radio_dead':audio.play('radio_off',{x:2.82,z:-3.2});say('You','It’s gone quiet now.',2.2);break;
+ case 'ledger':audio.play('note');{const d=voice('ledger_you');later(d+.9,()=>{if(!WATCH.active(s.w)){const p=behind();if(!soundLine('name_whisper','whisper',p))say(NAMES.ALKA,'Beta…',1.6);DIR.fire(s,s.d,'whisper');}});}break;
+ case 'ledger_again':audio.play('note');voice('ledger_you');break;
+ case 'note':audio.play(e);voice('note_alka');break;
+ case 'lock_open':openOverlay('lock');break;
+ case 'room_locked':audio.play('lockrattle',{x:.55,z:-7.5});say('You','Padlocked. A brass lock with four number wheels.',3);break;
+ case 'window':audio.play(e);voice('window_you');break;
+ case 'backroom':later(Math.max(.2,speakUntil-s.age+.3),()=>voice('room_you'));break;
+ case 'reveal':dialog=null;chatter.hidden=true;vo.stop();closeOverlay();audio.play(e);HAPTICS.heavy();break;
  case 'done':finishChapter();break;
  }
 }
+/* ---------- puzzle overlays ---------- */
+function openOverlay(which){overlay=which;s.radio.time=0;s.radio.dir=0;lockCursor=0;puzzles.show(which);resetInput();refresh(true);}
+function closeOverlay(){if(!overlay)return;overlay='';s.radio.dir=0;puzzles.show('');refresh(true);}
+function lockPull(){
+ if(overlay!=='lock'||s.lockDone)return;
+ const ok=s.lockDigits.every((d,i)=>d===CODE[i]);
+ if(ok){audio.play('lockopen',{x:.55,z:-7.5});HAPTICS.success();openLock(s);score();later(.45,closeOverlay);later(.6,()=>{audio.play('room',{x:0,z:-7.6});voice('lock_open_you');});
+  later(2.6,()=>voice('mum_call',{x:0,z:-10.3}));s.photoArm=true;return;}
+ s.lockWrong++;audio.play('lockrattle',{x:.55,z:-7.5});puzzles.rattle();fxT.rattle=s.age;HAPTICS.fail();
+ if(s.lockWrong===1)voice('lock_wrong');else if(s.lockWrong===2)say('You','The year this house was born…',2.4);
+}
+function radioUpdate(dt){
+ const r=s.radio;if(!r)return;
+ if(overlay==='radio'&&!r.locked){
+  r.time+=dt;
+  const frozen=eyesClosed()||(WATCH.active(s.w)&&s.w.state!=='warn');
+  if(!frozen&&r.dir)r.p=Math.max(0,Math.min(1,r.p+r.dir*RADIO.SPEED*dt));
+  r.clear=clarity(r);
+  if(!frozen&&Math.abs(r.p-r.target)<RADIO.WINDOW)r.hold+=dt;else r.hold=Math.max(0,r.hold-dt*2);
+  if(r.hold>=RADIO.LOCK){r.locked=true;r.clear=1;solveRadio(s);score();audio.play('radio_on',{x:2.82,z:-3.2});HAPTICS.success();
+   const d=voice('radio_static_dad',{x:2.82,z:-3.2});later(d+.5,()=>voice('radio_whisper',{x:2.82,z:-3.2}));later(1.6,closeOverlay);}
+  puzzles.draw();
+ }
+ /* the radio hisses from the table; in the close-up the static clears near the station */
+ const near=Math.max(0,1-Math.hypot(s.x-2.82,s.z+3.2)/5);
+ const level=overlay==='radio'?1:(s.phase==='radio'&&s.slammed?.35*near:r.locked&&s.age<speakUntil?.5:0);
+ audio.radio(level,r.locked?1:r.clear);
+}
+/* ---------- the Watcher ---------- */
+function presenceEvent(e){
+ if(!e)return;const w=s.w;
+ switch(e){
+ case 'warn':eyesBox.hidden=false;eyesBox.classList.remove('tr-held');if(!didEyes){didEyes=true;SAVE.set('eyes-taught',true);}heartLevel=1;break;
+ case 'pass':soundLine('watcher_pass','pass',{pan:-.5});HAPTICS.bump();break;
+ case 'survived':heartLevel=.6;s.d.last=s.age;break;
+ case 'end':eyesBox.hidden=true;heartLevel=0;break;
+ case 'caught':
+  vo.stop();closeOverlay();eyesBox.hidden=true;eyesStudio=eyesStudio===null?null:false;eyesPointer=eyesKey=false;HAPTICS.heavy();
+  soundLine('watcher_scream','scream',{gain:1.2});
+  if(settings.jumpscares){shake(.06,1.0);
+   if(!world.hasWatcher){scareFace.style.backgroundImage=`url("${faceURL()}")`;scare.hidden=false;scare.classList.remove('tr-go','tr-blink');void scare.offsetWidth;scare.classList.add('tr-go');}}
+  break;
+ case 'black':scare.hidden=true;scare.classList.remove('tr-go');heartLevel=0;audio.hush();soundLine('late_behind','whisper',{pan:.3});say(NAMES.ALKA,vo.entry('late_behind').text,1.7);break;
+ case 'lost':
+  s.lives=Math.max(0,s.lives-1);livesHud();audio.play('snuff');
+  if(s.lives<=0){gameOver();return;}
+  yaw=tyaw=respawn(s);pitch=tpitch=0;mvx=mvy=0;respawnFade=1;s.d.last=s.age;if(s.radio){s.radio.hold=0;s.radio.dir=0;}
+  if(s.lockWrong>=3)s.photoArm=true;
+  break;
+ }
+ void w;
+}
+let faceSrc='',faceFrom=null;
+function faceURL(){const img=world.apparitionImage();if(faceSrc&&faceFrom===img)return faceSrc;faceFrom=img;
+ try{let cv;if(img){cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const c=cv.getContext('2d');c.drawImage(img,0,0);}else cv=faceCanvas();faceSrc=cv.toDataURL('image/jpeg',.86);}catch(e){faceSrc=faceCanvas().toDataURL('image/jpeg',.86);}
+ return faceSrc;}
+function directorEvent(e){
+ if(!e)return;
+ switch(e){
+ case 'creak':{const p=behind(2.6+rand()*1.5);audio.play('creak',p);break;}
+ case 'wallknock':audio.play('wallknock',{x:s.x+(rand()<.5?-2.6:2.6),z:s.z});break;
+ case 'above':audio.play('above');break;
+ case 'whisper':{const p=behind();soundLine('name_whisper','whisper',p);break;}
+ case 'giggle':soundLine('child_giggle','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
+ case 'clock':audio.play('clock',{x:-4.9,z:-1.0,falloff:.12});break;
+ case 'dust':audio.play('dust');dust.hidden=false;dust.style.animation='none';void dust.offsetWidth;dust.style.animation='';setTimeout(()=>{dust.hidden=true;},1900);break;
+ case 'gutter':gutterUntil=s.age+1.4;audio.play('gutter',{x:-1.37,z:-3.25});break;
+ case 'runner':fxT.run=s.age;audio.play('runner',{x:0,z:-7.2});break;
+ case 'flash':audio.play('sting',{gain:settings.jumpscares?1:.6});
+  if(settings.jumpscares){scareFace.style.backgroundImage=`url("${faceURL()}")`;scare.hidden=false;scare.classList.remove('tr-go','tr-blink');void scare.offsetWidth;scare.classList.add('tr-blink');setTimeout(()=>{if(s.w.state!=='caught')scare.hidden=true;},260);shake(.03,.3);}
+  break;
+ }
+}
 function attempt(){
- if(page!=='game'||loop.paused)return;
+ if(page!=='game'||loop.paused||overlay||eyesClosed()||WATCH.active(s.w)&&s.w.state!=='warn')return;
  const id=findTarget(s,yaw,CONFIG.walk.reach);const act=use(s,id,yaw,CONFIG.walk.reach);
  if(act){HAPTICS.tap();event(act);score();refresh();}
- else if(s.phase!=='ride'&&s.phase!=='reveal'){audio.play('tap');if(!dialog||dialog.until-s.age<.55){const g=guides[s.phase],t=g&&targets[g],far=t&&Math.hypot(t.x-s.x,t.z-s.z)>CONFIG.walk.reach+1;say('You',far?`${objectives[s.phase]}.`:'I need to get closer and face it.',1.6);}}
+ else if(s.phase!=='ride'&&s.phase!=='reveal'){audio.play('tap');if(!dialog||dialog.until-s.age<.55){const g=guide(s),t=g&&(g==='dad'?s.dad:targets[g]),far=t&&Math.hypot(t.x-s.x,t.z-s.z)>CONFIG.walk.reach+1;say('You',far?`${objective(s)}.`:'I need to get closer and face it.',1.6);}}
 }
 function action(name){
  if(name==='use'){attempt();return;}
- if(name==='start'){start();return;}
+ if(name==='start'||name==='retry'){start();return;}
  audio.unlock();audio.play('tap');HAPTICS.tap();
- switch(name){case 'settings':settingsFrom=page;surface('settings');break;case 'back':surface(settingsFrom);break;case 'pause':if(page==='game')surface('pause');break;case 'resume':if(page==='pause')surface('game');break;case 'menu':surface('menu');break;}
+ switch(name){case 'settings':settingsFrom=page;surface('settings');break;case 'back':surface(settingsFrom);break;case 'pause':if(page==='game')surface('pause');break;case 'resume':if(page==='pause')surface('game');break;case 'menu':vo.stop();surface('menu');break;}
 }
 ui.el.addEventListener('click',e=>{if(!(e.target instanceof Element))return;const b=e.target.closest('[data-tr-action]');if(b instanceof HTMLButtonElement)action(b.dataset.trAction);});
 ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(k==='hd'&&world)world.setGraphics(t.checked?'hd':'light');if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
-function lookDown(e){if(page!=='game'||s.phase==='reveal'||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(aimId);}
+/* close-your-eyes: hold the big eye button (touch), or hold C / Space */
+eyesBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(page!=='game')return;eyesPointer=true;try{eyesBtn.setPointerCapture(e.pointerId);}catch(x){}});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])eyesBtn.addEventListener(ev,()=>{eyesPointer=false;});
+eyesBtn.addEventListener('contextmenu',e=>e.preventDefault());
+function lookDown(e){if(page!=='game'||s.phase==='reveal'||overlay||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(aimId);}
 let tyaw=0,tpitch=0,mvx=0,mvy=0;
-function lookMove(e){if(e.pointerId!==aimId||page!=='game')return;
+function lookMove(e){if(e.pointerId!==aimId||page!=='game'||overlay)return;
  const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
  if(!didLook&&Math.abs(dx)+Math.abs(dy)>2){didLook=true;SAVE.set('look-taught',true);}
  const rate=.0026+settings.sensitivity*.0060;
@@ -109,41 +241,76 @@ stick.addEventListener('pointerdown',e=>{if(page!=='game'||stickId!==null)return
 stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)setStick(e);});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(ev,e=>{if(e.pointerId!==stickId)return;stickId=null;jx=jy=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');});
 const navKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyR'];
+const presenceOn=()=>WATCH.active(s.w)&&(s.w.state==='warn'||s.w.state==='pass');
 addEventListener('keydown',e=>{
- if(e.code==='Escape'&&!e.repeat){if(page==='settings')action('back');else if(page==='pause')action('resume');else if(page==='game')action('pause');return;}
+ if(e.code==='Escape'&&!e.repeat){if(page==='game'&&overlay){closeOverlay();return;}if(page==='settings')action('back');else if(page==='pause')action('resume');else if(page==='game')action('pause');return;}
  if(page!=='game')return;
+ if(e.code==='KeyC'||(e.code==='Space'&&presenceOn())){e.preventDefault();eyesKey=true;return;}
+ if(overlay==='radio'){if(['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code)){e.preventDefault();if(!e.repeat&&!s.radio.locked&&!eyesClosed()){s.radio.dir=e.code==='KeyD'||e.code==='ArrowRight'?1:-1;s.radio.p=Math.max(0,Math.min(1,s.radio.p+s.radio.dir*RADIO.NUDGE));}}return;}
+ if(overlay==='lock'){if(/^(Digit|Numpad)\d$/.test(e.code)&&!eyesClosed()){s.lockDigits[lockCursor]=+e.code.slice(-1);lockCursor=(lockCursor+1)%4;puzzles.drawLock();audio.play('wheel',{x:.55,z:-7.5});}
+  else if(e.code==='Enter'||e.code==='KeyE'){e.preventDefault();lockPull();}return;}
  if(navKeys.includes(e.code)){e.preventDefault();keys.add(e.code);}
  if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){e.preventDefault();attempt();}
 });
-addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',resetInput);
+addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyC'||e.code==='Space')eyesKey=false;if(overlay==='radio'&&['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code))s.radio.dir=0;});addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';}});
 PF.on('restart',start);PF.on('pause',()=>{resetInput();audio.bed('quiet',s.age);lastAudio='';});PF.on('mute',v=>audio.quiet(typeof v==='object'&&v!==null?!!v.muted:!!v));
-function refresh(){
+function refresh(force=false){
  const phase=s.phase;
- if(lastPhase!==phase){lastPhase=phase;q('.tr-clock').textContent=phase==='ride'?'8:28 PM':'8:30 PM';q('.tr-objective').textContent=objectives[phase];q('.tr-obj').hidden=!objectives[phase];stick.hidden=['ride','parked','reveal','done'].includes(phase);usebox.hidden=['ride','reveal','done'].includes(phase);q('.tr-cross').hidden=['ride','parked','reveal','done'].includes(phase);}
- const id=findTarget(s,yaw,CONFIG.walk.reach);if(lastTarget!==id){lastTarget=id;usebox.classList.toggle('tr-ready',!!id);tip.hidden=!id;if(id){tip.textContent=`${targets[id].action} · ${targets[id].label}`;knownUse=tip.textContent;}else knownUse='';usebox.querySelector('button').title=id?knownUse:'Use';}
+ if(lastPhase!==phase||force){lastPhase=phase;q('.tr-clock').textContent=phase==='ride'?'8:28 PM':'8:30 PM';const still=['ride','parked','reveal','done'].includes(phase)||!!overlay;stick.hidden=still;usebox.hidden=['ride','reveal','done'].includes(phase)||!!overlay;q('.tr-cross').hidden=still;}
+ const ob=objective(s);if(ob!==lastObj){lastObj=ob;q('.tr-objective').textContent=ob;q('.tr-obj').hidden=!ob;}
+ const id=overlay?'':findTarget(s,yaw,CONFIG.walk.reach);
+ if(lastTarget!==id||id&&s.age-lastLabelAt>.3){const label=id?`${actionFor(s,id)} · ${targets[id].label}`:'';lastLabelAt=s.age;if(label===knownUse&&lastTarget===id)return tail();lastTarget=id;usebox.classList.toggle('tr-ready',!!id);tip.hidden=!id;if(id){tip.textContent=label;knownUse=label;}else knownUse='';usebox.querySelector('button').title=id?knownUse:'Use';}
+ tail();
+}
+function tail(){const phase=s.phase;
  stick.classList.toggle('tr-teach',!didWalk&&phase==='gate'&&s.t<6);q('.tr-ride-label').hidden=phase!=='ride'||s.t>.55+3.4;
  if(dialog&&s.age>=dialog.until){dialog=null;chatter.hidden=true;}
  const message=!didLook&&phase==='ride'&&s.t>3.2?'Drag to look':!didWalk&&phase==='gate'&&s.t<4.6?'Push up to walk':'';
  hint.hidden=!message;if(curInput!==message){curInput=message;hint.querySelector('span').textContent=message;hint.querySelector('svg').style.rotate=phase==='gate'?'90deg':'0deg';}
 }
-let held=false,stepping=false;
+let held=false,stepping=false,lastLabelAt=-1;
+const wctx={speaking:false,rand,overlay:'',radioTime:0,first:false},dctx={inside:false,speaking:false,presence:false,overlay:'',rand,lookingDownHall:false};
 function update(dt){
  if(page!=='game'||(held&&!stepping))return;
+ s.yawNow=yaw;
  const prev=s.phase,eventName=tick(s,dt,CONFIG.story);event(eventName);if(page!=='game')return;
+ /* timers (game time, so __studio.step stays deterministic) */
+ for(let i=0;i<timers.length;i++){const tm=timers[i];if(s.age>=tm.at){timers.splice(i--,1);tm.fn();if(page!=='game')return;}}
  if(s.phase==='ride'){
-   if(s.t>=1.2&&s.t-dt<1.2)say('Mum','Is this still the right road? We haven’t passed a house in miles.',4.0);
-   if(s.t>=5.6&&s.t-dt<5.6)say('Dad','One more bend. See that light? That’s Alka’s place.',4.1);
+  while(rideIx<rideCues.length&&s.t>=rideCues[rideIx][0]){const id=rideCues[rideIx++][1];
+   if(id==='radio_on')audio.play('radio_on',{pan:.15});
+   else if(id==='car_radio_hum'){rideHum=soundLine('car_radio_hum','hum',{pan:.15});}
+   else if(id==='car_dad_3'){if(rideHum)vo.stop();audio.play('radio_off',{pan:.15});voice(id);}
+   else voice(id);}
  }
- const ride=['ride','parked'].includes(s.phase),rev=s.phase==='reveal';
+ /* puzzle 1: Dad tells you about the key when you reach the gate */
+ if(s.phase==='gate'&&!saidGate&&s.key===0&&Math.hypot(s.x,s.z-8.3)<2.7){saidGate=true;s.gateTried=true;voice('gate_dad',dadAt());}
+ if(s.phase==='walk'&&s.dad.arrived&&!waved){waved=true;s.dad.anim='wave';}
+ /* Dad's call: the ringtone is heard faintly from inside the house */
+ if(s.phase==='ring'){if(ringNext&&s.t>=ringNext){audio.play('ringinside',{x:0,z:-1.6,falloff:.2});ringNext+=2.6;if(ringNext>CONFIG.story.ring-.8)ringNext=0;}
+  if(s.t>=4.5&&s.t-dt<4.5)voice('you_ring_inside');}
+ /* the photo changes once you come back to the foyer (while you're not looking at it) */
+ if(s.photoArm&&!s.photoAlt&&s.z>-5.2&&s.z<-.3){const dx=-1.06-s.x,dz=-3.12-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;if(dot<.2)s.photoAlt=true;}
+ if(s.photoAlt&&!photoSeen){const dx=-1.06-s.x,dz=-3.12-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;if(d<3.2&&dot>.93){photoSeen=true;audio.play('sting',{gain:.35});gutterUntil=s.age+.9;}}
+ radioUpdate(dt);
+ /* the Watcher */
+ wctx.speaking=speaking();wctx.rand=rand;wctx.overlay=overlay;wctx.radioTime=s.radio.time;wctx.first=!didEyes;
+ const pe=WATCH.update(s,s.w,dt,eyesClosed(),wctx);presenceEvent(pe);if(page!=='game')return;
+ const w=s.w,warnOn=w.state==='warn'||w.state==='pass';
+ /* the scare director */
+ dctx.inside=s.slammed;dctx.speaking=speaking();dctx.presence=WATCH.active(w);dctx.overlay=overlay;dctx.rand=rand;dctx.lookingDownHall=Math.abs(s.x)<1.4&&s.z<-1&&s.z>-6.9&&Math.cos(yaw)>.86;
+ directorEvent(DIR.update(s,s.d,dt,dctx));
+ const ride=['ride','parked'].includes(s.phase),rev=s.phase==='reveal',blind=eyesClosed()||w.state==='caught'||w.state==='black'||respawnFade>.5;
  if(rev){
    const goal=Math.atan2(s.x,Math.max(.1,s.z+11.46));let diff=goal-yaw;diff=Math.atan2(Math.sin(diff),Math.cos(diff));yaw+=diff*dt*5.6;pitch+=(Math.atan2(1.64-CONFIG.walk.eye,Math.max(.15,s.z+11.46))-pitch)*dt*5.2;tyaw=yaw;tpitch=pitch;
-   if(s.t>=3.40&&s.t-dt<3.40)say('From behind you','“You’re late.”',1.4);
+   if(s.t>=3.40&&s.t-dt<3.40){voice('late_behind',{pan:.2,behind:.9});audio.play('sting',{gain:1.3});shake(.04,.6);}
  }else{
    tyaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyR')))*dt*1.35;
    {const k=1-Math.exp(-dt*20);yaw+=(tyaw-yaw)*k;pitch+=(tpitch-pitch)*k;}
-   const x0=jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-   const y0=jy+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+   const lock=!!overlay||blind;
+   const x0=lock?0:jx+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+   const y0=lock?0:jy+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
    /* gentle acceleration / braking instead of instant start-stop */
    {const n=Math.max(1,Math.hypot(x0,y0)),moving=Math.hypot(x0,y0)>.01,k=1-Math.exp(-dt*(moving?9:13));mvx+=(x0/n-mvx)*k;mvy+=(y0/n-mvy)*k;if(!moving&&Math.hypot(mvx,mvy)<.02)mvx=mvy=0;}
    const x=mvx,y=mvy;
@@ -152,16 +319,44 @@ function update(dt){
    if(stepped>.0001){if(!didWalk){didWalk=true;SAVE.set('walk-taught',true);}travel+=stepped;foot+=stepped;if(foot>.77){foot-=.77;audio.play(s.z>2.68?'rainstep':'step');}}
    bob+=( (stepped>.0001?Math.sin(travel*8.15)*.029:0)-bob)*dt*13;
  }
+ audio.listen(s.x,s.z,yaw);
  const mode=rev&&s.t>1.1?'quiet':s.phase==='ride'?'drive':s.phase==='parked'?'park':s.z<-.20?'inside':'out';
  if(mode!==lastAudio||mode==='drive'&&Math.floor(s.age*5)!==Math.floor((s.age-dt)*5)){audio.bed(mode,s.age);lastAudio=mode;}
  const th=Math.floor((s.age+4.28)/11.4);if(th&&th!==lastThunder&&s.phase!=='reveal'){lastThunder=th;audio.play('thunder');}
- if(ride){const w=Math.floor(s.age/.655);if(w!==lastWipe){lastWipe=w;audio.play('wiper');}}
- intro=Math.max(0,intro-dt);cinema.style.opacity=String(Math.max(intro/.40,rev?T.MathUtils.clamp((s.t-3.59)/1.32,0,1):0));
+ if(ride){const wp=Math.floor(s.age/.655);if(wp!==lastWipe){lastWipe=wp;audio.play('wiper');}}
+ /* warning cues: heartbeat, breathing from her side, guttering lanterns, a pulsing vignette */
+ if(warnOn){const k=w.state==='warn'?Math.min(1,w.t/w.warnLen):1;audio.heart(w.state==='warn'?72+70*k:118,.55+.45*k);audio.breath(w.state==='warn'?.6+.4*k:.45,w.x,w.z,vo.buffer('watcher_breath'));}
+ else if(heartLevel>0){heartLevel=Math.max(0,heartLevel-dt*.35);audio.heart(heartLevel>.05?60+50*heartLevel:0,heartLevel);audio.breath(0,w.x,w.z,null);}
+ else{audio.heart(0);audio.breath(0,w.x,w.z,null);}
+ intro=Math.max(0,intro-dt);respawnFade=Math.max(0,respawnFade-dt/WATCH.W.FADE);
+ /* eyelids: close fast (~0.1 s), open slower; black while caught (no jumpscare) and after it, fade back in on respawn */
+ {const want=eyesClosed()?1:w.state==='black'||(w.state==='caught'&&(!settings.jumpscares||w.t>.92))?1:0;
+  eyelid+=(want-eyelid)*(1-Math.exp(-dt*(want>eyelid?28:10)));eyelid=Math.max(eyelid,respawnFade);if(eyelid<.003)eyelid=0;}
+ cinema.style.opacity=String(Math.max(intro/.40,rev?T.MathUtils.clamp((s.t-3.59)/1.32,0,1):0));
  if(prev!==s.phase)score();refresh();
 }
+/* per-frame visual state for the renderer and the HUD layers (real time) */
+let lastPulse='',lastHeld=null;
+function visuals(){
+ const fx=world.fx,w=s.w,age=s.age,warnOn=w.state==='warn'||w.state==='pass';
+ let dim=1;
+ if(w.state==='warn'){const k=Math.min(1,w.t/w.warnLen);dim=1-.55*k+.22*Math.sin(age*31)*Math.sin(age*7.3)*k;}
+ else if(w.state==='pass')dim=.3+.08*Math.sin(age*23);
+ else if(w.state==='caught'||w.state==='black')dim=.25;
+ if(age<gutterUntil)dim=Math.min(dim,.55+.4*Math.abs(Math.sin(age*29)*Math.sin(age*11)));
+ fx.dim=Math.max(.15,dim);
+ fx.shake=age<shakeUntil?shakeAmp*Math.min(1,(shakeUntil-age)*3):0;if(age>=shakeUntil)shakeAmp=0;
+ fx.amp=s.age<speakUntil?vo.amp():0;fx.speaker=s.age<speakUntil?speaker:'';
+ fx.w=w;fx.lunge3d=settings.jumpscares&&world.hasWatcher;
+ fx.crowT=fxT.crow>=0?age-fxT.crow:-1;fx.keyT=fxT.key>=0?Math.max(0,age-fxT.key):-1;fx.winT=fxT.win>=0?age-fxT.win:-1;fx.runT=fxT.run>=0?age-fxT.run:-1;fx.rattleT=fxT.rattle>=0?age-fxT.rattle:-1;
+ const lv=Math.round(eyelid*100);if(lv!==lidShown){lidShown=lv;lid.style.opacity=String(lv/100);}
+ const pv=warnOn?(w.state==='warn'?(.45+.4*Math.sin(age*Math.PI*2*1.6)*Math.sin(age*Math.PI*2*1.6)).toFixed(2):'.3'):'0';if(pv!==lastPulse){lastPulse=pv;pulse.style.opacity=pv;}
+ const heldNow=eyesClosed();if(heldNow!==lastHeld){lastHeld=heldNow;eyesBox.classList.toggle('tr-held',heldNow);}
+}
 function marker(){
- const id=guides[s.phase];if(!id){way.hidden=true;return;}
- const a=targets[id],d=Math.hypot(s.x-a.x,s.z-a.z);if((id==='room'&&s.z>-4.28)||(id==='photo'&&s.z>.44)||(id==='mirror'&&s.z>-7.27)){way.hidden=true;return;}
+ const id=guide(s);if(!id||overlay||WATCH.active(s.w)){way.hidden=true;return;}
+ const a=id==='dad'?s.dad:targets[id],d=Math.hypot(s.x-a.x,s.z-a.z);
+ if((id==='room'&&s.z>-4.28)||((id==='photo'||id==='radio'||id==='note')&&s.z>.44)||(id==='mirror'&&s.z>-7.27)){way.hidden=true;return;}
  proj.set(a.x,waypointH[id],a.z).project(world.camera);
  const dest=Math.atan2(s.x-a.x,s.z-a.z),angle=Math.atan2(Math.sin(dest-yaw),Math.cos(dest-yaw));
  const off=Math.abs(angle)>Math.PI/2||Math.abs(proj.x)>.82||Math.abs(proj.y)>.91||proj.z>=1;
@@ -172,16 +367,43 @@ function marker(){
  way.querySelector('span').textContent=off?(left?`‹ ${name}`:`${name} ›`):name;
 }
 function render(){
- if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}
- if(page==='end'&&endAnim){const v=Math.min(1,(performance.now()-endAnim)/620);q('.tr-number').textContent=`${Math.round((1-(1-v)*(1-v))*s.score)} / 5`;if(v===1)endAnim=0;}
+ if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){visuals();world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}
+ if(page==='end'&&endAnim){const v=Math.min(1,(performance.now()-endAnim)/620);q('.tr-number').textContent=`${Math.round((1-(1-v)*(1-v))*s.score)} / ${MILESTONES}`;if(v===1)endAnim=0;}
 }
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
 PF.on('before-shot',()=>{needsFrame=true;render();});
 const alog=[];
-if(PF.inDashboard){const p0=audio.play,b0=audio.bed;audio.play=n=>{alog.push(['p',s.age,n]);p0(n);};audio.bed=(m,t)=>{alog.push(['b',s.age,m]);b0(m,t);};}
+if(PF.inDashboard){const p0=audio.play,b0=audio.bed;audio.play=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);p0(n,o);};audio.bed=(m,t)=>{alog.push(['b',+s.age.toFixed(2),m]);b0(m,t);};}
+/* seeded random for reproducible automated runs */
+function seeded(n){let x=n>>>0||1;return ()=>{x=(Math.imul(1664525,x)+1013904223)>>>0;return x/4294967296;};}
 if(PF.inDashboard)Object.assign(window,{__studio:{
- state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings}}),
+ state:()=>({page,phase:s.phase,age:s.age,t:s.t,score:s.score,x:s.x,z:s.z,yaw,pitch,target:lastTarget,tooltip:knownUse,paused:loop.paused,settings:{...settings},
+  lives:s.lives,cp:s.cp,objective:objective(s),guide:guide(s),key:s.key,gateOpen:s.gateOpen,entered:s.entered,slammed:s.slammed,frontOpen:s.frontOpen,roomOpen:s.roomOpen,
+  radioDone:s.radioDone,ledger:s.ledger,lockDone:s.lockDone,lockWrong:s.lockWrong,lockDigits:s.lockDigits&&s.lockDigits.slice(),photoAlt:!!s.photoAlt,
+  radio:s.radio&&{p:s.radio.p,target:s.radio.target,hold:s.radio.hold,locked:s.radio.locked,clear:s.radio.clear,time:s.radio.time},overlay,
+  presence:s.w&&{state:s.w.state,t:s.w.t,kind:s.w.kind,count:s.w.count,survived:s.w.survived,caught:s.w.caught,randomLeft:s.w.randomLeft,nextRandom:s.w.nextRandom,x:s.w.x,z:s.w.z},
+  eyes:eyesClosed(),eyelid,speaking:speaking(),speaker,dad:{...s.dad},director:s.d&&{last:s.d.last,budget:s.d.budget,log:s.d.log.slice(),enabled:s.d.enabled},
+  vo:{count:vo.count,loaded:vo.loaded},world:world?{hasWatcher:world.hasWatcher,hasProps:world.hasProps,anims:world.anims}:null,rideLen:s.rideLen}),
  step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);needsFrame=true;stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
- hold(v){held=!!v;needsFrame=true;if(world)world.lockQuality(!!v);},alog,
- aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=tyaw=y;pitch=tpitch=p;refresh();}
+ hold(v){held=!!v;needsFrame=true;if(world)world.lockQuality(!!v);},alog,vlog,
+ aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=tyaw=y;pitch=tpitch=p;refresh();},
+ /** hold the eyes closed (true), open (false) or give control back to the real inputs (null) */
+ eyes(v){eyesStudio=v===null||v===undefined?null:!!v;},
+ /** start a Watcher presence now ('random' | 'radio' | 'lock'), ignoring the schedule */
+ presence(kind='random'){if(!s.w||WATCH.active(s.w))return false;presenceEvent(WATCH.start(s,s.w,kind,rand,!didEyes));return true;},
+ skipPresence(){if(!s.w)return;WATCH.skip(s,s.w);presenceEvent('end');},
+ /** random presences + director scares on/off (scripted presences still happen) */
+ auto(on){if(s.d)s.d.enabled=!!on;if(s.w){s.w.nextRandom=on?s.age+WATCH.W.RANDOM_MIN:-1;s.w.afterPhoto=on?s.w.afterPhoto:-1;s.w.randomLeft=on?WATCH.W.RANDOM_CAP:0;}},
+ scare(name){if(!s.d)return;directorEvent(DIR.fire(s,s.d,name));},
+ radio(p){if(s.radio)s.radio.p=Math.max(0,Math.min(1,p));},
+ solveRadio(){if(s.radio)s.radio.p=s.radio.target;},
+ lock(code){if(!s.lockDigits)return;String(code).padStart(4,'0').slice(0,4).split('').forEach((c,i)=>s.lockDigits[i]=+c);puzzles.drawLock();},
+ lockPull,closeOverlay,openOverlay,
+ lives(n){s.lives=n;livesHud();},
+ /** jump straight to the foyer after the slam (phase 'photo'): for tests of the inside mechanics */
+ warpInside(){if(page!=='game')return;Object.assign(s,{phase:'photo',t:0,score:3,key:2,gateOpen:true,gateTried:true,entered:true,slammed:true,frontOpen:false,cp:'foyer',x:0,z:-1.7});s.dad.mode='gone';s.dad.vis=false;rideIx=rideCues.length;timers=[];vo.stop();speakUntil=0;WATCH.arm(s,s.w,rand);yaw=tyaw=0;pitch=tpitch=0;refresh(true);},
+ seed(n){rand=seeded(n);},
+ fx(){const o={...world.fx};o.w=o.w&&o.w.state;return o;},
+ jumpscares(v){settings.jumpscares=!!v;},
+ unlockAudio(){audio.unlock();}
 }});
