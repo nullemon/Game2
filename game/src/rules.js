@@ -89,7 +89,9 @@ function dadTick(s,dt){
     const back=d.mode==='out',P=back?DAD_BACK:DAD_PATH,i=d.seg+1;
     if(i>=P.length){d.mode=back?'gone':'stand';d.arrived=!back;d.anim='idle';return;}
     /* never walk into the player: wait while they're in the way */
-    if(Math.hypot(s.x-d.x,s.z-d.z)<.8){d.anim='idle';return;}
+    {const px=s.x-d.x,pz=s.z-d.z,ahead=(px*(P[i][0]-d.x)+pz*(P[i][1]-d.z))>0;
+     if(ahead&&Math.hypot(px,pz)<.8&&(d.wait=(d.wait||0)+dt)<2.5){d.anim='idle';return;}
+     if(Math.hypot(px,pz)>=1.2)d.wait=0;}  /* after 2.5 s he steps past you anyway */
     const [tx,tz]=P[i],dx=tx-d.x,dz=tz-d.z,len=Math.hypot(dx,dz),stp=DAD_SPEED*dt;
     const goal=Math.atan2(-dx,-dz);let dy=goal-d.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));d.yaw+=dy*Math.min(1,dt*6);
     d.anim='walk';
