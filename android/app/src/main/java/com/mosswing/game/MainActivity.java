@@ -15,6 +15,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.ContextCompat;
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter;
+import androidx.window.layout.DisplayFeature;
+import androidx.window.layout.FoldingFeature;
+import androidx.window.layout.WindowInfoTracker;
+import androidx.window.layout.WindowLayoutInfo;
 import androidx.webkit.WebViewAssetLoader;
 
 /** Hosts the Mosswing web game full-screen, served offline from the APK's assets. */
@@ -22,6 +28,29 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
     private WebView web;
     private long lastBack;
+    private WindowInfoTrackerCallbackAdapter foldTracker;
+    private String lastFold = "";
+    /** Foldables: tell the game where the hinge is (tabletop / Flex mode gets a control deck). */
+    private final androidx.core.util.Consumer<WindowLayoutInfo> foldListener = info -> {
+        String js = "{posture:'flat',hinge:null}";
+        for (DisplayFeature f : info.getDisplayFeatures()) {
+            if (!(f instanceof FoldingFeature)) continue;
+            FoldingFeature ff = (FoldingFeature) f;
+            boolean half = ff.getState() == FoldingFeature.State.HALF_OPENED;
+            boolean horizontal = ff.getOrientation() == FoldingFeature.Orientation.HORIZONTAL;
+            if (half && horizontal) {
+                int[] loc = new int[2];
+                web.getLocationInWindow(loc);
+                float d = getResources().getDisplayMetrics().density;
+                float top = (ff.getBounds().top - loc[1]) / d, bottom = (ff.getBounds().bottom - loc[1]) / d;
+                js = "{posture:'tabletop',hinge:{top:" + top + ",bottom:" + bottom + "}}";
+            }
+        }
+        if (js.equals(lastFold)) return;
+        lastFold = js;
+        final String call = "window.__mwFold&&window.__mwFold(" + js + ");";
+        web.post(() -> web.evaluateJavascript(call, null));
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -35,6 +64,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -49,11 +79,30 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // the posture may have been reported before the game was ready: send it again
+                if (!lastFold.isEmpty()) view.evaluateJavascript("window.__mwFold&&window.__mwFold(" + lastFold + ");", null);
+            }
         });
         setContentView(web);
         hideSystemUi();
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START_URL);
+        foldTracker = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        foldTracker.addWindowLayoutInfoListener(this, ContextCompat.getMainExecutor(this), foldListener);
+    }
+
+    @Override
+    protected void onStop() {
+        foldTracker.removeWindowLayoutInfoListener(foldListener);
+        super.onStop();
     }
 
     private void hideSystemUi() {

@@ -24,11 +24,19 @@ export class UI {
     this.A = assets;
     this.buttons = [];
     this.hover = null;
+    // The UI is laid out in a centred 1280-wide frame; on wider screens (fold cover
+    // screens) main.js translates by `ox`, and edge items use left/right.
+    this.ox = 0;
+    this.oy = 0; // vertical offset applied while drawing (HUD lifted into a top band)
   }
+
+  get left() { return -this.ox; }
+  get right() { return VIEW_W - this.ox; }
 
   beginFrame() { this.buttons = []; }
 
   hit(x, y) {
+    x -= this.ox;
     for (let i = this.buttons.length - 1; i >= 0; i--) {
       const b = this.buttons[i];
       if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
@@ -71,7 +79,7 @@ export class UI {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
     ctx.strokeStyle = rgba(primary ? accent : TEXT, hov ? 0.8 : primary ? 0.6 : 0.32); ctx.lineWidth = 1; ctx.stroke();
     this.text(label, x + w / 2, y + h / 2 + 1, { size: 19, weight: 600, spacing: 3.5, caps: true, alpha: hov ? 1 : 0.85, color: primary ? accent : TEXT });
-    this.buttons.push({ x, y, w, h, action });
+    this.buttons.push({ x, y: y + this.oy, w, h, action });
   }
 
   star(x, y, r, filled, color, alpha = 1) {
@@ -106,13 +114,13 @@ export class UI {
       else { ctx.moveTo(x + 4, y - 4); ctx.quadraticCurveTo(x + 8, y, x + 4, y + 4); ctx.moveTo(x + 7, y - 7); ctx.quadraticCurveTo(x + 13, y, x + 7, y + 7); }
     }
     ctx.stroke(); ctx.lineCap = 'butt';
-    this.buttons.push({ x: x - r - 6, y: y - r - 6, w: r * 2 + 12, h: r * 2 + 12, action: kind });
+    this.buttons.push({ x: x - r - 6, y: y - r - 6 + this.oy, w: r * 2 + 12, h: r * 2 + 12, action: kind });
   }
 
   // ------------------------------------------------------------ screens
   drawLoading(p) {
     const ctx = this.ctx;
-    ctx.fillStyle = '#0b0907'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#0b0907'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('mosswing', 640, 330, { size: 30, spacing: 12, caps: true, alpha: 0.6 });
     this.line(540, 380, 740, 380, TEXT, 0.15);
     this.line(540, 380, 540 + 200 * p, 380, TEXT, 0.6);
@@ -125,8 +133,8 @@ export class UI {
     this.text('a flight through the hollows', 640, 402, { size: 24, italic: true, alpha: 0.7 * a });
     const blink = 0.45 + 0.35 * Math.sin(t * 2.2);
     this.text('tap to begin', 640, 560, { size: 20, weight: 600, spacing: 6, caps: true, alpha: blink * a });
-    this.iconButton('mute', VIEW_W - 44, 44, 18, 'mute', muted);
-    this.iconButton('fullscreen', VIEW_W - 92, 44, 18, 'fullscreen', fs);
+    this.iconButton('mute', this.right - 44, 44, 18, 'mute', muted);
+    this.iconButton('fullscreen', this.right - 92, 44, 18, 'fullscreen', fs);
   }
 
   drawSecretToast(text, t) {
@@ -135,14 +143,14 @@ export class UI {
     const ctx = this.ctx;
     const g = ctx.createLinearGradient(0, 600, 0, 690);
     g.addColorStop(0, 'rgba(6,5,4,0)'); g.addColorStop(0.5, `rgba(6,5,4,${0.45 * a})`); g.addColorStop(1, 'rgba(6,5,4,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 600, VIEW_W, 90);
+    ctx.fillStyle = g; ctx.fillRect(this.left, 600, VIEW_W, 90);
     this.text('✧', 640, 626, { size: 14, alpha: 0.7 * a, color: '#ffd27a' });
     this.text(text, 640, 652, { size: 24, italic: true, alpha: 0.9 * a, color: '#f2dfb8' });
   }
 
   drawSelect(t, levels, save, assets, sel, muted, extra = {}) {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(8,6,5,0.35)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(8,6,5,0.35)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('choose a hollow', 640, 112, { size: 22, weight: 600, spacing: 8, caps: true, alpha: 0.8 });
     this.line(560, 140, 720, 140, TEXT, 0.3);
     const cw = 330, ch = 380, gap = 40;
@@ -174,13 +182,17 @@ export class UI {
       this.text(best ? `best  ${best.saved} saved  ·  ${fmtTime(best.time)}` : 'unflown', x + cw / 2, y + 355, { size: 17, italic: true, alpha: 0.6 });
       this.buttons.push({ x, y, w: cw, h: ch, action: `level:${i}` });
     });
-    this.button('back', 40, 32, 120, 40, 'title');
-    this.iconButton('mute', VIEW_W - 44, 52, 18, 'mute', muted);
+    this.button('back', this.left + 40, 32, 120, 40, 'title');
+    this.iconButton('mute', this.right - 44, 52, 18, 'mute', muted);
+    // tiny '~' mark: opens the code box (touch-friendly cheat entry)
+    this.text('~', this.right - 30, 650, { size: 26, alpha: 0.35 });
+    this.buttons.push({ x: this.right - 56, y: 624, w: 52, h: 52, action: 'codes' });
+    if (extra.cheats) this.text(extra.cheats, 640, 676, { size: 14, weight: 600, spacing: 3, caps: true, alpha: 0.5, color: '#ffd27a' });
     this.text('1 · 2 · 3  or  tap a hollow', 640, 640, { size: 16, spacing: 3, caps: true, alpha: 0.38 });
-    if (extra.total) this.text(`secrets  ${extra.secrets} / ${extra.total}`, VIEW_W - 60, 690, { size: 14, weight: 600, spacing: 3, caps: true, align: 'right', alpha: extra.secrets ? 0.55 : 0.3, color: '#ffd27a' });
+    if (extra.total) this.text(`secrets  ${extra.secrets} / ${extra.total}`, this.right - 70, 690, { size: 14, weight: 600, spacing: 3, caps: true, align: 'right', alpha: extra.secrets ? 0.55 : 0.3, color: '#ffd27a' });
     if (extra.gold) {
       // the golden jelly: tap to wear it
-      const img = this.A.get('hero_0'), x = 70, y = 668, on = extra.skin === 'gold';
+      const img = this.A.get('hero_0'), x = this.left + 70, y = 668, on = extra.skin === 'gold';
       ctx.save(); ctx.globalAlpha = on ? 1 : 0.55;
       ctx.fillStyle = on ? 'rgba(255,200,100,0.18)' : 'rgba(10,8,7,0.3)';
       ctx.beginPath(); ctx.arc(x, y, 26, 0, TAU); ctx.fill();
@@ -199,12 +211,13 @@ export class UI {
     // flock count
     const hero = this.A.get('hero_0');
     ctx.globalAlpha = 0.95;
-    ctx.drawImage(hero, 30, 22, 46, 46);
+    const L0 = this.left;
+    ctx.drawImage(hero, L0 + 30, 22, 46, 46);
     ctx.globalAlpha = 1;
-    this.text(`${n}`, 82, 46, { size: 30, weight: 600, align: 'left', alpha: 0.92, num: true });
-    this.text('flock', 84 + (n > 9 ? 34 : 18), 48, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.45 });
+    this.text(`${n}`, L0 + 82, 46, { size: 30, weight: 600, align: 'left', alpha: 0.92, num: true });
+    this.text('flock', L0 + 84 + (n > 9 ? 34 : 18), 48, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.45 });
     // effects
-    let ex = 190;
+    let ex = L0 + 190;
     for (const k of FX_ICON) {
       const v = game.fx[k];
       if (v <= 0) continue;
@@ -238,8 +251,8 @@ export class UI {
     ctx.fillStyle = rgba(TEXT, 0.95);
     ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 3, 0, TAU); ctx.fill();
 
-    this.iconButton('pause', VIEW_W - 44, 44, 18, 'pause');
-    this.iconButton('mute', VIEW_W - 92, 44, 18, 'mute', muted);
+    this.iconButton('pause', this.right - 44, 44, 18, 'pause');
+    this.iconButton('mute', this.right - 92, 44, 18, 'mute', muted);
 
     // level intro
     if (game.stats.time < 4 && game.stats.retries === 0 && n > 0) {
@@ -255,13 +268,13 @@ export class UI {
       this.text('returning to the last lantern', 640, 378, { size: 16, weight: 600, spacing: 4, caps: true, alpha: 0.45 * a });
     }
     if (debugFps != null) {
-      this.text(`${debugFps.toFixed(0)} fps  ·  bodies ${window.Matter.Composite.allBodies(game.world).length}  ·  x ${Math.round(game.camX)}`, 30, 92, { size: 15, weight: 600, align: 'left', alpha: 0.8 });
+      this.text(`${debugFps.toFixed(0)} fps  ·  bodies ${window.Matter.Composite.allBodies(game.world).length}  ·  x ${Math.round(game.camX)}`, L0 + 30, 92, { size: 15, weight: 600, align: 'left', alpha: 0.8 });
     }
   }
 
   drawPause(pal, sound, quality = 'auto') {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(6,5,4,0.66)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(6,5,4,0.66)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('paused', 640, 220, { size: 46, italic: true, alpha: 0.92 });
     this.line(580, 258, 700, 258, pal.rim, 0.45);
     this.button('resume', 520, 300, 240, 46, 'resume', { primary: true, accent: pal.rim });
@@ -278,7 +291,7 @@ export class UI {
   drawResult(t, level, res, best, isLast) {
     const ctx = this.ctx, pal = level.palette;
     const a = Math.min(1, t / 0.8);
-    ctx.fillStyle = `rgba(6,5,4,${0.5 * a})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = `rgba(6,5,4,${0.5 * a})`; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = a;
     this.panel(400, 130, 480, 470, 0.4);
     this.text(level.name, 640, 190, { size: 40, weight: 500, alpha: 0.95 });

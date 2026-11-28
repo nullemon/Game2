@@ -59,6 +59,7 @@ export class Renderer {
     this.birdTimer = 6 + Math.random() * 10;
     this.rcam = null;
     this.skin = 'default';  // 'gold' once the three glades are found
+    this.mossmap = false; // cheat: beacons on secrets
     this.season = null;     // 'winter' | 'halloween' | 'anniversary'
     this.star = null;       // shooting star (moon wink)
     this.makeStatic();
@@ -1000,6 +1001,22 @@ export class Renderer {
     if (game.owl && vis(game.owl.x, 120)) this.drawOwl(game.owl, t, pal);
     // hidden glade: hanging stone shrine with its golden glimmer
     if (game.glade && vis(game.glade.cx, 200)) this.drawGladeShrine(game.glade, t);
+    // cheat "mossmap": secrets breathe with a soft golden beacon
+    if (this.mossmap) {
+      const spots = [];
+      if (game.glade && !game.glade.taken) spots.push([game.glade.cx, game.glade.gy]);
+      if (game.owl && !game.owl.hooted) spots.push([game.owl.x, game.owl.y]);
+      for (const sl of game.sleepers) if (!sl.awake) spots.push([sl.x, sl.y]);
+      for (const [x, y] of spots) {
+        if (!vis(x, 160)) continue;
+        const k = 0.5 + 0.5 * Math.sin(t * 2.4);
+        ctx.globalCompositeOperation = 'lighter';
+        this.drawGlow(x, y, 70 + 30 * k, '#ffd27a', 0.18 + 0.22 * k);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = `rgba(255,210,122,${0.25 + 0.3 * k})`; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 34 + 10 * k, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
     // golden glimmers dropped by the owl
     ctx.globalCompositeOperation = 'lighter';
     for (const gd of game.goldDrops) { this.drawGlow(gd.x, gd.y, 30, '#ffc65a', 0.45); this.drawGlow(gd.x, gd.y, 6, '#fff6d8', 0.9); }

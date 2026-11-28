@@ -4,7 +4,8 @@ import { Assets } from './assets.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { LEVELS, PALETTES } from './levels.js';
-import { Game, VIEW_W, VIEW_H } from './game.js';
+import { Game, VIEW_W, VIEW_H, setViewW } from './game.js';
+import { Cheats, CHEATS } from './cheats.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { Secrets, SECRETS, season as seasonOf } from './secrets.js';
@@ -26,27 +27,61 @@ const START_LEVEL = parseInt(params.get('level'), 10);
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
-const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
+const view = { scale: 1, ox: 0, oy: 0, dpr: 1, deck: null, w: 1, h: 1 };
+
+// ---- foldables -------------------------------------------------------------
+// The Android shell reports the hinge via window.__mwFold({ posture, hinge:{top,bottom} })
+// (CSS px). Browsers with the Viewport Segments API are detected directly.
+const fold = { posture: 'flat', hinge: null };
+window.__mwFold = (info) => {
+  fold.posture = (info && info.posture) || 'flat';
+  fold.hinge = info && info.hinge ? info.hinge : null;
+  resize();
+};
+function webHinge() {
+  try {
+    const segs = window.viewport && window.viewport.segments;
+    if (segs && segs.length === 2 && segs[0].bottom <= segs[1].top + 1) return { top: segs[0].bottom, bottom: segs[1].top };
+  } catch (e) { /* not supported */ }
+  return null;
+}
+
+// Pixel budget per logical unit by quality: big phone/fold screens otherwise push
+// 4–5 million pixels a frame, which is what makes motion stutter.
+const PIXEL_CAP = [1.1, 1.3, 1.55];
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  view.w = w; view.h = h;
+  const hinge = (fold.posture === 'tabletop' && fold.hinge) || webHinge();
+  let gh = h;
+  view.deck = null;
+  // Flex / tabletop mode: the game lives on the upper half, a control deck below the hinge
+  if (hinge && hinge.top > h * 0.25 && hinge.top < h * 0.75 && w > h * 0.9) {
+    gh = hinge.top;
+    view.deck = { x: 0, y: hinge.bottom, w, h: h - hinge.bottom, hingeTop: hinge.top };
+  }
+  // world width follows the screen shape (cover screens are ~2.5:1): never narrower than 16:9
+  setViewW(Math.max(1280, Math.min(1840, Math.round(720 * (w / gh)))));
+  retroCanvas.width = Math.round(VIEW_W / 4);
+  view.scale = Math.min(w / VIEW_W, gh / VIEW_H);
+  view.ox = (w - VIEW_W * view.scale) / 2; view.oy = (gh - VIEW_H * view.scale) / 2;
+  const q = renderer ? renderer.quality : 2;
+  const dpr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, 2.5, (PIXEL_CAP[q] ?? 1.55) / view.scale));
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  view.scale = Math.min(w / VIEW_W, h / VIEW_H);
-  view.ox = (w - VIEW_W * view.scale) / 2; view.oy = (h - VIEW_H * view.scale) / 2;
   view.dpr = dpr;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   if (renderer) renderer.setPixelScale(view.scale * dpr);
 }
 window.addEventListener('resize', resize);
+try { screen.orientation && screen.orientation.addEventListener('change', () => setTimeout(resize, 60)); } catch (e) { /* ignore */ }
 let renderer = null;
-resize();
 
 const assets = new Assets();
 const sound = new Sound();
 const input = new Input(canvas, view);
 input.onGesture = () => sound.unlock();
-canvas.addEventListener('pointermove', (e) => { ui.hover = input.toLogical(e); });
+canvas.addEventListener('pointermove', (e) => { const p = input.toLogical(e); ui.hover = { x: p.x - ui.ox, y: p.y }; });
 
 const ui = new UI(ctx, assets);
 let save = loadSave();
@@ -58,15 +93,18 @@ const retroCanvas = document.createElement('canvas'); retroCanvas.width = 320; r
 const rctx = retroCanvas.getContext('2d', { willReadFrequently: true });
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v / 16 - 0.5) * 48);
 function retroQuantise() {
-  const img = rctx.getImageData(0, 0, 320, 180), d = img.data;
+  const RW = retroCanvas.width;
+  const img = rctx.getImageData(0, 0, RW, 180), d = img.data;
   for (let y = 0, i = 0; y < 180; y++) {
-    for (let x = 0; x < 320; x++, i += 4) {
+    for (let x = 0; x < RW; x++, i += 4) {
       const b = BAYER[(y & 3) * 4 + (x & 3)];
       for (let c = 0; c < 3; c++) { const v = d[i + c] + b; d[i + c] = v < 32 ? 0 : v < 96 ? 72 : v < 160 ? 136 : v < 216 ? 200 : 248; }
     }
   }
   rctx.putImageData(img, 0, 0);
 }
+
+resize();
 
 const S = {
   state: 'loading', t: 0, load: 0,
@@ -76,7 +114,21 @@ const S = {
   acc: 0, panX: 0,
   fps: 60,
   toast: null, keyBuf: [], logoTaps: [], moonTaps: [], idle: 0, peek: -1,
+  pendingHot: null, deckFlash: 0,
 };
+
+const cheats = new Cheats((text, on) => { sound.secretChime(); S.toast = { text, t: 0 }; });
+Game.cheats = cheats;
+cheats.onChange((code, on) => {
+  if (code === 'pixels' && on !== !!secrets.data.retro) toggleRetro();
+  if (code === 'golden' && renderer) renderer.skin = on ? 'gold' : (secrets.goldUnlocked ? secrets.data.skin : 'default');
+  if (code === 'mossmap' && renderer) renderer.mossmap = on;
+  if (code === null && renderer) { renderer.mossmap = false; renderer.skin = secrets.goldUnlocked ? secrets.data.skin : 'default'; }
+});
+function cheatLine() {
+  const on = [...cheats.active].map((k) => CHEATS[k].name.toLowerCase());
+  return on.length ? `cheats  ·  ${on.join('  ·  ')}` : '';
+}
 
 // a found secret: soft chime + one poetic line
 function discover(id, line) {
@@ -134,6 +186,12 @@ const hooks = {
     else discover(null, `a hidden glade  ·  ${n} of 3`);
   },
   complete: (res) => {
+    if (cheats.gameplayActive) {
+      S.best = { ...(save.levels[S.game.level.id] || {}), isNew: false };
+      S.result = res; S.resultT = 0; S.state = 'result';
+      S.toast = { text: 'flown with cheats  ·  bests stay untouched', t: 0 };
+      return;
+    }
     if (res.full) discover('flock');
     const L = S.game.level;
     const prev = save.levels[L.id];
@@ -162,6 +220,8 @@ function doAction(a) {
     writeSettings(); return;
   }
   if (a === 'fullscreen') { toggleFullscreen(); return; }
+  if (a === 'codes') { cheats.openEntry(); return; }
+  if (a === 'warp') { if (S.game && cheats.has('wayfinder')) S.game.warpNext(); return; }
   if (a === 'skin') { secrets.set('skin', secrets.data.skin === 'gold' ? 'default' : 'gold'); renderer.skin = secrets.data.skin; return; }
   if (a === 'pause') { if (S.state === 'play') S.state = 'pause'; return; }
   if (a === 'resume') { S.state = 'play'; return; }
@@ -174,12 +234,35 @@ function doAction(a) {
 }
 
 function handleInput() {
+  if (view.deck && S.deckButtons) {
+    for (const tap of input.taps) {
+      const cx = tap.x * view.scale + view.ox, cy = tap.y * view.scale + view.oy;
+      const b = S.deckButtons.find((bb) => Math.hypot(cx - bb.x, cy - bb.y) < bb.r);
+      if (b) { input.consumeTap(tap); doAction(b.action); }
+    }
+  }
+  if (view.deck && S.state === 'play' && input.flapPressed()) S.deckFlash = 1;
   // UI taps first
   for (const tap of input.taps) {
     const b = ui.hit(tap.x, tap.y);
     if (b) { input.consumeTap(tap); doAction(b.action); }
   }
-  const k = (c) => input.pressed(c);
+  // Letters typed on menus / pause may be cheat codes, so single-letter hotkeys there
+  // wait ~0.35 s and are dropped if the next letters continue a code.
+  const typing = S.state === 'title' || S.state === 'select' || S.state === 'pause';
+  const hot = new Set();
+  for (const c of input.keyPress) {
+    if (!c.startsWith('Key')) continue;
+    const live = typing ? cheats.type(c.slice(3)) : 0;
+    if (!HOTKEYS.has(c)) continue;
+    if (!typing) hot.add(c);
+    else if (live < 0) S.pendingHot = null;           // that letter finished a code
+    else if (live) S.pendingHot = { code: c, t: S.t }; // might be spelling a code: wait
+    else { S.pendingHot = null; hot.add(c); }
+  }
+  if (typing && input.keyPress.some((c) => c.startsWith('Key')) && S.pendingHot && S.pendingHot.t !== S.t) S.pendingHot = null;
+  if (S.pendingHot && S.t - S.pendingHot.t > 0.35) { hot.add(S.pendingHot.code); S.pendingHot = null; cheats.buf = ''; }
+  const k = (c) => (HOTKEYS.has(c) ? hot.has(c) : input.pressed(c));
   if (input.keyPress.length || input.taps.length) S.idle = 0;
   for (const c of input.keyPress) { S.keyBuf.push(c); if (S.keyBuf.length > 8) S.keyBuf.shift(); }
   if (k('KeyM')) sound.toggleMute();
@@ -191,7 +274,7 @@ function handleInput() {
       let begin = k('Enter') || k('Space') || k('KeyW');
       for (const tap of input.taps) {
         if (tap.consumed) continue;
-        if (tap.x > 260 && tap.x < 1020 && tap.y > 230 && tap.y < 370) {
+        if (tap.x - ui.ox > 260 && tap.x - ui.ox < 1020 && tap.y > 230 && tap.y < 370) {
           // tapping the logo: 7 quick taps toggles the retro cartridge
           S.logoTaps = S.logoTaps.filter((tt) => S.t - tt < 3).concat(S.t);
           if (S.logoTaps.length >= 7) { S.logoTaps = []; toggleRetro(); }
@@ -220,6 +303,9 @@ function handleInput() {
       }
       if (k('Escape') || k('KeyP')) S.state = 'pause';
       else if (k('KeyR')) doAction('retry');
+      else if (k('KeyN') && cheats.has('wayfinder')) S.game.warpNext();
+      // wayfinder on touch: tap the top-right corner below the buttons
+      if (cheats.has('wayfinder')) for (const tap of input.taps) if (!tap.consumed && tap.x > VIEW_W - 130 && tap.y > 80 && tap.y < 170) { input.consumeTap(tap); S.game.warpNext(); }
       break;
     case 'pause':
       if (k('Escape') || k('KeyP') || k('Enter')) S.state = 'play';
@@ -236,6 +322,8 @@ function handleInput() {
   }
 }
 
+const HOTKEYS = new Set(['KeyM', 'KeyF', 'KeyR', 'KeyP', 'KeyN']);
+
 let last = performance.now();
 let fpsAcc = 0, fpsN = 0;
 function frame(now) {
@@ -249,7 +337,7 @@ function frame(now) {
     // adaptive quality: step down if the device struggles for a few seconds
     if (renderer && !document.hidden && settings.quality === 'auto' && (S.state === 'play' || S.state === 'title')) {
       S.slow = S.fps < 45 ? (S.slow || 0) + 1 : 0;
-      if (S.slow >= 6 && renderer.quality > 0) { renderer.quality--; S.slow = 0; console.info(`[mosswing] quality -> ${renderer.quality}`); }
+      if (S.slow >= 6 && renderer.quality > 0) { renderer.quality--; S.slow = 0; resize(); console.info(`[mosswing] quality -> ${renderer.quality}`); }
     }
   }
   S.t += dt;
@@ -259,12 +347,13 @@ function frame(now) {
   // simulation
   if (S.state === 'play' || S.state === 'result') {
     const g = S.game;
-    S.acc += dt;
+    S.acc += cheats.has('slowdream') ? dt * 0.5 : dt;
     let steps = 0;
     let pressed = S.state === 'play' && input.flapPressed();
     const holding = S.state === 'play' && input.holding();
     if (g.slowmo > 0) { g.slowmo -= dt; S.acc -= dt * 0.65; }
     while (S.acc >= 1 / 60 && steps < 5) {
+      g.snapshot();
       g.step(S.state === 'play' ? { pressed, holding } : null);
       pressed = false; S.acc -= 1 / 60; steps++;
     }
@@ -293,7 +382,8 @@ function frame(now) {
 
 function draw(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#060504'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // pure black outside the world so tall screens (fold inner display) melt into the cave frame
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const k = view.scale * view.dpr;
   const retro = renderer && secrets.data.retro;
   if (retro) {
@@ -308,18 +398,22 @@ function draw(dt) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(retroCanvas, 0, 0, VIEW_W, VIEW_H);
     ctx.imageSmoothingEnabled = true;
+    if (view.deck) drawDeck(dt);
     return;
   }
   ctx.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr);
   drawScene(ctx, dt);
+  if (view.deck) drawDeck(dt);
 }
 
 function drawScene(ctx, dt) {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, VIEW_W, VIEW_H); ctx.clip();
   ui.beginFrame();
+  ui.ox = (VIEW_W - 1280) / 2;
+  const uiFrame = (fn) => { ctx.save(); ctx.translate(ui.ox, 0); fn(); ctx.restore(); };
   if (S.state === 'loading') {
-    ui.drawLoading(S.load);
+    uiFrame(() => ui.drawLoading(S.load));
   } else if (S.state === 'title' || S.state === 'select') {
     const L = LEVELS[0];
     S.panX += dt * 26;
@@ -330,24 +424,123 @@ function drawScene(ctx, dt) {
       if (S.idle > 45 && S.peek < 0) { S.peek = 0; }
       if (S.peek >= 0) { S.peek += dt; if (S.peek > 1.5 && !secrets.has('patience')) discover('patience'); if (S.peek > 7) { S.peek = -1; S.idle = -60; } }
       renderer.drawTitleExtras(S.t, dt, S.peek);
-      ui.drawTitle(S.t, L.palette, sound.muted, isFullscreen());
+      uiFrame(() => ui.drawTitle(S.t, L.palette, sound.muted, isFullscreen()));
     } else {
       renderer.drawTitleExtras(S.t, dt, -1);
-      ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted, { secrets: secrets.count, total: secrets.total, gold: secrets.goldUnlocked, skin: secrets.data.skin });
+      uiFrame(() => ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted, { secrets: secrets.count, total: secrets.total, gold: secrets.goldUnlocked, skin: secrets.data.skin, cheats: cheatLine() }));
     }
   } else if (S.game) {
-    renderer.drawGame(S.game, S.state === 'pause' ? 0 : dt);
-    if (S.state === 'play') ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null);
-    else if (S.state === 'pause') ui.drawPause(S.game.level.palette, sound, settings.quality);
-    else if (S.state === 'result') ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1);
+    // blend between the last two physics steps (smooth on 90/120 Hz screens)
+    const alpha = S.state === 'pause' ? 1 : Math.max(0, Math.min(1, S.acc * 60));
+    S.game.lerpBegin(alpha);
+    try { renderer.drawGame(S.game, S.state === 'pause' ? 0 : dt); } finally { S.game.lerpEnd(); }
+    if (S.state === 'play') { if (!view.deck && hudLift() === 0) uiFrame(() => ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null)); }
+    else if (S.state === 'pause') uiFrame(() => ui.drawPause(S.game.level.palette, sound, settings.quality));
+    else if (S.state === 'result') uiFrame(() => ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1));
   }
   if (S.toast) {
     S.toast.t += dt;
-    ui.drawSecretToast(S.toast.text, S.toast.t);
+    uiFrame(() => ui.drawSecretToast(S.toast.text, S.toast.t));
     if (S.toast.t > 4.5) S.toast = null;
   }
   if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   ctx.restore();
+  // tall screens: the HUD rises into the black band above the world (outside the clip)
+  const lift = hudLift();
+  if (lift && S.state === 'play' && S.game && !view.deck) {
+    ctx.save(); ctx.translate(ui.ox, -lift); ui.oy = -lift;
+    ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null);
+    ui.oy = 0; ctx.restore();
+  }
+}
+
+// how far (logical px) the HUD can move up into a letterbox band on tall screens
+function hudLift() {
+  const band = view.oy / view.scale;
+  return band > 50 ? Math.min(band * 0.75, 100) : 0;
+}
+
+// ---- Flex mode control deck (lower half of a half-folded phone) ----------------
+const DECK_TEXT = '#e6d6bd';
+const deckRgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function drawDeck(dt) {
+  const d = view.deck, dpr = view.dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = S.game, pal = g ? g.level.palette : LEVELS[0].palette;
+  // body: deep black with a faint glow leaking from the hinge, like light under a door
+  const bg = ctx.createLinearGradient(0, d.hingeTop, 0, d.y + d.h);
+  bg.addColorStop(0, deckRgba(pal.rim, 0.16)); bg.addColorStop(0.08, '#0a0807'); bg.addColorStop(1, '#040303');
+  ctx.fillStyle = bg; ctx.fillRect(0, d.hingeTop, d.w, d.y + d.h - d.hingeTop);
+  const cx = d.w / 2, top = d.y, H = d.h, W = d.w;
+  const font = (sz, w = 500, it = false) => `${it ? 'italic ' : ''}${w} ${sz}px "Cormorant Garamond", Georgia, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  S.deckButtons = [];
+  S.deckFlash = Math.max(0, S.deckFlash - dt * 2.5);
+  if (!g || S.state !== 'play') {
+    ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.font = font(Math.min(44, H * 0.16), 500);
+    ctx.fillText('M O S S W I N G', cx, top + H * 0.42);
+    ctx.fillStyle = deckRgba(DECK_TEXT, 0.4); ctx.font = font(Math.min(20, H * 0.07), 400, true);
+    ctx.fillText(S.state === 'pause' ? 'paused  ·  tap resume above' : 'flex mode  ·  the hollows above, your wings below', cx, top + H * 0.6);
+    return;
+  }
+  const L = g.level, pad = Math.min(W, H) * 0.06;
+  // left: flock
+  const hero = assets.get('hero_0'), hs = Math.min(64, H * 0.24);
+  ctx.drawImage(hero, pad, top + pad, hs, hs);
+  ctx.fillStyle = deckRgba(DECK_TEXT, 0.95); ctx.textAlign = 'left';
+  ctx.font = `400 ${Math.round(hs * 0.7)}px Marcellus, Georgia, serif`;
+  ctx.fillText(String(g.aliveCount()), pad + hs + 10, top + pad + hs / 2);
+  ctx.font = font(13, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.45);
+  ctx.fillText('F L O C K', pad + hs + 12, top + pad + hs + 6);
+  // power-ups with countdown rings
+  let ex = pad + 22;
+  const ey = top + pad + hs + 42;
+  for (const k of ['grow', 'shrink', 'fast', 'slow']) {
+    const v = g.fx[k]; if (v <= 0) continue;
+    const img = assets.get(`orb_${k}`), r = 16, dur = { grow: 9, shrink: 9, fast: 6, slow: 6 }[k];
+    ctx.drawImage(img, ex - r, ey - r, r * 2, r * 2);
+    ctx.strokeStyle = deckRgba(pal.rim, 0.8); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ex, ey, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (v / dur)); ctx.stroke();
+    ex += 50;
+  }
+  // centre: the level as a thread with lanterns and the gate
+  const px0 = W * 0.3, px1 = W * 0.68, py = top + H * 0.32;
+  ctx.textAlign = 'center'; ctx.font = font(Math.min(24, H * 0.085), 500); ctx.fillStyle = deckRgba(DECK_TEXT, 0.8);
+  ctx.fillText(L.name, (px0 + px1) / 2, py - 26);
+  ctx.strokeStyle = deckRgba(DECK_TEXT, 0.18); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px1, py); ctx.stroke();
+  const prog = Math.min(1, (g.camX + VIEW_W / 2) / L.length);
+  ctx.strokeStyle = deckRgba(pal.rim, 0.7);
+  ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px0 + (px1 - px0) * prog, py); ctx.stroke();
+  for (const c of g.checkpoints) {
+    const x = px0 + (px1 - px0) * (c.x / L.length);
+    ctx.fillStyle = c.lit ? deckRgba(pal.lantern || pal.accent || '#ffc46b', 0.95) : deckRgba(DECK_TEXT, 0.35);
+    ctx.beginPath(); ctx.arc(x, py, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  const gx = px0 + (px1 - px0) * (g.gate.x / L.length);
+  ctx.strokeStyle = deckRgba(pal.rim, 0.8); ctx.beginPath(); ctx.arc(gx, py, 7, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = deckRgba(DECK_TEXT, 1); ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.font = font(15, 400, true); ctx.fillStyle = deckRgba(DECK_TEXT, 0.4);
+  ctx.fillText('tap anywhere to fly  ·  hold to keep rising', (px0 + px1) / 2, top + H * 0.62);
+  // right: the wing pad, which breathes and flares on every stroke
+  const pr = Math.min(H * 0.3, W * 0.09), pxc = W - pad - pr - 10, pyc = top + H * 0.55;
+  const flare = S.deckFlash;
+  const glow = ctx.createRadialGradient(pxc, pyc, pr * 0.2, pxc, pyc, pr * (1.6 + flare * 0.5));
+  glow.addColorStop(0, deckRgba(pal.rim, 0.22 + 0.35 * flare)); glow.addColorStop(1, deckRgba(pal.rim, 0));
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(pxc, pyc, pr * 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = deckRgba(pal.rim, 0.5 + 0.4 * flare); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(pxc, pyc, pr * (1 - 0.06 * flare + 0.02 * Math.sin(S.t * 2)), 0, Math.PI * 2); ctx.stroke();
+  ctx.font = font(15, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.6); ctx.fillText('F L Y', pxc, pyc);
+  // small pause + mute
+  const bs = 18, by = top + pad + 6;
+  const btn = (x, label, action) => {
+    ctx.strokeStyle = deckRgba(DECK_TEXT, 0.45); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, by, bs, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = font(14, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.fillText(label, x, by + 1);
+    S.deckButtons.push({ x, y: by, r: bs + 10, action });
+  };
+  btn(W - pad - bs, 'II', 'pause');
+  btn(W - pad - bs * 3 - 12, sound.muted ? '×' : '♪', 'mute');
 }
 
 function moonWink() {
@@ -385,7 +578,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // debug / test hook
-window.__mw = { sound,
+window.__mw = { sound, cheats, fold, view,
   get state() { return S.state; },
   get game() { return S.game; },
   get S() { return S; },
@@ -415,6 +608,9 @@ window.__mw = { sound,
   renderer.debug = DEBUG;
   renderer.season = SEASON;
   renderer.skin = secrets.goldUnlocked ? secrets.data.skin : 'default';
+  if (cheats.has('golden')) renderer.skin = 'gold';
+  renderer.mossmap = cheats.has('mossmap');
+  resize();
   sound.retro = !!secrets.data.retro;
   if (SEASON) setTimeout(() => discover('seasons', SEASON === 'winter' ? 'snow has found the hollows' : SEASON === 'halloween' ? 'the lanterns grin tonight' : 'a year of flying  ·  thank you'), 2500);
   renderer.reduced = reducedMotion;

@@ -62,13 +62,24 @@ export class Cheats {
     return true;
   }
 
-  /** Feed typed letters (menus/pause). Matches any code that ends the buffer. */
+  /** Feed typed letters (menus/pause). Returns the length of the code-prefix the
+   *  buffer currently ends with (0 = these letters aren't spelling any code). */
   type(key) {
-    if (!/^[a-z]$/i.test(key)) return;
+    if (!/^[a-z]$/i.test(key)) return 0;
     this.buf = (this.buf + key.toLowerCase()).slice(-16);
     for (const k of [...Object.keys(CHEATS), 'clear']) {
-      if (this.buf.endsWith(k)) { this.buf = ''; this.enter(k); return; }
+      if (this.buf.endsWith(k)) { this.buf = ''; this.enter(k); return -1; } // -1: a code just completed
     }
+    return this.isLivePrefix();
+  }
+
+  isLivePrefix() {
+    const codes = [...Object.keys(CHEATS), 'clear'];
+    for (let n = Math.min(this.buf.length, 16); n >= 1; n--) {
+      const tail = this.buf.slice(-n);
+      if (codes.some((c) => c.startsWith(tail))) return n;
+    }
+    return 0;
   }
 
   /** On-screen code box (works with phone keyboards). */

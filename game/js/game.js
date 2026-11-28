@@ -8,7 +8,11 @@ import { SPR } from './assets.js';
 const M = window.Matter;
 const { Engine, Bodies, Body, Composite, Constraint, Query } = M;
 
-export const VIEW_W = 1280, VIEW_H = 720;
+// The world is always 720 tall; its width follows the screen's shape (16:9 → 1280,
+// ultra-wide fold cover screens up to 1840). Live ES-module binding: importers see updates.
+export let VIEW_W = 1280;
+export const VIEW_H = 720;
+export function setViewW(w) { VIEW_W = Math.round(w); }
 export const BASE_R = 22;
 export const STEP_MS = 1000 / 60;
 const DT = 1 / 60;
@@ -193,6 +197,39 @@ export class Game {
     }
     this.camV = this.zoneSpeed();
     this.addMoss(sx, sy, 0, -2);
+    const C = Game.cheats;
+    if (C) {
+      if (C.has('featherfall')) this.engine.gravity.y = GRAVITY * 0.55;
+      if (C.has('bloom')) for (let i = 0; i < 9; i++) this.addMoss(sx - 30 + (i % 3) * 24, sy - 30 + ((i / 3) | 0) * 24, Math.random() - 0.5, -1 - Math.random());
+    }
+  }
+
+  /** Cheat "wayfinder": carry the whole flock to the next lantern (or near the gate). */
+  warpNext() {
+    const n = Math.max(1, this.aliveCount());
+    const next = this.checkpoints.findIndex((c, i) => i > this.cpIndex && c.x > this.camX + 200);
+    if (next >= 0) {
+      for (let j = 0; j <= next; j++) this.checkpoints[j].lit = true;
+      this.cpIndex = next;
+      const keep = Game.cheats; Game.cheats = null; // don't re-bloom on top of the carried flock
+      this.build();
+      Game.cheats = keep;
+      if (keep && keep.has('featherfall')) this.engine.gravity.y = GRAVITY * 0.55;
+      const m0 = this.moss.find((m) => m.alive);
+      const { x, y } = m0.body.position;
+      for (let i = 1; i < n; i++) this.addMoss(x - 30 + (i % 4) * 22, y - 30 + ((i / 4) | 0) * 22);
+      return true;
+    }
+    const g = this.gate, L = this.level;
+    this.camX = clamp(g.x - 760, 0, L.length - VIEW_W);
+    let i = 0;
+    for (const m of this.moss) {
+      if (!m.alive) continue;
+      Body.setPosition(m.body, { x: g.x - 300 + (i % 4) * 22, y: g.portalY - 20 + ((i / 4) | 0) * 22 });
+      Body.setVelocity(m.body, { x: 1, y: 0 });
+      i++;
+    }
+    return false;
   }
 
   // Find first static surface from (x,y) stepping in dir (+1 down, -1 up).
@@ -340,7 +377,11 @@ export class Game {
   aliveCount() { let n = 0; for (const m of this.moss) if (m.alive) n++; return n; }
   alive() { return this.moss.filter((m) => m.alive); }
 
-  targetScale() { return this.fx.grow > 0 ? SIZE.grow : this.fx.shrink > 0 ? SIZE.shrink : 1; }
+  targetScale() {
+    const C = Game.cheats;
+    if (C && C.has('colossus')) return SIZE.grow;
+    if (C && C.has('pebble')) return 0.62;
+    return this.fx.grow > 0 ? SIZE.grow : this.fx.shrink > 0 ? SIZE.shrink : 1; }
 
   zoneSpeed() {
     const zones = this.level.speed, cx = this.camX + VIEW_W / 2;
@@ -352,6 +393,49 @@ export class Game {
   speedMult() { return this.fx.fast > 0 ? 1.6 : this.fx.slow > 0 ? 0.6 : 1; }
 
   // ------------------------------------------------------------ actions
+  // ---- render interpolation: physics runs at a fixed 60 Hz; the renderer blends
+  // between the last two steps so motion is smooth on 90/120/144 Hz screens.
+  snapshot() {
+    const list = this._lerpList || (this._lerpList = []);
+    list.length = 0;
+    const all = Composite.allBodies(this.world);
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i];
+      if (b.label === 'terrain') continue;
+      b._px = b.position.x; b._py = b.position.y; b._pa = b.angle;
+      list.push(b);
+    }
+    this._pcamX = this.camX;
+  }
+
+  lerpBegin(a) {
+    const list = this._lerpList;
+    if (!list || a >= 0.999) { this._lerping = false; return; }
+    this._lerping = true;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], p = b.position;
+      b._cx = p.x; b._cy = p.y; b._ca = b.angle;
+      if (b._px === undefined || Math.abs(p.x - b._px) + Math.abs(p.y - b._py) > 120) { b._skip = true; continue; }
+      b._skip = false;
+      p.x = b._px + (p.x - b._px) * a; p.y = b._py + (p.y - b._py) * a;
+      b.angle = b._pa + (b.angle - b._pa) * a;
+    }
+    this._ccamX = this.camX;
+    if (this._pcamX !== undefined && Math.abs(this.camX - this._pcamX) < 120) this.camX = this._pcamX + (this.camX - this._pcamX) * a;
+  }
+
+  lerpEnd() {
+    if (!this._lerping) return;
+    const list = this._lerpList;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b._skip) continue;
+      b.position.x = b._cx; b.position.y = b._cy; b.angle = b._ca;
+    }
+    this.camX = this._ccamX;
+    this._lerping = false;
+  }
+
   flap() {
     const camStep = this.camV / 60;
     let n = 0;
@@ -360,7 +444,12 @@ export class Game {
       const b = m.body, v = b.velocity;
       const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.66 : 1);
       const vx = v.x + Math.max(0, camStep * 1.5 - v.x) * 0.45 + 0.25;
-      Body.setVelocity(b, { x: vx, y: vy });
+      // Smooth stroke: 55% of the change lands immediately (instant response), the
+      // rest is eased in over the next ~4 steps so the rise reads as a swim, not a snap.
+      const dvy = vy - v.y, dvx = vx - v.x;
+      Body.setVelocity(b, { x: v.x + dvx * 0.55, y: v.y + dvy * 0.55 });
+      m.thrustY = (m.thrustY || 0) * 0.3 + dvy * 0.45;
+      m.thrustX = (m.thrustX || 0) * 0.3 + dvx * 0.45;
       Body.setAngularVelocity(b, b.angularVelocity * 0.5);
       m.squash = 1; m.flapT = 0; m.spinRate = Math.min(70, m.spinRate + 34);
       if (Math.random() < 0.5) {
@@ -373,6 +462,13 @@ export class Game {
 
   kill(m, cause = 'hit') {
     if (!m.alive) return;
+    // cheat "glassheart": hazards and crushers can't break the flock (falling behind still can)
+    if (Game.cheats && Game.cheats.has('glassheart') && (cause === 'hazard' || cause === 'crush' || cause === 'hit')) {
+      m.crush = 0; m.sqD = 0.3;
+      const v = m.body.velocity;
+      Body.setVelocity(m.body, { x: -Math.abs(v.x) * 0.5 - 1.5, y: -Math.abs(v.y) * 0.5 - 2.5 });
+      return;
+    }
     m.alive = false;
     Composite.remove(this.world, m.body);
     const { x, y } = m.body.position;
@@ -471,6 +567,11 @@ export class Game {
         m.r = nr;
       }
       let vx = b.velocity.x, vy = b.velocity.y;
+      if (m.thrustY || m.thrustX) {
+        const ty = m.thrustY * 0.42, tx = m.thrustX * 0.42;
+        vy += ty; vx += tx; m.thrustY -= ty; m.thrustX -= tx;
+        if (Math.abs(m.thrustY) < 0.02 && Math.abs(m.thrustX) < 0.02) m.thrustY = m.thrustX = 0;
+      }
       // gentle forward drive (slightly slower than the camera: you must flap to keep up)
       // cancel Matter's horizontal air drag (it is meant for vertical floatiness only)
       vx /= (1 - AIR);
@@ -775,3 +876,6 @@ export class Game {
     this.build();
   }
 }
+
+// Active cheat set (see cheats.js); main.js assigns it.
+Game.cheats = null;
