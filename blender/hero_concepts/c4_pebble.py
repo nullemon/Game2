@@ -242,7 +242,7 @@ def build(pose, qual):
         p.parent = rotor
     if action:
         motion_blur(0.6)
-        spin(rotor, 2, 140)
+        spin(rotor, 2, 240)
         root.rotation_euler = (0, math.radians(-12), 0)
         rotor.location = Matrix.Rotation(math.radians(-12), 4, "Y") @ tip
         rotor.rotation_euler[1] = math.radians(lean - 12)

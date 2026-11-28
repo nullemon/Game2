@@ -35,17 +35,17 @@ def mat_paper():
     panel = nb.math("SINE", nb.math("MULTIPLY", rib_phase, math.pi))
     panel = nb.math("ABSOLUTE", panel)
     belly = nb.n("ShaderNodeMapRange")
-    belly.inputs["From Min"].default_value = -0.5
-    belly.inputs["From Max"].default_value = -0.85
+    belly.inputs["From Min"].default_value = -0.62
+    belly.inputs["From Max"].default_value = -0.92
     nb.l(z, belly.inputs["Value"])
     belly = belly.outputs[0]
     col = nb.ramp(face, [(0.0, hexcol("#2a0404")), (0.6, hexcol("#6a0c08")), (1.0, hexcol("#9a1c0c"))])
     col = nb.mix_rgb(nb.math("MULTIPLY", fib.outputs["Fac"], 0.3), col, hexcol("#c04a1a"))
     col = nb.mix_rgb(belly, col, hexcol("#9ac040"))
     glow = nb.math("MULTIPLY", nb.math("POWER", face, 1.4), nb.math("ADD", 0.45, nb.math("MULTIPLY", panel, 0.55)))
-    emc = nb.ramp(glow, [(0.0, hexcol("#1a0402")), (0.4, hexcol("#8a1206")), (0.8, hexcol("#e8400e")), (1.0, hexcol("#ff8a30"))])
+    emc = nb.ramp(glow, [(0.0, hexcol("#1a0302")), (0.4, hexcol("#6a0a04")), (0.8, hexcol("#d02a08")), (1.0, hexcol("#ff6a1c"))])
     emc = nb.mix_rgb(nb.math("MULTIPLY", nb.math("POWER", fib.outputs["Fac"], 2.0), 0.6), emc, hexcol("#ff9a40"))
-    bel_c = nb.ramp(glow, [(0.0, hexcol("#2a4a08")), (0.6, hexcol("#b8f040")), (1.0, hexcol("#f4ff9a"))])
+    bel_c = nb.ramp(glow, [(0.0, hexcol("#3a4a08")), (0.6, hexcol("#c8e040")), (1.0, hexcol("#f8ffb0"))])
     emc = nb.mix_rgb(belly, emc, bel_c)
     ems = nb.math("ADD", nb.math("MULTIPLY", nb.math("POWER", glow, 1.8), 1.1), nb.math("MULTIPLY", belly, nb.math("ADD", 0.5, nb.math("MULTIPLY", glow, 1.5))))
     h = nb.math("ADD", nb.math("MULTIPLY", panel, 0.5), nb.math("MULTIPLY", fib.outputs["Fac"], 0.25))
@@ -98,7 +98,7 @@ def mat_fin():
     u, v = au.outputs["Fac"], av.outputs["Fac"]
     rays = nb.math("POWER", nb.math("ABSOLUTE", nb.math("COSINE", nb.math("MULTIPLY", v, math.pi * 7))), 30.0)
     cross_ = nb.math("POWER", nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", u, math.pi * 5))), 40.0)
-    vein = nb.math("MAXIMUM", rays, nb.math("MULTIPLY", cross_, 0.5))
+    vein = nb.math("MAXIMUM", rays, nb.math("MULTIPLY", cross_, 0.0))
     lw = nb.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.3
     # thin-film-ish tint shift along the fin
@@ -157,9 +157,14 @@ def build(pose, qual):
     action = pose == "action"
     rnd = random.Random(5)
     root = empty("root")
-    objs = [sphere("paper", mat_paper())]
+    paper = sphere("paper", mat_paper())
+    for v in paper.data.vertices:
+        th = math.acos(max(-1.0, min(1.0, v.co.z / R)))
+        ph = th * (NRIB + 1) / math.pi
+        v.co *= 1 - 0.028 * (1 - abs(math.sin(math.pi * ph))) ** 2
+    objs = [paper]
     look = (0.62, -0.72, 0.3) if action else (0.5, -0.85, 0.1)
-    objs += eyes(look, lid_col="#1a0402")
+    objs += eyes(look, lid_col="#1a0402", lid_rho=1.2, lid_k=0.72)
     gilt = mat_gilt()
     # horizontal ribs (latitude rings) - skip where they would cross the eyes? they pass behind (eyes protrude)
     bm = bmesh.new()
@@ -167,7 +172,7 @@ def build(pose, qual):
         th = math.pi * k / (NRIB + 1)
         z = math.cos(th) * R
         r = math.sin(th) * R
-        pts = [Vector((math.cos(a) * r * 1.004, math.sin(a) * r * 1.004, z)) for a in
+        pts = [Vector((math.cos(a) * r * 0.976, math.sin(a) * r * 0.976, z * 0.976)) for a in
                [2 * math.pi * i / 96 for i in range(97)]]
         tube(bm, pts, [0.016] * len(pts), ring=8, cap=False)
     objs.append(obj("ribs", bm, gilt))

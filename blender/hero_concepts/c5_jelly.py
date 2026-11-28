@@ -22,7 +22,10 @@ def mat_bell():
     oc = coord(nb, "Object")
     n1 = noise_tex(nb, 3, 3, 0.5, oc)
     p = nb.n("ShaderNodeBsdfPrincipled")
-    p.inputs["Base Color"].default_value = hexcol("#a0e8ff")
+    sepz = nb.n("ShaderNodeSeparateXYZ")
+    nb.l(oc, sepz.inputs[0])
+    zt = nb.math("MULTIPLY", nb.math("ADD", sepz.outputs[2], 1.0), 0.5)
+    nb.l(nb.ramp(zt, [(0.0, hexcol("#c8a8ff")), (0.5, hexcol("#a0d8ff")), (1.0, hexcol("#b0fff0"))]), p.inputs["Base Color"])
     p.inputs["Roughness"].default_value = 0.04
     p.inputs["IOR"].default_value = 1.18
     p.inputs["Transmission Weight"].default_value = 1.0
@@ -54,8 +57,13 @@ def mat_heart():
     nb = NB(mat)
     lw = nb.n("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.5
-    c = nb.ramp(lw.outputs["Facing"], [(0.0, hexcol("#ff70d8")), (0.5, hexcol("#c02ab0")), (1.0, hexcol("#5a1aa0"))])
-    nb.finish(nb.emission(c, 0.9))
+    c = nb.ramp(lw.outputs["Facing"], [(0.0, hexcol("#ff6ad0")), (0.6, hexcol("#b020a8")), (1.0, hexcol("#3a0a70"))])
+    st = nb.ramp(lw.outputs["Facing"], [(0.0, (1.4, 1.4, 1.4, 1)), (1.0, (0.0, 0.0, 0.0, 1))])
+    sc = nb.n("ShaderNodeSeparateColor")
+    nb.l(st, sc.inputs[0])
+    e = nb.emission(c, sc.outputs[0])
+    tp = nb.n("ShaderNodeBsdfTransparent")
+    nb.finish(mix_shader(nb, lw.outputs["Facing"], e, tp.outputs[0]))
     return mat
 
 
@@ -126,32 +134,26 @@ def build(pose, qual):
     objs = [sphere("bell", mat_bell())]
     look = (0.62, -0.72, 0.3) if action else (0.5, -0.85, 0.1)
     objs += eyes(look, lid_col="#0c0a2a", lid_rough=0.2, embed=0.3)
-    # four-lobed heart: four torus loops arranged like a clover, facing the camera, slightly left/low
+    # four soft glowing lobes (moon-jelly gonads) around a bright nucleus, behind/left of the eyes
     hm = mat_heart()
     bm = bmesh.new()
-    hc = Vector((-0.22, 0.12, -0.12))
+    hc = Vector((-0.4, 0.25, 0.02))
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
-        c = hc + Vector((math.cos(a) * 0.17, 0, math.sin(a) * 0.17))
-        pts = []
-        for i in range(41):
-            t = 2 * math.pi * i / 40
-            # horseshoe: open towards the centre
-            ang = a + math.pi + 0.6 + t * (2 * math.pi - 1.2) / (2 * math.pi)
-            pts.append(c + Vector((math.cos(ang) * 0.13, 0.03 * math.sin(3 * t), math.sin(ang) * 0.13)))
-        tube(bm, pts, [0.028 * (0.6 + 0.4 * math.sin(math.pi * i / 40)) for i in range(41)], ring=10, cap=True, cap_base=True)
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.06, matrix=Matrix.Translation(hc))
+        c = hc + Vector((math.cos(a) * 0.2, 0.02 * k, math.sin(a) * 0.2))
+        q = Matrix.Rotation(a, 4, "Y")
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0,
+                                  matrix=Matrix.Translation(c) @ q @ Matrix.Diagonal((0.18, 0.1, 0.12, 1)))
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.075, matrix=Matrix.Translation(hc))
     objs.append(obj("heart", bm, hm))
-    # radial canals: faint glowing lines from the heart to the rim
+    # marginal lights: a ring of tiny glowing dots around the lower bell, where the ribbons hang from
     bm = bmesh.new()
-    for k in range(8):
-        a = k * math.pi / 4 + math.pi / 8
-        d = Vector((math.cos(a), 0.35, math.sin(a))).normalized()
-        p0 = hc + Vector((math.cos(a), 0, math.sin(a))) * 0.3
-        p3 = d * 0.93
-        pts = bezier(p0, p0.lerp(p3, 0.35), p0.lerp(p3, 0.7) + Vector((0, -0.05, 0)), p3, 10)
-        tube(bm, pts, [0.006] * 11, ring=6, cap=True)
-    objs.append(obj("canals", bm, emit_mat("canal", "#5a3aff", 0.6)))
+    for i in range(36):
+        a = 2 * math.pi * i / 36
+        th = math.radians(122)
+        p = Vector((math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), math.cos(th))) * 1.005
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.022 if i % 2 else 0.014, matrix=Matrix.Translation(p))
+    objs.append(obj("margin", bm, emit_mat("marg", "#a8f4ff", 5.0)))
     # motes inside
     bm = bmesh.new()
     bm2 = bmesh.new()
@@ -169,7 +171,7 @@ def build(pose, qual):
     bm = bmesh.new()
     us, vs = [], []
     trail = Vector((-1.0, 0.1, -0.35)).normalized() if action else Vector((-0.55, 0.15, -0.85)).normalized()
-    ribbon_roots = [(-0.55, 0.35, -0.72), (-0.35, 0.45, -0.8), (-0.72, 0.25, -0.55), (-0.2, 0.3, -0.9), (-0.82, 0.2, -0.3)]
+    ribbon_roots = [(-0.6, 0.35, -0.62), (-0.3, 0.5, -0.65), (-0.78, 0.15, -0.5), (0.0, 0.55, -0.7), (-0.45, -0.25, -0.62)]
     for k, rt in enumerate(ribbon_roots):
         r0 = Vector(rt).normalized() * 0.9
         L = rnd.uniform(1.4, 1.9) * (1.15 if action else 1.0)

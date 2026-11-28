@@ -25,7 +25,7 @@ export const SPR = {
 };
 
 export const ORB_COLORS = {
-  clone: '#ffe7ae', grow: '#a8f5a0', shrink: '#9fd6ff', fast: '#ffb26b', slow: '#cdb0ff',
+  clone: '#ffd88a', grow: '#9ff09a', shrink: '#c3a3ff', fast: '#8fe8ff', slow: '#ff9fbf',
 };
 
 function loadImage(src) {

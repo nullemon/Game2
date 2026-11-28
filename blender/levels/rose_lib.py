@@ -23,7 +23,7 @@ if BLDIR not in sys.path:
     sys.path.insert(0, BLDIR)
 
 from mathutils import Vector, Matrix, noise  # noqa: E402
-from common import hexcol, NB  # noqa: E402,F401
+from common import hexcol, NB, periodic_profile  # noqa: E402,F401
 import flora  # noqa: E402,F401
 
 ROOT = os.path.dirname(BLDIR)
@@ -34,10 +34,10 @@ SCRATCH = "/tmp/claude-0/rose"
 SUN_DIR = Vector((0.52, 0.78, 0.36)).normalized()     # direction TOWARDS the sun
 SUN_COL = "#ffbe94"
 # early, dim dawn: deep lavender-blue above, rose-gold only near the horizon
-SKY_ZEN = "#4c5488"
-SKY_MID = "#7a72a8"
-SKY_LOW = "#c98fa6"
-SKY_HOR = "#ffc39c"
+SKY_ZEN = "#323a78"
+SKY_MID = "#5f5596"
+SKY_LOW = "#a86f98"
+SKY_HOR = "#f29a7c"
 
 
 def C(h, a=1.0):
@@ -489,7 +489,7 @@ def wrap_duplicates(width, margin=10.0, objs=None):
 
 # ------------------------------------------------------------------ rendering
 def render_strip(path_png, total_w, cx_of, samples, pct=100, chunk=2560, overlap=64, x_range=None,
-                 tilt=0.0, cz=5.4, transparent=True):
+                 tilt=0.0, cz=5.4, transparent=True, height_px=1080):
     """Render a long ortho strip in chunks with overlap, stitch with cross-fade."""
     from PIL import Image
     import numpy as np
@@ -505,7 +505,7 @@ def render_strip(path_png, total_w, cx_of, samples, pct=100, chunk=2560, overlap
         R = x + w + overlap
         wpx = R - L
         s.render.resolution_x = wpx
-        s.render.resolution_y = 1080
+        s.render.resolution_y = height_px
         s.render.resolution_percentage = pct
         cam.data.ortho_scale = wpx / 100.0
         t = math.radians(tilt)
@@ -518,12 +518,14 @@ def render_strip(path_png, total_w, cx_of, samples, pct=100, chunk=2560, overlap
         x += w
     sc = pct / 100.0
     W = int(round((x1 - x0) * sc))
-    H = int(round(1080 * sc))
+    H = int(round(height_px * sc))
     ov = int(round(overlap * sc))
     acc = np.zeros((H, W + 2 * ov, 4), np.float64)
     wsum = np.zeros((H, W + 2 * ov, 1), np.float64)
     for (x, w, tmp) in pieces:
         im = np.asarray(Image.open(tmp).convert("RGBA")).astype(np.float64)
+        if im.shape[0] != H:
+            H = im.shape[0]
         pw = im.shape[1]
         ramp = np.ones(pw)
         f = 2 * ov
@@ -646,10 +648,10 @@ def scatter(target, inst_obj, density=50.0, scale=(0.7, 1.3), offset=(-0.02, 0.0
         iop.inputs["Pick Instance"].default_value = True
         ri = N.new("FunctionNodeRandomValue")
         ri.data_type = "INT"
-        ri.inputs[4].default_value = 0
-        ri.inputs[5].default_value = 1000
+        ri.inputs["Min"].default_value = 0
+        ri.inputs["Max"].default_value = 1000
         ri.inputs["Seed"].default_value = seed + 5
-        lk(ri.outputs[2], iop.inputs["Instance Index"])
+        lk(ri.outputs["Value"], iop.inputs["Instance Index"])
     else:
         oi = N.new("GeometryNodeObjectInfo")
         oi.inputs["Object"].default_value = inst_obj

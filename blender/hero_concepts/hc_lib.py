@@ -39,7 +39,7 @@ def scene(qual="preview", samples=None, glass=False):
     s.render.engine = "CYCLES"
     s.cycles.device = "CPU"
     px = {"final": 768, "mid": 512}.get(qual, 320)
-    s.cycles.samples = samples or {"final": 192, "mid": 64}.get(qual, 40)
+    s.cycles.samples = samples or {"final": 128, "mid": 64}.get(qual, 40)
     s.cycles.use_denoising = True
     s.cycles.use_adaptive_sampling = True
     s.cycles.adaptive_threshold = 0.015 if qual == "final" else 0.05
@@ -125,7 +125,9 @@ def lights(key=1.0, rim=1.0, rim_col="#ffe0b0", rim2_col=None, fill=1.0, fill_co
     if top:
         out.append(area((0.4, 2.0, 4.5), (0, 0, 0), 380 * top, size=1.8, color=hexcol(rim_col)))
     if fill:
-        out.append(area((1.5, -5.0, -3.2), (0, 0, 0), 90 * fill, size=7.0, color=hexcol(fill_col)))
+        f = area((1.5, -5.0, -3.2), (0, 0, 0), 90 * fill, size=7.0, color=hexcol(fill_col))
+        f.data.specular_factor = 0.15
+        out.append(f)
     return out
 
 
@@ -203,7 +205,7 @@ def mat_eyeball(name="eyeball"):
 
 
 def eyes(look=(0.5, -0.85, 0.12), lid_col="#0a0806", lid=True, body_r=R, embed=0.36, pupil_scale=1.0,
-         lid_rough=0.5, lid_mat=None, offset=(0, 0, 0)):
+         lid_rough=0.5, lid_mat=None, offset=(0, 0, 0), lid_rho=1.1, lid_k=0.5):
     """The signature Mosswing eyes on a body of radius body_r centred at origin."""
     out = []
     em = mat_eyeball()
@@ -213,7 +215,7 @@ def eyes(look=(0.5, -0.85, 0.12), lid_col="#0a0806", lid=True, body_r=R, embed=0
     if lid and lid_mat is None:
         lid_mat = new_mat("lid")
         nb = NB(lid_mat)
-        nb.finish(principled(nb, hexcol(lid_col), lid_rough, 0.5, coat=0.4))
+        nb.finish(principled(nb, hexcol(lid_col), max(lid_rough, 0.45), 0.35))
     lk = Vector(look).normalized()
     q = lk.to_track_quat("Z", "Y").to_matrix().to_4x4()
     off = Vector(offset)
@@ -237,8 +239,8 @@ def eyes(look=(0.5, -0.85, 0.12), lid_col="#0a0806", lid=True, body_r=R, embed=0
         out.append(ob)
         if lid:
             bm = bmesh.new()
-            bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=er * 1.09,
-                                      matrix=Matrix.Translation(c - d * er * 0.12))
+            bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=er * lid_rho,
+                                      matrix=Matrix.Translation(c - d * er * lid_k))
             out.append(obj("lid", bm, lid_mat))
         # catch-lights: one bold, one tiny, upper-left of the pupil in screen space
         front = c + lk * er * 1.04

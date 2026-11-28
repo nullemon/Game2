@@ -30,17 +30,36 @@ def mat_pod():
     phi = nb.n("ShaderNodeMath", operation="ARCTAN2")
     nb.l(y, phi.inputs[0])
     nb.l(x, phi.inputs[1])
-    wob = noise_tex(nb, 2.5, 3, 0.5, oc).outputs["Fac"]
+    wob = noise_tex(nb, 1.8, 1, 0.5, oc).outputs["Fac"]
     mer = nb.math("ABSOLUTE", nb.math("SINE", nb.math("ADD", nb.math("MULTIPLY", phi.outputs[0], 4.5),
-                                                       nb.math("MULTIPLY", wob, 2.2))))
+                                                       nb.math("MULTIPLY", wob, 1.5))))
     # sin(theta) so the main veins taper toward the poles
     st = nb.math("SQRT", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", z, z)), 0.0))
     main = nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("DIVIDE", mer, nb.math("ADD", nb.math("MULTIPLY", st, 0.04), 0.05)), 1.0))
-    main = nb.math("MULTIPLY", main, nb.math("MINIMUM", nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, z), 3.0), 1.0))
-    vo2 = voronoi(nb, 5.0, wv, "DISTANCE_TO_EDGE")
-    vo3 = voronoi(nb, 12.0, wv, "DISTANCE_TO_EDGE")
-    v2 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 45), 1.0)), 0.5)
-    v3 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo3.outputs["Distance"], 70), 1.0)), 0.25)
+    # main veins fade out toward the bottom
+    zfade = nb.n("ShaderNodeMapRange")
+    zfade.inputs["From Min"].default_value = -0.75
+    zfade.inputs["From Max"].default_value = 0.1
+    nb.l(z, zfade.inputs["Value"])
+    main = nb.math("MULTIPLY", main, zfade.outputs[0])
+    # secondary veins branch off lower down, between the mains
+    mer2 = nb.math("ABSOLUTE", nb.math("SINE", nb.math("ADD", nb.math("MULTIPLY", phi.outputs[0], 9.0),
+                                                        nb.math("ADD", nb.math("MULTIPLY", wob, 3.2), 1.2))))
+    sec = nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("DIVIDE", mer2, 0.045), 1.0))
+    zb = nb.n("ShaderNodeMapRange")
+    zb.inputs["From Min"].default_value = 0.45
+    zb.inputs["From Max"].default_value = 0.0
+    nb.l(z, zb.inputs["Value"])
+    zb2 = nb.n("ShaderNodeMapRange")
+    zb2.inputs["From Min"].default_value = -0.95
+    zb2.inputs["From Max"].default_value = -0.5
+    nb.l(z, zb2.inputs["Value"])
+    sec = nb.math("MULTIPLY", nb.math("MULTIPLY", sec, nb.math("MULTIPLY", zb.outputs[0], zb2.outputs[0])), 0.7)
+    main = nb.math("MAXIMUM", main, sec)
+    vo2 = voronoi(nb, 7.0, wv, "DISTANCE_TO_EDGE")
+    vo3 = voronoi(nb, 18.0, wv, "DISTANCE_TO_EDGE")
+    v2 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 60), 1.0)), 0.35)
+    v3 = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", vo3.outputs["Distance"], 90), 1.0)), 0.18)
     vein = nb.math("MAXIMUM", nb.math("MAXIMUM", main, v2), v3)
     cell = nb.math("POWER", nb.math("MINIMUM", nb.math("MULTIPLY", vo2.outputs["Distance"], 7), 1.0), 0.5)
     sp = noise_tex(nb, 45, 2, 0.5, oc)
@@ -53,14 +72,14 @@ def mat_pod():
     rad = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", dz, dz), nb.math("MULTIPLY", dx, dx)))
     heart = nb.math("POWER", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", rad, 1.05)), 0.0), 1.4)
     glow = nb.math("MULTIPLY", heart, nb.math("POWER", face, 0.7))
-    base = nb.ramp(face, [(0.0, hexcol("#06302e")), (0.6, hexcol("#0f5a52")), (1.0, hexcol("#18705e"))])
+    base = nb.ramp(face, [(0.0, hexcol("#073a36")), (0.6, hexcol("#106a5c")), (1.0, hexcol("#1c8a6c"))])
     base = nb.mix_rgb(nb.math("MULTIPLY", speck, 0.25), base, hexcol("#6ab898"))
     base = nb.mix_rgb(nb.math("MULTIPLY", vein, 0.7), base, hexcol("#c88a3a"))
     # inner light: teal between veins, amber heart; veins carry amber light everywhere
     em_col = nb.ramp(glow, [(0.0, hexcol("#052a28")), (0.3, hexcol("#11604e")), (0.65, hexcol("#c86a1c")), (1.0, hexcol("#ffa030"))])
     em_col = nb.mix_rgb(vein, em_col, hexcol("#ff9a2a"))
-    em_str = nb.math("ADD", nb.math("MULTIPLY", glow, 1.3), 0.06)
-    em_str = nb.math("ADD", em_str, nb.math("MULTIPLY", vein, nb.math("ADD", 0.5, nb.math("MULTIPLY", heart, 2.0))))
+    em_str = nb.math("ADD", nb.math("MULTIPLY", glow, 1.6), 0.07)
+    em_str = nb.math("ADD", em_str, nb.math("MULTIPLY", vein, nb.math("ADD", 0.9, nb.math("MULTIPLY", heart, 2.6))))
     h = nb.math("ADD", nb.math("MULTIPLY", cell, 0.5), nb.math("MULTIPLY", vein, 0.35))
     nrm = bump_node(nb, h, 0.3, 0.02)
     p = nb.n("ShaderNodeBsdfPrincipled")
@@ -199,7 +218,7 @@ def build(pose, qual):
         p.parent = rotor
     if action:
         motion_blur(0.6)
-        spin(rotor, 2, 150)
+        spin(rotor, 2, 260)
         root.rotation_euler = (0, math.radians(-12), 0)
     lights(rim=1.0, rim_col="#ffd6a0", rim2_col="#a8ffe0", fill_col="#80b0c8")
     if action:

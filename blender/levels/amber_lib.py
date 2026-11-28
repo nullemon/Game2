@@ -283,11 +283,15 @@ def clump(buf, rnd, center, rx, rz, n, size, ry=None, flat_bottom=0.45, droop=0.
     if core:
         blob(buf, rnd, center - Vector((0, 0, rz * 0.12)), 1.0, sub=2, rough=0.25, freq=1.8,
              scale=(rx * 0.72, ry * 0.72, rz * 0.66))
+    off = Vector((rnd.uniform(0, 99), rnd.uniform(0, 99), rnd.uniform(0, 99)))
     for _ in range(n):
         d = rand_unit(rnd)
         if d.z < 0:
             d.z *= flat_bottom
-        r = rnd.random() ** shell
+        lump = 1.0 + 0.32 * noise.fractal(d * 1.6 + off, 0.6, 2.0, 3)
+        r = rnd.random() ** shell * lump
+        if rnd.random() < 0.06:
+            r = rnd.uniform(1.05, 1.3) * lump   # stray sprigs break the outline
         p = center + Vector((d.x * rx * r, d.y * ry * r, d.z * rz * r))
         out = Vector((d.x, d.y, d.z)).normalized()
         nr = (out + rand_unit(rnd) * 0.9).normalized()
@@ -369,8 +373,9 @@ def broadleaf(wood, leaves, rnd, base, height, lean=0.0, spread=1.0, leaf_n=1.0,
         for (p, dd, r, lv) in tips:
             cr = height * rnd.uniform(*clump_r) * crown_w * 2 * clumpiness
             c = p + dd * cr * 0.35 + Vector((0, 0, cr * 0.15))
-            clump(leaves, rnd, c, cr * rnd.uniform(1.0, 1.35), cr * rnd.uniform(0.6, 0.85),
-                  int(leaf_n * (cr / leaf_size) ** 2 * 2.2), leaf_size, fine=fine, core=core)
+            c = c + Vector((rnd.gauss(0, cr * 0.25), rnd.gauss(0, cr * 0.3), rnd.gauss(0, cr * 0.2)))
+            clump(leaves, rnd, c, cr * rnd.uniform(0.95, 1.25), cr * rnd.uniform(0.75, 1.0),
+                  int(leaf_n * (cr / leaf_size) ** 2 * 2.2), leaf_size, fine=fine, core=core, flat_bottom=0.7)
     return tips
 
 

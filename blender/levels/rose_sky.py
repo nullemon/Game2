@@ -34,16 +34,16 @@ def world_shader(strength=1.0):
     z = sb.sep(d)[2]
     # gradient on elevation
     el = sb.mapr(z, -0.05, 0.75)
-    grad = sb.ramp(el, [(0.0, "#d9a0a0"), (0.075, L.SKY_HOR), (0.14, "#f0a8a8"), (0.26, L.SKY_LOW),
-                        (0.5, L.SKY_MID), (1.0, L.SKY_ZEN)], interp="EASE")
+    grad = sb.ramp(el, [(0.0, "#a8708a"), (0.07, L.SKY_HOR), (0.12, "#d98a8c"), (0.22, L.SKY_LOW),
+                        (0.42, L.SKY_MID), (0.8, L.SKY_ZEN)], interp="EASE")
     dot = sb.vm("DOT_PRODUCT", d, tuple(SKY_SUN))
     dotc = sb.m("MAXIMUM", dot, 0.0)
-    halo = sb.m("MULTIPLY", sb.m("POWER", dotc, 18.0), 1.6)
-    wide = sb.m("MULTIPLY", sb.m("POWER", dotc, 3.0), 0.35)
+    halo = sb.m("MULTIPLY", sb.m("POWER", dotc, 40.0), 1.4)
+    wide = sb.m("MULTIPLY", sb.m("POWER", dotc, 6.0), 0.22)
     # horizon-hugging warm band, wider near the sun
     hz = sb.m("MULTIPLY", sb.mapr(z, 0.16, 0.0), sb.m("POWER", dotc, 1.5))
     glow = sb.m("ADD", sb.m("ADD", halo, wide), sb.m("MULTIPLY", hz, 0.7))
-    col = sb.mix(sb.m("MINIMUM", glow, 1.0), grad, "#ffd9b0", "ADD")
+    col = sb.mix(sb.m("MINIMUM", glow, 1.0), grad, "#ffb27a", "ADD")
     disk = sb.mapr(dot, math.cos(math.radians(0.75)), math.cos(math.radians(0.6)))
     bg = sb.n("ShaderNodeBackground")
     sb.l(col, bg.inputs[0])
@@ -96,40 +96,34 @@ def cloud_object(name, spheres, base_z, density=0.06, soft=None, billow=None, k=
     ob.location = ctr
     m, sb = mat(name)
     p = sb.coord("Object")  # local = world - ctr
-    # distortion of the lookup to break sphere regularity
-    warp = sb.noise(sb.vm("SCALE", p, scale=1.0 / rmax), scale=0.8, detail=2, color=True)
-    warp = sb.vm("SCALE", sb.vm("SUBTRACT", warp, (0.5, 0.5, 0.5)), scale=rmax * 0.5)
-    pw = sb.vm("ADD", p, warp)
     d = None
     for c, r in spheres:
         cl = tuple(c - ctr)
-        di = sb.m("SUBTRACT", sb.vm("DISTANCE", pw, cl), r)
+        di = sb.m("SUBTRACT", sb.vm("DISTANCE", p, cl), r)
         d = di if d is None else sb.m("SMOOTH_MIN", d, di, k)
     # flat-ish base
     zl = sb.sep(p)[2]
     basecut = sb.m("SUBTRACT", base_z - ctr.z, zl)
     d = sb.m("SMOOTH_MAX", d, sb.m("MULTIPLY", basecut, flat), rmax * 0.3)
-    # cauliflower billows: two octaves of smooth voronoi cells
-    for sc, amp in ((1.0 / (rmax * 0.55), billow), (1.0 / (rmax * 0.2), billow * 0.35)):
-        vd = sb.voronoi(sb.vm("ADD", p, (seed * 37.0, seed * 11.0, 0)), scale=sc, feature="SMOOTH_F1")
-        d = sb.m("ADD", d, sb.m("MULTIPLY", sb.m("SUBTRACT", vd, 0.35), amp))
-    # fine fbm edge detail
-    fn = sb.noise(sb.vm("ADD", p, (seed * 13, 0, 0)), scale=1.0 / (rmax * 0.12), detail=6, rough=0.6)
-    d = sb.m("ADD", d, sb.m("MULTIPLY", sb.m("SUBTRACT", fn, 0.5), rmax * 0.18))
+    # cauliflower billows: voronoi cells (bulge at cell centres)
+    vd = sb.voronoi(sb.vm("ADD", p, (seed * 37.0, seed * 11.0, 0)), scale=1.0 / (rmax * 0.5))
+    d = sb.m("ADD", d, sb.m("MULTIPLY", sb.m("SUBTRACT", vd, 0.45), billow))
+    # fbm: medium lumps + fine edge detail in one lookup
+    fn = sb.noise(sb.vm("ADD", p, (seed * 13, 0, 0)), scale=1.0 / (rmax * 0.3), detail=5, rough=0.62)
+    d = sb.m("ADD", d, sb.m("MULTIPLY", sb.m("SUBTRACT", fn, 0.5), rmax * 0.45))
     dens = sb.mapr(sb.m("MULTIPLY", d, -1.0), 0.0, soft)
     # wispy erosion, stronger towards the base
-    er = sb.noise(sb.vm("ADD", p, (0, seed * 7, 0)), scale=1.0 / (rmax * 0.35), detail=4, rough=0.65)
-    er = sb.mapr(er, 0.5 - wisp * 0.25, 0.62)
+    er = sb.mapr(fn, 0.5 - wisp * 0.25, 0.6)
     dens = sb.m("MULTIPLY", dens, er)
     v = sb.n("ShaderNodeVolumePrincipled")
     v.inputs["Color"].default_value = C(color)
-    v.inputs["Anisotropy"].default_value = 0.45
+    v.inputs["Anisotropy"].default_value = 0.55
     dd = sb.m("MULTIPLY", dens, density)
     sb.l(dd, v.inputs["Density"])
     # cheap multiple-scattering stand-in: ambient sky light inside the cloud,
     # lavender low in the cloud, warmer near the top
     zt = sb.mapr(zl, base_z - ctr.z, hi.z - ctr.z)
-    amb = sb.ramp(zt, [(0.0, "#5d5a8a"), (0.6, "#8c7fae"), (1.0, "#b89ab8")])
+    amb = sb.ramp(zt, [(0.0, "#5a4f84"), (0.6, "#7a6a9c"), (1.0, "#9c7fa4")])
     sb.l(amb, v.inputs["Emission Color"])
     sb.l(sb.m("MULTIPLY", dens, ambient), v.inputs["Emission Strength"])
     sb.finish_vol(v.outputs[0])
@@ -156,6 +150,37 @@ def cirrus(name, ctr, size, density=0.004, seed=1.0):
     v.inputs["Color"].default_value = C("#ffffff")
     v.inputs["Anisotropy"].default_value = 0.5
     sb.l(sb.m("MULTIPLY", sb.m("MULTIPLY", dens, prof), density), v.inputs["Density"])
+    sb.finish_vol(v.outputs[0])
+    ob.data.materials.append(m)
+    return ob
+
+
+def slab_clouds(name, ctr, size, cell=150.0, stretch=2.0, density=0.03, coverage=0.5, macro=2500.0,
+                seed=0.0, color="#ffe4d8"):
+    """Flat cloud deck: cellular clumps under a large-scale coverage mask; flat
+    bases, rounded tops.  Seen in perspective it foreshortens toward the horizon."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size.x, v.co.y * size.y, v.co.z * size.z))
+    ob = L.bm_to_obj(name, bm, smooth=False)
+    ob.location = ctr
+    m, sb = mat(name)
+    p = sb.coord("Object")
+    mac = sb.noise(sb.mapv(p, scale=(1 / (macro * 1.6), 1 / macro, 0)), scale=1.0, detail=2, w=seed, dims="4D")
+    cov = sb.mapr(mac, coverage, coverage + 0.14)
+    cl = sb.noise(sb.mapv(p, scale=(1 / (cell * stretch), 1 / cell, 1 / (cell * 0.7))), scale=1.0, detail=6,
+                  rough=0.6, w=seed + 2, dims="4D")
+    zt = sb.mapr(sb.sep(p)[2], -size.z / 2, size.z / 2)
+    body = sb.m("SUBTRACT", sb.m("MULTIPLY", cl, cov), sb.m("MULTIPLY", zt, 0.35))
+    dens = sb.mapr(body, 0.28, 0.42)
+    dens = sb.m("MULTIPLY", dens, sb.mapr(zt, 0.0, 0.15))
+    v = sb.n("ShaderNodeVolumePrincipled")
+    v.inputs["Color"].default_value = C(color)
+    v.inputs["Anisotropy"].default_value = 0.6
+    sb.l(sb.m("MULTIPLY", dens, density), v.inputs["Density"])
+    sb.l(sb.ramp(zt, [(0.0, "#3a3466"), (1.0, "#6a5a8e")]), v.inputs["Emission Color"])
+    sb.l(sb.m("MULTIPLY", dens, density * 0.25), v.inputs["Emission Strength"])
     sb.finish_vol(v.outputs[0])
     ob.data.materials.append(m)
     return ob
@@ -220,8 +245,9 @@ def lake():
 def build(samples=64, pct=100):
     s = L.setup_scene(1920, 1080, samples, transparent=False, pct=pct)
     s.cycles.volume_bounces = 0
-    s.cycles.volume_step_rate = 1.0
-    world_shader(0.85)
+    s.cycles.volume_step_rate = 2.0
+    s.cycles.volume_max_steps = 256
+    world_shader(0.75)
     cd = bpy.data.cameras.new("Cam")
     cd.lens_unit = "FOV"
     cd.sensor_fit = "HORIZONTAL"
@@ -232,31 +258,38 @@ def build(samples=64, pct=100):
     cam.location = CAM_POS
     cam.rotation_euler = (math.radians(90) + PITCH, 0, 0)
     s.camera = cam
-    L.add_sun(SKY_SUN, energy=4.5, color=L.SUN_COL, angle=1.2)
+    L.add_sun(SKY_SUN, energy=7.0, color=L.SUN_COL, angle=1.2)
 
     rnd = random.Random(11)
-    # hero cumulus, upper left (side-lit, pink tops)
-    b = screen_to_world(0.2, 470, 1500)
-    sp = cloud_spheres(rnd, b, 700, 420, tiers=4)
-    cloud_object("cu_left", sp, b.z, density=0.045, seed=1.0)
-    # towering cumulus right
-    b = screen_to_world(0.86, 520, 1700)
-    sp = cloud_spheres(rnd, b, 650, 620, tiers=5)
-    cloud_object("cu_right", sp, b.z, density=0.045, seed=2.0)
-    # smaller puffs drifting mid
-    for i, (u, row, dist, w, h) in enumerate(((0.47, 330, 2300, 260, 120), (0.62, 260, 2600, 200, 90),
-                                               (0.38, 200, 2100, 180, 80))):
-        b = screen_to_world(u, row, dist)
-        cloud_object(f"cu_small{i}", cloud_spheres(rnd, b, w, h, tiers=2), b.z, density=0.03, seed=3.0 + i,
-                     wisp=0.8)
-    # low broken cloud bank near the sun -> crepuscular rays
-    for i, (u, row, w, h) in enumerate(((0.5, 650, 520, 90), (0.69, 640, 380, 110), (0.82, 660, 600, 80),
-                                         (0.3, 660, 450, 70))):
-        b = screen_to_world(u, row, 3300)
-        cloud_object(f"bank{i}", cloud_spheres(rnd, b, w, h, tiers=2), b.z, density=0.035, seed=7.0 + i,
-                     wisp=0.9)
-    # high cirrus veils
-    cirrus("cirrus", Vector((300, 3500, 1300)), Vector((6000, 3000, 140)), density=0.003, seed=2.0)
+    # distant towering cumulus on the right horizon, sunward flank lit rose-gold
+    clouds = []
+    b = screen_to_world(0.84, 700, 7200)
+    b.z = 60
+    sp = cloud_spheres(rnd, b, 2300, 3000, tiers=8, base_r=340)
+    clouds.append(cloud_object("cu_tower", sp, b.z, density=0.014, seed=2.0, wisp=0.6, color="#ffe6da",
+                               ambient=0.006))
+    # lower cumulus bank left of the sun
+    b = screen_to_world(0.2, 700, 8000)
+    b.z = 80
+    sp = cloud_spheres(rnd, b, 3000, 900, tiers=3, base_r=380)
+    clouds.append(cloud_object("cu_left", sp, b.z, density=0.012, seed=5.0, wisp=0.8, color="#ffe6da",
+                               ambient=0.006))
+    # altocumulus deck across the upper sky (pink undersides near the sun)
+    clouds.append(slab_clouds("alto", Vector((0, 6400, 860)), Vector((22000, 9600, 100)), cell=120, stretch=1.7,
+                              density=0.014, coverage=0.5, macro=2600, seed=1.0))
+    # thin low streaks crossing the sun
+    clouds.append(slab_clouds("streaks", Vector((0, 9000, 400)), Vector((30000, 9000, 30)), cell=260, stretch=7.0,
+                              density=0.012, coverage=0.5, macro=3000, seed=4.0))
+    # cheat key light (light-linked to clouds only): rose-gold from the right/front
+    # so the cloud flanks read lit while the visible sun stays low behind them
+    cc = bpy.data.collections.new("clouds")
+    s.collection.children.link(cc)
+    for o in clouds:
+        for c in o.users_collection:
+            c.objects.unlink(o)
+        cc.objects.link(o)
+    key = L.add_sun(Vector((0.75, -0.45, 0.32)).normalized(), energy=3.0, color="#ffb08c", angle=3)
+    key.light_linking.receiver_collection = cc
     far_ranges()
     lake()
     return s

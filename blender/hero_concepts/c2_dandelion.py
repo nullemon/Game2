@@ -69,7 +69,7 @@ def mat_achene():
     nb = NB(mat)
     oc = coord(nb, "Object")
     n1 = noise_tex(nb, 60, 3, 0.5, oc)
-    col = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#3a2410")), (0.8, hexcol("#7a5428"))])
+    col = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#6a4a24")), (0.8, hexcol("#b08850"))])
     nb.finish(principled(nb, col, 0.5, 0.4, bump_node(nb, n1.outputs["Fac"], 0.3, 0.005), sheen=0.3))
     return mat
 
@@ -136,7 +136,7 @@ def build(pose, qual):
     rnd = random.Random(21)
     objs = [sphere("head", mat_head())]
     look = (0.62, -0.72, 0.32) if action else (0.5, -0.85, 0.1)
-    objs += eyes(look, lid_col="#2a1606")
+    objs += eyes(look, lid_col="#2a1606", lid_rho=1.2, lid_k=0.72)
     beaks, fils = [], []
     ach = bmesh.new()
     sweep_dir = Vector((-1.0, 0.0, -0.15)) if action else Vector((-0.12, 0.0, 0.05))

@@ -289,7 +289,7 @@ def build_log(path):
     for x, a in ((-1.6, 0.5), (1.1, -0.3), (2.7, 0.2)):
         b0 = Vector((x, -0.05, 0.3))
         d = Vector((math.sin(a), -0.3, 1)).normalized()
-        tube(bm, [b0, b0 + d * 0.2, b0 + d * 0.3], [0.08, 0.06, 0.05], ring=8, bark=0.1)
+        tube(bm, [b0, b0 + d * 0.12, b0 + d * 0.18], [0.07, 0.055, 0.045], ring=8, bark=0.1)
     bm.normal_update()
     samp = surface_samples(bm, 2600, rnd, weight=lambda f: max(0.0, f.normal.z - 0.3) * (0.4 + 0.6 * max(0, noise.noise(f.calc_center_median() * 0.8))))
     # ring texture on caps via a separate material slot would be invisible side-on; keep bark only
@@ -309,8 +309,8 @@ def build_log(path):
     for sx in (-1, 1):
         area(Vector((sx * 3.0, 2.0, 0.6)), Vector((sx * 2.0, 0, 0)), 220, size=2.0, color=RIM_COL)
         area(Vector((sx * 0.5, 2.0, 0.6)), Vector((sx * 0.5, 0, 0)), 120, size=2.0, color=RIM_COL)
-    area(Vector((0, 1.0, 2.5)), Vector((0, 0, 0)), 260, size=7.0, color=RIM_COL, shape="RECTANGLE", size_y=1.0)
-    area(Vector((-1.5, -4, 2.5)), Vector((0, 0, 0)), 1300, size=6, color=FILL_COL)
+    area(Vector((0, 1.0, 2.5)), Vector((0, 0, 0)), 150, size=7.0, color=RIM_COL, shape="RECTANGLE", size_y=1.0)
+    area(Vector((-1.5, -4, 2.5)), Vector((0, 0, 0)), 500, size=6, color=FILL_COL)
     render(path)
 
 
@@ -363,7 +363,7 @@ def build_stone(path):
     nb = NB(mat)
     nb.finish(add_shader(nb, principled(nb, hexcol("#050505"), 0.9, 0.2), nb.emission(hexcol("#9fe0c8"), 0.12)))
     obj("rune", rb, mat)
-    hair("moss", moss_strands(samp, rnd, 0.07, 0.007, tuft=6, spread=0.016, lean=(0, -0.2, 0)),
+    hair("moss", moss_strands(samp, rnd, 0.04, 0.007, tuft=6, spread=0.016, lean=(0, -0.6, -0.3)),
          mat_moss_hair("sm", "#030402", "#1d2a10", "#7a8a48", 0.3, sheen=0.3))
     rim_rig((0, 0, 0), 1.25, rim=0.9, fill=1.2, top=0.7)
     render(path)
@@ -559,9 +559,12 @@ def build_gate(path):
     subsurf(go, 2)
     # half-buried in an earthen, mossy mound with rubble
     mb = bmesh.new()
-    blob(mb, (0, 0.1, -2.5), 1.0, 3, squash=(1.62, 0.8, 1.2), subdiv=5, rough=0.14, freq=1.8)
-    for x, z, r in ((-1.45, -2.2, 0.32), (1.5, -2.25, 0.36), (-0.75, -2.35, 0.2), (0.95, -2.0, 0.22), (1.62, -2.42, 0.16), (-1.62, -2.45, 0.17)):
+    blob(mb, (0, 0.1, -2.5), 1.0, 3, squash=(1.48, 0.8, 1.2), subdiv=5, rough=0.14, freq=1.8)
+    for x, z, r in ((-1.45, -2.2, 0.32), (1.5, -2.25, 0.36), (-0.75, -2.35, 0.2), (0.95, -2.0, 0.22), (1.45, -2.42, 0.16), (-1.45, -2.45, 0.17)):
         blob(mb, (x, -0.25, z), r, int(x * 10), squash=(1.2, 0.9, 0.8), subdiv=3, rough=0.25)
+    for v in mb.verts:
+        if abs(v.co.x) > 1.7:
+            v.co.x = math.copysign(1.7 + (abs(v.co.x) - 1.7) * 0.2, v.co.x)
     mb.normal_update()
     samp = surface_samples(mb, 3000, rnd, weight=lambda f: max(0.0, f.normal.z - 0.2))
     samp += ring_samp

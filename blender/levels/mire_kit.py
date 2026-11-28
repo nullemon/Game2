@@ -40,6 +40,8 @@ def setup(width, height, samples=32, pct=100, transparent=True, threads=3, expos
     s.cycles.transmission_bounces = 2
     s.cycles.transparent_max_bounces = 8
     s.cycles.volume_bounces = 0
+    s.cycles.volume_biased = True
+    s.cycles.volume_step_rate = 1.0
     s.cycles.caustics_reflective = False
     s.cycles.caustics_refractive = False
     s.cycles.sample_clamp_indirect = 4.0
@@ -877,12 +879,12 @@ def swamp_tree(bag, rnd, base, height, lean=0.0, moss=1.0, leaves=1.0, stilts=0,
     # stilt roots
     for i in range(stilts):
         side = -1 if i % 2 else 1
-        h0 = rnd.uniform(0.05, 0.22) * height
+        h0 = rnd.uniform(0.04, 0.13) * height
         p = base + Vector((0, 0, h0))
-        dd = Vector((side * rnd.uniform(0.5, 1.0), rnd.uniform(-0.6, 0.6), rnd.uniform(0.0, 0.5))).normalized()
+        dd = Vector((side * rnd.uniform(0.5, 1.0), rnd.uniform(-0.6, 0.6), rnd.uniform(-0.25, 0.15))).normalized()
         rp, rrr = [], []
         rad = r0 * rnd.uniform(0.25, 0.4)
-        stepl = height * rnd.uniform(0.04, 0.07)
+        stepl = height * rnd.uniform(0.022, 0.036)
         for k in range(12):
             rp.append(p.copy())
             rrr.append(rad * (1 - 0.4 * k / 12))
@@ -900,8 +902,8 @@ def swamp_tree(bag, rnd, base, height, lean=0.0, moss=1.0, leaves=1.0, stilts=0,
         lb = bag.bm(leaf_key)
         ls = leaf_size or height * 0.03
         for (p, d, r) in tips:
-            for _ in range(int(40 * leaves)):
-                q = p + Vector((rnd.gauss(0, 1), rnd.gauss(0, 0.6), rnd.gauss(0, 0.5))) * height * 0.07
+            for _ in range(int(30 * leaves)):
+                q = p + Vector((rnd.gauss(0, 1), rnd.gauss(0, 0.6), rnd.gauss(0, 0.5))) * height * 0.04
                 q.z -= abs(rnd.gauss(0, 1)) * height * 0.03
                 nrm = (Vector((0, -1, 0)) * 0.4 + rand_dir(rnd)).normalized()
                 bag.begin(leaf_key)
@@ -1232,3 +1234,138 @@ def chain(bag, a, b, n=None, key="iron", r=0.008):
         p.z -= math.sin(t * math.pi) * 0.02 * (a - b).length
         pts.append(p)
     tube(bag.bm(key), pts, [r] * len(pts), ring=4, bark=0.0, cap=False)
+
+
+def _camera_bg(value):
+    """Make camera rays see a constant background (other rays keep the world)."""
+    w = bpy.context.scene.world
+    nt = w.node_tree
+    out = [n for n in nt.nodes if n.type == "OUTPUT_WORLD"][0]
+    lk = out.inputs["Surface"].links
+    src = lk[0].from_socket if lk else None
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    bg.inputs[0].default_value = (value, value, value, 1)
+    bg.inputs[1].default_value = 1.0
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+    if src is not None:
+        nt.links.new(src, mx.inputs[1])
+    nt.links.new(bg.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs["Surface"])
+    return mx
+
+
+def _save_exr(path):
+    r = bpy.context.scene.render
+    r.image_settings.file_format = "OPEN_EXR"
+    r.image_settings.color_depth = "32"
+    r.image_settings.color_mode = "RGBA"
+    r.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def _read_exr(path):
+    import numpy as np
+    im = bpy.data.images.load(path)
+    w, h = im.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    im.pixels.foreach_get(px)
+    bpy.data.images.remove(im)
+    return px.reshape(h, w, 4), w, h
+
+
+def render_clean_alpha(out_png, alpha_samples=12):
+    """Two-pass render for RGBA layers with volumetrics.
+    A: opaque render over a black camera background (OIDN-denoised premultiplied colour).
+    B: transmittance-only render (white camera background, black surfaces,
+       absorption-only volumes, no lights) -> smooth, noise-free alpha.
+    Combined straight colour is view-transformed (AgX) by Blender on save."""
+    import numpy as np
+    s = bpy.context.scene
+    tmp = out_png[:-4]
+    vs = (s.view_settings.view_transform, s.view_settings.look, s.view_settings.exposure)
+    s.render.film_transparent = False
+    _camera_bg(0.0)
+    t0 = time.time()
+    _save_exr(tmp + "_A.exr")
+    tA = time.time() - t0
+    # ---- pass B: transmittance
+    black = bpy.data.materials.new("__black")
+    black.use_nodes = True
+    nt = black.node_tree
+    nt.nodes.clear()
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    e = nt.nodes.new("ShaderNodeEmission")
+    e.inputs[1].default_value = 0.0
+    nt.links.new(e.outputs[0], o.inputs["Surface"])
+    done = {}
+    for mat in list(bpy.data.materials):
+        if mat == black or not mat.use_nodes:
+            continue
+        nt = mat.node_tree
+        outs = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"]
+        if not outs:
+            continue
+        out = outs[0]
+        # volume -> pure absorption with the same density
+        vl = out.inputs["Volume"].links
+        if vl:
+            vnode = vl[0].from_node
+            if vnode.type == "PRINCIPLED_VOLUME":
+                ab = nt.nodes.new("ShaderNodeVolumeAbsorption")
+                ab.inputs["Color"].default_value = (0, 0, 0, 1)
+                dl = vnode.inputs["Density"].links
+                if dl:
+                    nt.links.new(dl[0].from_socket, ab.inputs["Density"])
+                else:
+                    ab.inputs["Density"].default_value = vnode.inputs["Density"].default_value
+                nt.links.new(ab.outputs[0], out.inputs["Volume"])
+        sl = out.inputs["Surface"].links
+        if sl:
+            src = sl[0].from_socket
+            em = nt.nodes.new("ShaderNodeEmission")
+            em.inputs[1].default_value = 0.0
+            if src.node.type == "MIX_SHADER" and src.node.inputs[2].links and \
+                    src.node.inputs[2].links[0].from_node.type == "BSDF_TRANSPARENT":
+                # keep transparency masks (water fade, gobo is camera-invisible anyway)
+                nt.links.new(em.outputs[0], src.node.inputs[1])
+            else:
+                nt.links.new(em.outputs[0], out.inputs["Surface"])
+    for ob in s.objects:
+        if ob.type == "LIGHT":
+            ob.data.energy = 0.0
+    w = s.world.node_tree
+    for n in list(w.nodes):
+        if n.type == "BACKGROUND" and n.inputs[0].default_value[0] == 0.0 and n.inputs[1].default_value == 1.0:
+            n.inputs[0].default_value = (1, 1, 1, 1)
+    sm = (s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling)
+    s.cycles.samples = alpha_samples
+    s.cycles.use_denoising = False
+    s.cycles.use_adaptive_sampling = False
+    t0 = time.time()
+    _save_exr(tmp + "_B.exr")
+    tB = time.time() - t0
+    s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = sm
+    A, wd, ht = _read_exr(tmp + "_A.exr")
+    B, _, _ = _read_exr(tmp + "_B.exr")
+    T = np.clip(B[..., :3].mean(axis=2), 0.0, 1.0)
+    al = 1.0 - T
+    al[al < 0.003] = 0.0
+    rgb = A[..., :3] / np.maximum(al, 1e-3)[..., None]
+    rgb[al <= 0] = 0
+    res = np.concatenate([rgb, al[..., None]], axis=2).astype(np.float32)
+    img = bpy.data.images.new("__comb", wd, ht, alpha=True, float_buffer=True)
+    img.alpha_mode = "STRAIGHT"
+    img.pixels.foreach_set(res.ravel())
+    s.render.image_settings.file_format = "PNG"
+    s.render.image_settings.color_mode = "RGBA"
+    s.render.image_settings.color_depth = "8"
+    s.view_settings.view_transform, s.view_settings.look, s.view_settings.exposure = vs
+    img.save_render(out_png, scene=s)
+    bpy.data.images.remove(img)
+    print(f"[mire] two-pass: colour {tA:.0f}s, alpha {tB:.0f}s", flush=True)
+    return tA + tB
+
+
+import time  # noqa: E402

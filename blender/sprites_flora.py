@@ -344,7 +344,7 @@ def build_mushrooms(path):
     mound.normal_update()
     samp = surface_samples(mound, 700, rnd, weight=lambda f: max(0.0, f.normal.z))
     x0, x1, _, z1 = bms_bbox([stem, cap])
-    k = min(1.85 / (2 * max(abs(x0), abs(x1), 0.9 * 1.2)), 1.9 / z1)
+    k = min(1.8 / (2 * max(abs(x0), abs(x1), 0.9 * 1.2 * 1.25)), 1.9 / z1)
     scale_bms([stem, cap, mound], k)
     samp = [(p * k, n) for p, n in samp]
     scene(200, 200, samples=80, cz=1.0)

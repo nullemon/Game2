@@ -37,7 +37,7 @@ def mat_nut():
     zt.inputs["From Min"].default_value = -1.0
     zt.inputs["From Max"].default_value = 0.6
     nb.l(sep.outputs[2], zt.inputs["Value"])
-    col = nb.ramp(grain, [(0.3, hexcol("#3a1606")), (0.5, hexcol("#7a3410")), (0.68, hexcol("#b25a1e")), (0.8, hexcol("#d88a3a"))])
+    col = nb.ramp(grain, [(0.25, hexcol("#5a240a")), (0.5, hexcol("#8a3e14")), (0.7, hexcol("#a8521c")), (0.85, hexcol("#c87a34"))])
     col = nb.mix_rgb(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, zt.outputs[0]), 0.45), col, hexcol("#2a1006"))
     sp = noise_tex(nb, 70, 2, 0.5, oc)
     col = nb.mix_rgb(nb.math("MULTIPLY", nb.math("GREATER_THAN", sp.outputs["Fac"], 0.7), 0.25), col, hexcol("#1a0a04"))
@@ -82,8 +82,8 @@ def mat_oak():
     vein = nb.math("MAXIMUM", mid, nb.math("MULTIPLY", lat, 0.6))
     n1 = noise_tex(nb, 25, 4, 0.6, oc)
     edge = nb.math("POWER", nb.math("ABSOLUTE", v), 3.0)
-    col = nb.ramp(u, [(0.0, hexcol("#2a5a14")), (0.7, hexcol("#5a9a24")), (1.0, hexcol("#9ab030"))])
-    col = nb.mix_rgb(nb.math("MULTIPLY", edge, 0.8), col, hexcol("#d89a28"))
+    col = nb.ramp(u, [(0.0, hexcol("#1e4a10")), (0.7, hexcol("#3e7a1c")), (1.0, hexcol("#6a9024"))])
+    col = nb.mix_rgb(nb.math("MULTIPLY", edge, 0.6), col, hexcol("#c88a20"))
     col = nb.mix_rgb(nb.math("MULTIPLY", vein, 0.5), col, hexcol("#c8d870"))
     col = nb.mix_rgb(nb.math("MULTIPLY", n1.outputs["Fac"], 0.2), col, hexcol("#1a3a0a"))
     d = principled(nb, col, 0.4, 0.5, bump_node(nb, nb.math("SUBTRACT", 1.0, vein), 0.3, 0.004), sheen=0.4, sheen_col=hexcol("#f8ffe0"), coat=0.25)
@@ -230,8 +230,8 @@ def build(pose, qual):
         a = math.pi * k
         fwd = Vector((math.cos(a), math.sin(a), 0.12))
         side = Vector((-math.sin(a), math.cos(a), 0))
-        side = Matrix.Rotation(math.radians(20), 3, fwd.normalized()) @ side
-        oak_leaf(bm, Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0)), fwd, side, 0.82, 0.2, us, vs)
+        side = Matrix.Rotation(math.radians(38), 3, fwd.normalized()) @ side
+        oak_leaf(bm, Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0)), fwd, side, 0.85, 0.27, us, vs)
     lo = obj("oakleaves", bm, mat_oak())
     add_attr(lo, "lu", us)
     add_attr(lo, "lv", vs)
@@ -242,7 +242,7 @@ def build(pose, qual):
     hub.parent = rotor
     if action:
         motion_blur(0.6)
-        spin(rotor, 2, 140)
+        spin(rotor, 2, 240)
         root.rotation_euler = (0, math.radians(-12), 0)
     lights(rim=1.0, rim_col="#ffd8a8", rim2_col="#e8ffd0", fill_col="#8090b8")
     finish(NAME, pose, qual, glow=0.5)

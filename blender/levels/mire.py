@@ -42,7 +42,7 @@ SIZES = dict(sky=(1920, 1080), far=(3840, 1080), mid=(6400, 1080), near=(10240, 
 MOON = "#cfe6ff"
 WARM = (1.0, 0.63, 0.27)
 # moon direction (travel) shared by every layer: from upper-left, slightly behind
-MOON_DIR = (0.72, -0.3, -0.56)
+MOON_DIR = (0.7, 0.28, -0.6)
 
 
 # ============================================================================ SKY
@@ -272,12 +272,12 @@ def base_mats():
         bark=bark_mat("bark", base="#2b2924", dark="#0f0f0d"),
         ivy=leaf_mat("ivy", "#1d3819", "#3b5e27", trans="#6f9a3a"),
         ivystem=matte_mat("ivystem", "#1a1813"),
-        moss=leaf_mat("moss", "#4a5a46", "#6e7c60", trans="#9fb08a", trans_amt=0.5, rough=0.85),
+        moss=leaf_mat("moss", "#454f43", "#646f5c", trans="#8a9a7c", trans_amt=0.5, rough=0.85),
         treeleaf=leaf_mat("treeleaf", "#1b301d", "#34512b", trans="#55803a"),
         reed=leaf_mat("reed", "#1e2a17", "#3d4a26", trans="#6b7a3a", trans_amt=0.25),
         cattail=matte_mat("cattail", "#1e130c", rough=0.9),
         lily=leaf_mat("lily", "#12261a", "#25402a", trans="#40703a", trans_amt=0.15, rough=0.35, spec=0.6),
-        firefly=glow_mat("firefly", col="#d9ffa8", strength=30, core="#fff6c0"),
+        firefly=glow_mat("firefly", col="#c8f07a", strength=9, core="#ffe9a0"),
         lampglow=glow_mat("lampglow", col="#ffc46b", strength=25, core="#fff0c8"),
     )
 
@@ -434,24 +434,22 @@ def build_mid(o):
     # ---------------- trees: hand-placed (x, y, height, lean, stilts, moss, leaves)
     tb = Bag("mid_trees")
     for (x, y, h, lean, st, moss, lv) in [
-        (2.6, 14.0, 4.6, 0.15, 0, 1.3, 0.3), (4.4, 21.5, 3.6, -0.1, 0, 1.0, 0.2),          # dead pair, left
-        (12.0, 16.5, 5.6, -0.12, 8, 1.2, 1.0), (14.6, 22.0, 4.4, 0.18, 6, 1.0, 0.9),      # mangroves
-        (16.6, 13.0, 3.2, 0.25, 5, 0.9, 0.7),
-        (31.6, 25.0, 6.2, 0.05, 0, 1.4, 0.4), (34.5, 15.0, 4.0, -0.25, 7, 1.1, 0.8),     # quiet middle
-        (39.2, 19.5, 5.2, 0.12, 8, 1.3, 1.0), (41.0, 23.5, 4.0, -0.15, 5, 1.0, 0.7),     # before the arch
-        (57.0, 16.0, 5.0, -0.18, 7, 1.3, 0.9), (60.2, 22.0, 6.0, 0.1, 0, 1.4, 0.35),      # right / wrap
-        (62.6, 13.5, 3.4, 0.22, 4, 1.0, 0.6),
+        (2.6, 14.0, 4.2, 0.15, 0, 1.3, 0.3),                                               # dead, left
+        (12.0, 16.5, 4.6, -0.12, 7, 1.2, 0.8), (16.4, 13.0, 3.0, 0.25, 5, 0.9, 0.6),      # mangroves
+        (31.6, 25.0, 5.4, 0.05, 0, 1.4, 0.3),                                              # quiet middle (in mist)
+        (38.8, 19.5, 4.4, 0.12, 7, 1.3, 0.8),                                              # before the arch
+        (57.4, 16.0, 4.4, -0.18, 6, 1.3, 0.8), (62.6, 13.5, 3.0, 0.22, 4, 1.0, 0.5),       # right / wrap
     ]:
         swamp_tree(tb, rnd, (x, y, 0.0), h, lean=lean, moss=moss, leaves=lv, stilts=st, r0=h * 0.042,
                    leaf_size=h * 0.018, moss_len=1.2, buttress=0.9 if st == 0 else 0.5)
     # background trees deep in the mist (bridge to the far layer)
-    for i, x in enumerate([1.0, 8.5, 18.0, 27.0, 36.5, 50.5, 55.0, 61.0]):
-        swamp_tree(tb, rnd, (x + rnd.uniform(-1, 1), rnd.uniform(29, 33), 0.0), rnd.uniform(4.5, 6.5),
+    for i, x in enumerate([7.5, 17.0, 35.5, 52.0, 61.0]):
+        swamp_tree(tb, rnd, (x + rnd.uniform(-1, 1), rnd.uniform(29, 33), 0.0), rnd.uniform(3.5, 5.0),
                    lean=rnd.uniform(-0.2, 0.2), moss=1.0, leaves=0.5, stilts=rnd.choice([0, 5]), r0=0.2,
                    leaf_size=0.09)
     # ---------------- small ruins: broken wall pieces, round stump, fallen column
     sb = Bag("mid_ruins")
-    for (x, y, w, h) in [(28.5, 14.5, 2.2, 1.1), (55.0, 19.0, 1.8, 1.5), (0.8, 18.0, 1.6, 0.9)]:
+    for (x, y, w, h) in []:
         islet(sb, rnd, "rock", (x, y + 0.2, -0.1), w * 0.8, 0.9, 0.25)
         sb.begin("stone")
         prof = []
@@ -483,9 +481,9 @@ def build_mid(o):
             lily_pad(sb.bm("lily"), rnd, (x + rnd.gauss(0, 0.9), y + rnd.gauss(0, 0.6), 0.004), rnd.uniform(0.08, 0.2))
             sb.end("lily", rnd.random())
     # ---------------- fireflies (clustered around the landmarks)
-    fireflies(sb, rnd, "firefly", 40, TX - 4, TX + 4, TY - 6, TY - 1, 0.3, 4.0)
-    fireflies(sb, rnd, "firefly", 35, AX - 3, AX + 6, AY - 5, AY, 0.3, 3.5)
-    fireflies(sb, rnd, "firefly", 45, 0, W, 4, 16, 0.2, 2.5, r=0.014)
+    fireflies(sb, rnd, "firefly", 18, TX - 4, TX + 4, TY - 6, TY - 1, 0.3, 3.5, r=0.014)
+    fireflies(sb, rnd, "firefly", 16, AX - 3, AX + 6, AY - 5, AY, 0.3, 3.0, r=0.014)
+    fireflies(sb, rnd, "firefly", 30, 0, W, 4, 16, 0.2, 2.2, r=0.012)
     for bag in (rb, lb, tb, sb):
         bag.build(mats)
     for (pnt, pw) in lamps:
@@ -493,9 +491,9 @@ def build_mid(o):
     # ---------------- environment
     water_plane("water", -8, W + 8, -10, 36, 0.0, fade=(25.0, 34.0), base="#010304", rough=0.05, ripple=0.08)
     sun(MOON_DIR, 5.0, hexcol(MOON), angle=0.5)
-    gobo("gobo", -12, W + 12, -15, 60, 18, W, scale=0.2, th=0.5)
+    gobo("gobo", -12, W + 12, -15, 60, 18, W, scale=0.2, th=0.57)
     fog_volume("fog", -8, W + 8, -4, 40, -0.3, 13, W, color="#a3c2cc", dens=0.008, low=0.11, low_h=0.55,
-               patch_scale=0.33, patch_amt=0.85, aniso=0.55, emission="#24404c", emission_strength=0.5, dens_h=3.0)
+               patch_scale=0.33, patch_amt=0.85, aniso=0.55, emission="#24404c", emission_strength=0.5, dens_h=1.6)
     wrap_duplicates(W)
 
 
@@ -627,7 +625,10 @@ def render_to(path, border=None):
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = border
     r.filepath = path
     t = time.time()
-    bpy.ops.render.render(write_still=True)
+    if r.film_transparent:
+        K.render_clean_alpha(path, alpha_samples=32)
+    else:
+        bpy.ops.render.render(write_still=True)
     dt = time.time() - t
     print(f"[mire] rendered {path} in {dt:.0f}s", flush=True)
     return dt
