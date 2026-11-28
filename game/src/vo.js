@@ -62,22 +62,27 @@ export function makeVO(audio,{onLine}={}){
  /** how long a line lasts (seconds): the recording, the index's duration, or an estimate from the text */
  function length(id){const b=bufs.get(id);if(b)return b.duration;const {e,text}=entry(id);const d=e&&(+e.duration||+e.dur);if(d)return d;
   if(SOUND_ONLY_LEN[id])return SOUND_ONLY_LEN[id];return Math.max(1.1,.45+text.length/17);}
- const silent=id=>/^\(.*\)$/.test(entry(id).text.trim());
+ const silent=id=>{const t=entry(id).text.trim();return !t||/^\(.*\)$/.test(t)||!!SOUND_ONLY_LEN[id];};
+ /* lines whose recording opens with a reverse swell: the words start this much later */
+ const LEAD={door_alka:.5,late_behind:.5};
  function play(id,o={}){
   const {speaker,text}=entry(id),dur=length(id),a=audio.ctx,buf=bufs.get(id);
-  if(!silent(id)&&onLine)onLine(speaker,text,dur+.35,id);
+  const lead=LEAD[id]||0;
+  if(!silent(id)&&onLine)onLine(speaker,text,dur+.35-lead,id,lead);
   if(!bufs.has(id))fetchRaw(id);
   if(a&&buf){
    if(!analyser){analyser=a.createAnalyser();analyser.fftSize=256;data=new Float32Array(analyser.fftSize);}
    const src=a.createBufferSource();src.buffer=buf;const g=a.createGain();g.gain.value=o.gain??1;src.connect(g);
-   const node=o.x!==undefined||o.pan!==undefined?audio.at(o,audio.voBus):audio.voBus;g.connect(node);g.connect(analyser);src.start();
+   /* pre-panned stereo recordings (whispers, ghost lines) keep their own image: distance only, no extra pan */
+   const ent=index.get(id),stereo=!!(ent&&ent.stereo);
+   const node=stereo?(o.x!==undefined?audio.at({gain:audio.rel(o.x,o.z).d>3?.6:1},audio.voBus):audio.voBus):o.x!==undefined||o.pan!==undefined?audio.at(o,audio.voBus):audio.voBus;g.connect(node);g.connect(analyser);src.start();
    if(o.owner!==false){cur=src;curUntil=performance.now()+buf.duration*1000;}
    src.onended=()=>{if(cur===src)cur=null;};
    if(!o.noDuck){audio.duck(.42);clearTimeout(duckTimer);duckTimer=setTimeout(()=>audio.duck(1),buf.duration*1000+150);}
-   return {dur,real:true,speaker};
+   return {dur,real:true,speaker,lead};
   }
   fakeUntil=performance.now()+dur*1000;
-  return {dur,real:false,speaker};
+  return {dur,real:false,speaker,lead};
  }
  /** stop the current recording (a cut: caught, pause, restart) */
  function stop(){if(cur){try{cur.stop();}catch(e){}cur=null;}fakeUntil=0;audio.duck(1);}
@@ -86,5 +91,5 @@ export function makeVO(audio,{onLine}={}){
   if(cur&&analyser&&now<curUntil+80){analyser.getFloatTimeDomainData(data);let e=0;for(let i=0;i<data.length;i++)e+=data[i]*data[i];v=Math.min(1,Math.sqrt(e/data.length)*5.5);}
   else if(now<fakeUntil){const t=now/1000;v=Math.max(0,.55+.45*Math.sin(t*13.1)*Math.sin(t*4.3+1))*.8;}
   sm+=(v-sm)*.35;return sm;}
- return {play,stop,amp,prefetch,ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;}};
+ return {play,stop,amp,prefetch,ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;},get decoded(){return bufs.size;}};
 }

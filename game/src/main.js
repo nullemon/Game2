@@ -28,11 +28,11 @@ const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tie
 const audio=sound(settings);
 const NAMES={DAD:'Dad',MUM:'Mum',YOU:'You',ALKA:'Aunt Alka',WATCHER:'',CHILD:''};
 const vlog=[];
-const vo=makeVO(audio,{onLine:(sp,text,d,id)=>{vlog.push([+s.age.toFixed(2),id]);say(NAMES[sp]??sp,text,d);}});
+const vo=makeVO(audio,{onLine:(sp,text,d,id,lead)=>{vlog.push([+s.age.toFixed(2),id]);if(lead)later(lead,()=>say(NAMES[sp]??sp,text,d));else say(NAMES[sp]??sp,text,d);}});
 let rand=Math.random;
 let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',settingsFrom='menu',dialog=null,lastScore=-1,lastLives=-1,lastPhase='',lastTarget='',lastObj='',knownUse='',lastThunder=-1,lastWipe=-1,intro=0,endAnim=0,curInput='',didLook=!!SAVE.get('look-taught',false),didWalk=!!SAVE.get('walk-taught',false),didEyes=!!SAVE.get('eyes-taught',false),aimId=null,stickId=null,lx=0,ly=0,jx=0,jy=0,best=SAVE.get('best',0),lastAudio='',needsFrame=true;
 /* story/horror runtime (reset by begin) */
-let speakUntil=0,speaker='',timers=[],rideCues=[],rideIx=0,overlay='',eyesPointer=false,eyesKey=false,eyesStudio=null,eyelid=0,lidShown=-1,respawnFade=0,shakeUntil=0,shakeAmp=0,gutterUntil=0,heartLevel=0,ringNext=0,saidGate=false,waved=false,photoSeen=false,lockCursor=0,rideHum=false;
+let clockH=null,clockEnd=0,ringH=null,speakUntil=0,speaker='',timers=[],rideCues=[],rideIx=0,overlay='',eyesPointer=false,eyesKey=false,eyesStudio=null,eyelid=0,lidShown=-1,respawnFade=0,shakeUntil=0,shakeAmp=0,gutterUntil=0,heartLevel=0,ringNext=0,saidGate=false,waved=false,photoSeen=false,lockCursor=0,rideHum=false;
 const fxT={crow:-1,key:-1,win:-1,run:-1,rattle:-1};
 if(!HD_AVAILABLE){const hdRow=ui.el.querySelector('[data-tr-setting=hd]');if(hdRow)hdRow.closest('label').style.display='none';}
 const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),tiles=q('.tr-ticks'),hint=q('.tr-hint'),cinema=q('.tr-black'),
@@ -75,10 +75,12 @@ function begin(){
  world.reset();s=newRun();s.w=WATCH.newWatcher();s.d=DIR.newDirector();s.radio=newRadio(rand);s.lockDigits=[0,0,0,0];
  yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastScore=lastLives=-1;lastTarget=lastPhase=lastObj='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
  speakUntil=0;speaker='';timers=[];rideIx=0;overlay='';eyesStudio=null;eyelid=0;lidShown=-1;respawnFade=0;shakeUntil=shakeAmp=0;gutterUntil=0;heartLevel=0;ringNext=0;saidGate=waved=photoSeen=rideHum=false;lockCursor=0;
+ hud.classList.remove('tr-scared');if(clockH)clockH.stop(.2);if(ringH)ringH.stop(.2);clockH=ringH=null;
  for(const k in fxT)fxT[k]=-1;vo.stop();puzzles.show('');eyesBox.hidden=true;scare.hidden=true;vlog.length=0;
  /* the drive: Mum and Dad talk; the radio switches itself on; Dad switches it off. Timed from the real line lengths. */
  const L=id=>vo.length(id);let t=.8;rideCues=[];const cue=(id,gap)=>{rideCues.push([t,id]);t+=L(id)+gap;};
- cue('car_mum_1',.35);cue('car_dad_1',.45);rideCues.push([t,'radio_on']);t+=.6;rideCues.push([t,'car_radio_hum']);t+=Math.min(L('car_radio_hum'),3.8)+.15;cue('car_dad_3',.7);cue('car_mum_2',.4);cue('car_dad_2',.5);
+ t=.5;cue('car_mum_1',.25);cue('car_dad_1',.3);rideCues.push([t,'radio_on']);t+=.5;rideCues.push([t,'car_radio_hum']);t+=Math.min(L('car_radio_hum'),3.2)+.15;cue('car_dad_3',.4);
+ /* the rest of the parents' talk happens once parked (skipped if you step out): keeps the drive ~18 s with the real lines */
  s.rideLen=Math.max(CONFIG.story.drive,t+.3);
  vo.prefetch(RIDE_IDS);vo.prefetch(['watcher_breath','watcher_pass','watcher_scream','late_behind','call_dad','you_ring_inside','noanswer_dad','knock_you','door_alka','foyer_dad','slam_you']);
  surface('game');refresh();score();livesHud();PF.report('started');
@@ -101,8 +103,8 @@ function behind(dist=1.4){const a=Math.PI*(2/3+rand()/3)*(rand()<.5?-1:1),fx=-Ma
 function shake(amp,sec){if(!settings.jumpscares)return;shakeAmp=Math.max(shakeAmp,amp);shakeUntil=Math.max(shakeUntil,s.age+sec);}
 function event(e){if(!e)return;
  switch(e){
- case 'parked':voice('park_dad');break;
- case 'exit':yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('exit');later(.5,()=>voice('you_exit'));later(1.6,()=>audio.play('thunder'));break;
+ case 'parked':{const d=voice('park_dad');later(d+.4,()=>{if(s.phase!=='parked')return;const d2=voice('car_mum_2');later(d2+.3,()=>{if(s.phase==='parked')voice('car_dad_2');});});}break;
+ case 'exit':vo.stop();speakUntil=s.age;yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('exit');later(.5,()=>voice('you_exit'));later(1.6,()=>audio.play('thunder'));break;
  case 'gatelocked':audio.play('chain',{x:0,z:8.2});if(!saidGate){saidGate=true;voice('gate_dad',dadAt());}break;
  case 'gatelocked2':audio.play('chain',{x:0,z:8.2});say('You','Chained shut. The key must be in the post box.',2.6);break;
  case 'crow':saidGate=true;audio.play('crow',{x:-1.4,z:8.4});fxT.crow=s.age;fxT.key=s.age+.12;shake(.035,.45);HAPTICS.heavy();
@@ -110,7 +112,7 @@ function event(e){if(!e)return;
  case 'key':audio.play('key');HAPTICS.tap();break;
  case 'gate':audio.play('unlock',{x:0,z:8.2});later(.65,()=>audio.play('gate',{x:0,z:8.1}));later(1.0,()=>voice('gate_open_dad',dadAt()));later(1.3,()=>{s.dad.mode='in';s.dad.seg=0;});break;
  case 'call':voice('call_dad',dadAt());ringNext=2.4;break;
- case 'noanswer':voice('noanswer_dad',dadAt());break;
+ case 'noanswer':if(ringH){ringH.stop(.3);ringH=null;}voice('noanswer_dad',dadAt());break;
  case 'knock':audio.play('knock',{x:0,z:0});later(.55,()=>{s.waitLen=.55+voice('knock_you')+.6;});s.waitLen=.55+vo.length('knock_you')+.6;break;
  case 'frontopen':audio.play(e,{x:0,z:0});HAPTICS.bump();{const d=voice('door_alka',{x:0,z:-1.4});later(d+.9,()=>{const d2=voice('foyer_dad',dadAt());later(d2+.2,()=>{if(!s.slammed){s.dad.mode='out';s.dad.seg=0;}});});}break;
  case 'slam':audio.play('slam',{x:0,z:0});shake(.03,.5);HAPTICS.heavy();later(.75,()=>voice('slam_you'));later(3.6,()=>audio.play('above'));WATCH.arm(s,s.w,rand);s.d.last=s.age;break;
@@ -168,14 +170,14 @@ function presenceEvent(e){
  case 'survived':heartLevel=.6;s.d.last=s.age;break;
  case 'end':eyesBox.hidden=true;heartLevel=0;break;
  case 'caught':
-  vo.stop();closeOverlay();eyesBox.hidden=true;eyesStudio=eyesStudio===null?null:false;eyesPointer=eyesKey=false;HAPTICS.heavy();
-  soundLine('watcher_scream','scream',{gain:1.2});
+  vo.stop();closeOverlay();eyesBox.hidden=true;hud.classList.add('tr-scared');eyesStudio=eyesStudio===null?null:false;eyesPointer=eyesKey=false;HAPTICS.heavy();
+  if(soundLine('watcher_scream','scream',{gain:1.1}))audio.play('sting',{gain:.75});
   if(settings.jumpscares){shake(.06,1.0);
    if(!world.hasWatcher){scareFace.style.backgroundImage=`url("${faceURL()}")`;scare.hidden=false;scare.classList.remove('tr-go','tr-blink');void scare.offsetWidth;scare.classList.add('tr-go');}}
   break;
- case 'black':scare.hidden=true;scare.classList.remove('tr-go');heartLevel=0;audio.hush();soundLine('late_behind','whisper',{pan:.3});say(NAMES.ALKA,vo.entry('late_behind').text,1.7);break;
+ case 'black':scare.hidden=true;scare.classList.remove('tr-go');heartLevel=0;audio.hush();if(!soundLine('late_behind','whisper',{pan:.3}))say(NAMES.ALKA,vo.entry('late_behind').text,1.7);break;
  case 'lost':
-  s.lives=Math.max(0,s.lives-1);livesHud();audio.play('snuff');
+  hud.classList.remove('tr-scared');s.lives=Math.max(0,s.lives-1);livesHud();audio.play('snuff');
   if(s.lives<=0){gameOver();return;}
   yaw=tyaw=respawn(s);pitch=tpitch=0;mvx=mvy=0;respawnFade=1;s.d.last=s.age;if(s.radio){s.radio.hold=0;s.radio.dir=0;}
   if(s.lockWrong>=3)s.photoArm=true;
@@ -195,7 +197,7 @@ function directorEvent(e){
  case 'above':audio.play('above');break;
  case 'whisper':{const p=behind();soundLine('name_whisper','whisper',p);break;}
  case 'giggle':soundLine('child_giggle','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
- case 'clock':audio.play('clock',{x:-4.9,z:-1.0,falloff:.12});break;
+ case 'clock':clockH=audio.handle('clock',{x:-4.9,z:-1.0,falloff:.12});if(clockH){clockEnd=s.age+10.5;}else audio.play('clock',{x:-4.9,z:-1.0,falloff:.12});break;
  case 'dust':audio.play('dust');dust.hidden=false;dust.style.animation='none';void dust.offsetWidth;dust.style.animation='';setTimeout(()=>{dust.hidden=true;},1900);break;
  case 'gutter':gutterUntil=s.age+1.4;audio.play('gutter',{x:-1.37,z:-3.25});break;
  case 'runner':fxT.run=s.age;audio.play('runner',{x:0,z:-7.2});break;
@@ -288,7 +290,8 @@ function update(dt){
  if(s.phase==='gate'&&!saidGate&&s.key===0&&Math.hypot(s.x,s.z-8.3)<2.7){saidGate=true;s.gateTried=true;voice('gate_dad',dadAt());}
  if(s.phase==='walk'&&s.dad.arrived&&!waved){waved=true;s.dad.anim='wave';}
  /* Dad's call: the ringtone is heard faintly from inside the house */
- if(s.phase==='ring'){if(ringNext&&s.t>=ringNext){audio.play('ringinside',{x:0,z:-1.6,falloff:.2});ringNext=audio.has('ringinside')?0:ringNext+2.6;if(ringNext>CONFIG.story.ring-.8)ringNext=0;}
+ if(clockH&&(s.age>clockEnd||s.z<-5.35)){clockH.stop(1.2);clockH=null;}
+ if(s.phase==='ring'){if(ringNext&&s.t>=ringNext){ringH=audio.handle('ringinside',{x:0,z:-1.6,falloff:.2});if(!ringH)audio.play('ringinside',{x:0,z:-1.6,falloff:.2});ringNext=ringH?0:ringNext+2.6;if(ringNext>CONFIG.story.ring-.8)ringNext=0;}
   if(s.t>=4.5&&s.t-dt<4.5)voice('you_ring_inside');}
  /* the photo changes once you come back to the foyer (while you're not looking at it) */
  if(s.photoArm&&!s.photoAlt&&s.z>-5.2&&s.z<-.3){const dx=-1.06-s.x,dz=-3.12-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;if(dot<.2)s.photoAlt=true;}
@@ -304,7 +307,9 @@ function update(dt){
  const ride=['ride','parked'].includes(s.phase),rev=s.phase==='reveal',blind=eyesClosed()||w.state==='caught'||w.state==='black'||respawnFade>.5;
  if(rev){
    const goal=Math.atan2(s.x,Math.max(.1,s.z+11.46));let diff=goal-yaw;diff=Math.atan2(Math.sin(diff),Math.cos(diff));yaw+=diff*dt*5.6;pitch+=(Math.atan2(1.64-CONFIG.walk.eye,Math.max(.15,s.z+11.46))-pitch)*dt*5.2;tyaw=yaw;tpitch=pitch;
-   if(s.t>=3.40&&s.t-dt<3.40){voice('late_behind',{pan:.2,behind:.9});audio.play('sting',{gain:1.3});shake(.04,.6);}
+   /* the recording opens with a 0.5 s reverse swell: start it early so the words land with the sting at 3.4 s */
+   if(s.t>=2.90&&s.t-dt<2.90)voice('late_behind',{pan:.2,behind:.9});
+   if(s.t>=3.40&&s.t-dt<3.40){audio.play('sting',{gain:1.3});shake(.04,.6);}
  }else{
    tyaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyR')))*dt*1.35;
    {const k=1-Math.exp(-dt*20);yaw+=(tyaw-yaw)*k;pitch+=(tpitch-pitch)*k;}
@@ -373,7 +378,7 @@ function render(){
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
 PF.on('before-shot',()=>{needsFrame=true;render();});
 const alog=[];
-if(PF.inDashboard){const p0=audio.play,b0=audio.bed;audio.play=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);p0(n,o);};audio.bed=(m,t)=>{alog.push(['b',+s.age.toFixed(2),m]);b0(m,t);};}
+if(PF.inDashboard){const p0=audio.play,b0=audio.bed,h0=audio.handle;audio.handle=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);return h0(n,o);};audio.play=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);p0(n,o);};audio.bed=(m,t)=>{alog.push(['b',+s.age.toFixed(2),m]);b0(m,t);};}
 /* seeded random for reproducible automated runs */
 function seeded(n){let x=n>>>0||1;return ()=>{x=(Math.imul(1664525,x)+1013904223)>>>0;return x/4294967296;};}
 if(PF.inDashboard)Object.assign(window,{__studio:{
@@ -383,7 +388,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
   radio:s.radio&&{p:s.radio.p,target:s.radio.target,hold:s.radio.hold,locked:s.radio.locked,clear:s.radio.clear,time:s.radio.time},overlay,
   presence:s.w&&{state:s.w.state,t:s.w.t,kind:s.w.kind,count:s.w.count,survived:s.w.survived,caught:s.w.caught,randomLeft:s.w.randomLeft,nextRandom:s.w.nextRandom,x:s.w.x,z:s.w.z},
   eyes:eyesClosed(),eyelid,speaking:speaking(),speaker,dad:{...s.dad},director:s.d&&{last:s.d.last,budget:s.d.budget,log:s.d.log.slice(),enabled:s.d.enabled},
-  vo:{count:vo.count,loaded:vo.loaded},world:world?{hasWatcher:world.hasWatcher,hasProps:world.hasProps,anims:world.anims}:null,rideLen:s.rideLen}),
+  vo:{count:vo.count,loaded:vo.loaded,decoded:vo.decoded,sfx:audio.samples},world:world?{hasWatcher:world.hasWatcher,hasProps:world.hasProps,anims:world.anims}:null,rideLen:s.rideLen}),
  step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);needsFrame=true;stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},
  hold(v){held=!!v;needsFrame=true;if(world)world.lockQuality(!!v);},alog,vlog,
  aim(y,p=0){if(page!=='game'||loop.paused)return;yaw=tyaw=y;pitch=tpitch=p;refresh();},

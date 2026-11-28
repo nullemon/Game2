@@ -120,7 +120,7 @@ export function makeWorld(parent,cfg,tier='light'){
      if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
    else if(n==='characters_dad'){const d=b.nodes.dad;for(const k of ['dad_arm','dad_arm_down'])if(d&&b.nodes[k]&&b.nodes[k].parent!==d&&!b.animations.length)d.attach(b.nodes[k]);scene.add(b.root);house.dad.visible=false;actors[n]=makeActor(b);}
    else if(n==='characters_car'){car.root.add(b.root);actors[n]=makeActor(b);}
-   else if(n==='watcher'){scene.add(b.root);b.root.visible=false;actors[n]=makeActor(b);}
+   else if(n==='watcher'){scene.add(b.root);b.root.visible=false;actors[n]=makeActor(b);b.mats=[];b.root.traverse(o=>{if(o.isMesh&&!b.mats.includes(o.material))b.mats.push(o.material);});}
    else if(n==='props'){scene.add(b.root);props.attach(b);}
    else if(n==='car'){car.root.add(b.root);car.body.visible=false;car.wi.visible=false;}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
@@ -227,7 +227,9 @@ export function makeWorld(parent,cfg,tier='light'){
   fx.doorRoomY=baked.interior_back&&baked.interior_back.nodes.door_room?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
   /* the baked lightmaps already contain all lighting: real-time lights only add a hint of normal-map relief in HD */
   {const k=TIER==='hd'?.12:0;for(const l of [hemi,moon,warm,porch,foyer,hall,room,fill,car.head,car.cab])l.intensity*=k;}
-  LOOK.flash=light;LOOK.dim=dim;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;
+  LOOK.flash=light;LOOK.dim=dim;applyLook(indoor);
+  /* the lunge: a cold key light on her (brightened vertex light) so the face reads even in the dark corridor */
+  {const bw=baked.watcher,w=fx.w;if(bw&&bw.mats&&w&&w.state==='caught'&&fx.lunge3d){const k=1+1.1*Math.min(1,w.t/.35);for(const m of bw.mats){m.color.multiplyScalar(k);m.color.b*=1.08;}}}RAIN.time.value=age;RAIN.flash.value=light;
   r.toneMappingExposure=.74+brightness*.63;
   if(composer)composer.render();else r.render(scene,camera);
  }

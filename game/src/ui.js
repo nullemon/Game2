@@ -122,4 +122,5 @@ const style=`
 @media(orientation:landscape) and (max-height:620px){.tr-eyes{bottom:calc(env(safe-area-inset-bottom,0px) + 20px + 92px + 12px);right:14px}.tr-eyes-btn{width:84px;height:84px}.tr-eyes-btn svg{width:46px;height:46px}.tr-eyes-label{font-size:14px}
  .tr-puzzle{padding:8px 132px}.tr-pz-card{gap:7px;padding:9px 14px 10px}.tr-dial{height:64px}.tr-pz-btn{min-height:46px}.tr-wheel output{height:50px;font-size:34px}.tr-wheel .tr-pz-btn{min-height:42px}.tr-pz-close{min-height:40px}
  .tr-over-lamps{left:27%;top:4%}.tr-over-lamps svg{width:24px;height:24px}.tr-over-line{font-size:30px!important}}
+.tr-hud.tr-scared .tr-top,.tr-hud.tr-scared .tr-controls,.tr-hud.tr-scared .tr-cross,.tr-hud.tr-scared .tr-way{opacity:0;transition:opacity .08s}
 `;

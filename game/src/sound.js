@@ -32,7 +32,9 @@ export function sound(settings){
    try{a=new AudioContext();}catch{return;}
    noise=a.createBuffer(1,a.sampleRate*3,a.sampleRate);const b=noise.getChannelData(0);let n=0;
    for(let i=0;i<b.length;i++){const white=Math.random()*2-1;n=(n+.023*white)/1.023;b[i]=white*.69+n*3.9;}
-   master=a.createGain();amb=a.createGain();fx=a.createGain();vo=a.createGain();amb.connect(master);fx.connect(master);vo.connect(master);master.connect(a.destination);master.gain.value=0;
+   master=a.createGain();amb=a.createGain();fx=a.createGain();vo=a.createGain();amb.connect(master);fx.connect(master);vo.connect(master);
+   /* a gentle limiter so stacked stings, screams and voices never clip */
+   const lim=a.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=6;lim.ratio.value=10;lim.attack.value=.003;lim.release.value=.22;master.connect(lim).connect(a.destination);master.gain.value=0;
    rainFilter=cut('low',.29);rainGain=a.createGain();rainGain.gain.value=0;const src=a.createBufferSource();src.buffer=noise;src.loop=true;src.connect(rainFilter).connect(rainGain).connect(amb);src.start();
    /* night life: crickets, monsoon frogs, house gecko — synthesised, scheduled a little ahead */
    nightFilter=cut('low',.4);nightFilter.frequency.value=9000;night=a.createGain();night.gain.value=0;night.connect(nightFilter).connect(amb);
@@ -87,7 +89,10 @@ export function sound(settings){
   lockrattle:['lock_rattle'],lockopen:['lock_open','lock_click'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],knock:['door_knock','knock_door'],
   unlock:['chain_unlock','padlock_unlock'],chain:['chain_rattle'],radio_on:['radio_static','static_burst'],key:['key_drop','key_pickup'],runner:['footsteps_run','running_steps'],pass:['watcher_pass'],coldbreath:['cold_breath'],frontopen:['door_open'],gate:['gate_creak','gate_open']};
  function has(name){if(samples.has(name))return true;if(ALIAS[name])for(const n of ALIAS[name])if(samples.has(n))return true;return false;}
- function sample(name,o,out=fx,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(at(o,out));s.start();return true;}
+ function sample(name,o,out=fx,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
+ let last=null;
+ /** play a recorded sound and get a handle to fade it out ({stop(fade)}), or null when only the procedural one exists */
+ function handle(name,o){last=null;if(!a||!sample(name,o))return null;const h=last;return {stop(f=.3){try{const t=a.currentTime;h.g.gain.setTargetAtTime(0,t,f/3);h.src.stop(t+f+.05);}catch(e){}}};}
  function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at_=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at_);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at_+d);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2.2);s.stop(at_+d+.02);}
  function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at_=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at_);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at_+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at_+d);o.start(at_);o.stop(at_+d+.02);}
  /* a breathy whispered syllable: noise through two moving formants */
@@ -185,9 +190,9 @@ export function sound(settings){
   while(heartNext<now+.15){const d=heartNext-now;thump(d,.3*v,fx,55);thump(d+.19,.2*v,fx,48);heartNext+=60/rate;}}
  function hush(){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
   if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
- return {unlock,bed,play,volume,has,radio,breath,heart,hush,at,rel,
+ return {unlock,bed,play,volume,has,handle,radio,breath,heart,hush,at,rel,
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},
-  get ctx(){return a;},get voBus(){return vo;},get fxBus(){return fx;}};
+  get ctx(){return a;},get samples(){return samples.size;},get voBus(){return vo;},get fxBus(){return fx;}};
 }
