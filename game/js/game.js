@@ -19,7 +19,7 @@ const FLAP_EVERY = 0.16;     // hold-to-flap repeat (s)
 const MAX_FLOCK = 48;
 const EDGE_T = 64;           // terrain edge body thickness
 const FX_DUR = { grow: 9, shrink: 9, fast: 6, slow: 6 };
-const SIZE = { grow: 1.8, shrink: 0.55 };
+const SIZE = { grow: 1.8, shrink: 0.46 };
 
 const CAT_TERRAIN = 0x0001, CAT_MOSS = 0x0002, CAT_PROP = 0x0004;
 
@@ -166,7 +166,8 @@ export class Game {
         break;
       }
       case 'sleeper':
-        this.sleepers.push({ x: e.x, y: e.y, awake: false, ph: Math.random() * 6 });
+        // rest on the surface found below the given point
+        this.sleepers.push({ x: e.x, y: this.probe(e.x, e.y - 30, 1) - 20, awake: false, ph: Math.random() * 6 });
         break;
       case 'glimmer':
         if (!this.glimmersTaken.has(idx)) this.glimmers.push({ x: e.x, y: e.y, idx, ph: Math.random() * 6 });
@@ -202,7 +203,7 @@ export class Game {
       }
       case 'crate': {
         const b = Bodies.rectangle(e.x, e.y, e.size, e.size, {
-          density: 0.0011, friction: 0.5, frictionAir: 0.01, restitution: 0.05, label: 'crate',
+          density: 0.0006, friction: 0.3, frictionAir: 0.01, restitution: 0.05, label: 'crate',
           collisionFilter: { category: CAT_PROP },
         });
         Composite.add(this.world, b);
@@ -298,7 +299,7 @@ export class Game {
     for (const m of this.moss) {
       if (!m.alive) continue;
       const b = m.body, v = b.velocity;
-      const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.8 : 1);
+      const vy = Math.min(v.y, 0) * 0.4 - FLAP_V * (m.r < BASE_R * 0.8 ? 0.66 : 1);
       const vx = v.x + Math.max(0, camStep * 1.5 - v.x) * 0.45 + 0.25;
       Body.setVelocity(b, { x: vx, y: vy });
       Body.setAngularVelocity(b, b.angularVelocity * 0.5);
@@ -414,7 +415,7 @@ export class Game {
       // gentle forward drive (slightly slower than the camera: you must flap to keep up)
       // cancel Matter's horizontal air drag (it is meant for vertical floatiness only)
       vx /= (1 - AIR);
-      vx += ((camMoving ? camStep * 0.9 : 0.6) - vx) * 0.05;
+      vx += ((camMoving ? camStep * 0.9 : 1.3) - vx) * 0.05;
       if (vy > 9) vy = 9;
       const sp = Math.hypot(vx, vy);
       if (sp > 13) { vx *= 13 / sp; vy *= 13 / sp; }

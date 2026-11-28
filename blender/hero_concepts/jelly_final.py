@@ -225,11 +225,13 @@ def interior(objs, rnd, dim=1.0):
 
 
 def rig_lights():
-    ls = lights(key=0.6, rim=0.8, rim_col="#a8d8ff", rim2_col="#c8b0ff", fill_col="#7080b0", top=0.6)
+    ls = lights(key=0.6, rim=0.8, rim_col="#a8d8ff", rim2_col="#c8b0ff", fill=0, top=0.6)
     ls[0].data.specular_factor = 0.3
     ls[1].data.specular_factor = 0.6
     ls[2].data.specular_factor = 0.6
     ls[3].data.specular_factor = 0.2
+    for l in ls:
+        l.data.transmission_factor = 0.0   # no refracted light-disc inside the smoked bell
 
 
 def post(raw, out):

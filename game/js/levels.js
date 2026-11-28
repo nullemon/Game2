@@ -106,25 +106,34 @@ function crag(x, base, w, tipX, tipY, seed) {
   return [...left, [tipX, tipY], ...right.reverse()];
 }
 
-// Floating rock chunk: irregular top, tapering jagged underside with drips.
+// Floating rock chunk: lumpy irregular top with rounded shoulders, a tapering
+// underside that breaks into several jagged drips, and the odd notch.
 function chunk(cx, top, w, depth, seed) {
-  const n = vnoise(seed + 70), r = rng(seed * 11 + 3);
+  const n = vnoise(seed + 70), n2 = vnoise(seed + 71), r = rng(seed * 11 + 3);
   const pts = [];
   const xl = cx - w / 2, xr = cx + w / 2;
-  for (let x = xl + 10; x <= xr - 10; x += 16) pts.push([Math.round(x), Math.round(top + n(x / 40) * 5 + (r() < 0.12 ? -r() * 7 : 0))]);
-  pts.push([Math.round(xr + 4), Math.round(top + depth * 0.18)]);
-  pts.push([Math.round(xr - 6), Math.round(top + depth * 0.36)]);
-  // underside right -> left: a deep point plus a smaller drip
-  const deep = 0.35 + r() * 0.3, drip = deep + (r() < 0.5 ? -0.28 : 0.25);
-  for (let x = xr - 18; x > xl + 18; x -= 15) {
+  // top surface (left -> right): lumps + small rocky steps
+  for (let x = xl + 14; x <= xr - 14; x += 12) {
     const t = (x - xl) / w;
-    let d = 0.4 + 0.6 * Math.max(0, 1 - Math.abs(t - deep) / 0.42) ** 1.5;
-    d += 0.35 * Math.max(0, 1 - Math.abs(t - drip) / 0.08);
-    d += n(x / 22 + 9) * 0.12 + (r() < 0.2 ? r() * 0.15 : 0);
-    pts.push([Math.round(x), Math.round(top + depth * Math.min(1.25, d))]);
+    const shoulder = Math.max(0, 1 - Math.min(t, 1 - t) / 0.12) ** 2 * depth * 0.22; // rounds the ends down
+    pts.push([Math.round(x), Math.round(top + n(x / 46) * 8 + n2(x / 17) * 3 + shoulder + (r() < 0.08 ? -r() * 8 : 0))]);
   }
-  pts.push([Math.round(xl + 6), Math.round(top + depth * 0.34)]);
-  pts.push([Math.round(xl - 4), Math.round(top + depth * 0.16)]);
+  // right shoulder curling under
+  pts.push([Math.round(xr + 2), Math.round(top + depth * 0.2)]);
+  pts.push([Math.round(xr - 4), Math.round(top + depth * 0.38)]);
+  // underside (right -> left): base taper + 2-4 drips
+  const drips = [];
+  const nd = 2 + ((r() * 3) | 0);
+  for (let k = 0; k < nd; k++) drips.push({ c: 0.18 + r() * 0.64, w: 0.05 + r() * 0.07, d: (k === 0 ? 0.55 : 0.2) + r() * 0.45 });
+  for (let x = xr - 14; x > xl + 14; x -= 9) {
+    const t = (x - xl) / w;
+    let d = 0.42 + 0.5 * Math.sin(Math.PI * t) ** 1.6;
+    for (const dp of drips) d += dp.d * Math.max(0, 1 - Math.abs(t - dp.c) / dp.w) ** 1.3;
+    d += n(x / 13 + 9) * 0.07 + (r() < 0.15 ? r() * 0.1 : 0);
+    pts.push([Math.round(x), Math.round(top + depth * Math.min(1.3, d))]);
+  }
+  pts.push([Math.round(xl + 4), Math.round(top + depth * 0.36)]);
+  pts.push([Math.round(xl - 2), Math.round(top + depth * 0.18)]);
   return pts;
 }
 
@@ -166,14 +175,14 @@ function amberHollow() {
   const ceiling = edge([
     [0, 130], [600, 160], [1100, 120], [1500, 150], [2100, 175], [2600, 140], [3000, 165], [3400, 150],
     [3560, 175], [3700, 240], [3860, 165], [4300, 175], [4450, 360, 's'], [5150, 360, 's'], [5320, 160],
-    [5780, 165], [5940, 360, 's'], [6460, 360, 's'], [6620, 175], [7000, 150], [7280, 150],
+    [5780, 165], [5940, 360, 's'], [6460, 360, 's'], [6620, 175], [7000, 150], [7280, 160], [7500, 335],
     [7640, 382, 's'], [7940, 382, 's'], [8140, 175], [8500, 135], [9000, 150], [9800, 135],
   ], 'ceil', 12);
   const floor = edge([
     [0, 575], [900, 560], [1300, 585], [1600, 580], [1900, 540], [2050, 475], [2200, 545], [2500, 580],
     [2800, 585], [3200, 575], [3550, 572], [3700, 522], [3850, 572], [4250, 590], [4450, 600, 's'], [5150, 600, 's'],
     [5400, 585], [5800, 600, 's'], [6250, 600, 's'], [6280, 640, 's'], [6310, 700, 's'], [6500, 700, 's'], [6530, 640, 's'],
-    [6560, 598], [7000, 580], [7380, 585], [7640, 422, 's'], [7940, 422, 's'], [8140, 590], [8600, 575],
+    [6560, 598], [7000, 580], [7250, 530], [7520, 440], [7640, 422, 's'], [7940, 422, 's'], [8140, 590], [8600, 575],
     [9000, 585], [9300, 580, 's'], [9800, 580, 's'],
   ], 'floor', 11);
   return {
@@ -212,7 +221,7 @@ function amberHollow() {
       wheel(3710, 455, 46, { spin: 1.6 }),
       sleeper(3080, 492),
       orb('clone', 4380, 450, { n: 3 }),
-      crate(4660, 555, 90), crate(4665, 467, 88), crate(4930, 535, 130), crate(4940, 440, 60),
+      crate(4660, 555, 90), crate(4665, 467, 88), crate(4930, 545, 110), crate(4940, 460, 60),
       crate(5080, 560, 80),
       orb('grow', 5620, 400),
       boulder(6165, 495, 105),
@@ -317,9 +326,9 @@ function lanternMire() {
 // ---------------------------------------------------------------- Level 3
 function rosefall() {
   const ceiling = edge([
-    [0, 100], [700, 125], [1200, 95], [1700, 115], [2300, 95], [2900, 105], [3300, 85], [4300, 85],
-    [4600, 125], [4950, 400, 's'], [5600, 400, 's'], [5750, 135], [5880, 300, 's'], [6200, 300, 's'],
-    [6350, 115], [7000, 95], [7600, 105], [8300, 115], [8700, 140], [9300, 125], [9900, 140], [10100, 115], [10800, 105],
+    [0, 122], [700, 147], [1200, 117], [1700, 137], [2300, 117], [2900, 127], [3300, 107], [4300, 107],
+    [4600, 147], [4950, 400, 's'], [5600, 400, 's'], [5750, 157], [5880, 300, 's'], [6200, 300, 's'],
+    [6350, 137], [7000, 117], [7600, 127], [8300, 137], [8700, 162], [9300, 147], [9900, 162], [10100, 137], [10800, 127],
   ], 'ceil', 42);
   const floor = edge([
     [0, 600], [700, 610], [1300, 600], [1700, 615], [2200, 605], [2900, 610], [3300, 600], [3500, 605],
@@ -366,14 +375,14 @@ function rosefall() {
       orb('clone', 1350, 180, { n: 3 }),
       sleeper(900, 395),
       orb('clone', 1650, 445, { n: 2 }),
-      ...glimmers(1180, 330, 1500, 330, 4, -60),
+      ...glimmers(1160, 410, 1520, 410, 4, 20),
       wheel(1980, 300, 46, { path: [[1980, 190], [1980, 520]], speed: 150, spin: 2 }),
       wheel(2350, 380, 48, { path: [[2230, 380], [2500, 380]], speed: 110, spin: -2 }),
       wheel(2750, 190, 40, { orbit: [2750, 360, 175], speed: 1.15, spin: 2.4 }),
       sleeper(2750, 306),
       orb('slow', 3260, 380),
-      wheel(3520, 215, 44), wheel(3640, 500, 42), wheel(3820, 350, 40, { spin: -1 }),
-      wheel(3980, 150, 44), wheel(4030, 545, 44), wheel(4190, 400, 40, { spin: 1.2 }),
+      wheel(3520, 180, 42), wheel(3650, 505, 40), wheel(3820, 350, 36, { spin: -1 }),
+      wheel(3980, 150, 44), wheel(4030, 545, 44), wheel(4190, 400, 36, { spin: 1.2 }),
       orb('clone', 3880, 450, { n: 2 }),
       wheel(4340, 220, 44), wheel(4340, 560, 40),
       orb('grow', 4820, 420),
