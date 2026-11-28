@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosswing Music</title>
+<style>
+  :root { --bg: #14130f; --panel: #1f1d17; --ink: #efe6cf; --dim: #a89e86; --acc: #e0a85a; --line: #3a352a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Georgia, 'Times New Roman', serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-weight: normal; letter-spacing: .08em; margin: 0 0 4px; }
+  p.sub { color: var(--dim); margin: 0 0 24px; font-style: italic; }
+  .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 10px; cursor: pointer; text-align: left; }
+  button:hover { border-color: var(--acc); }
+  button.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+  button small { display: block; color: var(--dim); font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; margin: 18px 0; flex-wrap: wrap; }
+  .row label { width: 90px; color: var(--dim); }
+  input[type=range] { flex: 1; min-width: 160px; accent-color: var(--acc); }
+  .val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; }
+  #status { color: var(--dim); font-size: 13px; margin-top: 18px; min-height: 1.5em; font-family: ui-monospace, monospace; }
+  canvas { width: 100%; height: 70px; display: block; margin-top: 18px; background: var(--panel); border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mosswing</h1>
+  <p class="sub">procedural soundtrack preview</p>
+  <div class="tracks" id="tracks"></div>
+  <div class="row"><label for="int">Intensity</label><input id="int" type="range" min="0" max="1" step="0.01" value="0"><span class="val" id="intv">0</span></div>
+  <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="1"><span class="val" id="volv">1</span></div>
+  <div class="bar">
+    <button id="stop">Stop</button>
+    <button id="duck">Duck (death)</button>
+    <button id="render">Render 70 s WAV</button>
+  </div>
+  <canvas id="scope" width="1200" height="140"></canvas>
+  <div id="status"></div>
+</main>
+<script type="module">
+import { Music } from './js/music.js';
+
+const TRACKS = [
+  ['title', 'Title', 'E minor waltz, 70 bpm'],
+  ['amber', 'Amber Hollow', 'D dorian, 78 bpm'],
+  ['mire', 'Lantern Mire', 'A minor + lydian, 60 bpm'],
+  ['rose', 'Rosefall', 'F major 7ths, 76 bpm'],
+];
+let ctx = null, music = null, analyser = null, current = null;
+const $ = (id) => document.getElementById(id);
+const status = (s) => { $('status').textContent = s; };
+
+function ensure() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = ctx.createGain(); master.gain.value = 0.9;               // stands in for the game's master
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  master.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+  music = new Music(ctx, master);
+  window.__music = music; window.__ctx = ctx;
+  music.setVolume(+$('vol').value);
+  draw();
+}
+
+const box = $('tracks');
+for (const [key, name, desc] of TRACKS) {
+  const b = document.createElement('button');
+  b.innerHTML = `${name}<small>${desc}</small>`;
+  b.dataset.key = key;
+  b.onclick = () => { ensure(); music.play(key); current = key; mark(); status('playing ' + key); };
+  box.appendChild(b);
+}
+function mark() { for (const b of box.children) b.classList.toggle('on', b.dataset.key === current); }
+
+$('stop').onclick = () => { if (music) { music.stop(); current = null; mark(); status('stopped'); } };
+$('duck').onclick = () => { if (music) music.duck(0.65, 1.6); };
+$('int').oninput = (e) => { $('intv').textContent = (+e.target.value).toFixed(2); if (music) music.setIntensity(+e.target.value); };
+$('vol').oninput = (e) => { $('volv').textContent = (+e.target.value).toFixed(2); if (music) music.setVolume(+e.target.value); };
+$('render').onclick = async () => {
+  const key = current || 'title';
+  status('rendering ' + key + ' ...');
+  const wav = await renderWav(key, 70, intensityPlan(key, 70));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  a.download = `mosswing-${key}.wav`; a.click();
+  status('rendered ' + key);
+};
+
+function draw() {
+  const c = $('scope'), g = c.getContext('2d'), buf = new Float32Array(analyser.fftSize);
+  const loop = () => {
+    analyser.getFloatTimeDomainData(buf);
+    g.fillStyle = '#1f1d17'; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#e0a85a'; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < buf.length; i++) { const x = (i / buf.length) * c.width, y = c.height / 2 - buf[i] * c.height * 2; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    if (music) status(`${music.current || 'idle'}  voices ${music.voices}  lookahead ${music.lookahead.toFixed(2)}s  t ${ctx.currentTime.toFixed(1)}`);
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+// ---- offline rendering helpers (also used by automated tests)
+function intensityPlan(key, sec) {
+  if (key === 'amber' || key === 'mire') return [[0, 0], [sec / 2, 0.8]];
+  return [[0, 0]];
+}
+function toWav(buffer) {
+  const ch = buffer.numberOfChannels, n = buffer.length, sr = buffer.sampleRate;
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, sr, true);
+  out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * ch * 2, true);
+  const data = []; for (let c = 0; c < ch; c++) data.push(buffer.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, data[c][i])); out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+  return out.buffer;
+}
+async function renderWav(key, sec, plan) {
+  const { buffer } = await Music.render(key, sec, { intensity: plan });
+  return toWav(buffer);
+}
+window.renderWavBase64 = async (key, sec, plan) => {
+  const t0 = performance.now();
+  const ab = await renderWav(key, sec, plan || intensityPlan(key, sec));
+  const bytes = new Uint8Array(ab); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { b64: btoa(s), ms: performance.now() - t0 };
+};
+window.mosswingReady = true;
+</script>
+</body>
+</html>
