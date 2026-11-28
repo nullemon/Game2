@@ -78,7 +78,10 @@ def lullaby_hum(dur=5.2, seed=2):
     vib = 1 + 0.012 * np.sin(2 * np.pi * 5.2 * tt) * np.clip(tt % 1.0, 0.2, 1)
     src = glottal(f0 * vib, n, jitter=0.004, shimmer=0.08, seed=seed, breath=0.02)
     hum = vowel(src, "m", [1.0, 0.25, 0.12])
-    hum = lp(hum, 2500, 2) * amp
+    hum = lp(hum, 2500, 2)
+    # level-flatten: notes near the nasal formant would otherwise jump out
+    lvl = np.sqrt(lp(hum ** 2, 6, 1).clip(1e-10))
+    hum = hum / lvl * amp
     hum += 0.02 * lp(white(n, seed + 1), 3000, 2) * amp  # nasal air
     return fade(hum / np.abs(hum).max() * 0.8, 0.05, 0.3)
 
@@ -94,11 +97,14 @@ def giggle(seed=4):
         f0 = np.linspace(560 - k * 18, 470 - k * 22, n) * g.uniform(0.97, 1.04)
         src = glottal(f0, n, jitter=0.02, shimmer=0.2, seed=seed + k, breath=0.25)
         v = vowel(src, "i" if k % 3 else "e")
-        h = 0.5 * vowel(white(int(0.04 * SR), seed + 30 + k), "h")  # aspirated onset
+        v = v / (np.sqrt((v ** 2).mean()) + 1e-9) * 0.25
+        h = vowel(white(int(0.04 * SR), seed + 30 + k), "h")  # aspirated onset
+        h = h / (np.sqrt((h ** 2).mean()) + 1e-9) * 0.08
         syl = np.concatenate([h * env_adsr(len(h), .005, .01, .8, .02), v * env_adsr(n, .006, .03, .7, .04)])
         parts.append((syl, t, 1.0 - k * 0.07))
         t += d + g.uniform(0.06, 0.1)
-    inh = vowel(white(int(0.3 * SR), seed + 99), "h") * env_adsr(int(0.3 * SR), .1, .1, .6, .1) * 0.35
+    inh = vowel(white(int(0.3 * SR), seed + 99), "h")
+    inh = inh / (np.sqrt((inh ** 2).mean()) + 1e-9) * 0.07 * env_adsr(int(0.3 * SR), .1, .1, .6, .1)
     parts.append((inh, t + 0.05, 1))
     y = mix(*parts, n=int(1.5 * SR))
     return fade(y / np.abs(y).max() * 0.8, 0.002, 0.08)

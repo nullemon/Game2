@@ -1,0 +1,74 @@
+{
+ "door_slam": {
+  "file": "door_slam.mp3",
+  "duration": 2.5,
+  "stereo": true,
+  "loop": false
+ },
+ "door_creak": {
+  "file": "door_creak.mp3",
+  "duration": 3.0,
+  "stereo": true,
+  "loop": false
+ },
+ "wall_knock": {
+  "file": "wall_knock.mp3",
+  "duration": 2.796,
+  "stereo": true,
+  "loop": false
+ },
+ "footsteps_above": {
+  "file": "footsteps_above.mp3",
+  "duration": 6.326,
+  "stereo": true,
+  "loop": false
+ },
+ "crow_burst": {
+  "file": "crow_burst.mp3",
+  "duration": 2.78,
+  "stereo": true,
+  "loop": false
+ },
+ "clock_13": {
+  "file": "clock_13.mp3",
+  "duration": 22.34,
+  "stereo": true,
+  "loop": false
+ },
+ "lock_rattle": {
+  "file": "lock_rattle.mp3",
+  "duration": 1.739,
+  "stereo": true,
+  "loop": false
+ },
+ "lock_click": {
+  "file": "lock_click.mp3",
+  "duration": 1.28,
+  "stereo": true,
+  "loop": false
+ },
+ "radio_static_loop": {
+  "file": "radio_static_loop.mp3",
+  "duration": 6.0,
+  "stereo": false,
+  "loop": true
+ },
+ "heartbeat": {
+  "file": "heartbeat.mp3",
+  "duration": 6.667,
+  "stereo": false,
+  "loop": false
+ },
+ "phone_ring_inside": {
+  "file": "phone_ring_inside.mp3",
+  "duration": 10.69,
+  "stereo": true,
+  "loop": false
+ },
+ "jumpscare_sting": {
+  "file": "jumpscare_sting.mp3",
+  "duration": 2.4,
+  "stereo": true,
+  "loop": false
+ }
+}
