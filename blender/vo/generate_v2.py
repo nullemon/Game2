@@ -53,6 +53,61 @@ VOICE = {
     "ALKA": REFS / "alka.wav",  # Parler "Nisha" takes -1 semitone, 7.6 s
 }
 CB_TAKES = int(os.environ.get("CB_TAKES", "3"))
+DIA_TAKES = int(os.environ.get("DIA_TAKES", "3"))
+DIA_SR = 44100
+# Dia voice prompts: (clip, transcript) built from the same per-character voices (v1 Parler takes / Veena).
+# Two prompts per character with disjoint lines: a line never uses a prompt that already contains its own words.
+DIA_REFS = {
+    "DAD": {"A": ["park_dad", "foyer_dad"], "B": ["car_dad_1", "noanswer_dad"]},
+    "YOU": {"A": ["window_you", "you_exit"], "B": ["room_you", "knock_you"]},
+    "ALKA": {"A": ["note_alka", "gameover_alka"], "B": ["radio_whisper", "door_alka"]},
+    "MUM": {"A": ["@veena_dad2", "@veena_ref"], "B": ["@veena_dad2", "@veena_mum1"]},
+}
+VEENA_CLIPS = {  # Veena 'kavya' renders made during the audition (same speaker as refs/mum.wav)
+    "@veena_dad2": ("veena_kavya.wav", "She's old, she forgets her phone. Don't start, please."),
+    "@veena_ref": ("veena_kavya_ref.wav", "She didn't answer my calls all week, you know. I'm worried about her, she lives all alone out there."),
+    "@veena_mum1": ("car_mum_1__veena_kavya.wav", "Is this still the right road? We haven't passed a house in miles."),
+}
+PITCH = {"YOU": 2.0, "ALKA": -1.0}
+
+
+def dia_ref_for(lid):
+    sp = ROWS[lid]["speaker"]
+    refs = DIA_REFS[sp]
+    key = "B" if lid in refs["A"] or (sp == "MUM" and lid == "car_mum_2") else "A"
+    return sp, key, REFS / f"dia_{sp.lower()}_{key}.wav"
+
+
+def stage_diarefs():
+    import librosa
+    src = os.environ.get("VO2_REFSRC")
+    v1 = json.loads((V1_CACHE / "choices.json").read_text()) if (V1_CACHE / "choices.json").exists() else {}
+    meta = {}
+    for sp, d in DIA_REFS.items():
+        for key, ids in d.items():
+            out = REFS / f"dia_{sp.lower()}_{key}.wav"
+            texts, parts = [], []
+            for i in ids:
+                if i.startswith("@"):
+                    f, t = VEENA_CLIPS[i]
+                    f = REFS / "veena" / f
+                else:
+                    f, t = V1_CACHE / "takes" / f"{i}_t{v1.get(i, {}).get('take', 0)}.wav", ROWS[i]["tts_text"]
+                texts.append(t.replace("…", "..."))
+                if out.exists():
+                    continue
+                a, sr = sf.read(f)
+                a = librosa.resample(a, orig_sr=sr, target_sr=DIA_SR) if sr != DIA_SR else a
+                a = dsp.trim_silence(a, -42, keep=0.08)
+                a = a / np.abs(a).max() * 0.8
+                if PITCH.get(sp) and not i.startswith("@"):
+                    a = dsp.resample(a, 2 ** (-PITCH[sp] / 12))
+                parts += [a, np.zeros(int(0.3 * DIA_SR))]
+            if parts:
+                sf.write(out, np.concatenate(parts).astype(np.float32), DIA_SR, subtype="PCM_16")
+            meta[out.name] = "[S1] " + " ".join(texts)
+            print(f"[diarefs] {out.name}: {meta[out.name]}", flush=True)
+    (REFS / "dia_refs.json").write_text(json.dumps(meta, indent=1))
 TURBO_TAKES = int(os.environ.get("TURBO_TAKES", "2"))
 
 
@@ -81,6 +136,11 @@ def jobs():
     out = []
     for lid in tts_ids():
         r, p = ROWS[lid], PERF[lid]
+        if DIA_ONLY:
+            sp, key, ref = dia_ref_for(lid)
+            for k in range(DIA_TAKES):
+                out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + p["dia"], ref=str(ref), seed=300 + k))
+            continue
         ref = str(VOICE[r["speaker"]])
         for k in range(CB_TAKES):
             out.append(dict(id=lid, take=f"cb{k}", model="cb", text=p["say"], ref=ref, exag=p["exag"],
@@ -92,6 +152,30 @@ def jobs():
 
 
 _M = {}
+DIA_ONLY = os.environ.get("VO2_MODEL", "dia") == "dia"
+
+
+def dia_synth(j):
+    import torch
+    import librosa
+    if "dia" not in _M:
+        torch.set_num_threads(THREADS)
+        from transformers import AutoProcessor, DiaForConditionalGeneration
+        R = "nari-labs/Dia-1.6B-0626"
+        _M["dia"] = (AutoProcessor.from_pretrained(R),
+                     DiaForConditionalGeneration.from_pretrained(R, dtype=torch.bfloat16).eval())
+    proc, m = _M["dia"]
+    meta = json.loads((REFS / "dia_refs.json").read_text())
+    a, _ = librosa.load(j["ref"], sr=DIA_SR)
+    inp = proc(text=[meta[Path(j["ref"]).name] + " " + j["text"]], audio=[a], padding=True, return_tensors="pt")
+    plen = proc.get_audio_prompt_len(inp["decoder_attention_mask"])
+    max_s = j.get("max_s") or G.expected_dur(ROWS[j["id"]]) * 1.7 + 1.8
+    torch.manual_seed(j["seed"])
+    with torch.inference_mode():
+        out = m.generate(**inp, max_new_tokens=int(max_s * 86) + plen, guidance_scale=3.0, temperature=1.8,
+                         top_p=0.90, top_k=45, do_sample=True)
+    w = proc.batch_decode(out, audio_prompt_len=plen)[0].float().cpu().numpy().squeeze()
+    return w
 
 
 def model(kind):
@@ -108,6 +192,8 @@ def model(kind):
 
 def synth(j, cond_key={}):
     import torch
+    if j["model"] == "dia":
+        return dia_synth(j)
     m = model(j["model"])
     key = (j["ref"], j.get("exag"))
     if cond_key.get(j["model"]) != key:
@@ -131,15 +217,21 @@ def take_path(lid, take):
 def stage_tts(only=None, shard=(0, 1)):
     (CACHE / "takes").mkdir(parents=True, exist_ok=True)
     todo = [j for j in jobs() if (not only or j["id"] in only) and not take_path(j["id"], j["take"]).exists()]
-    todo = todo[shard[0]::shard[1]]
+    import zlib
+    todo = [j for j in todo if zlib.crc32(f"{j['id']}_{j['take']}".encode()) % shard[1] == shard[0]]
     todo.sort(key=lambda j: (j["model"], j["ref"], j.get("exag", 0)))  # fewer re-conditionings
+    if os.environ.get("VO2_REVERSE"):
+        todo.reverse()  # a helper process working the same shard from the other end
     print(f"[tts] {len(todo)} takes to generate (shard {shard[0]}/{shard[1]})", flush=True)
     for j in todo:
+        if take_path(j["id"], j["take"]).exists():
+            continue
         t = time.time()
         w = synth(j)
-        sf.write(take_path(j["id"], j["take"]), w.astype(np.float32), CB_SR)
+        sr = DIA_SR if j["model"] == "dia" else CB_SR
+        sf.write(take_path(j["id"], j["take"]), w.astype(np.float32), sr)
         take_path(j["id"], j["take"]).with_suffix(".json").write_text(json.dumps(j))
-        print(f"[tts] {j['id']}_{j['take']} {len(w) / CB_SR:.2f}s in {time.time() - t:.0f}s", flush=True)
+        print(f"[tts] {j['id']}_{j['take']} {len(w) / sr:.2f}s in {time.time() - t:.0f}s", flush=True)
 
 
 # ============================================================== SCORE
@@ -153,17 +245,22 @@ def nw(s):
 _VE = {}
 
 
-def spk_sim(y, ref):
+def spk_sim(y, ref, sr=CB_SR):
     """Cosine similarity of Chatterbox's voice-encoder embeddings (identity consistency)."""
     import librosa
     import torch
-    if "ve" not in _VE:
-        _VE["ve"] = model("cb").ve
+    if "ve" not in _VE:  # only the small voice encoder, not the whole TTS
+        from chatterbox.models.voice_encoder import VoiceEncoder
+        from huggingface_hub import hf_hub_download
+        from safetensors.torch import load_file
+        ve = VoiceEncoder()
+        ve.load_state_dict(load_file(hf_hub_download("ResembleAI/chatterbox", "ve.safetensors")))
+        _VE["ve"] = ve.eval()
     ve = _VE["ve"]
     if ref not in _VE:
         r, sr = librosa.load(ref, sr=16000)
         _VE[ref] = ve.embeds_from_wavs([r], sample_rate=16000)[0]
-    e = ve.embeds_from_wavs([librosa.resample(y.astype(np.float32), orig_sr=CB_SR, target_sr=16000)], sample_rate=16000)[0]
+    e = ve.embeds_from_wavs([librosa.resample(y.astype(np.float32), orig_sr=sr, target_sr=16000)], sample_rate=16000)[0]
     return float(np.dot(e, _VE[ref]) / (np.linalg.norm(e) * np.linalg.norm(_VE[ref])))
 
 
@@ -182,6 +279,8 @@ def prosody(y, sr, fmin, fmax):
     return dict(f0_med=float(np.median(v)), f0_sd=float(np.std(12 * np.log2(v / np.median(v)))))
 
 
+DIA_MAX_WER = float(os.environ.get("DIA_MAX_WER", "0.12"))
+DIA_MIN_SIM = {"DAD": 0.72, "MUM": 0.72, "YOU": 0.72, "ALKA": 0.65}
 F0_RANGE = {"DAD": (60, 300), "YOU": (80, 450), "MUM": (120, 500), "ALKA": (70, 450)}
 F0_MAX = {"DAD": 175, "YOU": 235, "MUM": 330, "ALKA": 300}  # median above this = off-character (shrill)
 
@@ -216,7 +315,7 @@ def stage_score(only=None):
                 wer = G.edit_distance(ref, nw(hyp)) / max(1, len(ref))
                 m = G.take_metrics(librosa.resample(a, orig_sr=sr, target_sr=SR), r)
                 pr = prosody(a, sr, *F0_RANGE[r["speaker"]])
-                report[key] = dict(take=take, model=j["model"], wer=round(wer, 3), asr=hyp, sim=round(spk_sim(a, j["ref"]), 3),
+                report[key] = dict(take=take, model=j["model"], wer=round(wer, 3), asr=hyp, sim=round(spk_sim(a, str(VOICE[r["speaker"]]), sr), 3),
                                    **{q: round(v, 3) for q, v in m.items()}, **{q: round(v, 2) for q, v in pr.items()})
             d = report[key]
             exp = G.expected_dur(r)
@@ -232,9 +331,18 @@ def stage_score(only=None):
             d["score"] = round(score, 3)
             cands.append(d)
         if cands:
-            best = min(cands, key=lambda d: d["score"])
+            # Dia is the preferred performer; a Dia take must pass hard checks, else the best Chatterbox take is used.
+            exp = G.expected_dur(r)
+            def ok(d):
+                return (d["wer"] <= DIA_MAX_WER and d["sim"] >= DIA_MIN_SIM.get(r["speaker"], 0.7)
+                        and 0.45 <= d["dur"] / exp <= 2.2 and d["tail"] < 0.5
+                        and d["f0_med"] <= F0_MAX[r["speaker"]] + 15)
+            dia = [d for d in cands if d["model"] == "dia" and ok(d)]
+            pool = dia or [d for d in cands if d["model"] != "dia"] or cands
+            best = min(pool, key=lambda d: d["score"])
+            best["fallback"] = not dia
             choices[lid] = best
-            print(f"[score] {lid:17s} {best['take']:4s} s={best['score']:+.2f} wer {best['wer']:.2f} sim {best['sim']:.2f} "
+            print(f"[score] {lid:17s} {best['take']:4s}{'*' if best['fallback'] else ' '} s={best['score']:+.2f} wer {best['wer']:.2f} sim {best['sim']:.2f} "
                   f"f0 {best['f0_med']:.0f}±{best['f0_sd']:.1f}st dur {best['dur']:.1f}s | {best['asr']}", flush=True)
     cf.write_text(json.dumps(choices, indent=1))
     rf.write_text(json.dumps(report, indent=1))
@@ -253,6 +361,12 @@ EXTRA_JOBS = [
     dict(id="_x_hum", take="cb0", model="cb", ref="MUM", text="Mmm, mm-mm, mmm... mmm, mm-mm, mmmm...", exag=0.3, cfg=0.3, seed=12),
     dict(id="_x_giggle", take="tb0", model="turbo", ref="MUM", text="[laugh] Hee hee hee!", seed=13),
     dict(id="_x_giggle", take="tb1", model="turbo", ref="MUM", text="[chuckle] [laugh]", seed=14),
+    # Dia nonverbals, voice-prompted with the same Alka / Mum prompts
+    dict(id="_x_scream", take="dia0", model="dia", ref="dia:ALKA", text="[S1] (screams)", seed=21, max_s=2.5),
+    dict(id="_x_scream", take="dia1", model="dia", ref="dia:ALKA", text="[S1] (screams) Aaaaaah!", seed=22, max_s=2.5),
+    dict(id="_x_hum", take="dia0", model="dia", ref="dia:MUM", text="[S1] (humming) Mmm mm mmm, mmm mm mmm... (humming)", seed=23, max_s=6),
+    dict(id="_x_giggle", take="dia0", model="dia", ref="dia:MUM", text="[S1] (laughs) Hee hee! (laughs)", seed=24, max_s=2.5),
+    dict(id="_x_breath", take="dia0", model="dia", ref="dia:ALKA", text="[S1] (inhales) (exhales) (inhales) (exhales) (groans)", seed=25, max_s=4.5),
     # breathing
     dict(id="_x_breath", take="tb0", model="turbo", ref="ALKA", text="[gasp] ... [groan] ... [gasp] ... [sigh]", seed=15),
 ]
@@ -264,12 +378,20 @@ def stage_extras():
         f = take_path(j["id"], j["take"])
         if f.exists():
             continue
-        j = dict(j, ref=str(VOICE[j["ref"]]))
+        if j["ref"].startswith("dia:"):
+            if not DIA_ONLY and j["model"] == "dia":
+                continue
+            j = dict(j, ref=str(REFS / f"dia_{j['ref'][4:].lower()}_A.wav"))
+        else:
+            if DIA_ONLY:
+                continue
+            j = dict(j, ref=str(VOICE[j["ref"]]))
         t = time.time()
         w = synth(j)
-        sf.write(f, w.astype(np.float32), CB_SR)
+        sr = DIA_SR if j["model"] == "dia" else CB_SR
+        sf.write(f, w.astype(np.float32), sr)
         f.with_suffix(".json").write_text(json.dumps(j))
-        print(f"[extras] {f.name} {len(w) / CB_SR:.2f}s in {time.time() - t:.0f}s", flush=True)
+        print(f"[extras] {f.name} {len(w) / sr:.2f}s in {time.time() - t:.0f}s", flush=True)
 
 
 # ============================================================== POST
@@ -418,6 +540,25 @@ def stage_preview():
     G.stage_preview()
 
 
+REEL = ROOT / "blender" / "out" / "previews" / "voice_v2_preview.mp3"
+REEL_SEQ = ["car_mum_1", "car_dad_2", "you_crow", "door_alka", "foyer_dad", "photo_you", "room_you", "radio_whisper",
+            "gameover_alka"]
+
+
+def stage_reel():
+    """Short client reel: ~8 varied lines, all 4 characters, light rain bed, 0.7 s between lines."""
+    parts, t = [], 0.4
+    for lid in REEL_SEQ:
+        y, _ = sf.read(CACHE / "final" / f"{lid}.wav")
+        parts.append((dsp.to_stereo(y), t, 1.0))
+        t += len(y) / SR + 0.7
+    y = dsp.mix(*parts)
+    y = y + dsp.to_stereo(dsp.lp(S.rain_bed(len(y), 78), 3000, 2) * dsp.db(-40))
+    y = dsp.normalize_lufs(dsp.fade(y, 0.3, 1.0), -16, -1)
+    d = export(y, REEL, True, 128)
+    print(f"[reel] {REEL} {d:.1f}s", flush=True)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or ["refs", "tts", "score", "extras", "post", "preview"]
     only, shard = set(), (0, 1)
@@ -430,6 +571,6 @@ if __name__ == "__main__":
     only = only or None
     for st in [a for a in args if not a.startswith("--")]:
         t = time.time()
-        {"refs": stage_refs, "tts": lambda: stage_tts(only, shard), "score": lambda: stage_score(only),
-         "extras": stage_extras, "post": stage_post, "preview": stage_preview}[st]()
+        {"refs": stage_refs, "diarefs": stage_diarefs, "tts": lambda: stage_tts(only, shard), "score": lambda: stage_score(only),
+         "extras": stage_extras, "reel": stage_reel, "post": stage_post, "preview": stage_preview}[st]()
         print(f"== {st} done in {time.time() - t:.0f}s", flush=True)

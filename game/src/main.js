@@ -50,7 +50,7 @@ function voice(id,o={}){
 /** cut every voice now (caught, reveal, pause, restart): queued lines are dropped too */
 function hushVoice(){vo.stop();voiceGen++;queued.clear();speakUntil=s.age;}
 /** a sound-only line: the recording if the voice pack has it, else the procedural stand-in */
-function soundLine(id,fallback,o){if(vo.buffer(id)){vo.play(id,{...o,noDuck:true,owner:false,bus:audio.tBus});return true;}audio.play(fallback,o);return false;}
+function soundLine(id,fallback,o){if(vo.buffer(id)){if(vo.entry(id).text.trim()==='')vlog.push([+s.age.toFixed(2),id]);vo.play(id,{...o,noDuck:true,owner:false,bus:audio.tBus});return true;}audio.play(fallback,o);return false;}
 const later=(sec,fn)=>timers.push({at:s.age+sec,fn});
 const speaking=()=>s.age<speakUntil;
 const eyesClosed=()=>eyesStudio!==null?eyesStudio:(eyesPointer||eyesKey);
