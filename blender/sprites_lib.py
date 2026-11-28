@@ -519,3 +519,76 @@ def save_rgba(arr, path, alpha=True):
     img.save(filepath=path)
     bpy.data.images.remove(img)
     print("  ->", path, flush=True)
+
+
+# ===================================================================== surface scatter
+def surface_samples(bm, n, rnd, weight=None):
+    """Area-weighted random points on bm faces -> list of (point, normal). weight(face)->float."""
+    bm.faces.ensure_lookup_table()
+    faces = list(bm.faces)
+    ws = []
+    for f in faces:
+        w = f.calc_area()
+        if weight:
+            w *= max(0.0, weight(f))
+        ws.append(w)
+    tot = sum(ws)
+    if tot <= 0:
+        return []
+    out = []
+    acc = []
+    s = 0
+    for w in ws:
+        s += w
+        acc.append(s)
+    import bisect
+    for _ in range(n):
+        i = bisect.bisect_left(acc, rnd.uniform(0, tot))
+        f = faces[min(i, len(faces) - 1)]
+        vs = [v.co for v in f.verts]
+        a, b = rnd.random(), rnd.random()
+        if a + b > 1:
+            a, b = 1 - a, 1 - b
+        p = vs[0] + (vs[1] - vs[0]) * a + (vs[2] - vs[0]) * b
+        out.append((p.copy(), f.normal.copy()))
+    return out
+
+
+def moss_strands(samples, rnd, length=0.05, r0=0.006, tuft=7, spread=0.012, droop=0.0, lean=(0, 0, 0)):
+    """Tufty moss from surface samples (point, normal)."""
+    out = []
+    lean = Vector(lean)
+    for p, nrm in samples:
+        L = length * rnd.uniform(0.5, 1.3)
+        tipd = (nrm + lean + Vector((rnd.gauss(0, .3), rnd.gauss(0, .3), rnd.gauss(0, .3)))).normalized()
+        tip = p + tipd * L
+        for k in range(tuft):
+            off = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1)))
+            off -= nrm * off.dot(nrm)
+            rt = p + off * spread - nrm * 0.004
+            tp = tip + off * spread * 0.3 + Vector((0, 0, -droop * L))
+            mid = rt.lerp(tp, 0.5) + off * spread * 0.5
+            out.append((bezier(rt, rt.lerp(mid, .6), mid, tp, 3), [r0, r0 * 0.8, r0 * 0.45, r0 * 0.1]))
+    return out
+
+
+def thorn(bm, base, direction, length, r0, hook=Vector((0, 0, 0)), ring=6, tips=None):
+    """Curved conical thorn. Appends per-vertex 0..1 'tip' values into `tips`."""
+    d = Vector(direction).normalized()
+    pts = []
+    rr = []
+    n = 5
+    p = Vector(base)
+    for i in range(n + 1):
+        t = i / n
+        pts.append(p.copy())
+        rr.append(r0 * (1 - t) ** 1.2 + 0.0015)
+        d = (d + Vector(hook) * (1.0 / n)).normalized()
+        p = p + d * length / n
+    nv0 = len(bm.verts)
+    tube(bm, pts, rr, ring=ring, cap=True, cap_base=True)
+    if tips is not None:
+        for i in range(n + 1):
+            tips += [i / n] * ring
+        tips += [1.0, 0.0]
+    return pts[-1]

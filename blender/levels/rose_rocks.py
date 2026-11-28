@@ -1,0 +1,265 @@
+"""Rock masses for Rosefall: cliff spires, floating islands (with hanging drips,
+roots, waterfalls), mossy outcrops.  Python-side stratified displacement on a
+dense lathe mesh + shader bump/moss/cavity materials."""
+import math
+import random
+import bpy
+import bmesh
+from mathutils import Vector, noise
+
+import rose_lib as L
+from rose_lib import C, mat
+
+
+# ------------------------------------------------------------------ materials
+def aerial(sb, shader, fog_amt=0.0, mist_z=(None, None), haze_lo="#b48aa0", haze_hi="#7c7aa8",
+           z_range=(0.0, 10.0), strength=1.0, mist_col="#d7a3a6", y_fog=None):
+    """Matte-painting aerial perspective: blend toward a height-graded haze
+    colour; extra milky mist near the base (mist_z = (z_full, z_clear))."""
+    pos = sb.sep(sb.geo("Position"))
+    zc = sb.mapr(pos[2], z_range[0], z_range[1])
+    hcol = sb.ramp(zc, [(0.0, haze_lo), (1.0, haze_hi)], interp="EASE")
+    fog = fog_amt
+    if y_fog:
+        fog = sb.m("ADD", fog, sb.mapr(pos[1], y_fog[0], y_fog[1], 0.0, y_fog[2]))
+    if mist_z[0] is not None:
+        mz = sb.mapr(pos[2], mist_z[0], mist_z[1], 1.0, 0.0, interp="SMOOTHSTEP")
+        # break the mist line with noise so it never reads as a flat band
+        nz = sb.noise(sb.mapv(sb.geo("Position"), scale=(0.35, 0.35, 1.2)), scale=1.0, detail=3)
+        mz = sb.m("MULTIPLY", mz, sb.mapr(nz, 0.3, 0.6, 0.55, 1.0))
+        hcol = sb.mix(mz, hcol, mist_col)
+        fog = sb.m("MAXIMUM", fog if not isinstance(fog, (int, float)) else fog, mz) if not isinstance(fog, (int, float)) \
+            else sb.m("MAXIMUM", mz, fog)
+    if isinstance(fog, (int, float)) and fog <= 0:
+        return shader
+    e = sb.emit(hcol, strength)
+    return sb.mixsh(sb.m("MINIMUM", fog, 1.0) if not isinstance(fog, (int, float)) else fog, shader, e)
+
+
+def rock_material(name, base="#a89aa4", dark="#5e5068", moss="#5f7d45", moss_amt=0.6, strata=True,
+                  fog=None, scale=1.0, lichen="#c7b49a"):
+    """Pale stone with strata, cavity darkening, lichen and up-facing moss."""
+    m, sb = mat(name)
+    p = sb.coord("Object")
+    ps = sb.vm("SCALE", p, scale=1.0 / scale)
+    n1 = sb.noise(ps, scale=0.6, detail=6, rough=0.6)
+    n2 = sb.noise(ps, scale=3.5, detail=4, rough=0.55)
+    vor = sb.voronoi(ps, scale=1.6, feature="DISTANCE_TO_EDGE")
+    crack = sb.mapr(vor, 0.0, 0.06, 1.0, 0.0)
+    col = sb.ramp(n1, [(0.3, dark), (0.55, base), (0.75, base), (0.9, lichen)])
+    if strata:
+        st = sb.wave(sb.mapv(ps, scale=(0.3, 0.3, 1.0)), scale=2.2, dist=6.0, detail=3, direction="Z")
+        col = sb.mix(sb.m("MULTIPLY", st, 0.35), col, dark, "MULTIPLY")
+    # cavity darkening (pointiness) -> crevices read
+    pt = sb.n("ShaderNodeNewGeometry").outputs["Pointiness"]
+    cav = sb.mapr(pt, 0.42, 0.52, 1.0, 0.0)
+    col = sb.mix(sb.m("MULTIPLY", cav, 0.55), col, dark, "MULTIPLY")
+    col = sb.mix(sb.m("MULTIPLY", crack, 0.6), col, "#3a3044", "MULTIPLY")
+    # moss on top surfaces, broken by noise
+    up = sb.up_mask(0.25, 0.7)
+    mn = sb.noise(ps, scale=1.8, detail=5, rough=0.6)
+    mm = sb.m("MULTIPLY", up, sb.mapr(mn, 0.62 - moss_amt * 0.3, 0.66 - moss_amt * 0.25))
+    # moss also creeps down in streaks
+    streak = sb.noise(sb.mapv(ps, scale=(2.5, 2.5, 0.25)), scale=1.5, detail=3)
+    mm = sb.m("MAXIMUM", mm, sb.m("MULTIPLY", sb.mapr(streak, 0.62, 0.7), moss_amt * 0.6))
+    mcol = sb.ramp(n2, [(0.3, "#3e5a30"), (0.6, moss), (0.85, "#8aa25a")])
+    col = sb.mix(mm, col, mcol)
+    h = sb.m("ADD", sb.m("MULTIPLY", n2, 0.6), sb.m("MULTIPLY", crack, -0.5))
+    h = sb.m("ADD", h, sb.m("MULTIPLY", mm, 0.4))
+    nrm = sb.bump(h, 0.6, 0.06 * scale)
+    sh = sb.bsdf(col, rough=sb.mapr(mm, 0, 1, 0.75, 0.95), normal=nrm, spec=0.3)
+    if fog:
+        sh = aerial(sb, sh, **fog)
+    sb.finish(sh)
+    return m
+
+
+# ------------------------------------------------------------------ lathe masses
+def lathe(radius_fn, z0, z1, rings=80, segs=96, cap_top=True, cap_bot=True):
+    """radius_fn(theta, t) -> (rx, ry) with t in [0,1] from z0 to z1."""
+    bm = bmesh.new()
+    grid = []
+    for i in range(rings + 1):
+        t = i / rings
+        z = z0 + (z1 - z0) * t
+        row = []
+        for j in range(segs):
+            th = 2 * math.pi * j / segs
+            rx, ry = radius_fn(th, t)
+            row.append(bm.verts.new((math.cos(th) * rx, math.sin(th) * ry, z)))
+        grid.append(row)
+    for i in range(rings):
+        for j in range(segs):
+            a, b = grid[i][j], grid[i][(j + 1) % segs]
+            c, d = grid[i + 1][(j + 1) % segs], grid[i + 1][j]
+            bm.faces.new((a, b, c, d))
+    if cap_bot:
+        bm.faces.new(list(reversed(grid[0])))
+    if cap_top:
+        bm.faces.new(grid[-1])
+    return bm
+
+
+def spire(name, x, y, base_z, height, width, rnd, depth_ratio=0.7, lean=0.0, mat_=None,
+          strata_amp=0.06, flute=0.12, crown=None, coll=None):
+    """Colossal tapered cliff spire with vertical fluting, ledges and a lumpy crown."""
+    seed = rnd.uniform(0, 100)
+    prof = crown or [(0.0, 1.0), (0.25, 0.82), (0.55, 0.62), (0.8, 0.5), (0.93, 0.42), (1.0, 0.05)]
+
+    def pr(t):
+        for k in range(len(prof) - 1):
+            if prof[k][0] <= t <= prof[k + 1][0]:
+                a = (t - prof[k][0]) / (prof[k + 1][0] - prof[k][0])
+                a = a * a * (3 - 2 * a)
+                return prof[k][1] * (1 - a) + prof[k + 1][1] * a
+        return prof[-1][1]
+
+    def rf(th, t):
+        r = width * 0.5 * pr(t)
+        return r, r * depth_ratio
+
+    bm = lathe(rf, 0.0, height, rings=max(40, int(height * 5)), segs=72)
+    ob = L.bm_to_obj(name, bm, mat_, coll=coll)
+    L.subdivide(ob, 1)
+
+    def disp(co, nrm):
+        t = max(0.0, min(1.0, co.z / height))
+        q = Vector((co.x / width, co.y / width, co.z / height))
+        n_big = L.fbm(Vector((q.x * 2.0 + seed, q.y * 2.0, q.z * 3.0)), 4)
+        n_flute = L.ridged(Vector((q.x * 9.0 + seed, q.y * 9.0, q.z * 1.2)), 3)
+        ledge = math.sin(co.z * 2.6 + 2.0 * noise.noise(Vector((q.x * 3, seed, q.z * 4)))) * strata_amp * width
+        n_fine = L.fbm(Vector((co.x * 1.5 + seed, co.y * 1.5, co.z * 1.5)), 4)
+        h = width * (0.22 * n_big + flute * (n_flute - 0.6)) + ledge + 0.06 * width * n_fine
+        h *= 1.0 - 0.6 * t * t
+        horiz = Vector((nrm.x, nrm.y, nrm.z * 0.3))
+        new = co + horiz * h
+        new.x += lean * co.z * co.z / height
+        return new
+
+    L.displace_verts(ob, disp)
+    ob.location = (x, y, base_z)
+    return ob
+
+
+def floating_island(name, x, y, z, R, rnd, depth=None, mat_=None, lobes=5, top_rough=0.08, coll=None,
+                    depth_ratio=0.75):
+    """Flat grassy top slab with a long, multi-lobed, dripping underside."""
+    depth = depth or R * 1.7
+    seed = rnd.uniform(0, 100)
+    lob = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.25, 0.6), rnd.uniform(0.3, 0.9)) for _ in range(lobes)]
+
+    def rf(th, t):
+        # t: 0 = bottom tip, 1 = top rim
+        u = 1 - t  # 0 top -> 1 bottom
+        base = (1 - u) ** 0.55 if u < 0.995 else 0.0
+        top_round = 1.0 - max(0.0, (t - 0.93) / 0.07) ** 2 * 0.12
+        lobe = 0.0
+        for (ph, w, strength) in lob:
+            dth = math.atan2(math.sin(th - ph), math.cos(th - ph))
+            lobe += strength * math.exp(-(dth / w) ** 2) * u
+        r = R * (base * (0.55 + 0.45 * (1 - u) ** 0.3) + 0.0) * top_round
+        r *= 1.0 + 0.25 * lobe
+        r = max(r, 0.02 * R)
+        return r, r * depth_ratio
+
+    bm = lathe(rf, -depth, 0.0, rings=70, segs=80)
+    ob = L.bm_to_obj(name, bm, mat_, coll=coll)
+    L.subdivide(ob, 1)
+
+    def disp(co, nrm):
+        u = max(0.0, min(1.0, -co.z / depth))
+        q = co / R
+        if co.z > -0.08 * R and nrm.z > 0.5:
+            # top: gentle hummocks
+            return co + Vector((0, 0, top_rough * R * L.fbm(Vector((q.x * 2 + seed, q.y * 2, 0)), 4)))
+        n_drip = L.ridged(Vector((q.x * 5 + seed, q.y * 5, q.z * 0.7)), 3)
+        n_big = L.fbm(Vector((q.x * 1.6 + seed, q.y * 1.6, q.z * 1.6)), 4)
+        n_fine = L.fbm(co * 2.2 + Vector((seed, 0, 0)), 3)
+        ledge = math.sin(co.z * 3.1 / max(R * 0.2, 0.1) + 2 * noise.noise(q * 2)) * 0.03 * R
+        h = R * (0.18 * n_big + 0.14 * (n_drip - 0.6) * u) + 0.035 * R * n_fine + ledge
+        horiz = Vector((nrm.x, nrm.y, min(nrm.z, 0.0) * 0.5))
+        new = co + horiz * h
+        # stalactite drip: pull points near lobes further down
+        new.z -= max(0.0, n_drip - 0.75) * R * 0.9 * u
+        return new
+
+    L.displace_verts(ob, disp)
+    ob.location = (x, y, z)
+    return ob
+
+
+def outcrop(name, x, y, z, w, h, rnd, mat_=None, coll=None, depth_ratio=0.8, prof=None):
+    """Chunky lakeside/near-ground rock, flat-ish top, overhanging fluted sides."""
+    return spire(name, x, y, z, h, w, rnd, depth_ratio=depth_ratio, mat_=mat_, strata_amp=0.03,
+                 flute=0.1, crown=prof or [(0.0, 1.0), (0.4, 1.02), (0.75, 0.92), (0.92, 0.75), (1.0, 0.1)],
+                 coll=coll)
+
+
+# ------------------------------------------------------------------ roots / waterfalls
+def hanging_roots(bm, rnd, anchor_pts, length=(1.0, 3.0), r0=0.05, sway=0.25):
+    """Gravity-drooping root tendrils with forks."""
+    for a in anchor_pts:
+        Lr = rnd.uniform(*length)
+        pts, rr = [], []
+        p = Vector(a)
+        d = Vector((rnd.uniform(-0.4, 0.4), rnd.uniform(-0.2, 0.2), -1)).normalized()
+        n = max(6, int(Lr / 0.12))
+        ph = rnd.uniform(0, 6)
+        for i in range(n + 1):
+            t = i / n
+            pts.append(p.copy())
+            rr.append(r0 * (1 - t) ** 1.3 + 0.006)
+            d = (d + Vector((math.sin(t * 7 + ph) * sway * 0.3, 0, -0.35))).normalized()
+            p = p + d * (Lr / n)
+        L.flora.tube(bm, pts, rr, ring=5, bark=0.15, seed=ph)
+        if rnd.random() < 0.5 and n > 8:
+            k = rnd.randint(n // 3, 2 * n // 3)
+            hanging_roots(bm, rnd, [pts[k]], (Lr * 0.25, Lr * 0.5), rr[k] * 0.7, sway)
+
+
+def waterfall_material(name, fog=None):
+    m, sb = mat(name)
+    p = sb.coord("Object")
+    streak = sb.noise(sb.mapv(p, scale=(9.0, 9.0, 0.35)), scale=2.0, detail=6, rough=0.6)
+    streak2 = sb.noise(sb.mapv(p, scale=(25.0, 25.0, 0.8)), scale=2.0, detail=3)
+    uv = sb.coord("UV")
+    u = sb.sep(uv)
+    edge = sb.m("MULTIPLY", sb.mapr(u[0], 0.0, 0.25), sb.mapr(u[0], 1.0, 0.75))
+    fade = sb.mapr(u[1], 1.0, 0.65)  # fade at the bottom into mist (v=1 bottom)
+    a = sb.m("MULTIPLY", sb.mapr(sb.m("ADD", streak, sb.m("MULTIPLY", streak2, 0.4)), 0.45, 0.8), edge)
+    a = sb.m("MULTIPLY", a, fade)
+    a = sb.m("MULTIPLY", sb.m("ADD", a, sb.m("MULTIPLY", edge, 0.15)), 1.0)
+    col = sb.mix(sb.mapr(streak, 0.4, 0.8), "#a7a8c8", "#fff2ee")
+    sh = sb.bsdf(col, rough=0.35, sss=0.0, emit=col, emit_str=0.25)
+    sh = sb.mixsh(sb.m("MINIMUM", a, 1.0), sb.transparent(), sh)
+    sb.finish(sh)
+    m.blend_method = "HASHED" if hasattr(m, "blend_method") else None
+    return m
+
+
+def waterfall(name, top, width, drop, rnd, mat_=None, spread=0.35, arc=0.5, coll=None):
+    """Curved ribbon spilling over an edge: arcs out then falls, widening."""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    nv = 40
+    nu = 6
+    rows = []
+    for i in range(nv + 1):
+        t = i / nv
+        # arc forward (towards -y / camera) then drop
+        out = arc * (1 - (1 - min(1, t * 4)) ** 2)
+        z = -drop * t ** 1.15
+        w = width * (1 + spread * t)
+        row = []
+        for j in range(nu + 1):
+            s = j / nu - 0.5
+            wob = 0.04 * width * noise.noise(Vector((s * 3, t * 6, 0.5)))
+            row.append(bm.verts.new((top.x + s * w + wob, top.y - out, top.z + z)))
+        rows.append(row)
+    for i in range(nv):
+        for j in range(nu):
+            f = bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+            for lp, (uu, vv) in zip(f.loops, ((j / nu, i / nv), ((j + 1) / nu, i / nv),
+                                              ((j + 1) / nu, (i + 1) / nv), (j / nu, (i + 1) / nv))):
+                lp[uvl].uv = (uu, vv)
+    return L.bm_to_obj(name, bm, mat_, smooth=True, coll=coll)

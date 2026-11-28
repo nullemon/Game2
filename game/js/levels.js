@@ -177,7 +177,7 @@ function lanternMire() {
     id: 2, key: 'mire', name: 'Lantern Mire', length: 10200, shafts: 0.7,
     palette: {
       rim: '#a2ffe2', fog: '#4a9c94', ambient: '#7fe0c8', accent: '#ffc46b',
-      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b', life: 'fireflies', firefly: '#d9ffa8', grade: '#2a6f78', halo: '#ffd59a',
+      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b', life: 'fireflies', firefly: '#d9ffa8', lights: true, grade: '#2a6f78', halo: '#ffd59a',
     },
     music: { chords: [[45, 52, 55, 60, 64], [41, 48, 53, 57, 64], [38, 45, 50, 53, 57, 60], [40, 47, 52, 55, 59]], len: 10, wave: 'sine' },
     speed: [{ x: 0, s: 100 }, { x: 2600, s: 104 }, { x: 4300, s: 98 }, { x: 5600, s: 108 }, { x: 7600, s: 104 }],
@@ -235,7 +235,7 @@ function rosefall() {
     [7500, 760], [7800, 700], [8600, 690], [9000, 720], [9800, 700], [10200, 650], [10800, 640],
   ], { seed: 41, amp: 14 });
   const ceiling = organic([
-    [0, 50], [1200, 40], [2900, 46], [3400, 60], [4400, 60], [4700, 90], [4950, 400, 's'],
+    [0, 50], [1200, 40], [2900, 46], [3400, 60], [4300, 60], [4600, 110], [4950, 400, 's'],
     [5600, 400, 's'], [5750, 120], [5880, 300, 's'], [6200, 300, 's'], [6350, 70],
     [7600, 40], [8600, 50], [10800, 46],
   ], { seed: 42, amp: 14 });

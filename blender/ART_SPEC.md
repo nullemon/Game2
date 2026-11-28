@@ -24,6 +24,10 @@ rich but restrained colour, crisp detailed silhouettes in front, soft and atmosp
 **Exposure: moody and a bit dark, never bright.** Low overall exposure, deep shadows, dark mid-values;
 light is concentrated in the shafts, sky glow, rims and small emissive accents — not a bright wash.
 
+**Be unique, not a Badland clone.** The hero is a smooth round glowing seed-pod creature (teal skin, warm
+amber inner glow, big round amber-iris eyes) with a spinning maple-seed propeller on top, not a black fuzzball
+with wings. The foreground terrain is dark textured mossy stone, not flat black.
+
 ## Avoid
 - Primitive-looking shapes (plain cones/spheres/blobs), uniform repeating copies, evenly spaced trees.
 - Flat emission-only shading, muddy mid-greys, everything at the same value, over-saturated rainbow colours.

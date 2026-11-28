@@ -93,33 +93,32 @@ def build_far():
     L.new_scene(3840, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
     L.set_world(None, 0.22, top=hexcol("#56707e"), bottom=hexcol("#5c4c38"))
-    L.sun(SUN_DIR, 3.6, SUN_COL, 2.0)
+    L.sun(SUN_DIR, 4.5, SUN_COL, 1.5)
     rnd = random.Random(11)
     rock, wood, leaves = Buf(), Buf(), Buf()
     # hand-placed spire clusters: list of (x, y, base z, height, radius, lean, terraces, crag)
     spires = [
-        # A -- left cluster, mid height, leaning apart
-        (3.6, 24, -1.0, 6.9, 0.75, 0.035, 4, 1.1),
-        (5.2, 15, -1.5, 8.4, 1.05, -0.02, 5, 1.0),
-        (6.3, 15.5, -1.5, 6.6, 0.7, 0.03, 4, 1.2),
-        (8.6, 30, -1.0, 5.6, 0.6, 0.05, 3, 1.0),
-        # lone slim needle in the gap
-        (13.4, 34, -1.0, 6.4, 0.38, 0.07, 6, 0.8),
-        # B -- hero: twin giants with the waterfall, plus a fused shoulder
-        (19.4, 9, -2.0, 10.4, 1.45, -0.015, 6, 1.0),
-        (20.7, 9.5, -2.0, 7.6, 1.0, 0.02, 4, 1.2),
-        (23.4, 17, -1.5, 9.2, 1.15, 0.035, 5, 1.0),
-        (25.8, 28, -1.0, 6.6, 0.8, -0.03, 4, 1.1),
-        (16.8, 32, -1.0, 5.4, 0.62, 0.02, 3, 1.0),
-        # C -- right group, lower, broader
-        (30.6, 18, -1.2, 7.2, 0.95, -0.05, 5, 1.1),
-        (32.2, 26, -1.0, 5.4, 0.7, 0.04, 4, 1.0),
-        (35.4, 12, -1.5, 4.4, 1.0, 0.02, 3, 1.2),
-        # very distant ghosts
-        (0.6, 46, -1.0, 6.0, 0.9, 0.0, 4, 0.8),
-        (10.8, 48, -1.0, 4.8, 1.1, 0.0, 3, 0.8),
-        (27.8, 48, -1.0, 6.2, 1.0, 0.02, 4, 0.8),
-        (37.2, 46, -1.0, 4.6, 0.8, 0.0, 3, 0.8),
+        # A -- colossal hero (85% of frame) with a companion, a leaner and small ones
+        (5.4, 11, -1.6, 10.9, 1.45, -0.012, 6, 1.0),
+        (7.3, 14, -1.5, 7.2, 0.95, 0.03, 4, 1.15),
+        (3.1, 22, -1.2, 4.6, 0.7, -0.03, 3, 1.2),
+        (9.1, 27, -1.0, 5.8, 0.55, 0.075, 4, 1.0),
+        (1.2, 40, -1.0, 7.4, 1.2, 0.0, 4, 0.9),
+        # quiet gap: a lone needle and a ghost
+        (14.6, 31, -1.0, 5.2, 0.36, 0.06, 6, 0.8),
+        (12.4, 46, -1.0, 4.4, 0.9, 0.0, 3, 0.8),
+        # B -- waterfall giant + leaning tower + small foot spires
+        (22.0, 10, -2.0, 10.6, 1.6, 0.0, 6, 1.0),
+        (24.6, 18, -1.5, 8.1, 0.9, -0.06, 5, 1.1),
+        (20.0, 29, -1.0, 6.2, 0.8, 0.03, 4, 1.0),
+        (26.8, 34, -1.0, 4.6, 0.7, -0.02, 3, 1.1),
+        (18.4, 15, -1.5, 3.4, 0.75, 0.04, 3, 1.3),
+        # big distant mesa ghost in the second gap
+        (30.4, 47, -1.0, 8.2, 2.0, 0.0, 5, 0.7),
+        # C -- modest right group
+        (34.4, 15, -1.5, 6.4, 0.95, -0.04, 5, 1.1),
+        (36.3, 24, -1.0, 4.0, 0.65, 0.05, 3, 1.2),
+        (33.0, 31, -1.0, 5.3, 0.6, 0.02, 4, 1.0),
     ]
     for (x, y, z, h, r, lean, ter, crag) in spires:
         top, crown = L.spire(rock, rnd, Vector((x, y, z)), h, r, lean=lean, terraces=ter,
@@ -147,11 +146,11 @@ def build_far():
 
     # waterfall: ribbon from a notch in the hero spire's crown, broadening into spray
     wf = Buf()
-    x0, y0 = 19.4 + 1.05, 9 - 1.25
+    x0, y0 = 22.0 + 1.2, 10 - 1.3
     n = 50
     for i in range(n + 1):
         t = i / n
-        z = 8.6 - t * 9.6
+        z = 7.2 - t * 8.2
         w = 0.05 + 0.18 * t ** 1.3
         xo = x0 + 0.18 * t ** 1.5 + 0.02 * math.sin(t * 11)
         wf.add((xo - w, y0 - t * 0.5, z))
@@ -164,9 +163,10 @@ def build_far():
     ob = mist.obj("FallMist", L.mat_volume("FallMistV", 0.22, "#eee4d2", 0.3))
     ob["no_wrap"] = True
 
-    vm = L.mat_volume("FarHaze", 0.010, "#eadcc2", 0.6, falloff=(0.0, 1.8, 5.0), noise_amt=0.4,
-                      noise_scale=0.35, W=W)
+    vm = L.mat_volume("FarHaze", 0.06, "#f0d6a8", 0.55, falloff=(0.0, 1.4, 1.5), noise_amt=0.45,
+                      noise_scale=0.3, W=W, zdecay=3.6, ydepth=(0, 45, 0.3))
     L.volume_box((W / 2, 26, 5.4), (W + 2, 56, 10.8), vm)
+    L.cloud_gobo(-2, W + 2, 0, 90, 24, cell=0.5, thresh=-0.22, scale=0.16, seed=4, stretch=(1.0, 0.3))
     L.wrap_scene(W)
     return render(f"{SCR}/far.png")
 

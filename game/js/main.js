@@ -66,6 +66,7 @@ function startLevel(i) {
   S.state = 'play'; S.t = 0; S.acc = 0;
   S.result = null;
   sound.setMusic(L.music);
+  sound.setAmbience(L.key);
 }
 
 const hooks = {
@@ -97,12 +98,13 @@ const hooks = {
 function doAction(a) {
   sound.click();
   if (a === 'mute') { sound.toggleMute(); return; }
+  if (a === 'volume') { sound.cycleVolume(); return; }
   if (a === 'pause') { if (S.state === 'play') S.state = 'pause'; return; }
   if (a === 'resume') { S.state = 'play'; return; }
   if (a === 'retry') { transition(() => { S.game.respawn(); S.state = 'play'; }); return; }
   if (a === 'restart') { transition(() => { S.game.restartLevel(); S.state = 'play'; S.result = null; }); return; }
-  if (a === 'levels') { transition(() => { S.state = 'select'; S.game = null; sound.setMusic(LEVELS[0].music); }); return; }
-  if (a === 'title') { transition(() => { S.state = 'title'; S.t = 0; S.game = null; sound.setMusic(LEVELS[0].music); }); return; }
+  if (a === 'levels') { transition(() => { S.state = 'select'; S.game = null; sound.setMusic(LEVELS[0].music); sound.setAmbience(LEVELS[0].key); }); return; }
+  if (a === 'title') { transition(() => { S.state = 'title'; S.t = 0; S.game = null; sound.setMusic(LEVELS[0].music); sound.setAmbience(LEVELS[0].key); }); return; }
   if (a === 'next') { transition(() => startLevel(Math.min(LEVELS.length - 1, S.levelIdx + 1))); return; }
   if (a.startsWith('level:')) { const i = +a.split(':')[1]; transition(() => startLevel(i)); }
 }
@@ -215,7 +217,7 @@ function draw(dt) {
   } else if (S.game) {
     renderer.drawGame(S.game, S.state === 'pause' ? 0 : dt);
     if (S.state === 'play') ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null);
-    else if (S.state === 'pause') ui.drawPause(S.game.level.palette);
+    else if (S.state === 'pause') ui.drawPause(S.game.level.palette, sound);
     else if (S.state === 'result') ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1);
   }
   if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
@@ -251,6 +253,11 @@ window.__mw = {
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
+  sound.onEvent = (name) => {
+    const key = S.game ? S.game.level.key : LEVELS[0].key;
+    if (name === 'bird' && PALETTES[key].birds && Math.random() < 0.6) renderer.spawnBirds();
+  };
+  sound.setAmbience(LEVELS[0].key);
   if (params.get('q')) renderer.quality = +params.get('q');
   sound.setMusic(LEVELS[0].music);
   if (START_LEVEL >= 1 && START_LEVEL <= LEVELS.length) startLevel(START_LEVEL - 1);

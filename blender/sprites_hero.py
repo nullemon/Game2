@@ -273,7 +273,7 @@ def build_body(parent, rnd, sprout_deg=0.0, dead=False):
             objs.append(hair("brow", br, fur_m))
 
         # sprout
-        sm = mat_leaf("sprout", "#0a1205", "#6f8a30", 0.35)
+        sm = mat_leaf("sprout", "#0a1205", "#5a7028", 0.3)
         bm = bmesh.new()
         base = Vector((-0.03, 0.02, CORE_R * 0.92))
         rot = Matrix.Rotation(math.radians(sprout_deg), 3, "Y")

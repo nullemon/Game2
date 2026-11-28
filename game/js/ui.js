@@ -225,7 +225,7 @@ export class UI {
     }
   }
 
-  drawPause(pal) {
+  drawPause(pal, sound) {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(6,5,4,0.55)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.text('paused', 640, 220, { size: 46, italic: true, alpha: 0.92 });
@@ -234,7 +234,9 @@ export class UI {
     this.button('last lantern', 520, 360, 240, 46, 'retry');
     this.button('restart', 520, 420, 240, 46, 'restart');
     this.button('hollows', 520, 480, 240, 46, 'levels');
-    this.text('esc  resume  ·  r  last lantern  ·  m  mute', 640, 580, { size: 15, spacing: 3, caps: true, alpha: 0.4 });
+    const vol = sound.muted ? 'muted' : sound.volume > 0.8 ? 'full' : sound.volume > 0.5 ? 'soft' : 'hush';
+    this.button(`sound · ${vol}`, 540, 540, 200, 36, 'volume');
+    this.text('esc  resume  ·  r  last lantern  ·  m  mute', 640, 610, { size: 15, spacing: 3, caps: true, alpha: 0.4 });
   }
 
   drawResult(t, level, res, best, isLast) {

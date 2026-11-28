@@ -79,7 +79,12 @@ export class Renderer {
       const b = this.birds;
       b.x += b.vx * dt; b.t += dt; b.y += Math.sin(b.t * 0.4) * 4 * dt;
       if ((b.vx > 0 && b.x > VIEW_W + 300) || (b.vx < 0 && b.x < -300)) { this.birds = null; this.birdTimer = 22 + Math.random() * 25; }
-    } else if ((this.birdTimer -= dt) <= 0) {
+    } else if ((this.birdTimer -= dt) <= 0) this.spawnBirds();
+  }
+
+  spawnBirds() {
+    if (this.birds) return;
+    {
       const dir = Math.random() < 0.5 ? 1 : -1, n = 4 + ((Math.random() * 6) | 0);
       const members = [];
       for (let i = 0; i < n; i++) members.push({ dx: -dir * (i * 26 + Math.random() * 12), dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 11 + Math.random() * 8, ph: Math.random() * TAU, s: 0.7 + Math.random() * 0.5 });
@@ -222,6 +227,39 @@ export class Renderer {
     return c;
   }
 
+  // Large soft light/shadow patches drifting across a layer (cloud shadows).
+  drawCloudPatches(off, time, seed, pal) {
+    const ctx = this.ctx, span = 2600;
+    for (let i = 0; i < 3; i++) {
+      const base = i * 870 + seed * 430;
+      const x = ((((base - off - time * (7 + i * 2)) % span) + span) % span) - 500;
+      const y = 300 + Math.sin(i * 2.1 + seed) * 120 + Math.sin(time * 0.05 + i) * 30;
+      const r = 420 + i * 90;
+      if ((i + seed) % 2) {
+        ctx.globalCompositeOperation = 'lighter';
+        this.drawGlow(x, y, r, pal.fog, 0.035 + 0.02 * Math.sin(time * 0.13 + i));
+        ctx.globalCompositeOperation = 'source-over';
+      } else this.drawGlow(x, y, r, '#000000', 0.12 + 0.05 * Math.sin(time * 0.11 + i));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Flickering distant lantern / window lights embedded in a parallax layer.
+  drawLights(off, time, pal, depth) {
+    const ctx = this.ctx, span = 2200, col = pal.lantern || pal.accent;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const base = (i * 467 + depth * 211) % span;
+      const x = ((((base - off) % span) + span) % span) - 100;
+      if (x < -60 || x > VIEW_W + 60) continue;
+      const y = 470 + ((i * 53 + depth * 37) % 120) * depth;
+      const fl = 0.7 + 0.2 * Math.sin(time * 7.3 + i * 4) * Math.sin(time * 2.9 + i) + 0.1 * Math.sin(time * 17 + i);
+      this.drawGlow(x, y, (10 + depth * 14) * fl, col, 0.35 * fl * depth);
+      this.drawGlow(x, y, (40 + depth * 40) * fl, col, 0.08 * fl);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+
   // Pre-rendered half-resolution strip of slanted beams (cheap to draw each frame).
   shaftLayer(color, seed) {
     const key = `shafts${color}${seed}`;
@@ -254,7 +292,9 @@ export class Renderer {
     ctx.globalCompositeOperation = 'lighter';
     for (const [seed, par, drift, ph] of [[1, 0.35, 6, 0], [2, 0.5, -4, 2.1]]) {
       const layer = this.shaftLayer(pal.shaft || pal.rim, seed), span = layer.span;
-      ctx.globalAlpha = (0.05 + 0.03 * Math.sin(time * 0.21 + ph)) * strength;
+      const breathe = Math.max(0, Math.sin(time * 0.13 + ph)) ** 1.5;
+      ctx.globalAlpha = (0.015 + 0.07 * breathe) * strength;
+      if (ctx.globalAlpha < 0.004) continue;
       let x = -((((camX * par - time * drift) % span) + span) % span);
       for (; x < VIEW_W; x += span) ctx.drawImage(layer, x, 0, span + 1, VIEW_H);
     }
@@ -273,7 +313,16 @@ export class Renderer {
       const img = this.A.get(`bg_${key}_${l}`);
       const kk = VIEW_H / img.height, tw = img.width * kk;
       let x = -((camX * PARALLAX[l]) % tw);
-      for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, 0, tw + 0.5, VIEW_H);
+      // gentle breathing: tiny vertical drift + skew, stronger on nearer layers
+      const amp = l === 'near' ? 1 : l === 'mid' ? 0.45 : 0;
+      const dy = amp * (Math.sin(time * 0.33) * 3 + Math.sin(time * 0.71 + 1.3) * 1.2);
+      const sk = amp * Math.sin(time * 0.27 + 0.6) * 0.006;
+      if (amp) { ctx.save(); ctx.transform(1, 0, sk, 1, -sk * VIEW_H, dy); }
+      for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, amp ? -4 : 0, tw + 0.5, VIEW_H + (amp ? 8 : 0));
+      if (amp) ctx.restore();
+      if (pal && l !== 'far' && this.quality > 0) this.drawCloudPatches(camX * PARALLAX[l], time, l === 'mid' ? 0 : 1, pal);
+      if (pal && l === 'mid' && pal.lights) this.drawLights(camX * PARALLAX.mid, time, pal, 0.6);
+      if (pal && l === 'near' && pal.lights) this.drawLights(camX * PARALLAX.near, time, pal, 1);
       if (l === 'far' && pal) {
         if (pal.birds) this.drawBirds();
         if (this.quality > 0) this.drawMist(camX, pal, time, 190, 230, 0.2, 5, 0.1);

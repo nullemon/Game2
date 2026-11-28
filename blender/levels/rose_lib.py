@@ -550,3 +550,146 @@ def render_strip(path_png, total_w, cx_of, samples, pct=100, chunk=2560, overlap
         img = img.convert("RGB")
     img.save(path_png)
     return img
+
+
+# ------------------------------------------------------------------ geometry-nodes scatter
+def _gn_new(name):
+    ng = bpy.data.node_groups.new(name, "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    gi = ng.nodes.new("NodeGroupInput")
+    go = ng.nodes.new("NodeGroupOutput")
+    return ng, gi, go
+
+
+def scatter(target, inst_obj, density=50.0, scale=(0.7, 1.3), offset=(-0.02, 0.05), seed=0,
+            keep_base=True, up_min=None, noise_mask=None, align=0.0, rot_rand=(6.283, 6.283, 6.283),
+            z_range=None, collection=None):
+    """Add a GN modifier on `target`: instances of inst_obj (or a random pick from
+    `collection`) distributed over its faces.
+    noise_mask = (scale, threshold) keeps points where noise(pos*scale) > threshold.
+    up_min keeps faces whose normal.z > up_min.  z_range=(z0,z1) local z limits."""
+    ng, gi, go = _gn_new("scatter_" + target.name)
+    N = ng.nodes
+    lk = ng.links.new
+    dist = N.new("GeometryNodeDistributePointsOnFaces")
+    dist.distribute_method = "RANDOM"
+    lk(gi.outputs[0], dist.inputs["Mesh"])
+    dist.inputs["Density"].default_value = density
+    dist.inputs["Seed"].default_value = seed
+    sel = None
+
+    def AND(a, b):
+        if a is None:
+            return b
+        bn = N.new("FunctionNodeBooleanMath")
+        bn.operation = "AND"
+        lk(a, bn.inputs[0])
+        lk(b, bn.inputs[1])
+        return bn.outputs[0]
+
+    pos = N.new("GeometryNodeInputPosition").outputs[0]
+    nrm = N.new("GeometryNodeInputNormal").outputs[0]
+    if up_min is not None:
+        sx = N.new("ShaderNodeSeparateXYZ")
+        lk(nrm, sx.inputs[0])
+        cmp = N.new("FunctionNodeCompare")
+        cmp.data_type = "FLOAT"
+        cmp.operation = "GREATER_THAN"
+        lk(sx.outputs[2], cmp.inputs[0])
+        cmp.inputs[1].default_value = up_min
+        sel = AND(sel, cmp.outputs[0])
+    if noise_mask is not None:
+        nt = N.new("ShaderNodeTexNoise")
+        nt.inputs["Scale"].default_value = noise_mask[0]
+        nt.inputs["Detail"].default_value = 3.0
+        lk(pos, nt.inputs["Vector"])
+        cmp = N.new("FunctionNodeCompare")
+        cmp.data_type = "FLOAT"
+        cmp.operation = "GREATER_THAN"
+        lk(nt.outputs["Fac"], cmp.inputs[0])
+        cmp.inputs[1].default_value = noise_mask[1]
+        sel = AND(sel, cmp.outputs[0])
+    if z_range is not None:
+        sz = N.new("ShaderNodeSeparateXYZ")
+        lk(pos, sz.inputs[0])
+        for op, val in (("GREATER_THAN", z_range[0]), ("LESS_THAN", z_range[1])):
+            cmp = N.new("FunctionNodeCompare")
+            cmp.data_type = "FLOAT"
+            cmp.operation = op
+            lk(sz.outputs[2], cmp.inputs[0])
+            cmp.inputs[1].default_value = val
+            sel = AND(sel, cmp.outputs[0])
+    if sel is not None:
+        lk(sel, dist.inputs["Selection"])
+    # push points along normal randomly
+    rv = N.new("FunctionNodeRandomValue")
+    rv.data_type = "FLOAT"
+    rv.inputs["Min"].default_value = offset[0]
+    rv.inputs["Max"].default_value = offset[1]
+    rv.inputs["Seed"].default_value = seed + 1
+    vm = N.new("ShaderNodeVectorMath")
+    vm.operation = "SCALE"
+    lk(dist.outputs["Normal"], vm.inputs[0])
+    lk(rv.outputs["Value"], vm.inputs["Scale"])
+    sp = N.new("GeometryNodeSetPosition")
+    lk(dist.outputs["Points"], sp.inputs["Geometry"])
+    lk(vm.outputs[0], sp.inputs["Offset"])
+    iop = N.new("GeometryNodeInstanceOnPoints")
+    lk(sp.outputs[0], iop.inputs["Points"])
+    if collection is not None:
+        ci = N.new("GeometryNodeCollectionInfo")
+        ci.inputs["Collection"].default_value = collection
+        ci.inputs["Separate Children"].default_value = True
+        ci.inputs["Reset Children"].default_value = True
+        lk(ci.outputs[0], iop.inputs["Instance"])
+        iop.inputs["Pick Instance"].default_value = True
+        ri = N.new("FunctionNodeRandomValue")
+        ri.data_type = "INT"
+        ri.inputs[4].default_value = 0
+        ri.inputs[5].default_value = 1000
+        ri.inputs["Seed"].default_value = seed + 5
+        lk(ri.outputs[2], iop.inputs["Instance Index"])
+    else:
+        oi = N.new("GeometryNodeObjectInfo")
+        oi.inputs["Object"].default_value = inst_obj
+        oi.inputs["As Instance"].default_value = True
+        lk(oi.outputs["Geometry"], iop.inputs["Instance"])
+    rr = N.new("FunctionNodeRandomValue")
+    rr.data_type = "FLOAT_VECTOR"
+    rr.inputs[0].default_value = (0, 0, 0)
+    rr.inputs[1].default_value = rot_rand
+    rr.inputs["Seed"].default_value = seed + 2
+    if align > 0:
+        al = N.new("FunctionNodeAlignRotationToVector")
+        al.axis = "Z"
+        lk(rr.outputs[0], al.inputs["Rotation"])
+        al.inputs["Factor"].default_value = align
+        lk(dist.outputs["Normal"], al.inputs["Vector"])
+        lk(al.outputs[0], iop.inputs["Rotation"])
+    else:
+        lk(rr.outputs[0], iop.inputs["Rotation"])
+    rs = N.new("FunctionNodeRandomValue")
+    rs.data_type = "FLOAT"
+    rs.inputs["Min"].default_value = scale[0]
+    rs.inputs["Max"].default_value = scale[1]
+    rs.inputs["Seed"].default_value = seed + 3
+    lk(rs.outputs["Value"], iop.inputs["Scale"])
+    out = iop.outputs[0]
+    if keep_base:
+        j = N.new("GeometryNodeJoinGeometry")
+        lk(gi.outputs[0], j.inputs[0])
+        lk(iop.outputs[0], j.inputs[0])
+        out = j.outputs[0]
+    lk(out, go.inputs[0])
+    md = target.modifiers.new("scatter", "NODES")
+    md.node_group = ng
+    return md
+
+
+def hide_template(ob):
+    """Keep instance templates out of the render (they live far below)."""
+    ob.location = (0, 0, -1000)
+    ob.hide_render = True
+    ob["no_wrap"] = True
+    return ob

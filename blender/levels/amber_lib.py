@@ -807,7 +807,7 @@ def mat_stone(name, dark="#5a554c", light="#b3a68e", moss="#4e6a2a", moss_amt=1.
 
 
 def mat_volume(name, density, color="#ffe6c4", aniso=0.6, falloff=None, noise_amt=0.0, noise_scale=0.25,
-               W=None, absorption=None, zfloor=0.0):
+               W=None, absorption=None, zfloor=0.0, zdecay=None, ydepth=None):
     """Principled volume. falloff=(z0, height, boost) adds exp(-(z-z0)/height)*boost
     mist pooling. noise_amt adds X-periodic noise banks (period W)."""
     m = bpy.data.materials.new(name)
@@ -825,6 +825,14 @@ def mat_volume(name, density, color="#ffe6c4", aniso=0.6, falloff=None, noise_am
         z0, hh, boost = falloff
         e = nb.math("EXPONENT", nb.math("MULTIPLY", nb.math("SUBTRACT", sep.outputs[2], z0), -1.0 / hh))
         dens = nb.math("ADD", nb.math("MULTIPLY", nb.math("MINIMUM", e, 4.0), boost * density), density)
+    if zdecay:
+        e = nb.math("EXPONENT", nb.math("MULTIPLY", sep.outputs[2], -1.0 / zdecay))
+        dens = nb.math("MULTIPLY", dens if dens is not None else density, nb.math("MINIMUM", e, 3.0))
+    if ydepth:
+        # density ramps up with distance from camera: (y - y0) / span clamped
+        y0, span, lo = ydepth
+        f = nb.math("ADD", nb.math("MULTIPLY", nb.math("MINIMUM", nb.math("MAXIMUM", nb.math("SUBTRACT", sep.outputs[1], y0), 0.0), span), (1 - lo) / span), lo)
+        dens = nb.math("MULTIPLY", dens if dens is not None else density, f)
     if noise_amt and W:
         th = nb.math("MULTIPLY", sep.outputs[0], 2 * math.pi / W)
         R = W / (2 * math.pi)
@@ -877,3 +885,25 @@ def gobo(buf_fn, name="Gobo"):
 def hide_from_camera(ob):
     ob.visible_camera = False
     return ob
+
+
+def cloud_gobo(x0, x1, y0, y1, z, cell=0.5, thresh=0.1, scale=0.18, seed=1, name="CloudGobo", stretch=(1.0, 1.0)):
+    """Holey horizontal plane above the frame, invisible to camera: sunlight
+    falling through its holes becomes god-ray shafts in the volume."""
+    rnd = random.Random(seed)
+    off = Vector((rnd.uniform(0, 99), rnd.uniform(0, 99), rnd.uniform(0, 99)))
+
+    def fill(b):
+        nx = int((x1 - x0) / cell)
+        ny = int((y1 - y0) / cell)
+        for i in range(nx):
+            for j in range(ny):
+                x = x0 + (i + 0.5) * cell
+                y = y0 + (j + 0.5) * cell
+                n = noise.fractal(Vector((x * scale * stretch[0], y * scale * stretch[1], 0)) + off, 0.6, 2.0, 4)
+                if n > thresh:
+                    continue
+                q = [b.add((x0 + i * cell, y0 + j * cell, z)), b.add((x0 + (i + 1) * cell, y0 + j * cell, z)),
+                     b.add((x0 + (i + 1) * cell, y0 + (j + 1) * cell, z)), b.add((x0 + i * cell, y0 + (j + 1) * cell, z))]
+                b.face(q)
+    return gobo(fill, name)
