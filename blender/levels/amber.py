@@ -451,7 +451,7 @@ def build_near():
     L.strip_camera(W, tilt_deg=0.0)
     L.set_world(None, 0.14, top=hexcol("#30627a"), bottom=hexcol("#1a2a22"))
     L.sun(SUN_MID, 3.5, SUN_COL, 1.0, name="Dapple")
-    L.sun(RIM_DIR, 10.0, hexcol("#ffc27a"), 2.0, name="Rim")
+    L.sun(RIM_DIR, 7.0, hexcol("#ffc27a"), 2.0, name="Rim")
     rnd = random.Random(37)
     gf = L.periodic_fn(W, [(3, 0.25), (7, 0.2), (13, 0.12), (31, 0.06), (61, 0.03)], 8)
 
@@ -504,8 +504,8 @@ def build_near():
     pet.obj("NearPetals", L.mat_simple("NearPetalM", "#cfc8b4", 0.5, trans="#ffe6b0", trans_amt=0.5))
     cen.obj("NearFlowerC", L.mat_simple("NearFlowerCM", "#a07418", 0.6))
     stm.obj("NearStems", L.mat_simple("NearStemM2", "#1a2a12", 0.7))
-    m_bark = L.mat_bark("NearBark", dark="#1e1a15", light="#4f4436", moss="#26381a", moss_light="#5d6e2c",
-                        moss_lo=-0.2, moss_hi=0.5, bump=1.0, streak=(2.5, 2.5, 0.3))
+    m_bark = L.mat_bark("NearBark", dark="#1e1a15", light="#4f4436", moss="#1f3016", moss_light="#3e4c22",
+                        moss_lo=0.1, moss_hi=0.7, bump=1.0, streak=(2.5, 2.5, 0.3))
     m_leaf = L.mat_leaf("NearLeaf", dark="#0b1a10", light="#1d3a1e", trans="#7a8a30", trans_amt=0.4,
                         edge_gold="#3c5222", hue_var=0.04)
     wood.obj("NearWood", m_bark)

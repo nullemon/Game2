@@ -332,7 +332,7 @@ export class Renderer {
     for (let x = 1800 + R() * 800; x < L.length * 1.6; x += (1500 + R() * 1000) * 1.6) {
       const kind = kinds[(R() * 4) | 0];
       const top = kind === 'leaves' || kind === 'branch';
-      occ.push({ x, kind, top, w: 360 + R() * 220, flip: R() < 0.5, idx: (R() * 6) | 0 });
+      occ.push({ x, kind, top, w: 300 + R() * 140, flip: R() < 0.5, idx: (R() * 6) | 0 });
     }
     this.levelCache = { level: L, fill, rimB, grass, hang, statics, clumps, trees, occ };
   }
@@ -615,9 +615,11 @@ export class Renderer {
       g.lineWidth = 9; g.beginPath(); g.moveTo(0, H); g.bezierCurveTo(40, 40, 70, 90, 120, 30); g.stroke();
       g.lineWidth = 4; g.beginPath(); g.moveTo(60, 70); g.quadraticCurveTo(80, 40, 70, 15); g.stroke();
     }
+    const tiny = document.createElement('canvas'); tiny.width = 48; tiny.height = 36;
+    tiny.getContext('2d').drawImage(small, 0, 0, 48, 36);
     c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
     const g2 = c.getContext('2d'); g2.imageSmoothingQuality = 'high';
-    g2.drawImage(small, 0, 0, W * 2, H * 2);
+    g2.drawImage(tiny, 0, 0, W * 2, H * 2);
     this.glows.set(key, c);
     return c;
   }
@@ -644,7 +646,8 @@ export class Renderer {
       const w = o.w, h = w * (img.height / img.width);
       ctx.save();
       ctx.globalAlpha = 0.9;
-      ctx.translate(sx + w / 2, o.top ? h / 2 - h * 0.35 : VIEW_H - h / 2 + h * 0.3);
+      // only the outer ~55% pokes into view from the frame edge
+      ctx.translate(sx + w / 2, o.top ? h / 2 - h * 0.45 : VIEW_H - h / 2 + h * 0.45);
       ctx.scale(o.flip ? -1 : 1, o.top ? -1 : 1);
       ctx.drawImage(img, -w / 2, -h / 2, w, h);
       ctx.restore();
