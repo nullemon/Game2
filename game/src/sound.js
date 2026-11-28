@@ -26,7 +26,7 @@ export function sound(settings){
  function volume(){if(a){const t=a.currentTime;master.gain.setTargetAtTime(AUDIO.muted||muted?0:settings.master*.79,t,.10);amb.gain.setTargetAtTime(settings.ambience*duck,t,.12);fx.gain.setTargetAtTime(settings.effects,t,.1);vo.gain.setTargetAtTime(Math.min(1,.45+settings.effects*.75),t,.1);}}
  AUDIO.onChange(volume);
  /* persistent loops */
- let radioGain,radioBand,whistle,whistleGain,breathGain,bufGain,breathFilter,breathPan,breathSrc=null,breathBuf=null,heartNext=0,heartRate=0,breathPhase=0;
+ let radioNoise=null,radioLoop=null,heartUntil=0,radioGain,radioBand,whistle,whistleGain,breathGain,bufGain,breathFilter,breathPan,breathSrc=null,breathBuf=null,heartNext=0,heartRate=0,breathPhase=0;
  function unlock(){
   if(!a){
    try{a=new AudioContext();}catch{return;}
@@ -40,7 +40,7 @@ export function sound(settings){
    engine=a.createOscillator();engine.type='triangle';engine.frequency.value=50;engineGain=a.createGain();engineGain.gain.value=0;engine.connect(engineGain).connect(amb);engine.start();
    /* radio static + heterodyne whistle (puzzle 2) */
    radioBand=cut('band',.7);radioBand.frequency.value=1900;radioGain=a.createGain();radioGain.gain.value=0;
-   const rs=a.createBufferSource();rs.buffer=noise;rs.loop=true;rs.playbackRate.value=1.7;rs.connect(radioBand).connect(radioGain).connect(fx);rs.start();
+   radioNoise=a.createBufferSource();radioNoise.buffer=noise;radioNoise.loop=true;radioNoise.playbackRate.value=1.7;radioNoise.connect(radioBand).connect(radioGain).connect(fx);radioNoise.start();
    whistle=a.createOscillator();whistle.type='sine';whistle.frequency.value=900;whistleGain=a.createGain();whistleGain.gain.value=0;whistle.connect(whistleGain).connect(fx);whistle.start();
    /* the Watcher's breathing: noise through a moving band-pass, gain shaped per breath, panned to her side */
    breathFilter=cut('band',1.3);breathFilter.frequency.value=900;breathGain=a.createGain();breathGain.gain.value=0;
@@ -83,9 +83,10 @@ export function sound(settings){
  }
  /* recorded sfx may use more descriptive ids than the procedural names: accept the obvious ones */
  const ALIAS={crow:['crow_burst','crow_caw'],slam:['door_slam','front_door_slam','slam_door'],creak:['door_creak','floor_creak'],wallknock:['wall_knock','knock_wall'],above:['footsteps_above','steps_above'],
-  giggle:['child_giggle'],clock:['clock_13','clock_chime','clock_chimes'],dust:['ceiling_dust','dust_puff'],gutter:['lantern_gutter'],ringinside:['phone_ring','ringtone','ring_inside'],
+  giggle:['child_giggle'],clock:['clock_13','clock_chime','clock_chimes'],dust:['ceiling_dust','dust_puff'],gutter:['lantern_gutter'],ringinside:['phone_ring_inside','phone_ring','ringtone','ring_inside'],
   lockrattle:['lock_rattle'],lockopen:['lock_open','lock_click'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],knock:['door_knock','knock_door'],
   unlock:['chain_unlock','padlock_unlock'],chain:['chain_rattle'],radio_on:['radio_static','static_burst'],key:['key_drop','key_pickup'],runner:['footsteps_run','running_steps'],pass:['watcher_pass'],coldbreath:['cold_breath'],frontopen:['door_open'],gate:['gate_creak','gate_open']};
+ function has(name){if(samples.has(name))return true;if(ALIAS[name])for(const n of ALIAS[name])if(samples.has(n))return true;return false;}
  function sample(name,o,out=fx,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(at(o,out));s.start();return true;}
  function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at_=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at_);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at_+d);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2.2);s.stop(at_+d+.02);}
  function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at_=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at_);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at_+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at_+d);o.start(at_);o.stop(at_+d+.02);}
@@ -163,7 +164,9 @@ export function sound(settings){
  case 'over': tone(55,27,2.2,.25);hiss(2.2,.2,500,0,60);break;
  }}
  /* ---------- loops (call every frame; only AudioParam ramps, no allocations) ---------- */
- function radio(level,clear){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(.32*level*(1-.92*clear),t,.06);radioBand.frequency.setTargetAtTime(1500+900*clear,t,.1);
+ function radio(level,clear){if(!a)return;const t=a.currentTime;
+  /* the recorded static loop replaces the synthetic hiss once it is decoded */
+  if(!radioLoop&&level>0&&samples.has('radio_static_loop')){radioLoop=a.createBufferSource();radioLoop.buffer=samples.get('radio_static_loop');radioLoop.loop=true;radioLoop.connect(radioGain);radioLoop.start();try{radioNoise.disconnect();}catch(e){}}radioGain.gain.setTargetAtTime(.32*level*(1-.92*clear),t,.06);radioBand.frequency.setTargetAtTime(1500+900*clear,t,.1);
   whistleGain.gain.setTargetAtTime(level*.035*(clear>.05&&clear<.97?1:0),t,.06);whistle.frequency.setTargetAtTime(220+2600*(1-clear),t,.05);}
  /** breathing at a world point (level 0 = silent); buf = a recorded loop (watcher_breath) when the voice pack ships one */
  function breath(level,x,z,buf){if(!a)return;const t=a.currentTime;
@@ -175,11 +178,14 @@ export function sound(settings){
   breathPhase=(t%2.4)/2.4;const inh=breathPhase<.38,k=inh?Math.sin(breathPhase/.38*Math.PI):Math.sin((breathPhase-.38)/.62*Math.PI);
   breathGain.gain.setTargetAtTime(level*near*(inh?.10:.16)*k*(1+.35*Math.sin(t*41)),t,.03);breathFilter.frequency.setTargetAtTime(inh?1300:750,t,.1);}
  /** heartbeat: rate in beats per minute (0 = off) */
- function heart(rate,v=.5){if(!a)return;heartRate=rate;if(!rate){heartNext=0;return;}const now=a.currentTime;if(heartNext<now)heartNext=now+.05;
+ function heart(rate,v=.5){if(!a)return;const now=a.currentTime;
+  /* a recorded heartbeat (if shipped) plays once when the beat starts; the synthetic one carries on after it */
+  if(rate&&!heartRate&&samples.has('heartbeat')){const b=samples.get('heartbeat');sample('heartbeat',{gain:.9*v+.3});heartUntil=now+b.duration-.2;}
+  heartRate=rate;if(!rate){heartNext=0;return;}if(now<heartUntil){heartNext=heartUntil;return;}if(heartNext<now)heartNext=now+.05;
   while(heartNext<now+.15){const d=heartNext-now;thump(d,.3*v,fx,55);thump(d+.19,.2*v,fx,48);heartNext+=60/rate;}}
  function hush(){if(!a)return;const t=a.currentTime;radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
   if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
- return {unlock,bed,play,volume,radio,breath,heart,hush,at,rel,
+ return {unlock,bed,play,volume,has,radio,breath,heart,hush,at,rel,
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},

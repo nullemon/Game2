@@ -1,0 +1,228 @@
+{
+ "scene": "props",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "props_hd.glb",
+ "nodes": {
+  "postbox": {
+   "pivot": [
+    -1.4,
+    0.955,
+    8.4335
+   ],
+   "note": "rusty red iron letter box, flush on the LEFT pillar front (render z 8.433), below the \"16\" plaque; body x -1.52..-1.28, y .80..1.10, front z 8.5535. Pivot = back centre on the wall."
+  },
+  "postbox_flap": {
+   "pivot": [
+    -1.4,
+    1.09,
+    8.5595
+   ],
+   "note": "child of postbox. Hinge axis = world X through the pivot. rotation.x < 0 swings the bottom edge OUT (+Z) and up: -1.9 rad = wide open. Opening behind it: x -1.49..-1.31, y .965..1.085."
+  },
+  "key": {
+   "pivot": [
+    -1.35,
+    0.004,
+    8.75
+   ],
+   "note": "old iron key, 8.6 cm (bow -X, bit +X, bit teeth toward -Z), lying flat: underside at y 0.0006 (the road at x -1.35, z 8.75 is y 0.000, so spawn at y .004 not .03). Jute string + wooden tag on the bow side."
+  },
+  "crow": {
+   "pivot": [
+    -1.4,
+    1.045,
+    8.7
+   ],
+   "note": "black crow, 48 cm span (wings along X), beak toward +Z (three.js lookAt(camera) points it at you), body centre = pivot, resting just in front of the post-box opening. Eyes have tiny glow glints."
+  },
+  "gate_chain": {
+   "pivot": [
+    0,
+    0.99,
+    8.234
+   ],
+   "note": "49 iron links wrapped twice round both gate-wing end stiles (y 1.105..1.19, above the brass latch), ends hanging to a heavy iron padlock in front of the latch (body centre = pivot). Hide on unlock."
+  },
+  "combo_staple": {
+   "pivot": [
+    -0.671,
+    0.09,
+    -7.62
+   ],
+   "note": "staple plate + eye screwed to the door leaf; its pivot IS the door_room pivot: give it the same rotation as door_room (or reparent it to door_room) so it swings with the door."
+  },
+  "combo_hasp": {
+   "pivot": [
+    0.78,
+    1.125,
+    -7.4544
+   ],
+   "note": "iron hasp strap, hinged on the jamb face, cranked round the jamb edge onto the door, its slot over the staple. Hinge axis = world Y through the pivot; rotation.y > 0 swings it open toward the corridor (~+1.6 rad clears the door). Swing it before opening the door."
+  },
+  "combo_lock": {
+   "pivot": [
+    0.6,
+    1.055,
+    -7.545
+   ],
+   "note": "brass 4-wheel combination padlock 9.5 x 6.6 x 3.2 cm, front face toward +Z at z -7.5290. Hangs by its shackle through the hasp staple."
+  },
+  "combo_shackle": {
+   "pivot": [
+    0.576,
+    1.088,
+    -7.545
+   ],
+   "note": "child of combo_lock. Unlock: translate +Y ~.012, then rotate about Y (pivot on the left leg)."
+  },
+  "combo_wheel_0": {
+   "pivot": [
+    0.573,
+    1.051,
+    -7.5335
+   ],
+   "note": "child of combo_lock, leftmost wheel (as seen from the corridor). Axis = local/world +X through the pivot."
+  },
+  "combo_wheel_1": {
+   "pivot": [
+    0.591,
+    1.051,
+    -7.5335
+   ],
+   "note": "child of combo_lock,  wheel (as seen from the corridor). Axis = local/world +X through the pivot."
+  },
+  "combo_wheel_2": {
+   "pivot": [
+    0.609,
+    1.051,
+    -7.5335
+   ],
+   "note": "child of combo_lock,  wheel (as seen from the corridor). Axis = local/world +X through the pivot."
+  },
+  "combo_wheel_3": {
+   "pivot": [
+    0.627,
+    1.051,
+    -7.5335
+   ],
+   "note": "child of combo_lock, rightmost wheel (as seen from the corridor). Axis = local/world +X through the pivot."
+  },
+  "radio_dial": {
+   "pivot": [
+    3.045,
+    1.212,
+    -3.189
+   ],
+   "note": "brass-bezelled, back-lit tuning scale (unlit image, warm amber) on the radio front over the old painted dial, x 2.940..3.150, y 1.142..1.282, z -3.1878. Stays put; holds radio_needle and radio_knob."
+  },
+  "radio_needle": {
+   "pivot": [
+    3.045,
+    1.212,
+    -3.1864
+   ],
+   "note": "child of radio_dial. Slides along X only: world x 2.955 (left end, 550 kc/s) .. 3.135 (right end, 1600 kc/s), i.e. position.x offset -0.090..+0.090 from rest (rest = centre of the scale)."
+  },
+  "radio_knob": {
+   "pivot": [
+    3.13,
+    1.057,
+    -3.189
+   ],
+   "note": "child of radio_dial: big knurled bakelite tuning knob over the old right-hand knob. Turns about world Z (axis out of the radio) through the pivot; ivory pointer line points +Y at rest."
+  },
+  "photo_alt": {
+   "pivot": [
+    -1.1,
+    1.2262,
+    -3.2926
+   ],
+   "note": "unlit (material extras unlit_map) image plane, node rotation x = -0.16 (same tilt as the frame), 0.33 x 0.4 m, 1.5 mm in front of the portrait print (exactly its outline). Hidden until the photo changes."
+  }
+ },
+ "combo_wheel_digits": "combo_wheel_i.rotation.x = digit * PI / 5 (36 deg per digit, about +X). Digit 0 faces the player (+Z) at rotation 0; +36 deg brings the next digit (0->1->...->9->0) to the front. Wheel 0 is the leftmost seen from the corridor. Code 1938 = wheels (1, 9, 3, 8).",
+ "lights": [
+  {
+   "zone": "gate",
+   "name": "moon_ext",
+   "desc": "moon sun .09"
+  },
+  {
+   "zone": "gate",
+   "name": "door_lamp",
+   "desc": "porch lamp (-1.07,2.22,.62) 55W"
+  },
+  {
+   "zone": "gate",
+   "name": "side_lamp",
+   "desc": "(4.2,2.33,.6) 30W"
+  },
+  {
+   "zone": "gate",
+   "name": "win_g",
+   "desc": "lit window"
+  },
+  {
+   "zone": "gate",
+   "name": "win_u",
+   "desc": "upper window"
+  },
+  {
+   "zone": "gate",
+   "name": "street_lamp",
+   "desc": "street lamp 160W at (-2.86,3.24,14) (exterior.py uses y 3.3; lowered 6 cm out of the lamp-globe mesh of landscape_road)"
+  },
+  {
+   "zone": "foyer",
+   "name": "lantern_photo",
+   "desc": "foyer lantern over the photo 70W"
+  },
+  {
+   "zone": "foyer",
+   "name": "lantern_ledger",
+   "desc": "ledger lantern 16W"
+  },
+  {
+   "zone": "foyer",
+   "name": "lantern_sofa",
+   "desc": "sofa wall lantern 24W"
+  },
+  {
+   "zone": "foyer",
+   "name": "hall_spill",
+   "desc": "hall lantern spill 35W"
+  },
+  {
+   "zone": "foyer",
+   "name": "porch_spill",
+   "desc": "porch spill 25W"
+  },
+  {
+   "zone": "foyer",
+   "name": "moon_foyer",
+   "desc": "moon through windows 1.3"
+  },
+  {
+   "zone": "hall",
+   "name": "hall_lamp",
+   "desc": "hall lantern (-1.285,2.03,-6.21) 32W"
+  },
+  {
+   "zone": "hall",
+   "name": "room_lamp",
+   "desc": "back-room lantern 40W (behind the door)"
+  },
+  {
+   "zone": "hall",
+   "name": "window_moon",
+   "desc": "back-room moon"
+  },
+  {
+   "zone": "hall",
+   "name": "window_fill",
+   "desc": "back-room window fill"
+  }
+ ]
+}

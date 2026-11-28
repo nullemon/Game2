@@ -41,10 +41,10 @@ LINES = json.loads((HERE / "lines.json").read_text())
 
 # Named Indic Parler-TTS English speakers, one per character (keeps each voice consistent).
 SPEAKERS = {
-    "DAD":   dict(name="Dinesh", voice="a deep, low-pitched, warm male voice", post_pitch=-0.6),
+    "DAD":   dict(name="Raghav", voice="a deep, low-pitched, warm male voice", post_pitch=0.0),
     "MUM":   dict(name="Meera",  voice="a soft, gentle female voice with a moderate pitch", post_pitch=0.0),
-    "YOU":   dict(name="Kabir",  voice="a young, quiet, slightly high-pitched male voice", post_pitch=1.6),
-    "ALKA":  dict(name="Swapna", voice="an old, hoarse, raspy, low-pitched female voice", post_pitch=-1.0),
+    "YOU":   dict(name="Jatin",  voice="a young, quiet, slightly high-pitched male voice", post_pitch=2.0),
+    "ALKA":  dict(name="Nisha",  voice="an old, hoarse, raspy, low-pitched female voice", post_pitch=-1.0),
 }
 SPEAKERS["WATCHER"] = SPEAKERS["ALKA"]
 
@@ -147,7 +147,15 @@ def edit_distance(a, b):
 NUM = {"sixteen": "16", "twenty": "20"}
 
 
+CONTRACT = {"n't": " not", "'re": " are", "'m": " am", "'ll": " will", "'ve": " have", "'d": " would",
+            "'s": ""}  # "'s" dropped: is/has/possessive are ambiguous
+
+
 def norm_words(s):
+    s = s.lower().replace("’", "'").replace("can't", "can not").replace("won't", "will not")
+    for k, v in CONTRACT.items():
+        s = s.replace(k, v)
+    s = re.sub(r"\b(is|has)\b", "", s)
     w = words(s.replace("-", " "))
     return [NUM.get(x, x) for x in w if x not in ("uh", "um")]
 
@@ -310,7 +318,7 @@ def fx_whisper(x, path=((0, -0.7), (1, -0.45))):
     return dsp.fade(st, 0.01, 0.3)
 
 
-def fx_ghost(x, semis=-2.0, seed=0, dist=1.6, swell=0.5, chorus_mix=0.45, path=((0, -0.25), (1, 0.25))):
+def fx_ghost(x, semis=-2.0, seed=0, dist=1.6, swell=0.5, chorus_mix=0.45, path=((0, -0.25), (1, 0.25)), lead_s=0.5):
     y = dsp.resample(x, 2 ** (-semis / 12))  # resample-based pitch shift (also slows: creepier)
     y = dsp.hp(y, 70, 2)
     y = dsp.peq(y, 180, 3, 0.9)
@@ -320,11 +328,22 @@ def fx_ghost(x, semis=-2.0, seed=0, dist=1.6, swell=0.5, chorus_mix=0.45, path=(
     sw = dsp.reverse_swell(m, ir("ghost_st"), amount=swell)  # reverse-reverb swell rises into the voice
     lead = len(sw) - len(m)
     sw[lead:] += st - dsp.to_stereo(m)  # keep the chorus width on the dry part
+    keep = int(lead_s * SR)  # only a short swell before the words, so the line still lands on cue
+    if lead > keep:
+        sw = sw[lead - keep:]
+        sw[:keep] *= np.linspace(0, 1, keep)[:, None] ** 2
     sw = dsp.reverb(sw, ir("house_st"), wet=0.18)
     # slow movement
     mono = dsp.to_mono(sw)
     moved = dsp.pan_path(mono, list(path)) * 0.6 + sw * 0.4
-    return dsp.fade(dsp.trim_silence(moved, -50, keep=0.25), 0.15, 0.4)
+    return dsp.fade(trim_tail(moved, -50), 0.1, 0.4)
+
+
+def trim_tail(x, thr_db=-50):
+    """Cut trailing reverb below thr_db of the peak (keeps the head intact)."""
+    m = np.abs(dsp.to_mono(x))
+    above = np.where(m > m.max() * dsp.db(thr_db))[0]
+    return x[: above[-1] + int(0.05 * SR)] if len(above) else x
 
 
 def fx_distant(x):

@@ -1,0 +1,86 @@
+{
+ "car_radio_hum": {
+  "file": "car_radio_hum.mp3",
+  "speaker": "CHILD",
+  "text": "",
+  "duration": 5.2,
+  "stereo": false
+ },
+ "car_dad_3": {
+  "file": "car_dad_3.mp3",
+  "speaker": "DAD",
+  "text": "Must be the storm.",
+  "duration": 1.449,
+  "stereo": false
+ },
+ "you_crow": {
+  "file": "you_crow.mp3",
+  "speaker": "YOU",
+  "text": "Bloody crow… my heart.",
+  "duration": 2.469,
+  "stereo": false
+ },
+ "door_alka": {
+  "file": "door_alka.mp3",
+  "speaker": "ALKA",
+  "text": "You're late.",
+  "duration": 2.194,
+  "stereo": true
+ },
+ "slam_you": {
+  "file": "slam_you.mp3",
+  "speaker": "YOU",
+  "text": "No, no, no… the door.",
+  "duration": 3.056,
+  "stereo": false
+ },
+ "name_whisper": {
+  "file": "name_whisper.mp3",
+  "speaker": "ALKA",
+  "text": "Beta…",
+  "duration": 1.362,
+  "stereo": true
+ },
+ "lock_open_you": {
+  "file": "lock_open_you.mp3",
+  "speaker": "YOU",
+  "text": "It opened.",
+  "duration": 2.772,
+  "stereo": false
+ },
+ "late_behind": {
+  "file": "late_behind.mp3",
+  "speaker": "ALKA",
+  "text": "You're late.",
+  "duration": 2.226,
+  "stereo": true
+ },
+ "watcher_breath": {
+  "file": "watcher_breath.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 4.0,
+  "stereo": true
+ },
+ "watcher_pass": {
+  "file": "watcher_pass.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 4.0,
+  "stereo": true
+ },
+ "watcher_scream": {
+  "file": "watcher_scream.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 1.25,
+  "stereo": true
+ },
+ "child_giggle": {
+  "file": "child_giggle.mp3",
+  "speaker": "CHILD",
+  "text": "",
+  "duration": 3.125,
+  "stereo": false
+ }
+}

@@ -288,7 +288,7 @@ function update(dt){
  if(s.phase==='gate'&&!saidGate&&s.key===0&&Math.hypot(s.x,s.z-8.3)<2.7){saidGate=true;s.gateTried=true;voice('gate_dad',dadAt());}
  if(s.phase==='walk'&&s.dad.arrived&&!waved){waved=true;s.dad.anim='wave';}
  /* Dad's call: the ringtone is heard faintly from inside the house */
- if(s.phase==='ring'){if(ringNext&&s.t>=ringNext){audio.play('ringinside',{x:0,z:-1.6,falloff:.2});ringNext+=2.6;if(ringNext>CONFIG.story.ring-.8)ringNext=0;}
+ if(s.phase==='ring'){if(ringNext&&s.t>=ringNext){audio.play('ringinside',{x:0,z:-1.6,falloff:.2});ringNext=audio.has('ringinside')?0:ringNext+2.6;if(ringNext>CONFIG.story.ring-.8)ringNext=0;}
   if(s.t>=4.5&&s.t-dt<4.5)voice('you_ring_inside');}
  /* the photo changes once you come back to the foyer (while you're not looking at it) */
  if(s.photoArm&&!s.photoAlt&&s.z>-5.2&&s.z<-.3){const dx=-1.06-s.x,dz=-3.12-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;if(dot<.2)s.photoAlt=true;}

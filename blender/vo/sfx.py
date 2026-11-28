@@ -206,14 +206,14 @@ def scream(tts_aah=None, dur=1.25, seed=8):
     shriek = vowel(src, "a", [1, .8, .6, .4]) + 0.5 * vowel(glottal(f0 * 1.49, n, 0.05, 0.4, seed + 1, 0.3), "e")
     low = vowel(glottal(f0 * 0.25, n, 0.08, 0.5, seed + 2, 0.2), "a")
     noise = bp(white(n, seed + 3), 1500, 7000, 2) * env_adsr(n, 0.005, 0.2, 0.5, 0.5)
-    layers = [(shriek / np.abs(shriek).max(), 0, 0.9), (low / np.abs(low).max(), 0, 0.5), (noise / np.abs(noise).max(), 0, 0.35)]
+    layers = [(shriek / np.abs(shriek).max(), 0, 0.9), (low / np.abs(low).max(), 0, 0.5), (noise / np.abs(noise).max(), 0, 0.2)]
     if tts_aah is not None and len(tts_aah) > 0.3 * SR:
         a = trim_silence(tts_aah)
         a = a / (np.abs(a).max() + 1e-9)
         for st, gn in ((5, 0.6), (-7, 0.45), (12, 0.3)):
             layers.append((pad(pitch_shift(a, st), n), 0.0, gn))
     y = mix(*layers, n=n) * env
-    y = drive(y, 3.5)
+    y = drive(y, 2.5)
     y = chorus(y, voices=3, depth=0.003, rate=3.0, base=0.008, mix_=0.5, seed=seed)
     y = reverb(y, make_ir(0.9, seed=21), wet=0.25)[:n]
     return fade(y / np.abs(y).max() * 0.95, 0.002, 0.15)
