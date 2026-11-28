@@ -1,4 +1,32 @@
 {
+ "car_mum_1": {
+  "file": "car_mum_1.mp3",
+  "speaker": "MUM",
+  "text": "Is this still the right road? We haven't passed a house in miles.",
+  "duration": 6.233,
+  "stereo": false
+ },
+ "car_dad_1": {
+  "file": "car_dad_1.mp3",
+  "speaker": "DAD",
+  "text": "One more bend. See that light? That's Alka's place.",
+  "duration": 3.98,
+  "stereo": false
+ },
+ "car_mum_2": {
+  "file": "car_mum_2.mp3",
+  "speaker": "MUM",
+  "text": "She didn't answer my calls all week, you know.",
+  "duration": 6.26,
+  "stereo": false
+ },
+ "car_dad_2": {
+  "file": "car_dad_2.mp3",
+  "speaker": "DAD",
+  "text": "She's old, she forgets her phone. Don't start, please.",
+  "duration": 4.178,
+  "stereo": false
+ },
  "car_radio_hum": {
   "file": "car_radio_hum.mp3",
   "speaker": "CHILD",
@@ -13,6 +41,27 @@
   "duration": 1.449,
   "stereo": false
  },
+ "park_dad": {
+  "file": "park_dad.mp3",
+  "speaker": "DAD",
+  "text": "We're here. Alka said to meet her at the door. Come with me.",
+  "duration": 3.922,
+  "stereo": false
+ },
+ "you_exit": {
+  "file": "you_exit.mp3",
+  "speaker": "YOU",
+  "text": "The rain is warmer than the air in the car.",
+  "duration": 4.244,
+  "stereo": false
+ },
+ "gate_dad": {
+  "file": "gate_dad.mp3",
+  "speaker": "DAD",
+  "text": "It's locked. Alka keeps a spare key in the post box, on the pillar.",
+  "duration": 5.829,
+  "stereo": false
+ },
  "you_crow": {
   "file": "you_crow.mp3",
   "speaker": "YOU",
@@ -20,18 +69,88 @@
   "duration": 2.469,
   "stereo": false
  },
+ "gate_open_dad": {
+  "file": "gate_open_dad.mp3",
+  "speaker": "DAD",
+  "text": "Good. Over here, beta. Stay under the roof.",
+  "duration": 4.285,
+  "stereo": false
+ },
+ "call_dad": {
+  "file": "call_dad.mp3",
+  "speaker": "DAD",
+  "text": "Come on, Alka. Pick up.",
+  "duration": 2.648,
+  "stereo": false
+ },
+ "you_ring_inside": {
+  "file": "you_ring_inside.mp3",
+  "speaker": "YOU",
+  "text": "Can you hear that? It's ringing… inside.",
+  "duration": 4.192,
+  "stereo": false
+ },
+ "noanswer_dad": {
+  "file": "noanswer_dad.mp3",
+  "speaker": "DAD",
+  "text": "No answer. Knock, will you? I'll try her again.",
+  "duration": 3.682,
+  "stereo": false
+ },
+ "knock_you": {
+  "file": "knock_you.mp3",
+  "speaker": "YOU",
+  "text": "Three knocks. Then something brushed against the other side.",
+  "duration": 5.527,
+  "stereo": false
+ },
  "door_alka": {
   "file": "door_alka.mp3",
   "speaker": "ALKA",
   "text": "You're late.",
-  "duration": 2.194,
+  "duration": 2.181,
   "stereo": true
+ },
+ "foyer_dad": {
+  "file": "foyer_dad.mp3",
+  "speaker": "DAD",
+  "text": "I'll wait by the car, beta. Find her. And come straight back.",
+  "duration": 5.017,
+  "stereo": false
  },
  "slam_you": {
   "file": "slam_you.mp3",
   "speaker": "YOU",
   "text": "No, no, no… the door.",
   "duration": 3.056,
+  "stereo": false
+ },
+ "photo_you": {
+  "file": "photo_you.mp3",
+  "speaker": "YOU",
+  "text": "That's Aunt Alka. But the child beside her… is wearing what I'm wearing now.",
+  "duration": 9.799,
+  "stereo": false
+ },
+ "radio_static_dad": {
+  "file": "radio_static_dad.mp3",
+  "speaker": "DAD",
+  "text": "Alka? It's us. We're at the farmhouse.",
+  "duration": 2.6,
+  "stereo": false
+ },
+ "radio_whisper": {
+  "file": "radio_whisper.mp3",
+  "speaker": "ALKA",
+  "text": "Don't open the back room… it remembers the year we came.",
+  "duration": 4.23,
+  "stereo": false
+ },
+ "ledger_you": {
+  "file": "ledger_you.mp3",
+  "speaker": "YOU",
+  "text": "Sixteen May, twenty sixteen. \"The back room is locked. The code is the year this house was born.\"",
+  "duration": 11.485,
   "stereo": false
  },
  "name_whisper": {
@@ -41,6 +160,13 @@
   "duration": 1.362,
   "stereo": true
  },
+ "lock_wrong": {
+  "file": "lock_wrong.mp3",
+  "speaker": "YOU",
+  "text": "Wrong… think. Where did I see a year?",
+  "duration": 4.804,
+  "stereo": false
+ },
  "lock_open_you": {
   "file": "lock_open_you.mp3",
   "speaker": "YOU",
@@ -48,11 +174,39 @@
   "duration": 2.772,
   "stereo": false
  },
+ "mum_call": {
+  "file": "mum_call.mp3",
+  "speaker": "MUM",
+  "text": "Beta… come here…",
+  "duration": 3.106,
+  "stereo": true
+ },
+ "room_you": {
+  "file": "room_you.mp3",
+  "speaker": "YOU",
+  "text": "Mum? …Mum's in the car.",
+  "duration": 4.607,
+  "stereo": false
+ },
+ "window_you": {
+  "file": "window_you.mp3",
+  "speaker": "YOU",
+  "text": "I can still see the headlights. There's nobody in the car.",
+  "duration": 7.534,
+  "stereo": false
+ },
+ "note_alka": {
+  "file": "note_alka.mp3",
+  "speaker": "ALKA",
+  "text": "If you come back after dark, don't let it see you in the glass.",
+  "duration": 5.657,
+  "stereo": true
+ },
  "late_behind": {
   "file": "late_behind.mp3",
   "speaker": "ALKA",
   "text": "You're late.",
-  "duration": 2.226,
+  "duration": 2.268,
   "stereo": true
  },
  "watcher_breath": {
@@ -82,5 +236,12 @@
   "text": "",
   "duration": 3.125,
   "stereo": false
+ },
+ "gameover_alka": {
+  "file": "gameover_alka.mp3",
+  "speaker": "ALKA",
+  "text": "She found you.",
+  "duration": 2.499,
+  "stereo": true
  }
 }

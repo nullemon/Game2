@@ -174,7 +174,7 @@
   "emotion": "cold, slow and menacing, hoarse",
   "pace": "very slow",
   "tts_text": "You're late.",
-  "whisper": 0.55
+  "whisper": 0.35
  },
  {
   "id": "foyer_dad",
@@ -208,7 +208,7 @@
   "kind": "tts",
   "emotion": "slow, quiet, dawning horror",
   "pace": "slow",
-  "tts_text": "That's Aunt Alka. But the child beside her… is wearing what I'm wearing now."
+  "tts_text": "That's Aunt Alka. But the child beside her... is wearing what I'm wearing now."
  },
  {
   "id": "radio_static_dad",
@@ -231,7 +231,7 @@
   "emotion": "hushed, urgent and frightened whisper",
   "pace": "slow",
   "tts_text": "Don't open the back room… it remembers the year we came.",
-  "whisper": 0.85
+  "whisper": 0.65
  },
  {
   "id": "ledger_you",
@@ -254,7 +254,7 @@
   "emotion": "breathy, hushed whisper",
   "pace": "very slow",
   "tts_text": "Beta...",
-  "whisper": 1.0
+  "whisper": 0.85
  },
  {
   "id": "lock_wrong",
@@ -265,7 +265,7 @@
   "kind": "tts",
   "emotion": "frustrated, muttering under his breath",
   "pace": "moderate",
-  "tts_text": "Wrong… think. Where did I see a year?",
+  "tts_text": "Wrong. Think. Where did I see a year?",
   "whisper": 0.5
  },
  {
@@ -290,7 +290,7 @@
   "emotion": "eerily calm, soft and inviting, sing-song",
   "pace": "very slow",
   "tts_text": "Beta... come here...",
-  "whisper": 0.2
+  "whisper": 0.1
  },
  {
   "id": "room_you",
@@ -299,9 +299,9 @@
   "direction": "terrified realisation",
   "fx": "in",
   "kind": "tts",
-  "emotion": "terrified, voice trembling with realisation",
+  "emotion": "terrified, slowly realising",
   "pace": "slow",
-  "tts_text": "Mum? ... Mum's in the car."
+  "tts_text": "Mum? ... Mum is in the car."
  },
  {
   "id": "window_you",
@@ -310,9 +310,9 @@
   "direction": "shaking",
   "fx": "in",
   "kind": "tts",
-  "emotion": "shaking with fear, trembling voice",
+  "emotion": "frightened and shaken",
   "pace": "slow",
-  "tts_text": "I can still see the headlights. There's nobody in the car."
+  "tts_text": "I can still see the headlights. There is nobody in the car."
  },
  {
   "id": "note_alka",
@@ -336,7 +336,7 @@
   "emotion": "cold, hoarse and menacing, very close",
   "pace": "very slow",
   "tts_text": "You're late.",
-  "whisper": 0.75
+  "whisper": 0.4
  },
  {
   "id": "watcher_breath",

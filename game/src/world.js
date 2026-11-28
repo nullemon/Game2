@@ -224,7 +224,7 @@ export function makeWorld(parent,cfg,tier='light'){
     if(w.state==='caught'&&wr){const hd=aw&&aw.rigOf(wr).head;if(hd){const t=Math.min(1,w.t/1),d=1.1-.82*t*t;wr.updateMatrixWorld(true);hd.getWorldPosition(wpos);
       camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,d);wgoal.y+=.03;wr.position.add(wgoal.sub(wpos));}}}
    if(!bw)props.figMat.opacity=1;}
-  props.apply(s,fx,camera,dt,age);
+  fx.doorRoomY=baked.interior_back&&baked.interior_back.nodes.door_room?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
   /* the baked lightmaps already contain all lighting: real-time lights only add a hint of normal-map relief in HD */
   {const k=TIER==='hd'?.12:0;for(const l of [hemi,moon,warm,porch,foyer,hall,room,fill,car.head,car.cab])l.intensity*=k;}
   LOOK.flash=light;LOOK.dim=dim;applyLook(indoor);RAIN.time.value=age;RAIN.flash.value=light;

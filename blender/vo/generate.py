@@ -290,15 +290,15 @@ def fx_in(x, wet=0.2):
     return dsp.fade(y, 0.005, 0.3)
 
 
-def fx_radio(x, seed=0, static=0.22, dropouts=True):
+def fx_radio(x, seed=0, static=0.22, dropouts=True, drop_rate=1.2, drive_amt=2.6):
     g = dsp.rng(seed + 60)
     y = dsp.bp(x, 400, 3000, 3)
     y = dsp.peq(y, 1500, 4, 1.0)
-    y = dsp.drive(y / (np.abs(y).max() + 1e-9), 2.6)
+    y = dsp.drive(y / (np.abs(y).max() + 1e-9), drive_amt)
     n = len(y)
     if dropouts:  # signal fades / drops out a few times
         gate = np.ones(n)
-        for _ in range(int(n / SR * 1.2)):
+        for _ in range(int(n / SR * drop_rate)):
             c = g.integers(0, n)
             w = int(g.uniform(0.04, 0.16) * SR)
             gate[c:c + w] *= g.uniform(0.0, 0.35)
@@ -318,7 +318,7 @@ def fx_whisper(x, path=((0, -0.7), (1, -0.45))):
     return dsp.fade(st, 0.01, 0.3)
 
 
-def fx_ghost(x, semis=-2.0, seed=0, dist=1.6, swell=0.5, chorus_mix=0.45, path=((0, -0.25), (1, 0.25)), lead_s=0.5):
+def fx_ghost(x, semis=-2.0, seed=0, dist=1.3, swell=0.5, chorus_mix=0.35, path=((0, -0.25), (1, 0.25)), lead_s=0.5):
     y = dsp.resample(x, 2 ** (-semis / 12))  # resample-based pitch shift (also slows: creepier)
     y = dsp.hp(y, 70, 2)
     y = dsp.peq(y, 180, 3, 0.9)
@@ -375,15 +375,15 @@ def process_line(r, a):
     elif fx == "in":
         y = fx_in(a, 0.16 if r["speaker"] == "YOU" else 0.25)
     elif fx == "radio":
-        y = fx_radio(a, seed, static=0.3 if lid == "radio_static_dad" else 0.2)
+        y = fx_radio(a, seed, static=0.13 if lid == "radio_static_dad" else 0.1, drop_rate=0.6, drive_amt=1.8)
     elif fx == "whisper":
         y = fx_whisper(a, path=((0, -0.95), (0.5, -0.75), (1, -0.55)))  # behind-left, creeping round
         y = dsp.behind(dsp.to_mono(y), -0.7) * 0.5 + y * 0.5
     elif fx == "ghost":
-        kw = dict(late_behind=dict(semis=-2.5, path=((0, 0.85), (1, 0.6)), swell=0.7, dist=2.2),
+        kw = dict(late_behind=dict(semis=-2.0, path=((0, 0.8), (1, 0.6)), swell=0.6, dist=1.4),
                   door_alka=dict(semis=-2.0, path=((0, -0.1), (1, 0.1))),
-                  mum_call=dict(semis=-1.0, dist=1.2, chorus_mix=0.55, swell=0.6, path=((0, -0.35), (1, 0.35))),
-                  gameover_alka=dict(semis=-2.5, dist=1.8, path=((0, 0), (1, 0))),
+                  mum_call=dict(semis=-1.0, dist=1.1, chorus_mix=0.4, swell=0.5, path=((0, -0.35), (1, 0.35))),
+                  gameover_alka=dict(semis=-2.5, dist=1.5, path=((0, 0), (1, 0))),
                   note_alka=dict(semis=-1.5, dist=1.4)).get(lid, {})
         y = fx_ghost(a, seed=seed, **kw)
     elif fx == "distant":

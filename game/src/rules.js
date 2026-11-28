@@ -4,8 +4,8 @@
    ledger → lock (puzzle 3) → mirror (back room ◆) → reveal → done. */
 export const targets = {
   exit: {x:0,z:0,label:'Car door',action:'Step outside'},
-  postbox:{x:-1.40,z:8.55,label:'Post box',action:'Search'},
-  key:{x:-1.35,z:8.80,label:'Iron key',action:'Pick up'},
+  postbox:{x:-1.40,z:8.56,label:'Post box',action:'Search'},
+  key:{x:-1.35,z:8.75,label:'Iron key',action:'Pick up'},
   gate:{x:0,z:8.12,label:'Iron gate',action:'Unlatch'},
   dad:{x:1.45,z:1.95,label:'Dad',action:'Talk'},
   front:{x:0,z:.12,label:'Front door',action:'Knock'},

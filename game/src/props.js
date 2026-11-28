@@ -64,7 +64,7 @@ export function makeProps(scene,glow){
   const wingGeo=sx=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,-.06, 0,0,.07, sx*.16,0,-.04, sx*.16,0,-.04, 0,0,.07, sx*.31,0,.05],3));return g;};
   const wings=[-1,1].map(sx=>{const wg=new T.Group();wg.position.set(sx*.03,.02,0);crow.add(wg);add(wg,wingGeo(sx),ds,0,0,0);return wg;});
   /* combination padlock on the back-room door hasp, 4 wheels */
-  const lock=new T.Group();lock.position.set(.55,1.05,-7.50);root.add(lock);
+  const lock=new T.Group();lock.position.set(.60,1.05,-7.50);root.add(lock);
   add(lock,BOX,brass,0,0,0,.075,.095,.035);const shackle=add(lock,TOR,iron,0,.07,0,.026,.034,.026);
   const wheels=[0,1,2,3].map(i=>{const w=add(lock,CYL,brass,-.027+i*.018,-.018,.02,.008,.014,.008);w.rotation.z=Math.PI/2;return w;});
   /* photo_alt: the child is gone (canvas painting, unlit, over the portrait under glass) */
@@ -98,12 +98,13 @@ export function makeProps(scene,glow){
     const gl=!!glb;
     /* post box */
     const pb=node('postbox'),pf=node('postbox_flap');
-    if(pf){const b0=base.get('postbox_flap');pf.rotation.x=b0.r.x+flapA;}else flap.rotation.x=flapA;
+    if(pf){const b0=base.get('postbox_flap');pf.rotation.x=b0.r.x+flapA*1.65;}else flap.rotation.x=flapA;
     if(!pb)post.visible=true;
     /* key: falls out of the box (0.35 s), then lies glowing; hidden once picked up */
     const kn=node('key')||key,kb=base.get('key');
     const kt=f.keyT>=0?Math.min(1,f.keyT/.35):1;
     kn.visible=s.key===1;
+    if(node('key')){keyGlow.visible=s.key===1;if(keyGlow.parent!==root){root.add(keyGlow);keyGlow.scale.setScalar(.36);}keyGlow.position.copy(kn.position);keyGlow.position.y+=.05;keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
     if(s.key===1){const y=(1-kt*kt)*.95;if(kb){kn.position.copy(kb.p);kn.position.y+=y;}else key.position.y=.03+y;kn.rotation.y=(1-kt)*6;
       if(!node('key'))keyGlow.material.opacity=.32+.14*Math.sin(age*3.1);}
     /* chain: drops when the gate is unlocked */
@@ -113,20 +114,27 @@ export function makeProps(scene,glow){
     if(!node('gate_chain'))shk.position.y=s.key===2&&s.gateOpen?-.03:-.07;
     /* crow: 0.8 s burst from the box toward (and past) the camera */
     const cr=node('crow')||crow;
-    if(f.crowT>=0&&f.crowT<.8){const t=f.crowT/.8;cr.visible=true;camera.getWorldPosition(cam);v3.set(-1.40,1.0,8.6);
+    if(f.crowT>=0&&f.crowT<.8){const t=f.crowT/.8;cr.visible=true;camera.getWorldPosition(cam);v3.set(-1.40,1.045,8.70);
       v3.lerp(cam,Math.min(1,t*1.08));v3.y+=Math.sin(t*Math.PI)*.35-.1*t;v3.x+=(t*t)*.6;cr.position.copy(v3);cr.lookAt(cam);
       const fl=Math.sin(f.crowT*48);if(!node('crow')){wings[0].rotation.z=fl*.9;wings[1].rotation.z=-fl*.9;}else{const s2=.9+.2*Math.abs(fl);cr.scale.set(1,s2,1);}}
     else cr.visible=false;
     /* combination lock: wheels show the digits, rattles on a wrong code, falls when opened */
     const ln=node('combo_lock')||lock,lb=base.get('combo_lock');
     if(s.lockDone){if(lockT<0)lockT=0;lockT+=dt;}else lockT=-1;
-    ln.visible=lockT<0||lockT<.5;
+    ln.visible=lockT<.95;
+    /* glb lock: shackle pops (+12 mm, swings about Y), the hasp swings off, the staple follows the door */
+    const sk=node('combo_shackle'),hs=node('combo_hasp'),stp=node('combo_staple');
+    if(sk){const b0=base.get('combo_shackle');sk.position.copy(b0.p);sk.rotation.copy(b0.r);if(lockT>0){const k1=Math.min(1,lockT/.2);sk.position.y+=.012*k1;sk.rotation.y=b0.r.y+1.2*Math.min(1,Math.max(0,(lockT-.15)/.2));}}
+    if(hs){const b0=base.get('combo_hasp');hs.rotation.y=b0.r.y+(lockT>0?1.6*Math.min(1,Math.max(0,(lockT-.3)/.3)):0);}
+    if(stp&&f.doorRoomY!==undefined){const b0=base.get('combo_staple');stp.rotation.y=b0.r.y+f.doorRoomY;}
     const rat=f.rattleT>=0&&f.rattleT<.45?Math.sin(f.rattleT*70)*.012*(1-f.rattleT/.45):0;
-    if(lb){ln.position.copy(lb.p);ln.position.x+=rat;if(lockT>0)ln.position.y-=lockT*lockT*4.9;}else{lock.position.set(.55+rat,1.05-(lockT>0?lockT*lockT*4.9:0),-7.50);shackle.position.y=s.lockDone?.09:.07;}
+    if(lb){ln.position.copy(lb.p);ln.position.x+=rat;if(lockT>.45)ln.position.y-=(lockT-.45)*(lockT-.45)*4.9;}else{lock.position.set(.60+rat,1.05-(lockT>0?lockT*lockT*4.9:0),-7.50);shackle.position.y=s.lockDone?.09:.07;}
     for(let i=0;i<4;i++){const wn=node(`combo_wheel_${i}`),d=(s.lockDigits?s.lockDigits[i]:0)*Math.PI/5;
       if(wn){const b0=base.get(`combo_wheel_${i}`);wn.rotation.x=b0.r.x+d;}else wheels[i].rotation.x=d;}
     /* radio dial needle */
-    const rd=node('radio_dial');if(rd&&s.radio){const b0=base.get('radio_dial');rd.rotation.z=b0.r.z-(s.radio.p-.5)*2.4;}
+    const rn=node('radio_needle'),rk=node('radio_knob');
+    if(s.radio&&(rn||rk)){const fq=530+s.radio.p*1070;if(rn){const b0=base.get('radio_needle');rn.position.x=b0.p.x-.09+.18*Math.max(0,fq-550)/1050;}if(rk){const b0=base.get('radio_knob');rk.rotation.z=b0.r.z-s.radio.p*Math.PI*3;}}
+    else{const rd=node('radio_dial');if(rd&&s.radio&&!rn){const b0=base.get('radio_dial');rd.rotation.z=b0.r.z-(s.radio.p-.5)*2.4;}}
     /* the photo changes: the child is gone */
     const pa=node('photo_alt');if(pa)pa.visible=s.photoAlt;else altPivot.visible=s.photoAlt;
     /* window figure (0.4 s), corridor runner (0.3 s) */

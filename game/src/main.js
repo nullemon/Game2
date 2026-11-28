@@ -39,7 +39,7 @@ const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelect
  lives=[...q('.tr-lives').children],eyesBox=q('.tr-eyes'),eyesBtn=q('.tr-eyes-btn'),lid=q('.tr-eyelid'),pulse=q('.tr-pulse'),scare=q('.tr-scare'),scareFace=q('.tr-scare-face'),dust=q('.tr-dust');
 tiles.innerHTML='<i></i>'.repeat(MILESTONES);
 const puzzles=makePuzzles(hud,()=>s,{blocked:()=>eyesClosed()||WATCH.active(s.w)&&s.w.state!=='warn',close:()=>closeOverlay(),pull:lockPull,wheel:()=>audio.play('wheel',{x:.55,z:-7.5})});
-const waypointH={gate:1.03,postbox:1.25,key:.2,dad:1.70,front:1.22,photo:1.21,radio:1.2,note:1.0,room:1.1,mirror:1.48};
+const waypointH={gate:1.03,postbox:.97,key:.1,dad:1.70,front:1.22,photo:1.21,radio:1.2,note:1.0,room:1.1,mirror:1.48};
 const proj=new T.Vector3();
 const say=(speaker,line,d=4.8)=>{dialog={speaker,line,until:s.age+d};chatter.querySelector('b').textContent=speaker;chatter.querySelector('span').textContent=line;chatter.hidden=false;};
 /** a voiced line by id (subtitle + recording if shipped); o = {x,z} to place it in the world */
@@ -137,7 +137,7 @@ function closeOverlay(){if(!overlay)return;overlay='';s.radio.dir=0;puzzles.show
 function lockPull(){
  if(overlay!=='lock'||s.lockDone)return;
  const ok=s.lockDigits.every((d,i)=>d===CODE[i]);
- if(ok){audio.play('lockopen',{x:.55,z:-7.5});HAPTICS.success();openLock(s);score();later(.45,closeOverlay);later(.6,()=>{audio.play('room',{x:0,z:-7.6});voice('lock_open_you');});
+ if(ok){audio.play('lockopen',{x:.6,z:-7.5});HAPTICS.success();openLock(s);s.roomOpen=false;later(.65,()=>{s.roomOpen=true;});score();later(.45,closeOverlay);later(.6,()=>{audio.play('room',{x:0,z:-7.6});voice('lock_open_you');});
   later(2.6,()=>voice('mum_call',{x:0,z:-10.3}));s.photoArm=true;return;}
  s.lockWrong++;audio.play('lockrattle',{x:.55,z:-7.5});puzzles.rattle();fxT.rattle=s.age;HAPTICS.fail();
  if(s.lockWrong===1)voice('lock_wrong');else if(s.lockWrong===2)say('You','The year this house was born…',2.4);
