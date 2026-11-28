@@ -28,6 +28,52 @@ export const ORB_COLORS = {
   clone: '#ffd88a', grow: '#9ff09a', shrink: '#c3a3ff', fast: '#8fe8ff', slow: '#ff9fbf',
 };
 
+const VIEW_H_PX = 720;
+let filterOK = null;
+function canvasFilterWorks() {
+  if (filterOK !== null) return filterOK;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 8;
+    const g = c.getContext('2d');
+    filterOK = 'filter' in g && (g.filter = 'blur(2px)', g.filter === 'blur(2px)');
+  } catch (e) { filterOK = false; }
+  return filterOK;
+}
+
+// Scale a layer to view height and blur it. Wrapping layers are padded with their
+// own opposite edge first so the blur doesn't open a seam where the strip repeats.
+function blurLayer(img, radius, wrap) {
+  const k = wrap ? VIEW_H_PX / img.height : Math.min(1, 1280 * 1.5 / img.width);
+  const w = Math.round(img.width * k), h = Math.round(img.height * k);
+  const r = wrap ? radius : radius / k * (VIEW_H_PX / img.height) * k; // sky is drawn ~view size
+  const pad = Math.ceil(r * 3) + 2;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const tmp = document.createElement('canvas');
+  tmp.width = w + pad * 2; tmp.height = h;
+  const t = tmp.getContext('2d');
+  t.drawImage(img, pad, 0, w, h);
+  if (wrap) { t.drawImage(img, pad - w, 0, w, h); t.drawImage(img, pad + w, 0, w, h); }
+  else { t.drawImage(img, pad - 1, 0, 1, h, 0, 0, pad, h); t.drawImage(img, img.width - 1, 0, 1, img.height, pad + w, 0, pad, h); }
+  if (r > 0.05 && canvasFilterWorks()) {
+    g.filter = `blur(${r}px)`;
+    g.drawImage(tmp, -pad, 0);
+    g.filter = 'none';
+  } else if (r > 0.05) {
+    // fallback blur: downsample then upsample with smoothing
+    const d = Math.max(1, r * 0.9);
+    const s = document.createElement('canvas');
+    s.width = Math.ceil(tmp.width / d); s.height = Math.ceil(h / d);
+    const sg = s.getContext('2d'); sg.imageSmoothingQuality = 'high';
+    sg.drawImage(tmp, 0, 0, s.width, s.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(s, 0, 0, s.width, s.height, -pad, 0, tmp.width, h);
+  } else g.drawImage(tmp, -pad, 0);
+  c.__dof = true;
+  return c;
+}
+
 function loadImage(src) {
   return new Promise((resolve) => {
     const img = new Image();
@@ -79,6 +125,21 @@ export class Assets {
       if (onProgress) onProgress(done / jobs.length);
     }));
     this.makeFallbacks();
+    this.applyDepthOfField();
+  }
+
+  // Depth of field: the further a backdrop layer is, the softer it gets, so the
+  // crisp gameplay plane pops. Layers are pre-blurred once at load into canvases
+  // already scaled to the 720px view height (cheaper to draw every frame too).
+  applyDepthOfField() {
+    const DOF = { sky: 3.2, far: 2.4, mid: 1.3, near: 0.6 }; // blur radius in view pixels
+    for (const k of LEVEL_KEYS) {
+      for (const [l, r] of Object.entries(DOF)) {
+        const key = `bg_${k}_${l}`;
+        const im = this.img[key];
+        if (im && !im.__dof) this.img[key] = blurLayer(im, r, l !== 'sky');
+      }
+    }
   }
 
   get(key) { return this.img[key]; }

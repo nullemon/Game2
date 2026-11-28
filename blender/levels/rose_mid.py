@@ -51,6 +51,8 @@ def water():
     from rose_rocks import aerial
     sh = aerial(sb, sh, fog_amt=0.0, y_fog=(4.0, 14.0, 0.6), haze_lo="#c48c98", haze_hi="#c48c98",
                 z_range=(0, 1), strength=0.9)
+    # dissolve the far edge of the lake into the far layer's mist (no hard horizon line)
+    sh = sb.mixsh(sb.mapr(pos[1], 8.0, 13.5), sh, sb.transparent())
     sb.finish(sh)
     ob.data.materials.append(m)
     return ob
@@ -328,7 +330,7 @@ def build(samples=32, pct=100):
         greenery(o, 130, seed=rnd.randint(0, 99), up=0.5)
     parts = []
     parts += A.tower("keep", 28.55, 4.75, 6.6, 0.52, 2.15, rnd, mats, roof_h=1.3, windows=3, warm_window=1)
-    parts += A.tower("tw2", 31.5, 5.7, 6.4, 0.42, 1.45, rnd, mats, roof_h=0.95, windows=2)
+    parts += A.tower("tw2", 31.5, 5.7, 6.4, 0.42, 1.45, rnd, mats, roof_h=0.95, windows=2, warm_window=0)
     parts += A.tower("turret", 26.0, 3.9, 6.0, 0.3, 1.05, rnd, mats, roof_h=0.72, windows=1)
     parts += A.tower("tw_broken", 34.0, 4.9, 5.4, 0.38, 1.1, rnd, mats, windows=1, broken=True)
     parts.append(A.wall("wall_kt", 26.3, 28.0, 3.75, 6.0, 0.6, 0.24, rnd, mats, arches=2, arch_w=0.36,
@@ -346,6 +348,19 @@ def build(samples=32, pct=100):
     tree("tree_court", 29.9, 5.2, 6.6, 1.7, spread=1.0, lean=0.25, density=1.0)
     tree("tree_lump", 23.5, 2.7, 4.85, 1.6, spread=1.1, lean=-0.3, density=1.0)
     tree("tree_lumpr", 34.6, 4.4, 5.4, 1.3, spread=1.0, lean=0.35, density=1.0)
+    # ivy curtains spilling over the crag edges below the walls
+    bm = bmesh.new()
+    for (x0, x1, y, ztop, n, lmax) in ((26.9, 29.9, 3.15, 6.55, 16, 2.2), (30.2, 32.1, 4.05, 6.4, 10, 1.8),
+                                        (25.3, 26.7, 2.75, 5.95, 7, 1.5), (22.9, 24.3, 1.85, 4.8, 7, 1.2),
+                                        (33.3, 34.5, 3.65, 5.35, 6, 1.4)):
+        for k in range(n):
+            x = x0 + (x1 - x0) * (k + rnd.random()) / n
+            Lv = lmax * rnd.uniform(0.35, 1.0)
+            ph = rnd.uniform(0, 6)
+            pts = [Vector((x + 0.04 * math.sin(i * 0.9 + ph), y - 0.05 - 0.02 * i, ztop - Lv * i / 12)) for i in range(13)]
+            L.flora.tube(bm, pts, [0.012 * (1 - i / 14) + 0.004 for i in range(13)], ring=4, bark=0.0)
+    cur = L.bm_to_obj("ivy_curtains", bm, bark)
+    L.scatter(cur, None, density=260.0, scale=(0.7, 1.4), offset=(0.0, 0.015), seed=33, collection=ivy)
     wfm = R.waterfall_material("wf_mid")
     # main fall pours from the notch between hall crag and broken-tower crag
     R.waterfall("wf_castle", Vector((32.75, 3.6, 5.85)), 0.38, 5.85 - ZW + 0.2, rnd, wfm, arc=0.35, spread=0.7)
@@ -392,9 +407,10 @@ def build(samples=32, pct=100):
     R.waterfall("wf_fisle", Vector((52.7, 4.9, 8.2)), 0.34, 8.2 - ZW + 0.2, rnd, wfm, arc=0.15, spread=0.9)
 
     # ---------------- 6. ruined arch standing in the lake (x~57.5)
-    arch_parts = A.stone_arch("lake_arch", 57.6, 1.5, ZW - 0.6, 1.7, 2.6, rnd, mats)
+    arch_stone = A.stone_material("arch_stone", base="#c4b6ac", fog=fog(0.12), scale=0.3, moss_amt=0.7)
+    arch_parts = A.stone_arch("lake_arch", 57.6, 1.5, ZW - 0.6, 1.7, 2.6, rnd, dict(mats, stone=arch_stone))
     for o in arch_parts:
-        greenery(o, 80, ivy_d=160, seed=rnd.randint(0, 99), up=0.6, ivy_mask=0.56)
+        greenery(o, 60, ivy_d=90, seed=rnd.randint(0, 99), up=0.6, ivy_mask=0.6)
     o = R.outcrop("arch_rubble", 58.9, 0.6, ZW - 0.5, 0.75, 1.1, rnd, mat_=rockm)
     greenery(o, 120, seed=21)
 
@@ -423,7 +439,7 @@ def build(samples=32, pct=100):
     L.light_beams("beams_back", [(36.6, 11.6, 10.5, 0.5, 1.7, 0.32), (35.2, 11.6, 11.0, 0.3, 1.1, 0.22),
                                  (39.2, 11.6, 12.5, 0.8, 2.4, 0.28), (33.6, 11.6, 9.5, 0.25, 0.9, 0.18),
                                  (56.2, 11.6, 10.0, 0.4, 1.5, 0.22), (58.8, 11.6, 11.5, 0.6, 2.0, 0.18),
-                                 (10.0, 11.6, 9.0, 0.4, 1.4, 0.14)], y=8.0, seed=1)
+                                 (10.0, 11.6, 9.0, 0.4, 1.4, 0.14)], y=8.0, seed=1, strength=1.3)
     L.light_beams("beams_front", [(41.2, 11.6, 13.0, 0.6, 2.6, 0.1), (44.2, 11.6, 14.0, 0.4, 1.8, 0.08),
                                   (24.0, 11.6, 9.0, 0.3, 1.2, 0.08)], y=-1.0, seed=2)
     L.wrap_duplicates(W, margin=6.0)

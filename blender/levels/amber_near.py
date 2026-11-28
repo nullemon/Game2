@@ -8,7 +8,7 @@ import amber_lib as L
 
 
 def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, bend=0.0, ivy_amt=1.0,
-              branch=None, leaves=None):
+              branch=None, leaves=None, curve=0.0, taper=0.28, flare=2.2):
     """Massive framing trunk with root flare, fluted bark, slight S-bend.
     Optional side branch (z, dir) reaching into the canopy."""
     n = 48
@@ -16,7 +16,8 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
     for i in range(n + 1):
         t = i / n
         z = z0 + t * (z1 - z0)
-        pts.append(Vector((x + lean * (z - ground) + bend * math.sin(t * math.pi) , y, z)))
+        zg = max(z - ground, 0.0)
+        pts.append(Vector((x + lean * (z - ground) + curve * zg * zg / 10 + bend * math.sin(t * math.pi), y, z)))
     off = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
     nl = 5
     lobes = [(2 * math.pi * k / nl + rnd.uniform(-0.3, 0.3), rnd.uniform(0.6, 1.2)) for k in range(nl)]
@@ -26,10 +27,13 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
         fl = 0.0
         for la, amp in lobes:
             fl += amp * max(0.0, math.cos(a - la - 0.15 * zz)) ** 8
-        rr = r * (1 - 0.06 * zz / 10) * (1 + fl * 1.5 * math.exp(-zz * 1.3) + 0.35 * math.exp(-zz * 1.6))
-        rr *= 1 + 0.09 * noise.noise(off + Vector((0, 0, p.z * 0.45)))
+        rr = r * (1 - taper * min(zz, 11) / 11) * (1 + fl * flare * math.exp(-zz * 1.0) + 0.5 * math.exp(-zz * 1.2))
+        rr *= 1 + 0.12 * noise.noise(off + Vector((0, 0, p.z * 0.45)))
         q = Vector((math.cos(a) * 2.0, math.sin(a) * 2.0, p.z * 0.3)) + off
-        bark = 0.05 * noise.fractal(q, 0.6, 2.0, 4) + 0.02 * math.sin(a * 18 + p.z * 0.6)
+        bark = 0.06 * noise.fractal(q, 0.6, 2.0, 4) + 0.045 * math.sin(a * 11 + p.z * 0.7 + 0.8 * noise.noise(q))
+        # knots / burls
+        kn = noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, p.z * 1.1)) + off * 2)
+        bark += 0.12 * max(0.0, kn - 0.35)
         return rr * (1 + bark)
 
     L.sweep(wood, pts, rf, ring=72, cap=False)
@@ -37,7 +41,7 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
     for k in range(rnd.randint(2, 4)):
         bz = rnd.uniform(ground + 2.5, 9.5)
         side = rnd.choice((-1, 1))
-        cxz = x + lean * (bz - ground) + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
+        cxz = x + lean * (bz - ground) + curve * (bz - ground) ** 2 / 10 + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
         st = Vector((cxz + side * r * 0.7, y - 0.1, bz))
         d = Vector((side, rnd.uniform(-0.4, 0.1), rnd.uniform(0.5, 1.2))).normalized()
         ln = rnd.uniform(0.6, 1.5) * r
@@ -50,27 +54,28 @@ def big_trunk(wood, ivy, rnd, x, y, r, lean=0.0, z0=-0.5, z1=12.5, ground=1.2, b
         for k in range(int(10 * ivy_amt) + 2):
             bz = rnd.uniform(ground + 0.5, 10.5)
             side = rnd.choice((-1, 1))
-            cxz = x + lean * (bz - ground) + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
+            cxz = x + lean * (bz - ground) + curve * (bz - ground) ** 2 / 10 + bend * math.sin((bz - z0) / (z1 - z0) * math.pi)
             p = Vector((cxz + side * r * rnd.uniform(0.85, 1.05), y - r * 0.3, bz))
             L.clump(ivy, rnd, p, rnd.uniform(0.15, 0.35), rnd.uniform(0.1, 0.2), 35, 0.12, fine=True, aspect=0.55)
     # ivy climbing up the front face in wandering strands
     if ivy is not None and ivy_amt > 0:
-        for s in range(int(5 * ivy_amt) + 1):
+        for s in range(int(9 * ivy_amt) + 1):
             a0 = rnd.uniform(-2.2, -0.9)   # front-ish side (-y)
             zc = rnd.uniform(ground - 0.2, ground + 1.0)
             ztop = rnd.uniform(4, 11)
-            curve = []
+            curvep = []
             a = a0
             z = zc
             while z < ztop:
                 a += rnd.gauss(0, 0.12)
                 z += 0.12
-                p = Vector((x + lean * (z - ground) + r * 1.04 * math.cos(a), y + r * 1.04 * math.sin(a), z))
-                curve.append(p)
-            L.ivy_on_curve(ivy, rnd, curve, density=9 * ivy_amt, size=0.17, spread=0.16)
+                rz = r * (1 - taper * min(max(z - ground, 0), 11) / 11)
+                p = Vector((x + lean * (z - ground) + curve * max(z - ground, 0) ** 2 / 10 + rz * 1.04 * math.cos(a), y + rz * 1.04 * math.sin(a), z))
+                curvep.append(p)
+            L.ivy_on_curve(ivy, rnd, curvep, density=14 * ivy_amt, size=0.18, spread=0.16)
     if branch and leaves is not None:
         for (bz, dirx, ln) in branch:
-            st = Vector((x + lean * (bz - ground), y, bz))
+            st = Vector((x + lean * (bz - ground) + curve * (bz - ground) ** 2 / 10, y, bz))
             d = Vector((dirx, -0.15, 0.55)).normalized()
             out_b, tips = [], []
             L.grow(rnd, st, d, ln, r * 0.32, 2, dict(L.OAK, seg=0.3, min_r=0.03, droop=0.12), out_b, tips)

@@ -746,7 +746,7 @@ def light_beams(name, beams, color="#ffc0a0", y=0.0, angle_deg=None, seed=0, str
     at = sb.n("ShaderNodeAttribute")
     at.attribute_type = "OBJECT"
     at.attribute_name = "beam_a"
-    a = sb.m("MULTIPLY", sb.m("MULTIPLY", across, along), at.outputs["Fac"])
+    a = sb.m("MULTIPLY", sb.m("MULTIPLY", across, along), sb.m("MULTIPLY", at.outputs["Fac"], 1.5))
     a = sb.m("MULTIPLY", a, sb.mapr(streak, 0.3, 0.7, 0.5, 1.0))
     sh = sb.mixsh(a, sb.transparent(), sb.emit(color, strength))
     sb.finish(sh)

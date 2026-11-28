@@ -29,7 +29,7 @@ REVIEW = "/tmp/claude-0/review"
 
 SIZES = {"sky": (1920, 1080), "far": (3840, 1080), "mid": (6400, 1080), "near": (10240, 1080),
          "front": (2560, 420)}
-FINAL_SAMPLES = {"sky": 48, "far": 40, "mid": 48, "near": 40, "front": 32}
+FINAL_SAMPLES = {"sky": 40, "far": 28, "mid": 32, "near": 24, "front": 24}
 
 
 def export_webp(png, layer):

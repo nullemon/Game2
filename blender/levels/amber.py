@@ -336,7 +336,7 @@ def build_mid():
     L.ground_slab(gnd, W, ground, -2.0, 18, z_base=-2, dx=0.1, rows=16, x0=-0.2, x1=W + 0.2)
 
     # --- the colossal tree (40 %)
-    M.giant_tree(wood, leaves, vines, rnd, 25.6, 6.0, min(ground(25.6 + d * 0.5, 6.0 + e) for d in range(-7, 8) for e in (-2, 0, 2)) - 0.05,
+    M.colossal_tree(wood, leaves, vines, rnd, 25.6, 6.0, min(ground(25.6 + d * 0.5, 6.0 + e) for d in range(-7, 8) for e in (-2, 0, 2)) - 0.05,
                  ground=ground)
     for i in range(14):   # undergrowth hugging the giant's root flare
         x = 25.6 + rnd.uniform(-4.5, 4.5)
@@ -351,8 +351,8 @@ def build_mid():
 
     # --- the forest: hand-placed mature trees (x, y, height, lean, crown width, leaf size)
     trees = [
-        (2.4, 8, 8.6, 0.04, 0.75), (8.8, 6.0, 6.2, 0.1, 0.75), (14.2, 22, 5.6, 0.02, 0.55),
-        (37.2, 8, 5.6, -0.12, 0.75),
+        (2.4, 8, 8.6, 0.04, 0.75), (8.0, 6.0, 6.2, 0.1, 0.75),
+        (40.2, 8, 5.6, -0.12, 0.75),
         (57.4, 9, 9.6, -0.05, 0.72), (61.6, 14, 6.4, 0.06, 0.7),
     ]
     for x, y, h, lean, cw in trees:
@@ -442,32 +442,34 @@ def build_near():
     wood, ivy, leaves, vines, plants, grass, caps, stems, rocks, gnd = (Buf() for _ in range(10))
     L.ground_slab(gnd, W, lambda x, y: gz(x) + max(0, y - 1.5) * 0.1, -4, 6, z_base=-2, dx=0.06, rows=6,
                   x0=-0.2, x1=W + 0.2)
-    # framing trunks: (x, y, radius, lean, bend, branches[(z, dir, len)])
+    # framing trunks, ~one per screen, each with its own character:
+    # (x, y, radius, lean, curve, bend, branches[(z, dir, len)], ivy)
     trunks = [
-        (3.5, 2.0, 1.2, 0.02, 0.1, [(8.2, 1, 3.4)]),
-        (7.4, 4.5, 0.5, -0.05, 0.0, None),
-        (19.5, 1.5, 1.55, -0.025, -0.2, [(8.6, -1, 3.8)]),
-        (29.2, 3.2, 0.75, 0.10, 0.0, None),
-        (45.0, 1.0, 1.85, 0.0, 0.15, [(9.0, 1, 3.6), (8.0, -1, 2.6)]),
-        (48.9, 4.0, 0.45, -0.06, 0.0, None),
-        (64.0, 2.2, 1.15, -0.08, 0.0, [(8.6, 1, 2.6)]),
-        (74.6, 1.5, 1.4, 0.03, -0.1, [(8.8, -1, 3.0)]),
-        (83.0, 3.0, 0.7, 0.13, 0.0, None),
-        (94.6, 1.2, 1.65, -0.02, 0.1, [(9.2, 1, 3.6)]),
+        (4.0, 1.6, 1.55, 0.03, 0.05, 0.2, [(8.0, 1, 3.6)], 1.3),          # massive ivy-clad oak
+        (20.5, 2.4, 0.85, -0.10, -0.06, 0.0, None, 0.6),                  # leaning, curving left
+        (24.6, 4.2, 0.42, 0.04, 0.02, 0.0, None, 0.3),                    # slim companion behind
+        (41.5, 1.2, 2.0, 0.0, 0.03, 0.15, [(8.6, -1, 3.4), (7.6, 1, 3.0)], 1.0),  # gnarled giant
+        (60.8, 2.0, 1.05, 0.07, 0.05, -0.25, [(8.8, 1, 2.6)], 0.9),
+        (78.2, 1.5, 1.45, -0.03, -0.04, 0.0, [(8.4, -1, 3.2)], 1.2),
+        (93.6, 2.6, 0.7, 0.16, 0.04, 0.0, None, 0.7),                     # strongly leaning
     ]
-    for (x, y, r, lean, bend, br) in trunks:
-        N.big_trunk(wood, ivy, rnd, x, y, r, lean=lean, bend=bend, ground=gz(x), branch=br, leaves=leaves,
-                    ivy_amt=1.0 if r > 0.9 else 0.4)
-        N.roots_from(wood, rnd, x, y, r, gz, n=4 if r > 0.9 else 2)
+    for (x, y, r, lean, curve, bend, br, ivy_amt) in trunks:
+        N.big_trunk(wood, ivy, rnd, x, y, r, lean=lean, curve=curve, bend=bend, ground=gz(x), branch=br,
+                    leaves=leaves, ivy_amt=ivy_amt)
+        N.roots_from(wood, rnd, x, y, r, gz, n=6 if r > 0.9 else 3)
     # overhanging canopy masses entering from the top (x0, x1, zlow, vines)
-    for (x0, x1, zl, nv, cl) in ((-1.0, 7.0, 8.0, 9, 8), (18.0, 23.0, 8.6, 6, 5), (40.0, 50.5, 8.0, 12, 11),
-                                 (72.0, 77.5, 8.6, 7, 6), (91.0, 99.5, 7.9, 10, 9)):
+    for (x0, x1, zl, nv, cl) in ((-1.5, 8.5, 8.4, 9, 7), (36.5, 46.0, 8.6, 10, 8), (74.5, 81.5, 8.9, 7, 5)):
         N.canopy_mass(leaves, wood, vines, rnd, x0, x1, zl, y=rnd.uniform(0.5, 2.5), n_clumps=cl, vine_n=nv,
                       vine_len=(0.8, 3.4))
+    # sparse leafy lianas dropping in from the unseen canopy above (keeps the top edge organic)
+    for vx in (13.0, 15.2, 29.5, 31.0, 52.0, 55.5, 67.0, 69.4, 86.0, 88.3, 99.0):
+        for k in range(rnd.randint(1, 3)):
+            L.hanging_vine(vines, rnd, Vector((vx + rnd.uniform(-0.6, 0.6), 1.0, 11.4)), rnd.uniform(1.0, 2.8),
+                           width=0.018, leaves=leaves, leaf_size=0.14, leafy=0.8, sway=0.15)
     # ground cover
     N.ground_cover(plants, grass, caps, stems, rnd, 0, W, gz, y_range=(-2.5, 1.5), density=1.8,
                    tall_fern_x=(1.0, 12.5, 23.0, 36.0, 52.5, 57.0, 69.0, 79.5, 90.0, 99.0),
-                   mush_x=(5.6, 21.8, 47.6, 66.1, 96.8))
+                   mush_x=(6.2, 22.0, 43.9, 62.4, 80.1))
     for i in range(34):
         x = rnd.uniform(0, W)
         r = rnd.uniform(0.25, 0.8)

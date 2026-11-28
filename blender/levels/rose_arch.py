@@ -420,7 +420,7 @@ def stone_arch(prefix, x, y, z, span, h, rnd, mats, pier_w=0.45, thick=0.5):
     n = 15
     R = span / 2 + pier_w * 0.5
     for k in range(n):
-        if k in (6, 7, 11):  # collapsed keystone section + one missing stone
+        if k in (11,):  # one missing stone
             continue
         a0 = math.pi * k / n
         a1 = math.pi * (k + 1) / n

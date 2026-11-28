@@ -167,12 +167,13 @@ def build(samples=32, pct=100):
 
     # ------------- materials (dark values, rim-lit)
     bark = T.bark_material("bark_near", base="#32262c", light="#5e4a50", moss="#34482a", moss_amt=0.6)
-    pet = T.petal_material("petal_near", pink="#e6a6c6", white="#f6dde8", deep="#b57098", glow=0.0)
+    pet = T.petal_material("petal_near", pink="#eab4d0", white="#f8e2ec", deep="#c084a8", glow=0.0)
     pet_fall = T.petal_material("petal_fall", pink="#a87890", white="#c8a0b4", deep="#8a6078", glow=0.0)
     core = T.crown_core_material("core_near", col="#7a4064", dark="#341c30")
-    lf = T.leaf_material("leaf_near", green="#3f5a30", dark="#1a2618", yellow="#5f7438", trans_col="#9ab860")
-    grass_m = T.leaf_material("grass_near", green="#33482a", dark="#141c12", yellow="#566a34", trans_col="#a6c070",
-                              trans=0.3)
+    lf = T.leaf_material("leaf_near", green="#34482c", dark="#18221a", yellow="#4e5c3a", trans_col="#8a9a6a",
+                         trans=0.25)
+    grass_m = T.leaf_material("grass_near", green="#2c3c26", dark="#121812", yellow="#46523a", trans_col="#8a8a70",
+                              trans=0.22)
     rockm = R.rock_material("rock_near", base="#5e5868", dark="#1e1a26", moss="#2f4428", moss_amt=0.7,
                             lichen="#7a7068", scale=0.7)
     tmats = {"bark": bark, "core": core}
@@ -236,13 +237,6 @@ def build(samples=32, pct=100):
         L.flora.leaf_card(bm, p, Vector((rnd.uniform(-.3, .3), rnd.uniform(-.3, .3), 1)).normalized(),
                           Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)).normalized(), rnd.uniform(0.05, 0.08),
                           "petal")
-    # a few drifting in the air near the trees
-    for (cx, _, _, _) in trees:
-        for _ in range(40):
-            p = Vector((cx + rnd.gauss(0, 3), rnd.uniform(-1.5, 0), rnd.uniform(2.5, 9.5)))
-            L.flora.leaf_card(bm, p, Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized(),
-                              Vector((rnd.uniform(-1, 1), 0, rnd.uniform(-1, 1))).normalized(), rnd.uniform(0.05, 0.08),
-                              "petal")
     L.bm_to_obj("petals_near", bm, pet_fall, smooth=False)
     L.wrap_duplicates(W, margin=8.0)
     return s
