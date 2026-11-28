@@ -9,9 +9,9 @@ import { ORB_COLORS, SPR } from './assets.js';
 import { drawText, measure } from './glyphtext.js';
 
 const TAU = Math.PI * 2;
-const TEXT = '#efe2c8';   // parchment
-const INK = '#0d0a08';    // button fill
-const GOLD = '#ffd27a';
+const TEXT = '#efeee9';   // neutral pale
+export const INK = '#000000';  // black silhouette lettering
+const GOLD = '#ffffff';    // (no gold in the silhouette direction)
 const FX_ICON = ['grow', 'shrink', 'fast', 'slow'];
 const FX_DUR = { grow: 9, shrink: 9, fast: 6, slow: 6 };
 
@@ -53,13 +53,10 @@ export class UI {
     return !!p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
   }
 
-  /** All text is spelled from Blender-rendered carved letters (glyphtext.js).
-   *  `color`: GOLD → the gold atlas; any other non-default colour tints the cream atlas. */
-  text(str, x, y, { size = 24, alpha = 1, color = TEXT, align = 'center', font = 'body', italic = false, base = 'middle', shadow = true } = {}) {
-    const style = color === GOLD ? 'gold' : 'cream';
-    const tint = color !== TEXT && color !== GOLD ? color : null;
-    // display text is set a touch larger; the carved letters carry their own shadow
-    drawText(this.ctx, str, x, y, { size: font === 'display' ? size * 1.02 : size * 0.94, style, align, alpha, tint });
+  /** All text is spelled from Blender-rendered letters (glyphtext.js): neutral pale
+   *  letters by default, black silhouette letters (`color: INK`) over bright scenery. */
+  text(str, x, y, { size = 24, alpha = 1, color = TEXT, align = 'center', font = 'body' } = {}) {
+    drawText(this.ctx, str, x, y, { size: font === 'display' ? size * 0.92 : size * 0.8, style: color === INK ? 'ink' : 'pale', align, alpha });
   }
 
   /** Draw a Blender-rendered 9-slice frame (src inset `si` px) into a rect with screen inset `di`. */
@@ -147,7 +144,7 @@ export class UI {
 
   panel(x, y, w, h, alpha = 0.5) {
     if (this.nine('panel', x - 24, y - 24, w + 48, h + 48, 96, 64)) return;
-    this.inkRect(x, y, w, h, 14, x * 0.37 + y, { fill: `rgba(8,6,5,${alpha})`, alpha: 0.3 });
+    this.inkRect(x, y, w, h, 14, x * 0.37 + y, { fill: `rgba(0,0,0,${alpha})`, alpha: 0.3 });
   }
 
   button(label, x, y, w, h, action, { accent = TEXT, primary = false } = {}) {
@@ -155,7 +152,7 @@ export class UI {
     const seed = x * 0.91 + y * 0.37 + label.length;
     if (!this.nine(hov ? 'btn_hover' : primary ? 'btn_primary' : 'btn', x - 6, y - 6, w + 12, h + 12, 48, Math.min(26, h / 2)))
       this.inkRect(x, y, w, h, Math.min(16, h / 2), seed, {
-      fill: hov ? 'rgba(30,24,18,0.82)' : `rgba(13,10,8,${primary ? 0.82 : 0.7})`,
+      fill: hov ? 'rgba(20,20,20,0.82)' : `rgba(0,0,0,${primary ? 0.82 : 0.7})`,
       stroke: primary ? accent : TEXT, alpha: hov ? 0.95 : primary ? 0.8 : 0.5, width: primary ? 2 : 1.6,
     });
     this.text(label, x + w / 2, y + h / 2 + 1, { size: h > 40 ? 23 : 19, font: 'display', alpha: hov ? 1 : 0.92, color: primary ? accent : TEXT, shadow: false });
@@ -190,7 +187,7 @@ export class UI {
       this.buttons.push({ x: x - r - 6, y: y - r - 6 + this.oy, w: r * 2 + 12, h: r * 2 + 12, action: kind });
       return;
     }
-    this.inkCircle(x, y, r, x * 0.7 + y, { fill: hov ? 'rgba(30,24,18,0.75)' : 'rgba(10,8,7,0.55)', alpha: hov ? 0.9 : 0.55 });
+    this.inkCircle(x, y, r, x * 0.7 + y, { fill: hov ? 'rgba(20,20,20,0.75)' : 'rgba(0,0,0,0.55)', alpha: hov ? 0.9 : 0.55 });
     ctx.strokeStyle = rgba(TEXT, 0.88); ctx.fillStyle = rgba(TEXT, 0.88); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
     if (kind === 'pause') {
@@ -220,7 +217,7 @@ export class UI {
   drawLoading(p) {
     // no text: just a vine-thin progress line (glyph atlases are still loading)
     const ctx = this.ctx;
-    ctx.fillStyle = '#060504'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#000'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.line(540, 360, 740, 360, TEXT, 0.15, 2);
     if (p > 0.01) this.line(540, 360, 540 + 200 * p, 360, TEXT, 0.7, 2.4);
   }
@@ -237,11 +234,13 @@ export class UI {
 
   drawTitle(t, pal, muted, fs = false) {
     const k = Math.min(1, Math.max(0, (t - 0.4) / 2.4)), a = k * k * (3 - 2 * k);
-    // the wordmark settles into place
-    this.drawLogo(640, 300 + (1 - a) * 14, 820, a);
+    // a soft pool of light behind the black silhouette wordmark, then the wordmark settles in
+    const pool = this.A.get('ui_glow_pool');
+    if (pool) { this.ctx.globalAlpha = 0.85 * a; this.ctx.drawImage(pool, 640 - 620, 300 - 210, 1240, 420); this.ctx.globalAlpha = 1; }
+    this.drawLogo(640, 300 + (1 - a) * 14, 760, a);
     const pulse = 0.7 + 0.3 * Math.sin(t * 2.4);
     this.ctx.globalAlpha = a;
-    if (!this.nine('btn', 520, 512, 240, 72, 48, 30)) this.inkRect(530, 518, 220, 58, 22, 41, { fill: 'rgba(8,6,5,0.72)', alpha: 0.45 * pulse });
+    if (!this.nine('btn', 520, 512, 240, 72, 48, 30)) this.inkRect(530, 518, 220, 58, 22, 41, { fill: 'rgba(0,0,0,0.72)', alpha: 0.45 * pulse });
     this.ctx.globalAlpha = 1;
     this.text('Tap to start', 640, 548, { size: 30, font: 'display', alpha: (0.88 + 0.12 * Math.sin(t * 2.4)) * a, shadow: false });
     this.iconButton('mute', this.right - 44, 44, 20, 'mute', muted);
@@ -255,7 +254,7 @@ export class UI {
     const ctx = this.ctx;
     const w = Math.max(300, measure(text, 24 * 0.94) + 70), h = 74, x = 640 - w / 2, y = 604 + (1 - Math.min(1, t / 0.4)) * 16;
     ctx.globalAlpha = a;
-    if (!this.nine('toast', x - 16, y - 12, w + 32, h + 24, 56, 30)) this.inkRect(x, y, w, h, 16, 7, { fill: 'rgba(10,8,6,0.86)', stroke: GOLD, alpha: 0.55 });
+    if (!this.nine('toast', x - 16, y - 12, w + 32, h + 24, 56, 30)) this.inkRect(x, y, w, h, 16, 7, { fill: 'rgba(0,0,0,0.86)', stroke: GOLD, alpha: 0.55 });
     this.text(label, 640, y + 22, { size: 17, font: 'display', color: GOLD, alpha: 0.95, shadow: false });
     this.text(text, 640, y + 50, { size: 24, alpha: 0.95, shadow: false });
     ctx.globalAlpha = 1;
@@ -263,7 +262,7 @@ export class UI {
 
   drawSelect(t, levels, save, assets, sel, muted, extra = {}) {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(6,5,4,0.45)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('Choose a level', 640, 108, { size: 44, font: 'display', alpha: 0.95 });
     const cw = 330, ch = 380, gap = 40;
     const x0 = 640 - (cw * 3 + gap * 2) / 2;
@@ -282,7 +281,7 @@ export class UI {
         ctx.drawImage(im, 0, 0, cw / kk, im.height, x, y - ch * 0.2, cw, ch * 1.25);
       }
       const g = ctx.createLinearGradient(0, y + ch * 0.4, 0, y + ch);
-      g.addColorStop(0, 'rgba(6,5,4,0)'); g.addColorStop(1, 'rgba(6,5,4,0.92)');
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.92)');
       ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x, y, cw, ch);
       ctx.restore();
       if (!this.nine(hov ? 'card_frame_hi' : 'card_frame', x - 22, y - 22, cw + 44, ch + 44, 72, 52))
@@ -302,7 +301,7 @@ export class UI {
     const kbg = this.A.get('ui_icon_bg'), kic = this.A.get('ui_icon_key');
     if (kbg && kic) { ctx.drawImage(kbg, kx - 25, ky - 25, 50, 50); ctx.drawImage(kic, kx - 25, ky - 25, 50, 50); }
     else {
-      this.inkCircle(kx, ky, 20, 31, { fill: 'rgba(10,8,7,0.5)', alpha: 0.4 });
+      this.inkCircle(kx, ky, 20, 31, { fill: 'rgba(0,0,0,0.5)', alpha: 0.4 });
       ctx.strokeStyle = rgba(TEXT, 0.6); ctx.lineWidth = 2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(kx - 5, ky, 5, 0, TAU); ctx.moveTo(kx, ky); ctx.lineTo(kx + 10, ky); ctx.moveTo(kx + 7, ky); ctx.lineTo(kx + 7, ky + 5); ctx.moveTo(kx + 10, ky); ctx.lineTo(kx + 10, ky + 4); ctx.stroke();
       ctx.lineCap = 'butt';
@@ -314,7 +313,7 @@ export class UI {
       // the golden jelly: tap to wear it
       const img = this.A.get('hero_0'), x = this.left + 66, y = 662, on = extra.skin === 'gold';
       ctx.save();
-      this.inkCircle(x, y, 26, 17, { fill: on ? 'rgba(255,200,100,0.2)' : 'rgba(10,8,7,0.45)', stroke: GOLD, alpha: on ? 0.85 : 0.4 });
+      this.inkCircle(x, y, 26, 17, { fill: on ? 'rgba(255,200,100,0.2)' : 'rgba(0,0,0,0.45)', stroke: GOLD, alpha: on ? 0.85 : 0.4 });
       ctx.globalAlpha = on ? 1 : 0.6;
       ctx.drawImage(img, x - 24, y - 24, 48, 48);
       if (on) { ctx.globalCompositeOperation = 'color'; ctx.fillStyle = 'rgba(217,162,58,0.7)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, TAU); ctx.fill(); }
@@ -402,7 +401,7 @@ export class UI {
 
   drawPause(pal, sound, quality = 'auto') {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(5,4,3,0.7)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('Paused', 640, 200, { size: 60, font: 'display' });
     this.button('Resume', 510, 270, 260, 52, 'resume', { primary: true, accent: pal.rim });
     this.button('Back to lantern', 510, 334, 260, 48, 'retry');
@@ -418,7 +417,7 @@ export class UI {
   drawResult(t, level, res, best, isLast) {
     const ctx = this.ctx, pal = level.palette;
     const a = Math.min(1, t / 0.8);
-    ctx.fillStyle = `rgba(5,4,3,${0.55 * a})`; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = `rgba(0,0,0,${0.5 * a})`; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = a;
     this.panel(390, 122, 500, 486, 0.72);
     this.text(level.name, 640, 178, { size: 44, font: 'display' });

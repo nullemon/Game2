@@ -1,12 +1,13 @@
-"""Mosswing UI art kit, modelled and rendered in Blender (Cycles).
+"""Mosswing UI art kit, "silhouette" direction, modelled and rendered in Blender (Cycles).
 
-Every piece of UI chrome (buttons, panels, card frames, plaque, icons, stars,
-progress thread, Flex-mode pad, launcher icon) is a lit 3D object: carved dark
-wood/stone with bevels, moss and leaves, warm grazing light. Outputs go to
-game/assets/ui/ (launcher icons to android/.../mipmap-*).
+Every piece of UI chrome is a black organic form that belongs to the game's
+silhouette world: soft irregular edges, thin roots and tendrils, a thin neutral
+backlight rim, and neutral light (never orange or gold) where something should
+glow. Outputs go to game/assets/ui/ (launcher icons to android/.../mipmap-*);
+names, sizes and 9-slice insets are what game/js/ui.js expects.
 
   /tmp/claude-0/bvenv/bin/python blender/ui_art.py [names...] [--preview]
-  names: btn panel card toast icons stars thread beads pad launcher  (default: all)
+  names: btn panel card toast icons stars thread beads pad glow launcher  (default: all)
 """
 import math
 import os
@@ -19,56 +20,49 @@ import bmesh
 from mathutils import Vector
 
 from common import ROOT, render, hexcol
-from ui_art_lib import (PX, setup, lights_carved, light, rounded_rect, star_pts, circle_pts, shape, mat_wood, mat_stone,
-                        mat_gold, mat_cream, mat_plant, mat_glow, tufts, leaves_at, vine, finish_bm)
+from ui_art_lib import (PX, setup, lights_back, light, rounded_rect, star_pts, circle_pts, shape, organic, tendril, curl,
+                        finish_bm, mat_ink, mat_white, glow_card, sdf_rect, sdf_ellipse, RIM)
 import flora
 
 OUT = os.path.join(ROOT, "game", "assets", "ui")
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 PREVIEW = "--preview" in sys.argv
-SAMPLES = 16 if PREVIEW else 64
+SAMPLES = 16 if PREVIEW else 56
+PREV = "/tmp/claude-0/ui_art_prev"
 
 
 def out(name):
-    return os.path.join(OUT if not PREVIEW else "/tmp/claude-0/ui_art_prev", name)
+    return os.path.join(OUT if not PREVIEW else PREV, name)
 
 
-def plants(rnd):
-    return bmesh.new(), bmesh.new(), bmesh.new()  # grass, leaves, vine wood
-
-
-def plant_objects(grass, leaves, wood):
-    finish_bm("grass", grass, mat_plant("grass", "#1f2a12", "#8fa858"))
-    finish_bm("leaves", leaves, mat_plant("leaves", "#1c2611", "#6f8a3e"))
-    finish_bm("vinewood", wood, mat_wood("vinewood", "#16110b", "#2b2015", bump=0.2))
+def roots(name, mat, strands):
+    """strands: list of (points_px, r0_px, r1_px)."""
+    bm = bmesh.new()
+    for pts, r0, r1 in strands:
+        tendril(bm, pts, r0, r1)
+    return finish_bm(name, bm, mat)
 
 
 # ====================================================================== buttons
 def build_btn(variant):
     W, H = 480, 112
     setup(W, H, SAMPLES)
-    bev = 7
-    outline = rounded_rect(W - 22 - 2 * bev, H - 24 - 2 * bev, 26, seed=11, jitter=0.4, wobble=1.2)
-    wood = mat_wood("btnwood", "#120c08", "#2a1c11", bump=0.45)
-    shape("slab", [outline], 18, bev, wood)
+    rim = {"base": 0.55, "hover": 1.25, "primary": 0.8}[variant]
+    inner = {"base": 0.0, "hover": 0.004, "primary": 0.0}[variant]
+    mat = mat_ink("ink", rim=rim, inner=inner)
+    slab = shape("slab", [rounded_rect(436, 80, 38, seed=3, wobble=6.0, chips=6)], 22, 7, mat)
+    organic(slab, voxel_px=1.2, disp_px=4.0, scale=0.35, seed=1)
+    # two thin roots: one curling off the right end, a shorter one off the lower left
+    roots("roots", mat, [
+        (curl(208, -14, 18, -30, n=12, seed=2), 3.2, 0.7),
+        (curl(-206, -20, -14, -22, n=9, seed=5), 2.4, 0.6),
+        (curl(214, 10, 14, 18, n=7, seed=8), 1.8, 0.5),
+    ])
     if variant == "primary":
-        ring_o = rounded_rect(W - 48, H - 50, 18, seed=12, jitter=0.25, wobble=0.5)
-        ring_i = rounded_rect(W - 56, H - 58, 14, seed=12, jitter=0.25, wobble=0.5)
-        shape("inlay", [ring_o, ring_i], 2, 0.8, mat_gold("gold"), y=-0.085)
-    rnd = random.Random(5)
-    grass, leaves, vw = plants(rnd)
-    top = (H - 24) / 2
-    for sx in (-1, 1):
-        x = sx * (W / 2 - 42)
-        tufts(grass, rnd, x, top, 16, h_px=(6, 15), spread_px=14)
-        tufts(grass, rnd, x + sx * 18, top - 3, 6, h_px=(4, 9), spread_px=6)
-        leaves_at(leaves, rnd, x + sx * 8, top + 3, 3, size_px=(5, 8))
-    plant_objects(grass, leaves, vw)
+        glow_card("halo", W, H, lambda nb: sdf_rect(nb, 2.2, 0.42, 0.36), reach=0.16, strength=3.0, alpha=0.9)
     if variant == "hover":
-        lights_carved(warm=1.45, key="#ffcf8f", rim="#ffb35c")
-        light('POINT', (0, -1.2, 0.9), (0, 0, 0), 40, "#ffb866", size=0.4)
-    else:
-        lights_carved()
+        glow_card("halo", W, H, lambda nb: sdf_rect(nb, 2.2, 0.42, 0.36), reach=0.12, strength=1.6, alpha=0.45)
+    lights_back(scale=1.2, power=1.3 if variant == "hover" else 1.0)
     render(out({"base": "btn.png", "hover": "btn_hover.png", "primary": "btn_primary.png"}[variant]))
 
 
@@ -76,134 +70,95 @@ def build_btn(variant):
 def build_panel():
     W = H = 640
     setup(W, H, SAMPLES)
-    bev = 10
-    outline = rounded_rect(W - 60 - 2 * bev, H - 70 - 2 * bev, 34, seed=21, jitter=0.9, wobble=3.0, chips=6)
-    stone = mat_stone("tablet", "#121110", "#2a2520", cracks=0.45, crack_scale=0.8, moss=0.9)
-    shape("tablet", [outline], 26, bev, stone)
-    rnd = random.Random(9)
-    grass, leaves, vw = plants(rnd)
-    top = (H - 70) / 2
-    # moss creeping along the top edge, thicker toward the corners
-    for x in range(-280, 281, 12):
-        k = 0.45 + 0.55 * (abs(x) / 280) ** 1.5
-        if rnd.random() < 0.85:
-            tufts(grass, rnd, x, top, int(4 + 10 * k), h_px=(5, 11 + 12 * k), spread_px=9)
-    # vines curling over two corners (top-left, bottom-right)
-    tl = [(-300 + t * 3, top - 70 + 80 * math.sin(t / 26 * math.pi / 2) + 6 * math.sin(t * 0.7)) for t in range(27)]
-    tl += [(-300 + 78 + t * 4, top + 6 + 3 * math.sin(t * 0.9)) for t in range(1, 16)]
-    vine(vw, leaves, rnd, tl, r_px=2.2, leaf_every=2)
-    br = [(300 - t * 3, -top + 70 - 80 * math.sin(t / 26 * math.pi / 2) - 6 * math.sin(t * 0.6)) for t in range(27)]
-    br += [(300 - 78 - t * 4, -top - 6 - 3 * math.sin(t * 0.8)) for t in range(1, 14)]
-    vine(vw, leaves, rnd, br, r_px=2.0, leaf_every=2)
-    plant_objects(grass, leaves, vw)
-    lights_carved(scale=2.6)
+    mat = mat_ink("ink", rim=0.5)
+    slab = shape("slab", [rounded_rect(572, 540, 64, seed=11, wobble=13.0, chips=10, step=4)], 26, 8, mat)
+    slab.location.z = 0.12
+    organic(slab, voxel_px=1.5, disp_px=6.0, scale=0.45, seed=2)
+    rnd = random.Random(4)
+    strands = []
+    # hanging roots under the bottom edge (mostly in the corner zones so 9-slice stretching leaves them alone)
+    for x in (-262, -238, -206, 214, 240, 266, -40, 52):
+        L = rnd.uniform(22, 44) if abs(x) > 100 else rnd.uniform(14, 24)
+        strands.append((curl(x + rnd.uniform(-6, 6), -254, rnd.uniform(-6, 6), -L, n=10, seed=int(x) % 97), rnd.uniform(2.4, 3.6), 0.6))
+    # a couple creeping over the top corners
+    strands.append((curl(-280, 270, -12, 26, n=8, seed=3), 2.6, 0.6))
+    strands.append((curl(276, 272, 14, 20, n=8, seed=9), 2.2, 0.5))
+    roots("roots", mat, strands)
+    lights_back(scale=2.0)
     render(out("panel.png"))
 
 
-# ====================================================================== card frame
+# ====================================================================== card frame (roots around a window)
 def build_card(hi):
     W, H = 660, 760
     setup(W, H, SAMPLES)
-    bev = 6
-    outer = rounded_rect(W - 40 - 2 * bev, H - 40 - 2 * bev, 40, seed=31, jitter=0.7, wobble=2.0)
-    inner = rounded_rect(W - 40 - 2 * 46, H - 40 - 2 * 46, 22, seed=32, jitter=0.6, wobble=1.6)
-    wood = mat_wood("framewood", "#130d08" if not hi else "#1c130a", "#2f2014" if not hi else "#4a3118", bump=0.6)
-    shape("frame", [outer, inner], 22, bev, wood)
-    rnd = random.Random(14)
-    grass, leaves, vw = plants(rnd)
-    # roots twisting along the frame: two strands per side, crossing over
-    def side(p0, p1, n, amp, seed):
-        r = random.Random(seed)
+    mat = mat_ink("ink", rim=0.9 if hi else 0.55)
+    hw, hh = W / 2 - 34, H / 2 - 34
+    rnd = random.Random(21)
+    strands = []
+    per = 2 * (2 * hw + 2 * hh)
+    for s in range(4):
         pts = []
+        n = 220
+        ph = rnd.uniform(0, 6)
         for i in range(n + 1):
-            t = i / n
-            x = p0[0] + (p1[0] - p0[0]) * t
-            z = p0[1] + (p1[1] - p0[1]) * t
-            nx, nz = -(p1[1] - p0[1]), (p1[0] - p0[0])
-            L = math.hypot(nx, nz) or 1
-            o = amp * math.sin(t * math.pi * 3 + seed) + r.uniform(-1.5, 1.5)
-            pts.append((x + nx / L * o, z + nz / L * o))
-        return pts
-    hw, hh = (W - 40) / 2 - 22, (H - 40) / 2 - 22
-    edges = [((-hw, hh), (hw, hh)), ((hw, hh), (hw, -hh)), ((hw, -hh), (-hw, -hh)), ((-hw, -hh), (-hw, hh))]
-    roots = bmesh.new()
-    for k, (a, b) in enumerate(edges):
-        for s in (0, 1):
-            pts = side(a, b, 60, 10 + 4 * s, k * 2 + s)
-            vine(roots, leaves, rnd, pts, r_px=12.0 - 4 * s, leaf_every=99, y=-0.2 - 0.08 * s)
-    # leafy knots at the four corners, moss on the top bar
-    for cx, cz in ((-hw, hh), (hw, hh), (hw, -hh), (-hw, -hh)):
-        leaves_at(leaves, rnd, cx, cz, 14, size_px=(9, 16), y=-0.28)
-    for x in range(-int(hw), int(hw), 16):
-        if rnd.random() < 0.6:
-            tufts(grass, rnd, x, hh + 22, 4, h_px=(4, 11), spread_px=8, y=-0.1)
-    plant_objects(grass, leaves, vw)
-    finish_bm("roots", roots, mat_stone("rootbark", "#24170e" if not hi else "#2e1d10", "#5c3e22" if not hi else "#7a5228", moss=0.9))
+            t = i / n * per
+            # walk the perimeter
+            if t < 2 * hw:
+                x, z, nx, nz = -hw + t, hh, 0, 1
+            elif t < 2 * hw + 2 * hh:
+                x, z, nx, nz = hw, hh - (t - 2 * hw), 1, 0
+            elif t < 4 * hw + 2 * hh:
+                x, z, nx, nz = hw - (t - 2 * hw - 2 * hh), -hh, 0, -1
+            else:
+                x, z, nx, nz = -hw, -hh + (t - 4 * hw - 2 * hh), -1, 0
+            off = 9 * math.sin(t / 37 + ph + s * 1.7) + 4 * math.sin(t / 13 + s)
+            pts.append((x + nx * off, z + nz * off))
+        strands.append((pts, rnd.uniform(6.5, 10.0), rnd.uniform(6.0, 9.5)))
+    # twigs at the corners, reaching outward and inward
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = sx * hw, sz * hh
+            strands.append((curl(cx, cz, sx * 22, sz * 26, n=8, seed=int(cx + cz) % 53), 4.0, 0.7))
+            strands.append((curl(cx - sx * 30, cz, -sx * 6, -sz * 30, n=8, seed=int(cx - cz) % 41), 3.0, 0.6))
+    roots("roots", mat, strands)
     if hi:
-        lights_carved(warm=1.6, key="#ffd08a", rim="#ffbf6a", scale=2.6)
-        light('AREA', (0, -3.0, 0.0), (0, 0, 0), 120, "#ffc36e", size=5)
-    else:
-        lights_carved(scale=2.6)
+        glow_card("halo", W, H, lambda nb: nb.math("ABSOLUTE", sdf_rect(nb, hw * PX, hh * PX, 0.05)), reach=0.34,
+                  strength=3.0, alpha=0.85)
+    lights_back(scale=2.2)
     render(out("card_frame_hi.png" if hi else "card_frame.png"))
 
 
-# ====================================================================== toast plaque
+# ====================================================================== toast (a little slab hung on tendrils)
 def build_toast():
     W, H = 640, 150
     setup(W, H, SAMPLES)
-    bev = 5
-    outline = rounded_rect(W - 30 - 2 * bev, H - 46 - 2 * bev, 18, seed=41, jitter=0.6, wobble=1.5, chips=3)
-    shape("plaque", [outline], 18, bev, mat_wood("plaquewood", "#1c120a", "#4a311a", bump=0.9))
-    # two plank seams (shallow grooves) near the edges only, so the centre stretches cleanly
-    rnd = random.Random(3)
-    grass, leaves, vw = plants(rnd)
-    top = (H - 46) / 2
-    # little vine ropes from the top corners up to the frame edge
+    mat = mat_ink("ink", rim=0.6)
+    slab = shape("slab", [rounded_rect(596, 90, 40, seed=31, wobble=6.0, chips=6)], 22, 7, mat)
+    slab.location.z = -0.22
+    organic(slab, voxel_px=1.3, disp_px=3.0, scale=0.3, seed=4)
+    strands = []
     for sx in (-1, 1):
-        x0 = sx * (W / 2 - 50)
-        pts = [(x0 + sx * 2 * math.sin(t * 0.8), top - 6 + t * 3.4) for t in range(12)]
-        vine(vw, leaves, rnd, pts, r_px=2.6, leaf_every=2, leaf_size=(6, 10))
-        leaves_at(leaves, rnd, x0, top, 5, size_px=(6, 10))
-    # iron nails
-    nail = mat_stone("nail", "#2a2522", "#4a423a")
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p = circle_pts(4.5, 16, seed=sx * 3 + sz)
-            ob = shape("nail", [p], 4, 1.5, nail, y=-0.09)
-            ob.location.x += sx * (W / 2 - 34) * PX
-            ob.location.z += sz * (top - 14) * PX
-    plant_objects(grass, leaves, vw)
-    lights_carved()
+        x = sx * 284
+        pts = [(x + sx * 3 * math.sin(i * 0.7), -0.0 + 75 - i * (75 - 22) / 10) for i in range(11)]
+        strands.append((pts, 1.6, 2.4))
+        strands.append((curl(x, 72, sx * 10, -4, n=5, seed=7 + sx), 1.6, 0.5))
+    roots("ties", mat, strands)
+    lights_back(scale=1.4)
     render(out("toast.png"))
 
 
 # ====================================================================== icons
 def build_icon_bg(hover):
     setup(128, 128, SAMPLES)
-    disc = circle_pts(52, 72, seed=51, jitter=0.5, wobble=1.3)
-    shape("disc", [disc], 14, 6, mat_stone("disc", "#141210", "#2a2520", moss=0.8))
-    rnd = random.Random(8)
-    grass, leaves, vw = plants(rnd)
-    for a in (100, 80, 60, 120):
-        r = 56
-        tufts(grass, rnd, math.cos(math.radians(a)) * r, math.sin(math.radians(a)) * r - 2, 4, h_px=(3, 7), spread_px=5)
-    plant_objects(grass, leaves, vw)
+    mat = mat_ink("ink", rim=1.4 if hover else 0.6, inner=0.0)
+    peb = shape("pebble", [circle_pts(50, seed=7, wobble=4.0)], 22, 8, mat)
+    organic(peb, voxel_px=1.0, disp_px=2.0, scale=0.25, seed=3)
+    roots("root", mat, [(curl(36, -38, 14, -16, n=7, seed=4), 2.2, 0.5)])
     if hover:
-        lights_carved(warm=1.5, key="#ffcf8f", rim="#ffb35c", scale=0.6)
-        light('POINT', (0, -0.6, 0.3), (0, 0, 0), 6, "#ffb866", size=0.2)
-    else:
-        lights_carved(scale=0.6)
+        glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.5, 0.5), reach=0.12, strength=2.4, alpha=0.8)
+    lights_back(scale=0.5)
     render(out("icon_bg_hover.png" if hover else "icon_bg.png"))
-
-
-def glyph_scene(name, loops_list):
-    """loops_list: list of loop-sets; each becomes one carved cream inlay piece."""
-    setup(128, 128, SAMPLES)
-    cream = mat_cream("cream")
-    for i, loops in enumerate(loops_list):
-        shape(f"g{i}", loops, 6, 1.8, cream)
-    lights_carved(scale=0.6)
-    render(out(name))
 
 
 def poly(*pts):
@@ -211,7 +166,6 @@ def poly(*pts):
 
 
 def stroke_path(pts, w):
-    """Thick polyline (pixels) as one closed outline (for arcs / waves)."""
     left, right = [], []
     for i, (x, z) in enumerate(pts):
         a = pts[max(0, i - 1)]
@@ -228,11 +182,23 @@ def arc(cx, cz, r, a0, a1, n=16):
     return [(cx + math.cos(math.radians(a0 + (a1 - a0) * i / n)) * r, cz + math.sin(math.radians(a0 + (a1 - a0) * i / n)) * r) for i in range(n + 1)]
 
 
+def glyph_scene(name, loops_list):
+    setup(128, 128, SAMPLES)
+    white = mat_white("white", emit=1.5)
+    for i, loops in enumerate(loops_list):
+        o = shape(f"g{i}", loops, 4, 1.4, white, y=-0.12)
+        organic(o, voxel_px=0.7, disp_px=0.6, scale=0.15, seed=i, smooth=0.3)
+    glow_card("glow", 128, 128, lambda nb: sdf_ellipse(nb, 0.2, 0.2), reach=0.25, strength=0.6, alpha=0.18, y=-0.05)
+    lights_back(scale=0.5)
+    render(out(name))
+
+
 def build_icons():
     speaker = poly((-22, -8), (-12, -8), (2, -20), (2, 20), (-12, 8), (-22, 8))
     glyph_scene("icon_sound_on.png", [[speaker], [stroke_path(arc(4, 0, 12, -50, 50), 5)], [stroke_path(arc(4, 0, 22, -55, 55), 5)]])
     glyph_scene("icon_sound_off.png", [[speaker], [stroke_path([(10, -9), (26, 9)], 5)], [stroke_path([(10, 9), (26, -9)], 5)]])
     glyph_scene("icon_pause.png", [[poly((-14, -20), (-5, -20), (-5, 20), (-14, 20))], [poly((5, -20), (14, -20), (14, 20), (5, 20))]])
+
     def corner(sx, sz, inward):
         a, L = 20, 11
         if not inward:
@@ -245,21 +211,24 @@ def build_icons():
     ring_i = [(math.cos(a) * 5 - 10, math.sin(a) * 5) for a in [i * math.pi / 12 for i in range(24)]]
     glyph_scene("icon_key.png", [[poly(*ring_o), poly(*ring_i)], [poly((0, -3), (24, -3), (24, 3), (0, 3))],
                                  [poly((14, -3), (18, -3), (18, -11), (14, -11))], [poly((20, -3), (24, -3), (24, -9), (20, -9))]])
-    curl = arc(2, 2, 14, 200, -60, 20)
-    glyph_scene("icon_back.png", [[stroke_path(curl, 5)], [poly((-18, -2), (-6, 12), (-4, -6))]])
+    c = arc(2, 2, 14, 200, -60, 20)
+    glyph_scene("icon_back.png", [[stroke_path(c, 5)], [poly((-18, -2), (-6, 12), (-4, -6))]])
 
 
 # ====================================================================== stars
 def build_stars():
     setup(128, 128, SAMPLES)
-    shape("star", [star_pts(54, 23, seed=1)], 14, 4, mat_gold("gold", wear=0.5))
-    lights_carved(scale=0.6, warm=1.2)
-    light('AREA', (-0.4, -0.8, 0.7), (0, 0, 0), 8, "#fff0d0", size=0.5)
+    mat = mat_ink("ink", rim=1.6, rim_pow=3.0)
+    st = shape("star", [star_pts(52, 23, seed=1)], 14, 4, mat)
+    organic(st, voxel_px=0.9, disp_px=1.6, scale=0.2, seed=5)
+    glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.42, 0.42), reach=0.2, strength=3.2, alpha=0.95)
+    lights_back(scale=0.5, power=1.4)
     render(out("star_full.png"))
     setup(128, 128, SAMPLES)
-    shape("socket", [star_pts(54, 23, seed=1), star_pts(44, 18, seed=2)], 12, 3, mat_stone("sock", "#16130f", "#2e2822"))
-    shape("hollow", [star_pts(45, 19, seed=2)], 4, 1, mat_stone("hollow", "#070605", "#100d0b"), y=0.04)
-    lights_carved(scale=0.6)
+    mat = mat_ink("ink", rim=0.22)
+    st = shape("star", [star_pts(52, 23, seed=1)], 14, 4, mat)
+    organic(st, voxel_px=0.9, disp_px=1.6, scale=0.2, seed=5)
+    lights_back(scale=0.5, power=0.4)
     render(out("star_empty.png"))
 
 
@@ -267,57 +236,64 @@ def build_stars():
 def build_thread():
     W, H = 1024, 48
     setup(W, H, SAMPLES)
+    mat = mat_ink("ink", rim=0.7)
     rnd = random.Random(4)
-    grass, leaves, vw = plants(rnd)
-    # periodic over the width so it can tile as well as stretch
-    pts = [(-W / 2 - 20 + t * 4, 1.5 * math.sin((t * 4) / W * 2 * math.pi * 6) + 0.8 * math.sin((t * 4) / W * 2 * math.pi * 17)) for t in range(int((W + 40) / 4) + 1)]
-    vine(vw, leaves, rnd, pts, r_px=3.2, leaf_every=5, leaf_size=(7, 11), y=-0.02)
-    plant_objects(grass, leaves, vw)
-    lights_carved(scale=1.5)
+    # periodic over the width so it tiles as well as stretches
+    pts = [(-W / 2 - 20 + t * 4, 2.0 * math.sin((t * 4) / W * 2 * math.pi * 6) + 1.0 * math.sin((t * 4) / W * 2 * math.pi * 17))
+           for t in range(int((W + 40) / 4) + 1)]
+    bm = bmesh.new()
+    tendril(bm, pts, 2.6, 2.6, ring=6)
+    leaves = bmesh.new()
+    for i in range(0, len(pts), 6):
+        x, z = pts[i]
+        side = 1 if (i // 6) % 2 else -1
+        flora.leaf_card(leaves, Vector((x * PX, -0.01, z * PX)), Vector((0, -1, 0)),
+                        Vector((0.4 * side, 0, side)).normalized(), rnd.uniform(7, 11) * PX, "oval")
+    finish_bm("vine", bm, mat)
+    finish_bm("leaves", leaves, mat_ink("leafink", rim=0.5))
+    lights_back(scale=1.5)
     render(out("thread.png"))
 
 
 def build_beads():
     rnd = random.Random(2)
-    # lit lantern bead: glass with a warm ember inside and a tiny cap
+    # lit: a black seed with soft white light glowing from behind it
     setup(64, 64, SAMPLES)
     bm = bmesh.new()
-    flora.lumpy_blob(bm, Vector((0, 0, -0.02)), 0.15, rnd, squash=1.05, subdiv=3, rough=0.04)
-    finish_bm("glass", bm, mat_glow("ember", "#ffb050", 2.2))
-    cap = circle_pts(8, 20, seed=3)
-    o = shape("cap", [cap], 6, 2, mat_stone("cap", "#1a1510", "#3a3024"), y=-0.05)
-    o.location.z = 0.15
-    o.scale = (1.0, 0.5, 1.0)
-    lights_carved(scale=0.35)
+    flora.lumpy_blob(bm, Vector((0, 0, 0)), 0.1, rnd, squash=1.2, subdiv=3, rough=0.1)
+    finish_bm("seed", bm, mat_ink("ink", rim=1.4))
+    glow_card("halo", 64, 64, lambda nb: sdf_ellipse(nb, 0.11, 0.13), reach=0.17, strength=3.4, alpha=0.95)
+    lights_back(scale=0.3)
     render(out("bead_lit.png"))
-    # dark seed bead
+    # off: black seed, faint rim
     setup(64, 64, SAMPLES)
     bm = bmesh.new()
-    flora.lumpy_blob(bm, Vector((0, 0, 0)), 0.13, rnd, squash=1.25, subdiv=3, rough=0.12)
-    finish_bm("seed", bm, mat_wood("seedwood", "#120c08", "#2e2014", bump=0.4))
-    lights_carved(scale=0.35)
+    flora.lumpy_blob(bm, Vector((0, 0, 0)), 0.1, rnd, squash=1.2, subdiv=3, rough=0.12)
+    finish_bm("seed", bm, mat_ink("ink", rim=0.5))
+    lights_back(scale=0.3, power=0.6)
     render(out("bead_off.png"))
-    # tiny stone ring (the gate)
+    # gate: a black ring
     setup(64, 64, SAMPLES)
-    shape("ring", [circle_pts(20, 40, seed=5, wobble=1.2), circle_pts(11, 32, seed=6)], 8, 3, mat_stone("ring", "#1a1714", "#3a342e", moss=0.9))
-    lights_carved(scale=0.35, warm=1.2)
+    r = shape("ring", [circle_pts(21, 48, seed=5, wobble=1.2), circle_pts(12, 40, seed=6, wobble=0.8)], 8, 3, mat_ink("ink", rim=0.9))
+    organic(r, voxel_px=0.6, disp_px=0.8, scale=0.12, seed=6)
+    lights_back(scale=0.3)
     render(out("bead_gate.png"))
-    # you: a tiny dark glass jelly with two cream eyes
+    # you: a tiny dark glass jelly with two soft-white eyes
     setup(64, 64, SAMPLES)
     bm = bmesh.new()
     flora.lumpy_blob(bm, Vector((0, 0, 0)), 0.17, rnd, squash=0.95, subdiv=4, rough=0.0)
     gl = bpy.data.materials.new("jglass")
     gl.use_nodes = True
     p = gl.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = hexcol("#0b0d14")
+    p.inputs["Base Color"].default_value = hexcol("#0a0c10")
     p.inputs["Roughness"].default_value = 0.12
     p.inputs["Coat Weight"].default_value = 1.0
     finish_bm("jelly", bm, gl)
     for sx in (-1, 1):
         e = bmesh.new()
         flora.lumpy_blob(e, Vector((0.06 + sx * 0.045, -0.15, 0.03)), 0.04, rnd, subdiv=2, rough=0)
-        finish_bm("eye", e, mat_cream("eye", emit=0.8))
-    lights_carved(scale=0.35, warm=1.3)
+        finish_bm("eye", e, mat_white("eye", emit=1.0))
+    lights_back(scale=0.35, power=1.2)
     render(out("bead_you.png"))
 
 
@@ -325,115 +301,64 @@ def build_beads():
 def build_pad(lit):
     W = H = 512
     setup(W, H, SAMPLES)
+    mat = mat_ink("ink", rim=0.9 if lit else 0.55)
     rnd = random.Random(12)
-    grass, leaves, vw = plants(rnd)
-    # dark glass dome in the middle of the ring, with a faint glow deep inside
-    bm = bmesh.new()
-    flora.lumpy_blob(bm, Vector((0, 0.3, 0)), 1.80, rnd, squash=1.0, subdiv=5, rough=0.0)
-    dome = bpy.data.materials.new("dome")
-    dome.use_nodes = True
-    p = dome.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = hexcol("#04070a")
-    p.inputs["Roughness"].default_value = 0.32
-    p.inputs["Coat Weight"].default_value = 0.35
-    p.inputs["Coat Roughness"].default_value = 0.25
-    finish_bm("dome", bm, dome)
-    core = bmesh.new()
-    flora.lumpy_blob(core, Vector((0, -1.2, 0)), 0.95 if not lit else 1.2, rnd, squash=1.0, subdiv=3, rough=0.0)
-    gm = bpy.data.materials.new("core")
-    gm.use_nodes = True
-    nt = gm.node_tree
-    nt.nodes.clear()
-    o = nt.nodes.new("ShaderNodeOutputMaterial")
-    lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.6
-    em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs[0].default_value = hexcol("#7fd8bc" if not lit else "#b8ffe6")
-    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
-    mx = nt.nodes.new("ShaderNodeMixShader")
-    inv = nt.nodes.new("ShaderNodeMath"); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0
-    nt.links.new(lw.outputs["Facing"], inv.inputs[1])
-    em.inputs["Strength"].default_value = 1.0 if not lit else 2.6
-    pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'; pw.inputs[1].default_value = 3.0
-    nt.links.new(inv.outputs[0], pw.inputs[0])
-    sc = nt.nodes.new("ShaderNodeMath"); sc.operation = 'MULTIPLY'; sc.inputs[1].default_value = 0.35 if not lit else 0.6
-    nt.links.new(pw.outputs[0], sc.inputs[0])
-    nt.links.new(sc.outputs[0], mx.inputs[0])
-    nt.links.new(tr.outputs[0], mx.inputs[1])
-    nt.links.new(em.outputs[0], mx.inputs[2])
-    nt.links.new(mx.outputs[0], o.inputs[0])
-    finish_bm("core", core, gm)
-    # woven ring: four strands braiding around the rim
-    R = 196
-    for s in range(4):
+    strands = []
+    for s in range(5):
+        R = 186 + rnd.uniform(-8, 8)
+        ph = rnd.uniform(0, 6)
         pts = []
         for i in range(181):
             a = 2 * math.pi * i / 180
-            rr = R + 9 * math.sin(a * 7 + s * math.pi / 2) + rnd.uniform(-0.6, 0.6)
+            rr = R + 10 * math.sin(a * 5 + ph + s) + 5 * math.sin(a * 13 + s * 2)
             pts.append((math.cos(a) * rr, math.sin(a) * rr))
-        p3 = [Vector((x * PX, -0.08 - 0.05 * math.sin(i / 180 * 2 * math.pi * 7 + s * math.pi / 2), z * PX)) for i, (x, z) in enumerate(pts)]
-        flora.tube(vw, p3, [6.5 * PX] * len(p3), ring=7, bark=0.18, cap=False, seed=s)
-    for a in range(0, 360, 14):
-        if rnd.random() < 0.7:
-            x, z = math.cos(math.radians(a)) * (R + 6), math.sin(math.radians(a)) * (R + 6)
-            leaves_at(leaves, rnd, x, z, 2, size_px=(9, 15), y=-0.2)
-    for a in (70, 90, 110):
-        x, z = math.cos(math.radians(a)) * (R + 12), math.sin(math.radians(a)) * (R + 12)
-        tufts(grass, rnd, x, z, 6, h_px=(8, 16), spread_px=10, y=-0.15)
-    finish_bm("grass", grass, mat_plant("grass", "#1f2a12", "#8fa858"))
-    finish_bm("leaves", leaves, mat_plant("leaves", "#1c2611", "#6f8a3e"))
-    finish_bm("roots", vw, mat_wood("roots", "#140e09", "#33231a", bump=0.5))
-    lights_carved(scale=2.2, warm=1.0 if not lit else 1.3)
-    if lit:
-        light('POINT', (0, -2.4, 0), (0, 0, 0), 90, "#a8ffe0", size=1)
+        strands.append((pts, rnd.uniform(9, 14), rnd.uniform(9, 14)))
+    for k in range(7):  # little roots escaping the ring
+        a = rnd.uniform(0, 2 * math.pi)
+        x, z = math.cos(a) * 196, math.sin(a) * 196
+        strands.append((curl(x, z, math.cos(a) * 34, math.sin(a) * 34, n=8, seed=k), 5.0, 0.8))
+    roots("ring", mat, strands)
+    # the hollow: a dark disc set back, with neutral light deep inside
+    disc = shape("hollow", [circle_pts(176, seed=3, wobble=2.0)], 8, 3, mat_ink("hollowink", rim=0.2), y=0.18)
+    glow_card("core", W, H, lambda nb: sdf_ellipse(nb, 0.5, 0.5), reach=1.3, strength=2.4 if lit else 0.9,
+              alpha=0.85 if lit else 0.5, y=0.1, color="#e6f1ee", haze=0.35)
+    lights_back(scale=2.0)
     render(out("deck_pad_lit.png" if lit else "deck_pad.png"))
+
+
+# ====================================================================== glow pool (light behind black text)
+def build_glow():
+    W, H = 512, 256
+    setup(W, H, SAMPLES)
+    glow_card("pool", W, H, lambda nb: sdf_ellipse(nb, 1.1, 0.42), reach=1.0, strength=2.2, alpha=0.95, y=0.0, haze=0.4)
+    render(out("glow_pool.png"))
 
 
 # ====================================================================== launcher icon
 def build_launcher():
     W = H = 512
-    s = setup(W, H, SAMPLES)
-    s.render.film_transparent = False
-    rnd = random.Random(3)
-    # warm glowing backdrop: a big emissive card with a radial falloff
-    bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=4)
-    for v in bm.verts:
-        v.co = Vector((v.co.x, 1.5, v.co.y))
-    m = bpy.data.materials.new("back")
-    m.use_nodes = True
-    nt = m.node_tree
-    nt.nodes.clear()
-    o = nt.nodes.new("ShaderNodeOutputMaterial")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Location"].default_value = (0, 0, -0.35)
-    mp.inputs["Scale"].default_value = (0.42, 0.42, 0.42)
-    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-    g = nt.nodes.new("ShaderNodeTexGradient")
-    g.gradient_type = 'SPHERICAL'
-    nt.links.new(mp.outputs["Vector"], g.inputs["Vector"])
-    r = nt.nodes.new("ShaderNodeValToRGB")
-    r.color_ramp.elements[0].color = hexcol("#0a0705")
-    r.color_ramp.elements[1].color = hexcol("#f2a65a")
-    e1 = r.color_ramp.elements.new(0.55)
-    e1.color = hexcol("#6b3a1c")
-    nt.links.new(g.outputs["Fac"], r.inputs[0])
-    em = nt.nodes.new("ShaderNodeEmission")
-    nt.links.new(r.outputs[0], em.inputs[0])
-    nt.links.new(em.outputs[0], o.inputs[0])
-    finish_bm("back", bm, m)
-    # mossy stone the jelly sits on
-    st = bmesh.new()
-    flora.lumpy_blob(st, Vector((0, 0, -1.95)), 1.25, rnd, squash=0.55, subdiv=4, rough=0.18)
-    finish_bm("stone", st, mat_stone("stone", "#121010", "#2a2420", moss=1.0))
-    grass = bmesh.new()
-    for i in range(70):
-        x = rnd.uniform(-1.6, 1.6)
-        flora.grass_blade(grass, rnd, Vector((x, rnd.uniform(-0.6, 0.1), -1.32 - 0.25 * (x / 1.6) ** 2)), rnd.uniform(0.08, 0.26), lean=rnd.uniform(-0.6, 0.6))
-    finish_bm("grass", grass, mat_plant("grass", "#1f2a12", "#c2d48a", 0.45))
-    lights_carved(scale=2.2, warm=1.2)
-    render("/tmp/claude-0/ui_art_prev/launcher_bg.png")
+    setup(W, H, SAMPLES, opaque=True)
+    import bpy as _b
+    s = _b.context.scene
+    s.world.node_tree.nodes["Background"].inputs[0].default_value = hexcol("#050506")
+    s.world.node_tree.nodes["Background"].inputs[1].default_value = 1.0
+    # backlight glow behind where the jelly sits
+    glow_card("halo", W, H, lambda nb: nb.math("SUBTRACT", sdf_ellipse(nb, 1.25, 1.15), 0.0), reach=1.6, strength=2.6,
+              alpha=0.95, y=0.5, color="#e9efed", haze=0.3)
+    mat = mat_ink("ink", rim=0.9)
+    rnd = random.Random(5)
+    strands = []
+    for k in range(9):  # black roots rising from the bottom, framing the jelly
+        x = rnd.uniform(-250, 250)
+        side = -1 if x < 0 else 1
+        strands.append((curl(x, -270, side * rnd.uniform(10, 60), rnd.uniform(70, 170), n=12, seed=k), rnd.uniform(5, 11), 0.9))
+    roots("roots", mat, strands)
+    ground = shape("ground", [rounded_rect(620, 120, 50, seed=8, wobble=8.0)], 30, 8, mat)
+    ground.location.z = -2.55
+    organic(ground, voxel_px=2.0, disp_px=6.0, scale=0.4, seed=8)
+    lights_back(scale=2.0)
+    os.makedirs(PREV, exist_ok=True)
+    render(os.path.join(PREV, "launcher_bg.png"))
     compose_launcher()
 
 
@@ -446,21 +371,22 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter
 bg = Image.open("/tmp/claude-0/ui_art_prev/launcher_bg.png").convert("RGBA")
 hero = Image.open(sys.argv[1]).convert("RGBA")
-k = 2.15
+k = 2.2
 h = hero.resize((round(192 * k), round(192 * k)), Image.LANCZOS)
-bg.alpha_composite(h, (256 - round(96 * k), 236 - round(96 * k)))
+bg.alpha_composite(h, (256 - round(96 * k), 226 - round(96 * k)))
 mask = Image.new("L", bg.size, 0)
 ImageDraw.Draw(mask).rounded_rectangle((8, 8, 503, 503), radius=118, fill=255)
 mask = mask.filter(ImageFilter.GaussianBlur(1.2))
 bg.putalpha(mask)
 bg.save(sys.argv[2])
-for name, s in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
-    bg.resize((s, s), Image.LANCZOS).save(f"{sys.argv[3]}/mipmap-{name}/ic_launcher.png")
+if sys.argv[4] == "1":
+    for name, s in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
+        bg.resize((s, s), Image.LANCZOS).save(f"{sys.argv[3]}/mipmap-{name}/ic_launcher.png")
 print("launcher ok")
 '''
     res_dir = os.path.join(ROOT, "android", "app", "src", "main", "res")
     subprocess.run(["python3", "-c", code, os.path.join(ROOT, "game", "assets", "sprites", "hero_0.png"),
-                    out("launcher_512.png"), res_dir], check=True)
+                    out("launcher_512.png"), res_dir, "0" if PREVIEW else "1"], check=True)
 
 
 BUILDERS = {
@@ -473,11 +399,12 @@ BUILDERS = {
     "thread": build_thread,
     "beads": build_beads,
     "pad": lambda: [build_pad(False), build_pad(True)],
+    "glow": build_glow,
     "launcher": build_launcher,
 }
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    os.makedirs("/tmp/claude-0/ui_art_prev", exist_ok=True)
+    os.makedirs(PREV, exist_ok=True)
     for name in (ARGS or list(BUILDERS)):
         BUILDERS[name]()

@@ -444,7 +444,7 @@ function drawScene(ctx, dt) {
     uiFrame(() => ui.drawSecretToast(S.toast.text, S.toast.t, S.toast.label));
     if (S.toast.t > 4.5) S.toast = null;
   }
-  if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(0,0,0,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   ctx.restore();
   // tall screens: the HUD rises into the black band above the world (outside the clip)
   const lift = hudLift();
@@ -462,7 +462,7 @@ function hudLift() {
 }
 
 // ---- Flex mode control deck (lower half of a half-folded phone) ----------------
-const DECK_TEXT = '#e6d6bd';
+const DECK_TEXT = '#efeee9';
 const deckRgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 function drawDeck(dt) {
   const d = view.deck, dpr = view.dpr;

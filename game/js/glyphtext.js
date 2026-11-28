@@ -11,7 +11,7 @@ export async function loadGlyphs(base = 'assets/ui/') {
     const r = await fetch(base + 'glyphs.json');
     META = await r.json();
   } catch (e) { META = null; return false; }
-  await Promise.all(['cream', 'gold'].map((st) => new Promise((res) => {
+  await Promise.all(['pale', 'ink'].map((st) => new Promise((res) => {
     const im = new Image();
     im.onload = () => { ATLAS[st] = im; res(); };
     im.onerror = () => res();
@@ -19,10 +19,10 @@ export async function loadGlyphs(base = 'assets/ui/') {
   })));
   META.index = {};
   [...META.chars].forEach((c, i) => { META.index[c] = i; });
-  return !!ATLAS.cream;
+  return !!ATLAS.pale;
 }
 
-export const glyphsReady = () => !!(META && ATLAS.cream);
+export const glyphsReady = () => !!(META && ATLAS.pale);
 
 /** Width in px of `str` at em size `size`. */
 export function measure(str, size) {
@@ -54,17 +54,18 @@ function tinted(style, color) {
 
 /**
  * Draw `str` with its baseline-middle at (x, y).
- * size: em size in px (cap height ≈ 0.7 em). style: 'cream' | 'gold'. tint: optional hex.
+ * size: em size in px (cap height ≈ 0.7 em). style: 'pale' (neutral white) | 'ink' (black silhouette).
  * Returns the drawn width.
  */
-export function drawText(ctx, str, x, y, { size = 24, style = 'cream', align = 'center', alpha = 1, tint = null } = {}) {
+export function drawText(ctx, str, x, y, { size = 24, style = 'pale', align = 'center', alpha = 1, tint = null } = {}) {
   str = String(str);
   if (!glyphsReady()) {
     ctx.font = `${size}px Georgia, serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
     ctx.fillStyle = `rgba(239,226,200,${alpha})`; ctx.fillText(str, x, y);
     return ctx.measureText(str).width;
   }
-  const img = tint ? tinted(style, tint) : (ATLAS[style] || ATLAS.cream);
+  if (style !== 'ink') style = 'pale';
+  const img = tint ? tinted(style, tint) : (ATLAS[style] || ATLAS.pale);
   const { ppu, cellW, cellH, cols, em, origin } = META;
   const k = size / (em || ppu);          // atlas px -> screen px (em measured from the render)
   const cw = cellW * ppu, ch = cellH * ppu;

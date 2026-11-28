@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "game", "assets", "ui")
-FONT = os.environ.get("GLYPH_FONT", "/tmp/claude-0/logo/Rakkas.ttf")
+FONT = os.environ.get("GLYPH_FONT", "/tmp/claude-0/style/TitanOne.ttf")
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?'\"-()/&+%×…"
 COLS = 12
 PPU = 150            # atlas pixels per Blender unit (em)
@@ -25,10 +25,10 @@ CELL_W, CELL_H = 1.25, 1.65
 BASE = 0.5           # baseline height inside a cell (units from the cell bottom)
 
 STYLES = {
-    # warm parchment stone, slight moss in the crevices
-    "cream": dict(base="#d8c39a", dark="#5e4a33", moss="#55632a", rim="#ffc982", metal=0.0, rough=0.7),
-    # worn gold inlay
-    "gold": dict(base="#e0a84a", dark="#6a4414", moss="#55632a", rim="#ffe2a0", metal=0.8, rough=0.42),
+    # black silhouette letters (like the world), thin neutral backlight rim: for bright scenery
+    "ink": dict(base="#070707", dark="#020202", rim="#f4f2ec", metal=0.0, rough=0.5, key=300, back=5200, bump=0.08),
+    # neutral pale letters for black UI shapes (no cream / gold)
+    "pale": dict(base="#eeede8", dark="#a9a8a3", rim="#ffffff", metal=0.0, rough=0.75, key=2300, back=900, bump=0.18),
 }
 
 
@@ -36,7 +36,7 @@ def metrics():
     """Spacing metrics measured from the rendered Blender letters themselves (the 3D
     glyphs' proportions differ from the TTF's, so font-file metrics don't fit)."""
     from PIL import Image
-    rgba = Image.open(os.path.join(OUT, "glyphs_cream.png")).convert("RGBA")
+    rgba = Image.open(os.path.join(OUT, "glyphs_pale.png")).convert("RGBA")
     # the lit stone only: opaque AND not the dark baked shadow
     lum = rgba.convert("L").point(lambda v: 255 if v > 45 else 0)
     alpha = rgba.split()[3].point(lambda v: 255 if v > 200 else 0)
@@ -101,7 +101,7 @@ def render_style(name):
     sep = nb.n("ShaderNodeSeparateXYZ")
     nb.l(geo.outputs["Normal"], sep.inputs[0])
     tex = nb.n("ShaderNodeTexNoise")
-    tex.inputs["Scale"].default_value = 14.0
+    tex.inputs["Scale"].default_value = 22.0
     tex.inputs["Detail"].default_value = 9.0
     tex.inputs["Roughness"].default_value = 0.62
     nb.l(geo.outputs["Position"], tex.inputs["Vector"])
@@ -112,14 +112,12 @@ def render_style(name):
     facing = nb.math("MAXIMUM", nb.math("MULTIPLY", sep.outputs[1], -1.0), 0.0)
     col = nb.mix_rgb(facing, hexcol(cfg["dark"]), hexcol(cfg["base"]))
     col = nb.mix_rgb(nb.math("MULTIPLY", nb.math("SUBTRACT", 0.62, tex.outputs["Fac"]), 1.6, clamp=True), col, hexcol(cfg["dark"]))
-    moss = nb.math("MULTIPLY", nb.math("SUBTRACT", 0.4, tex.outputs["Fac"]), 4.0, clamp=True)
-    col = nb.mix_rgb(nb.math("MULTIPLY", moss, 0.55), col, hexcol(cfg["moss"]))
     p = nb.n("ShaderNodeBsdfPrincipled")
     nb.l(col, p.inputs["Base Color"])
     p.inputs["Roughness"].default_value = cfg["rough"]
     p.inputs["Metallic"].default_value = cfg["metal"]
     bump = nb.n("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.7
+    bump.inputs["Strength"].default_value = cfg.get("bump", 0.3)
     bump.inputs["Distance"].default_value = 0.02
     hmix = nb.math("ADD", nb.math("MULTIPLY", tex.outputs["Fac"], 0.7), nb.math("MULTIPLY", grain.outputs["Distance"], 0.3))
     nb.l(hmix, bump.inputs["Height"])
@@ -127,15 +125,15 @@ def render_style(name):
     nb.finish(p.outputs[0])
 
     chip_tex = bpy.data.textures.new("chip", "CLOUDS")
-    chip_tex.noise_scale = 0.035
+    chip_tex.noise_scale = 0.05
     chip_tex.noise_depth = 3
     for i, ch in enumerate(CHARS):
         cu = bpy.data.curves.new(f"g{i}", "FONT")
         cu.body = ch
         cu.font = font
         cu.size = 1.0
-        cu.extrude = 0.045
-        cu.bevel_depth = 0.022
+        cu.extrude = 0.04
+        cu.bevel_depth = 0.007
         cu.bevel_resolution = 3
         cu.align_x = "LEFT"
         ob = bpy.data.objects.new(f"g{i}", cu)
@@ -157,13 +155,13 @@ def render_style(name):
         ob = bpy.context.view_layer.objects.active
         rm = ob.modifiers.new("remesh", "REMESH")
         rm.mode = "VOXEL"
-        rm.voxel_size = 0.0065
+        rm.voxel_size = 0.0045
         dp = ob.modifiers.new("chip", "DISPLACE")
         dp.texture = chip_tex
-        dp.strength = 0.011
+        dp.strength = 0.009
         dp.mid_level = 0.5
         sm = ob.modifiers.new("soft", "SMOOTH")
-        sm.factor = 0.4
+        sm.factor = 0.25
         sm.iterations = 2
 
     # shadow catcher just behind the letters: soft drop shadow baked into the glyphs
@@ -180,8 +178,8 @@ def render_style(name):
     sc.is_shadow_catcher = True
 
     cx, cz = COLS * CELL_W / 2, rows * CELL_H / 2
-    add_light("AREA", (cx - 6, -9, cz + 9), rot=(math.radians(55), 0, math.radians(-30)), energy=2300, color=(1, 0.93, 0.82), size=16)
-    add_light("AREA", (cx, 6, cz + 4), rot=(math.radians(-70), 0, 0), energy=2600, color=hexcol(cfg["rim"]), size=12)
+    add_light("AREA", (cx - 6, -9, cz + 9), rot=(math.radians(55), 0, math.radians(-30)), energy=cfg["key"], color=(1, 0.99, 0.97), size=16)
+    add_light("AREA", (cx, 6, cz + 4), rot=(math.radians(-70), 0, 0), energy=cfg["back"], color=hexcol(cfg["rim"]), size=12)
     s.world.node_tree.nodes["Background"].inputs[0].default_value = hexcol("#3a3028")
     s.world.node_tree.nodes["Background"].inputs[1].default_value = 0.35
     ortho_camera(cx, cz, COLS * CELL_W)

@@ -123,7 +123,7 @@ export class Assets {
     // Blender-rendered UI kit (blender/ui_art.py)
     for (const k of ['btn', 'btn_hover', 'btn_primary', 'panel', 'card_frame', 'card_frame_hi', 'toast', 'icon_bg', 'icon_bg_hover',
       'icon_sound_on', 'icon_sound_off', 'icon_pause', 'icon_fullscreen', 'icon_fullscreen_exit', 'icon_key', 'icon_back',
-      'star_full', 'star_empty', 'thread', 'bead_lit', 'bead_off', 'bead_gate', 'bead_you', 'deck_pad', 'deck_pad_lit']) add(`ui_${k}`, `assets/ui/${k}.png`);
+      'star_full', 'star_empty', 'thread', 'bead_lit', 'bead_off', 'bead_gate', 'bead_you', 'deck_pad', 'deck_pad_lit', 'glow_pool']) add(`ui_${k}`, `assets/ui/${k}.png`);
     let done = 0;
     await Promise.all(jobs.map(async ([key, paths]) => {
       let im = null;
