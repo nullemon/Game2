@@ -1,0 +1,4 @@
+{
+ "_comment": "Hand-reviewed take overrides.",
+ "foyer_dad": {"take": "dia2", "why": "only take with every word right ('wait', not 'read') AND Dad's pitch (124 Hz); voice-encoder similarity 0.66 is just under the 0.72 Dia gate, the Chatterbox alternatives misread 'wait'"}
+}

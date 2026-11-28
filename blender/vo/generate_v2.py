@@ -284,8 +284,10 @@ def prosody(y, sr, fmin, fmax):
     return dict(f0_med=float(np.median(v)), f0_sd=float(np.std(12 * np.log2(v / np.median(v)))))
 
 
+MANUAL_F = HERE / "manual_v2.json"
+MANUAL = {k: v for k, v in json.loads(MANUAL_F.read_text()).items() if not k.startswith("_")} if MANUAL_F.exists() else {}
 DIA_MAX_WER = float(os.environ.get("DIA_MAX_WER", "0.12"))
-DIA_MIN_SIM = {"DAD": 0.72, "MUM": 0.72, "YOU": 0.72, "ALKA": 0.65}
+DIA_MIN_SIM = {"DAD": 0.72, "MUM": 0.70, "YOU": 0.72, "ALKA": 0.65}
 F0_RANGE = {"DAD": (60, 300), "YOU": (80, 450), "MUM": (120, 500), "ALKA": (70, 450)}
 F0_MAX = {"DAD": 175, "YOU": 235, "MUM": 330, "ALKA": 300}  # median above this = off-character (shrill)
 
@@ -341,11 +343,13 @@ def stage_score(only=None):
             def ok(d):
                 return (d["wer"] <= DIA_MAX_WER and d["sim"] >= DIA_MIN_SIM.get(r["speaker"], 0.7)
                         and 0.45 <= d["dur"] / exp <= 2.2 and d["tail"] < 0.5
-                        and d["f0_med"] <= F0_MAX[r["speaker"]] + 15)
+                        and d["f0_med"] <= F0_MAX[r["speaker"]] + (35 if r["speaker"] == "YOU" else 15))  # a panicked teen may rise
             dia = [d for d in cands if d["model"] == "dia" and ok(d)]
             pool = dia or [d for d in cands if d["model"] != "dia"] or cands
             best = min(pool, key=lambda d: d["score"])
             best["fallback"] = not dia
+            if lid in MANUAL:  # reviewed by hand (see manual_v2.json for the reason)
+                best = dict(next(d for d in cands if d["take"] == MANUAL[lid]["take"]), fallback=False, manual=True)
             choices[lid] = best
             print(f"[score] {lid:17s} {best['take']:4s}{'*' if best['fallback'] else ' '} s={best['score']:+.2f} wer {best['wer']:.2f} sim {best['sim']:.2f} "
                   f"f0 {best['f0_med']:.0f}±{best['f0_sd']:.1f}st dur {best['dur']:.1f}s | {best['asr']}", flush=True)
