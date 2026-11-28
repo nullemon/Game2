@@ -386,5 +386,19 @@ export class Sound {
     ch.concat(ch.map((m) => m + 12)).forEach((m, i) => setTimeout(() => this.bell(mtof(m + 24), 0.06, 3), i * 90));
   }
 
+  snap() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.noiseHit(now, 3000, 900, 0.09, 0.08, 1.5, 'bandpass');
+    this.tone(this.sfx, now, 260, 140, 0.12, 0.06, 'triangle', 0.003);
+  }
+
+  slam() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    this.tone(this.sfx, now, 90, 38, 0.35, 0.22, 'sine', 0.005);
+    this.noiseHit(now, 600, 120, 0.4, 0.1, 0.7, 'lowpass');
+  }
+
   click() { if (this.ctx) this.bell(mtof(84), 0.04, 0.5); }
 }

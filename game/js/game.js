@@ -178,7 +178,7 @@ export class Game {
       }
       case 'log': {
         const b = Bodies.rectangle(e.x, e.y, e.w, e.h, {
-          density: 0.0012, friction: 0.4, frictionAir: e.pin ? 0.04 : 0.01, label: 'log', chamfer: { radius: e.h * 0.45 },
+          density: e.pin ? 0.00025 : 0.0012, friction: 0.4, frictionAir: e.pin ? 0.012 : 0.01, label: 'log', chamfer: { radius: e.h * 0.45 },
           angle: e.angle || 0, collisionFilter: { category: CAT_PROP, mask: e.pin ? CAT_MOSS | CAT_PROP : 0xffff },
         });
         Composite.add(this.world, b);
@@ -211,7 +211,7 @@ export class Game {
     Composite.add(this.world, body);
     const m = {
       body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8,
-      tilt: 0, born: this.time, seed: Math.random(),
+      tilt: 0, born: this.time, seed: Math.random(), spinPhase: Math.random() * 8, spinRate: 5,
     };
     body.plugin.moss = m;
     this.moss.push(m);
@@ -244,7 +244,7 @@ export class Game {
       const vx = v.x + Math.max(0, camStep * 1.5 - v.x) * 0.45 + 0.25;
       Body.setVelocity(b, { x: vx, y: vy });
       Body.setAngularVelocity(b, b.angularVelocity * 0.5);
-      m.squash = 1; m.flapT = 0;
+      m.squash = 1; m.flapT = 0; m.spinRate = Math.min(70, m.spinRate + 34);
       if (Math.random() < 0.5) {
         this.parts.add({ x: b.position.x - m.r * 0.6, y: b.position.y + m.r * 0.3, vx: -40 - Math.random() * 30, vy: 30 + Math.random() * 40, kind: 'puff', color: this.level.palette.fog, size: m.r * 0.35, life: 0.6, drag: 0.92 });
       }
@@ -360,6 +360,9 @@ export class Game {
       if (b.position.x > lim) vx = Math.min(vx, camStep) - (b.position.x - lim) * 0.06;
       Body.setVelocity(b, { x: vx, y: vy });
       m.squash *= 0.86;
+      // propeller spin rate (frames/s): kick on flap, ease back to a lazy idle turn
+      m.spinRate += (5 - m.spinRate) * 0.035;
+      m.spinPhase = (m.spinPhase + m.spinRate * DT) % 8;
       m.flapT += DT;
       m.anim += DT;
       m.tilt += (clamp(vy * 0.045, -0.35, 0.35) + Math.sin(this.time * 2.3 + m.seed * 9) * 0.05 - m.tilt) * 0.12;
@@ -368,10 +371,16 @@ export class Game {
     // moving things
     for (const s of this.stones) {
       if (!s.b) continue;
-      const k = 0.5 - 0.5 * Math.cos(((this.time / s.period) + s.phase) * Math.PI * 2);
-      // crush quickly, rise slowly: bias the easing
-      const e = k * k * (3 - 2 * k);
+      const e = this.stoneE(s, this.time);
+      const pe = s.e ?? e;
+      s.e = e;
       Body.setPosition(s.body, { x: s.a[0] + (s.b[0] - s.a[0]) * e, y: s.a[1] + (s.b[1] - s.a[1]) * e }, true);
+      if (pe < 0.97 && e >= 0.97) {
+        // slam: dust + thud
+        const bx = s.body.position.x, by = s.body.position.y + s.h / 2;
+        this.parts.burst(bx, by, { n: 14, kind: 'puff', color: this.level.palette.fog, speed: 120, life: 0.9, size: 10, dir: -Math.PI / 2, spread: Math.PI * 1.2, drag: 0.9 });
+        if (bx > this.camX - 100 && bx < this.camX + VIEW_W + 100) this.hook('slam');
+      }
     }
     for (const w of this.wheels) {
       w.t += DT;
@@ -490,6 +499,16 @@ export class Game {
       }
     }
     this.parts.update(DT);
+  }
+
+  // Crusher cycle (0..1 eased travel from a to b): rest up, slam down fast,
+  // rest down, rise slowly. Gives a readable rhythm with a generous safe window.
+  stoneE(s, time) {
+    const u = ((((time / s.period) + s.phase) % 1) + 1) % 1;
+    if (u < 0.45) return 0;
+    if (u < 0.53) { const k = (u - 0.45) / 0.08; return k * k; }
+    if (u < 0.7) return 1;
+    const k = (u - 0.7) / 0.3; return 1 - k * k * (3 - 2 * k);
   }
 
   // respawn at last checkpoint (keeps stats)

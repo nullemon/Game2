@@ -286,7 +286,7 @@ def strand(root, direction, length, r0, r1=0.0, n=5, bend=Vector((0, 0, 0)), cur
 
 
 # ===================================================================== materials
-def _bump(nb, height, strength=0.4, dist=0.02, normal=None):
+def bump_node(nb, height, strength=0.4, dist=0.02, normal=None):
     b = nb.n("ShaderNodeBump")
     b.inputs["Strength"].default_value = strength
     b.inputs["Distance"].default_value = dist
@@ -409,7 +409,7 @@ def mat_bark(name="bark", dark="#0d0a08", mid="#2a2118", moss="#1d2a12", moss_am
         m = nb.math("MULTIPLY", m, moss_amt, clamp=True)
         mcol = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#070a04")), (0.75, hexcol(moss))])
         col = nb.mix_rgb(m, col, mcol)
-    nrm = _bump(nb, cr, bump, 0.03)
+    nrm = bump_node(nb, cr, bump, 0.03)
     sh = principled(nb, col, rough, 0.3, nrm, sheen=0.25, sheen_col=hexcol("#d8d0c0"))
     nb.finish(sh)
     return mat
@@ -435,7 +435,7 @@ def mat_stone(name="stone", dark="#0c0c0d", mid="#24242a", moss="#1b2a12", moss_
         m = nb.math("MULTIPLY", m, moss_amt, clamp=True)
         mcol = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#070a04")), (0.8, hexcol(moss))])
         col = nb.mix_rgb(m, col, mcol)
-    nrm = _bump(nb, h, bump, 0.03)
+    nrm = bump_node(nb, h, bump, 0.03)
     nb.finish(principled(nb, col, 0.8, 0.35, nrm, sheen=0.15, sheen_col=hexcol("#c0c8d0")))
     return mat
 
@@ -461,7 +461,7 @@ def mat_leaf(name="leaf", col="#0b1006", trans="#4a6420", trans_amt=0.3, vein=Tr
     oc = coord(nb, "Object")
     n1 = noise_tex(nb, 30, 3, 0.5, oc)
     c = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol(col)), (0.8, hexcol("#141a0a"))])
-    nrm = _bump(nb, n1.outputs["Fac"], 0.2, 0.01)
+    nrm = bump_node(nb, n1.outputs["Fac"], 0.2, 0.01)
     d = principled(nb, c, rough, 0.5, nrm, sheen=0.3, sheen_col=hexcol("#fff0dc"))
     tr = translucent(nb, hexcol(trans))
     nb.finish(mix_shader(nb, trans_amt, d, tr))
@@ -488,7 +488,7 @@ def mat_iron(name="iron"):
     oc = coord(nb, "Object")
     n1 = noise_tex(nb, 18, 8, 0.7, oc)
     col = nb.ramp(n1.outputs["Fac"], [(0.35, hexcol("#0b0b0c")), (0.6, hexcol("#1c1712")), (0.75, hexcol("#2e1d10"))])
-    nrm = _bump(nb, n1.outputs["Fac"], 0.35, 0.01)
+    nrm = bump_node(nb, n1.outputs["Fac"], 0.35, 0.01)
     nb.finish(principled(nb, col, 0.55, 0.5, nrm, metallic=0.85))
     return mat
 

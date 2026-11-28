@@ -76,7 +76,8 @@ const hooks = {
   checkpoint: () => sound.checkpoint(),
   gate: () => sound.gate(),
   saved: () => {},
-  snap: () => {},
+  snap: () => sound.snap(),
+  slam: () => sound.slam(),
   gameover: () => transition(() => { S.game.respawn(); }, 1.6),
   complete: (res) => {
     const L = S.game.level;

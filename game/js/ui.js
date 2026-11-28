@@ -227,7 +227,7 @@ export class UI {
 
   drawPause(pal, sound) {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(6,5,4,0.55)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(6,5,4,0.66)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.text('paused', 640, 220, { size: 46, italic: true, alpha: 0.92 });
     this.line(580, 258, 700, 258, pal.rim, 0.45);
     this.button('resume', 520, 300, 240, 46, 'resume', { primary: true, accent: pal.rim });

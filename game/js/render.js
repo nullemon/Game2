@@ -145,6 +145,7 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(this.glow(color), x - radius, y - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
   }
 
   newLeaf(init) {
@@ -467,6 +468,28 @@ export class Renderer {
     ctx.fillStyle = this.rockPat;
     ctx.fill(lc.fill);
     ctx.lineJoin = 'round';
+    // lift the rock out of pure black into mossy stone tones, and give it volume:
+    // lighter, moss-tinted band near the surface fading into darker depth.
+    ctx.save();
+    ctx.clip(lc.fill);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = pal.rock || '#2a2a24';
+    ctx.fillRect(x0, -40, x1 - x0, VIEW_H + 80);
+    ctx.globalCompositeOperation = 'source-over';
+    const band = pal.rockEdge || pal.rock || '#3a3a30';
+    for (const [w, a] of [[90, 0.10], [46, 0.12], [18, 0.14]]) {
+      ctx.strokeStyle = rgba(band, a); ctx.lineWidth = w; ctx.stroke(lc.rim);
+    }
+    // creature light spilling onto nearby rock
+    ctx.globalCompositeOperation = 'lighter';
+    let lit = 0;
+    for (const m of game.moss) {
+      if (!m.alive || lit++ > 18) continue;
+      this.drawGlow(m.body.position.x, m.body.position.y, m.r * 7, pal.halo || '#ffcf94', 0.16);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.restore();
     ctx.strokeStyle = rgba(pal.fog, 0.07); ctx.lineWidth = 12; ctx.stroke(lc.rim);
     ctx.strokeStyle = rgba(pal.rim, 0.16); ctx.lineWidth = 4.5; ctx.stroke(lc.rim);
     ctx.strokeStyle = rgba(pal.rim, 0.42); ctx.lineWidth = 1.3; ctx.stroke(lc.rim);
@@ -645,9 +668,8 @@ export class Renderer {
       ctx.globalCompositeOperation = 'lighter';
       this.drawGlow(x, y, m.r * 3.4, pal.halo || '#ffcf94', 0.13 + 0.03 * Math.sin(t * 2 + m.seed * 9));
       ctx.globalCompositeOperation = 'source-over';
-      let frame;
-      if (m.flapT < 0.25) frame = 1 + Math.min(6, Math.floor((m.flapT / 0.25) * 7));
-      else frame = Math.floor(m.anim * 6) % 8;
+      // samara propeller: frames are a spin cycle; fast after each flap, decaying to a slow idle turn
+      const frame = Math.floor(m.spinPhase || 0) % 8;
       const img = A.get(`hero_${frame}`);
       const k = m.r / SPR.hero.r, sz = SPR.hero.size * k;
       const sq = Math.sin(m.squash * Math.PI) * 0.16 + m.squash * 0.06;

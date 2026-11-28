@@ -195,25 +195,32 @@ function fbGrass() {
 }
 
 function fbHero(frame) {
+  // Seed-pod creature with a samara propeller; frames 0..7 = one propeller half-turn.
   const S = 192, c = canvas(S, S), g = c.getContext('2d');
-  const cx = 96, cy = 96, R = 56;
-  const wingA = frame === 0 ? 0 : Math.sin((frame / 7) * Math.PI * 2) * 0.9;
-  g.fillStyle = '#0a0908';
-  for (const s of [-1, 1]) {
-    g.save(); g.translate(cx - 6, cy - 6); g.rotate(s * 0.15 - 0.5 + wingA * 0.6 * (s > 0 ? 1 : 0.8));
-    g.beginPath(); g.ellipse(-34, -12 * s, 44, 15, s * 0.3, 0, Math.PI * 2); g.fill(); g.restore();
+  const cx = 96, cy = 100, R = 56;
+  // propeller (behind body top)
+  const a = (frame / 8) * Math.PI;
+  g.save(); g.translate(cx, cy - R + 4);
+  g.fillStyle = '#2f5a52'; g.strokeStyle = '#7fb8a0'; g.lineWidth = 1.5;
+  for (const s of [1, -1]) {
+    const w = Math.cos(a) * 48 * s;
+    g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(w * 0.5, -18, w, -10 - Math.abs(Math.sin(a)) * 6);
+    g.quadraticCurveTo(w * 0.6, -2, 0, 0); g.fill(); g.stroke();
   }
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-  for (let i = 0; i < 9; i++) {
-    const a = -Math.PI * 0.9 + i * 0.22;
-    g.beginPath(); g.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 9, 0, 7); g.fill();
+  g.fillStyle = '#1d3a34'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+  g.restore();
+  // body
+  const gr = g.createRadialGradient(cx - 8, cy + 10, 6, cx, cy, R);
+  gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(0.35, '#c58a4a'); gr.addColorStop(0.7, '#2f6a66'); gr.addColorStop(1, '#173a3c');
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(170,230,210,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R - 1, -2.6, -0.6); g.stroke();
+  // eyes
+  for (const ex of [-18, 16]) {
+    g.fillStyle = '#f3ecdc'; g.beginPath(); g.ellipse(cx + ex + 10, cy - 8, 13, 15, 0, 0, 7); g.fill();
+    g.fillStyle = '#10201f'; g.beginPath(); g.arc(cx + ex + 14, cy - 6, 7.5, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + ex + 16, cy - 10, 2.4, 0, 7); g.fill();
   }
-  g.fillStyle = '#f4ead8';
-  g.beginPath(); g.arc(cx + 22, cy - 10, 15, 0, 7); g.fill();
-  g.fillStyle = '#0a0908';
-  g.beginPath(); g.arc(cx + 27, cy - 10, 7, 0, 7); g.fill();
-  g.fillStyle = '#2a1d12';
-  g.beginPath(); g.moveTo(cx + 50, cy + 6); g.lineTo(cx + 66, cy + 12); g.lineTo(cx + 48, cy + 18); g.fill();
   return c;
 }
 

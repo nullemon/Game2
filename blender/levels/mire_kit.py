@@ -545,17 +545,77 @@ def prism(bm, pts2d, y0, y1, xform=None):
     return f + b
 
 
-def arch_outline(w, h_spring, n=14, pointed=0.0, z0=0.0):
-    """Window/door outline: rectangle up to spring height + (pointed) arch."""
+def arch_pt(t, r, e, add=0.0):
+    """Point on a two-centred (pointed) arch of half-span r; e = centre offset
+    (0 -> semicircle). t: 0 = right springer, 0.5 = apex, 1 = left springer.
+    `add` offsets the radius (outer rings share the same centres)."""
+    R = r + e + add
+    tt = t if t <= 0.5 else 1 - t
+    thmax = math.acos(max(-1.0, min(1.0, e / R)))
+    th = tt / 0.5 * thmax
+    x = -e + R * math.cos(th)
+    z = R * math.sin(th)
+    return (x if t <= 0.5 else -x, z)
+
+
+def arch_outline(w, h_spring, n=16, pointed=0.0, z0=0.0):
+    """Window/door outline: rectangle up to spring height + pointed arch."""
     r = w / 2
-    pts = [(-r, z0), (r, z0), (r, z0 + h_spring)]
-    for i in range(1, n):
-        a = math.pi * i / n
-        x = r * math.cos(a)
-        z = z0 + h_spring + r * math.sin(a) * (1 + pointed * (1 - abs(math.cos(a))))
-        pts.append((x, z))
-    pts.append((-r, z0 + h_spring))
+    e = pointed * w
+    pts = [(-r, z0), (r, z0)]
+    for i in range(n + 1):
+        x, z = arch_pt(i / n, r, e)
+        pts.append((x, z0 + h_spring + z))
     return pts
+
+
+def pointed_voussoirs(bag, rnd, key, center, r, e, thick, depth, n=15, missing=(), gap=0.01,
+                      keystone=1.15, sag=None, ymove=0.0, jit=0.012):
+    """Arch ring of individual wedge blocks on a pointed arch."""
+    c = Vector(center)
+    for i in range(n):
+        if i in missing:
+            continue
+        ta = i / n + gap
+        tb = (i + 1) / n - gap
+        th = thick * (keystone if i == n // 2 else 1.0) * rnd.uniform(0.95, 1.06)
+        k = 3
+        inner = [arch_pt(ta + (tb - ta) * j / k, r, e) for j in range(k + 1)]
+        outer = [arch_pt(ta + (tb - ta) * j / k, r, e, th) for j in range(k, -1, -1)]
+        M = Matrix.Translation(c + Vector((0, ymove, 0)))
+        if sag and i in sag:
+            dz, rot = sag[i]
+            M = M @ Matrix.Translation((0, 0, dz)) @ Matrix.Rotation(rot, 4, "Y")
+        b = bag.begin(key)
+        vs = prism(b, inner + outer, -depth / 2, depth / 2, M)
+        jitter_verts(vs, jit, 4.0, i + c.x)
+        bag.end(key, rnd.random())
+
+
+def pinnacle(bag, rnd, key, base, w, h, broken=False):
+    """Gothic pinnacle: square shaft with gablets + tall 4-sided spire, finial."""
+    b = bag.begin(key)
+    B = Vector(base)
+    box(b, B + Vector((0, 0, h * 0.2)), (w, w, h * 0.4))
+    box(b, B + Vector((0, 0, h * 0.41)), (w * 1.18, w * 1.18, h * 0.03))
+    if not broken:
+        lathe(b, B + Vector((0, 0, h * 0.42)), [(w * 0.62, 0), (w * 0.05, h * 0.55), (0.0, h * 0.58)], segs=4,
+              a0=math.pi / 4, a1=math.pi / 4 + 2 * math.pi, cap_bot=True)
+        # crockets: little leaf knobs up the spire edges
+        for j in range(1, 5):
+            t = j / 5.5
+            for q in range(4):
+                a = math.pi / 4 + q * math.pi / 2
+                rr = w * 0.62 * (1 - t) + 0.02
+                p = B + Vector((math.cos(a) * rr, math.sin(a) * rr, h * 0.42 + h * 0.55 * t))
+                vs = box(b, p, (w * 0.14, w * 0.14, w * 0.14))
+                jitter_verts(vs, w * 0.04, 6, j * 4 + q)
+        lathe(b, B + Vector((0, 0, h * 0.98)), [(0.0, 0), (w * 0.12, w * 0.1), (w * 0.08, w * 0.25), (0, w * 0.3)],
+              segs=6)
+    else:
+        vs = lathe(b, B + Vector((0, 0, h * 0.42)), [(w * 0.62, 0), (w * 0.35, h * 0.22)], segs=4,
+                   a0=math.pi / 4, a1=math.pi / 4 + 2 * math.pi, cap_bot=True, cap_top=True)
+    bag.end(key, rnd.random())
 
 
 def tube(bm, pts, radii, ring=8, bark=0.1, cap=True, seed=0.0, lobes=0, lobe_amp=0.0, lobe_decay=6.0):
@@ -986,37 +1046,6 @@ def column(bag, rnd, key, base, h, r, broken=None, flutes=12, cap=True, plinth=T
                      (r * 1.5, zc + r * 0.85)], segs=20)
         box(b, B + Vector((0, 0, zc + r * 1.0)), (r * 3.0, r * 3.0, r * 0.35))
     bag.end(key, rnd.random())
-
-
-def voussoir_arch(bag, rnd, key, center, r_in, r_out, depth, n=15, a0=0.0, a1=math.pi, missing=(),
-                  keystone=1.25, gap=0.012, drop=None, pointed=0.0):
-    """Arch built from individual wedge blocks (voussoirs). `missing` = set of
-    block indices left out (ruined). `drop` dict idx -> (dz, rot) sags blocks."""
-    c = Vector(center)
-    for i in range(n):
-        if i in missing:
-            continue
-        aa = a0 + (a1 - a0) * i / n + gap
-        ab = a0 + (a1 - a0) * (i + 1) / n - gap
-        ro = r_out * (keystone if i == n // 2 else 1.0) * rnd.uniform(0.97, 1.04)
-        pts = []
-        k = 4
-        for j in range(k + 1):
-            a = aa + (ab - aa) * j / k
-            pf = 1 + pointed * (1 - abs(math.cos(a)))
-            pts.append((math.cos(a) * r_in, math.sin(a) * r_in * pf))
-        for j in range(k, -1, -1):
-            a = aa + (ab - aa) * j / k
-            pf = 1 + pointed * (1 - abs(math.cos(a)))
-            pts.append((math.cos(a) * ro, math.sin(a) * ro * pf))
-        M = Matrix.Translation(c)
-        if drop and i in drop:
-            dz, rot = drop[i]
-            M = M @ Matrix.Translation((0, 0, dz)) @ Matrix.Rotation(rot, 4, "Y")
-        b = bag.begin(key)
-        vs = prism(b, pts, -depth / 2, depth / 2, M)
-        jitter_verts(vs, 0.012, 4.0, i)
-        bag.end(key, rnd.random())
 
 
 def balustrade(bag, rnd, key, x0, x1, y, z, h=0.9, spacing=0.26, broken=(), rail_d=0.3):

@@ -106,7 +106,7 @@ function amberHollow() {
     id: 1, key: 'amber', name: 'Amber Hollow', length: 9800, shafts: 1,
     palette: {
       rim: '#ffcf8a', fog: '#ea9b63', ambient: '#ffc27a', accent: '#ffe0b0',
-      sky: ['#5b3a33', '#f0a565'], text: '#ead8bf', life: 'leaves', birds: true, grade: '#ff9a50', halo: '#ffcf94',
+      sky: ['#5b3a33', '#f0a565'], text: '#ead8bf', life: 'leaves', birds: true, grade: '#ff9a50', halo: '#d2e3b2', rock: '#2b2419', rockEdge: '#4a4026',
     },
     music: { chords: [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62, 66], [45, 52, 57, 61, 64]], len: 9, wave: 'triangle' },
     speed: [{ x: 0, s: 96 }, { x: 4000, s: 102 }, { x: 7300, s: 96 }, { x: 8300, s: 108 }],
@@ -177,7 +177,7 @@ function lanternMire() {
     id: 2, key: 'mire', name: 'Lantern Mire', length: 10200, shafts: 0.7,
     palette: {
       rim: '#a2ffe2', fog: '#4a9c94', ambient: '#7fe0c8', accent: '#ffc46b',
-      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b', life: 'fireflies', firefly: '#d9ffa8', lights: true, grade: '#2a6f78', halo: '#ffd59a',
+      sky: ['#071a22', '#2c6b70'], text: '#cfe6dc', lantern: '#ffc46b', life: 'fireflies', firefly: '#d9ffa8', lights: true, grade: '#2a6f78', halo: '#b8e6c4', rock: '#14282a', rockEdge: '#24463f',
     },
     music: { chords: [[45, 52, 55, 60, 64], [41, 48, 53, 57, 64], [38, 45, 50, 53, 57, 60], [40, 47, 52, 55, 59]], len: 10, wave: 'sine' },
     speed: [{ x: 0, s: 100 }, { x: 2600, s: 104 }, { x: 4300, s: 98 }, { x: 5600, s: 108 }, { x: 7600, s: 104 }],
@@ -192,7 +192,7 @@ function lanternMire() {
     entities: [
       orb('clone', 900, 400, { n: 3 }),
       trap(1450), trap(1800), trap(2150, { flip: true }), trap(2420), trap(2420, { flip: true }),
-      crusher(3050, 0), orb('clone', 3260, 420, { n: 3 }), crusher(3480, 0.33), crusher(3880, 0.66),
+      crusher(3050, 0.39), orb('clone', 3260, 420, { n: 3 }), crusher(3480, 0.45), crusher(3880, 0.58),
       log(4720, 450, 290, 36, { pin: true, angle: Math.PI / 2 }),
       orb('clone', 4900, 450, { n: 2 }),
       log(5080, 450, 290, 36, { pin: true, angle: Math.PI / 2 }),
@@ -202,7 +202,7 @@ function lanternMire() {
       trap(6800), trap(6800, { flip: true }),
       wheel(7050, 400, 48, { path: [[7050, 520], [7050, 200]], speed: 140, spin: -2 }),
       orb('clone', 7520, 400, { n: 4 }),
-      crusher(7900, 0.1), trap(8200), trap(8200, { flip: true }), crusher(8520, 0.55),
+      crusher(7900, 0.1), trap(8200), trap(8200, { flip: true }), crusher(8520, 0.745),
       log(9150, 450, 290, 36, { pin: true, angle: Math.PI / 2 }),
       log(9700, 520, 360, 34, { pin: true, angle: 0.0 }),
       wheel(9700, 300, 44, { spin: 1.2 }),
@@ -244,7 +244,7 @@ function rosefall() {
     id: 3, key: 'rose', name: 'Rosefall', length: 10800, shafts: 1,
     palette: {
       rim: '#ffd8e4', fog: '#efb1ad', ambient: '#ffc8d4', accent: '#fff0f4',
-      sky: ['#6f5677', '#f7c0b2'], text: '#eed8d4', life: 'petals', petal: '#e8a7b5', birds: true, grade: '#d9809a', halo: '#ffd6c4',
+      sky: ['#6f5677', '#f7c0b2'], text: '#eed8d4', life: 'petals', petal: '#e8a7b5', birds: true, grade: '#d9809a', halo: '#dbe4c8', rock: '#2a1f28', rockEdge: '#47333f',
     },
     music: { chords: [[41, 48, 53, 57, 60, 67], [40, 48, 52, 55, 59], [38, 45, 50, 53, 57, 64], [46, 53, 58, 62, 65, 69]], len: 8, wave: 'triangle' },
     speed: [{ x: 0, s: 108 }, { x: 3300, s: 88 }, { x: 4500, s: 108 }, { x: 7600, s: 100 }, { x: 8700, s: 112 }],
@@ -281,7 +281,7 @@ function rosefall() {
       wheel(4330, 230, 48), wheel(4330, 610, 44),
       orb('grow', 4820, 420),
       boulder(5180, 523, 96),
-      crate(5860, 585, 80), crate(5860, 505, 80), crate(5940, 585, 80),
+      orb('clone', 5850, 470, { n: 2 }),
       log(6040, 462, 300, 34, { pin: true, angle: Math.PI / 2 }),
       orb('clone', 6450, 420, { n: 3 }),
       trap(6650, { isle: 420, scale: 0.7 }), trap(7020, { isle: 380, flip: true, scale: 0.7 }),
@@ -291,7 +291,7 @@ function rosefall() {
       crusher(8850, 0), wheel(9150, 400, 46, { path: [[9150, 180], [9150, 600]], speed: 170, spin: 2 }),
       trap(9300, { scale: 0.8 }),
       wheel(9480, 360, 38, { orbit: [9480, 360, 140], speed: -1.4, spin: -2.4 }),
-      crusher(9750, 0.5),
+      crusher(9750, 0.89),
       wheel(10000, 300, 44, { path: [[10000, 560], [10000, 150]], speed: 160, spin: -2 }),
     ],
     decor: [

@@ -163,8 +163,8 @@ def build_far():
     ob = mist.obj("FallMist", L.mat_volume("FallMistV", 0.22, "#eee4d2", 0.3))
     ob["no_wrap"] = True
 
-    vm = L.mat_volume("FarHaze", 0.06, "#f0d6a8", 0.55, falloff=(0.0, 1.4, 1.5), noise_amt=0.45,
-                      noise_scale=0.3, W=W, zdecay=3.6, ydepth=(0, 45, 0.3))
+    vm = L.mat_volume("FarHaze", 0.05, "#f2d8aa", 0.55, falloff=(0.0, 1.2, 2.5), noise_amt=0.45,
+                      noise_scale=0.3, W=W, zdecay=6.5, ydepth=(4, 44, 0.15))
     L.volume_box((W / 2, 26, 5.4), (W + 2, 56, 10.8), vm)
     L.cloud_gobo(-2, W + 2, 0, 90, 24, cell=0.5, thresh=-0.22, scale=0.16, seed=4, stretch=(1.0, 0.3))
     L.wrap_scene(W)
@@ -185,6 +185,102 @@ def mat_waterfall():
     nb.l(em, mx.inputs[2])
     nb.finish(mx.outputs[0])
     return m
+
+
+# ============================================================================ MID
+def wrapd(x, c, W):
+    return ((x - c + W / 2) % W) - W / 2
+
+
+def build_mid():
+    import amber_mid as M
+    W = 64.0
+    pct, spp = cfg(48)
+    L.new_scene(6400, 1080, spp, True, pct)
+    L.strip_camera(W, tilt_deg=3.0)
+    L.set_world(None, 0.18, top=hexcol("#4f6a78"), bottom=hexcol("#4a3c2a"))
+    L.sun(SUN_DIR, 5.0, SUN_COL, 1.2)
+    rnd = random.Random(23)
+    rf = L.periodic_fn(W, [(1, 0.25), (3, 0.3), (7, 0.15), (13, 0.07), (29, 0.03)], 5)
+
+    def ground(x, y):
+        k = math.exp(-(wrapd(x, 26.0, W) / 4.5) ** 2) * 0.55 + math.exp(-(wrapd(x, 47.0, W) / 5.0) ** 2) * 0.3
+        return 1.75 + rf(x) + k + max(0.0, y) * 0.03
+
+    wood, leaves, vines, stone, gnd, grass, bleaf = Buf(), Buf(), Buf(), Buf(), Buf(), Buf(), Buf()
+    L.ground_slab(gnd, W, ground, -2.0, 40, z_base=-2, dx=0.1, rows=24, x0=-0.2, x1=W + 0.2)
+
+    # --- the colossal tree (40 %)
+    M.giant_tree(wood, leaves, vines, rnd, 25.6, 6.0, ground(25.6, 6.0) - 0.05, ground=ground)
+    # --- ruins (74 %)
+    M.arch_ruin(stone, wood, leaves, vines, rnd, 47.2, 4.5, ground(47.2, 4.5))
+
+    # --- the forest: hand-placed mature trees (x, y, height, lean, crown width, leaf size)
+    trees = [
+        (2.6, 9, 7.6, 0.05, 0.6), (6.4, 15, 8.6, -0.04, 0.55), (9.6, 6.5, 6.0, 0.12, 0.65),
+        (12.2, 19, 7.2, 0.0, 0.5), (15.8, 28, 6.2, 0.02, 0.5),
+        (36.8, 9, 5.2, -0.14, 0.6), (39.5, 24, 6.6, 0.03, 0.5), (42.0, 31, 5.6, 0.0, 0.5),
+        (53.6, 21, 6.4, 0.02, 0.5), (55.8, 8, 9.2, -0.07, 0.58), (58.9, 15, 7.6, 0.05, 0.55),
+        (61.8, 5.5, 6.4, 0.13, 0.62), (0.4, 24, 6.0, 0.0, 0.5), (31.5, 30, 6.0, 0.0, 0.5),
+    ]
+    for x, y, h, lean, cw in trees:
+        far = y > 20
+        L.broadleaf(wood, leaves, rnd, Vector((x, y, ground(x, y))), h, lean=lean, crown_w=cw,
+                    leaf_size=0.1 if not far else 0.13, leaf_n=1.6 if not far else 1.0, ring=12 if not far else 8,
+                    bark=0.14)
+    # undergrowth bushes, irregular
+    for i in range(90):
+        x = rnd.uniform(0, W)
+        if abs(wrapd(x, 47.2, W)) < 2.2:
+            continue
+        y = rnd.uniform(1, 14)
+        s = rnd.uniform(0.3, 0.9) * (1.3 if rnd.random() < 0.2 else 1)
+        L.clump(leaves, rnd, Vector((x, y, ground(x, y) + s * 0.35)), s * 1.3, s * 0.7, int((s / 0.09) ** 2 * 3), 0.09)
+    # boulders
+    for i in range(26):
+        x = rnd.uniform(0, W)
+        y = rnd.uniform(0, 12)
+        r = rnd.uniform(0.2, 0.6)
+        L.blob(stone, rnd, Vector((x, y, ground(x, y) + r * 0.1)), r, squash=0.6, sub=3, rough=0.35)
+    # meadows of tall grass: density varies along the strip
+    def gdens(x):
+        m = 0.35
+        for c, w, a in ((15.5, 2.6, 1.0), (40.0, 3.2, 1.0), (47.2, 3.0, 0.6), (20.0, 3, 0.5), (33, 3, 0.5), (1.0, 3, 0.5)):
+            m += a * math.exp(-(wrapd(x, c, W) / w) ** 2)
+        return m
+    xs = 0.0
+    while xs < W:
+        xs += rnd.expovariate(140 * gdens(xs))
+        y = rnd.uniform(-0.5, 7)
+        hh = rnd.uniform(0.25, 0.75) * (0.6 + 0.6 * gdens(xs))
+        L.grass_blade(grass, rnd, Vector((xs, y, ground(xs, y) - 0.05)), hh, lean=rnd.gauss(-0.15, 0.3))
+    # mid-strip ferns / broad leaves near the trees
+    for i in range(60):
+        x = rnd.uniform(0, W)
+        y = rnd.uniform(0, 8)
+        L.fern(bleaf, rnd, Vector((x, y, ground(x, y))), rnd.uniform(0.35, 0.7))
+
+    m_bark = L.mat_bark("MidBark", dark="#2b241c", light="#6e604e", moss="#3f5a22", moss_light="#879a3e",
+                        moss_lo=0.0, moss_hi=0.55, bump=0.8, streak=(3.0, 3.0, 0.35))
+    m_leaf = L.mat_leaf("MidLeaf", dark="#23381a", light="#557030", trans="#d8b648", trans_amt=0.45,
+                        edge_gold="#8a8a34")
+    wood.obj("MidWood", m_bark)
+    leaves.obj("MidLeaves", m_leaf)
+    vines.obj("MidVines", L.mat_simple("MidVine", "#3a3a22", 0.8))
+    stone.obj("MidStone", L.mat_stone("MidStoneM", dark="#4d4a42", light="#a59a84", moss="#435f24",
+                                      moss_light="#8fa040"))
+    gnd.obj("MidGround", L.mat_rock("MidGnd", dark="#2c3319", light="#4d5a26", moss="#46602a", moss_amt=0.6,
+                                     bump=0.3, scale=2.0))
+    grass.obj("MidGrass", L.mat_simple("MidGrassM", "#4a5a24", 0.7, trans="#c8b048", trans_amt=0.4,
+                                       color2="#7a7a34"))
+    bleaf.obj("MidFern", L.mat_leaf("MidFernM", dark="#24391a", light="#4d6a2a", trans="#c0b040", trans_amt=0.4))
+
+    vm = L.mat_volume("MidHaze", 0.028, "#f0d6a8", 0.6, falloff=(2.0, 0.8, 3.0), noise_amt=0.5,
+                      noise_scale=0.25, W=W, zdecay=9.0, ydepth=(0, 30, 0.35))
+    L.volume_box((W / 2, 18, 6.0), (W + 2, 44, 14), vm)
+    L.cloud_gobo(-6, W + 6, -10, 90, 20, cell=0.4, thresh=-0.02, scale=0.22, seed=9, stretch=(1.0, 0.5))
+    L.wrap_scene(W)
+    return render(f"{SCR}/mid.png")
 
 
 # ============================================================================ export / composite
@@ -263,7 +359,7 @@ def composite(tag="", xs=(0, 2200, 4600, 7800, 11000, 15000)):
     print("[amber] composites:", shots)
 
 
-BUILDERS = {"far": build_far}
+BUILDERS = {"far": build_far, "mid": build_mid}
 
 
 def main():

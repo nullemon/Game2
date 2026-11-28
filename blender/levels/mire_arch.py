@@ -7,7 +7,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, noise
 
-from mire_kit import (Bag, box, lathe, prism, arch_outline, tower_shell, stepped_top, column,
+from mire_kit import (Bag, arch_pt, pointed_voussoirs, pinnacle, box, lathe, prism, arch_outline, tower_shell, stepped_top, column,
                       voussoir_arch, jitter_verts, SurfaceBVH, ivy_crawl, swamp_tree, point, tube,
                       spanish_moss, card, rand_dir, LANCE)
 
@@ -236,141 +236,228 @@ def ruined_tower(mats, rnd, C, scale=1.0, lit=(1, 2), light_power=60.0, ivy_amt=
 
 
 # ===================================================================== ARCHWAY
-def ruined_archway(mats, rnd, C, s=1.0, ivy_amt=1.0):
-    """Monumental archway: two piers with attached columns, double archivolt of
-    voussoirs, spandrels, broken attic; right side partly collapsed."""
+def ruined_archway(mats, rnd, C, s=1.0, ivy_amt=1.0, key="stone2"):
+    """Gothic portal: piers with colonnettes and pinnacles, three receding
+    orders of pointed voussoirs, tracery in the arch head, a steep gable,
+    and a ruined arcade receding to the right."""
     C = Vector(C)
     bag = Bag("arch")
-    key = "stone2"
-    pw, pd = 0.78 * s, 0.9 * s           # pier width/depth
-    ri, ro = 1.32 * s, 1.78 * s          # arch radii
-    spring = 3.05 * s
-    half = ri + pw                         # outer half width
-    attic = spring + ro + 0.55 * s
-    # piers
+    r, e = 1.2 * s, 0.5 * s
+    spring = 2.75 * s
+    pw, pd = 0.85 * s, 1.0 * s
+    half = r + pw
+    o1, o2, o3 = 0.3 * s, 0.24 * s, 0.13 * s
+    apex = lambda add: math.sqrt((r + e + add) ** 2 - e * e)
+    wall_top = spring + apex(o1 + o2 + o3) + 0.25 * s
+    P = Vector((C.x, C.y, C.z + spring))
+    # ---- piers (stepped plinth, shaft, impost) + colonnettes
     for side in (-1, 1):
-        cx = C.x + side * (ri + pw / 2)
+        cx = C.x + side * (r + pw / 2)
         b = bag.begin(key)
-        box(b, (cx, C.y, C.z + 0.25 * s), (pw + 0.22 * s, pd + 0.22 * s, 0.5 * s))           # plinth
-        box(b, (cx, C.y, C.z + 0.55 * s), (pw + 0.12 * s, pd + 0.12 * s, 0.12 * s))
-        ph = spring - 0.6 * s if side < 0 else spring - 0.6 * s
-        vs = box(b, (cx, C.y, C.z + 0.6 * s + ph / 2), (pw, pd, ph))
-        # impost moulding
-        box(b, (cx, C.y, C.z + spring - 0.05 * s), (pw + 0.16 * s, pd + 0.16 * s, 0.1 * s))
-        box(b, (cx, C.y, C.z + spring + 0.03 * s), (pw + 0.24 * s, pd + 0.22 * s, 0.07 * s))
+        box(b, (cx, C.y, C.z + 0.22 * s), (pw + 0.3 * s, pd + 0.3 * s, 0.44 * s))
+        box(b, (cx, C.y, C.z + 0.5 * s), (pw + 0.16 * s, pd + 0.16 * s, 0.12 * s))
+        top = wall_top if side < 0 else spring + 1.3 * s
+        box(b, (cx, C.y, C.z + (0.55 * s + top) / 2), (pw, pd, top - 0.55 * s))
+        box(b, (cx, C.y, C.z + spring - 0.04 * s), (pw + 0.14 * s, pd + 0.14 * s, 0.09 * s))
+        # buttress stepping out on the outside
+        box(b, (cx + side * (pw / 2 + 0.18 * s), C.y + 0.1 * s, C.z + 1.1 * s), (0.36 * s, pd * 0.8, 2.2 * s))
+        vs = box(b, (cx + side * (pw / 2 + 0.12 * s), C.y + 0.1 * s, C.z + 2.35 * s), (0.25 * s, pd * 0.7, 0.4 * s),
+                 rot=Matrix.Rotation(side * 0.5, 3, "Y"))
         bag.end(key, rnd.random())
-        # attached columns on the front face of each pier
-        column(bag, rnd, key, (cx + side * pw * 0.62, C.y - pd * 0.55, C.z + 0.5 * s), spring - 0.5 * s,
-               0.15 * s, plinth=True)
-    # arch: inner voussoir ring + thinner moulded archivolt; right side broken
-    voussoir_arch(bag, rnd, key, (C.x, C.y, C.z + spring), ri, ro, pd, n=17, missing={13, 14},
-                  drop={12: (-0.03 * s, 0.04)}, keystone=1.12)
-    voussoir_arch(bag, rnd, key, (C.x, C.y - pd * 0.5 - 0.04 * s, C.z + spring), ro + 0.02 * s, ro + 0.2 * s,
-                  0.14 * s, n=26, missing={18, 19, 20, 21, 22}, keystone=1.0, gap=0.006)
-    # spandrels: left full, right broken & stepped
-    for side in (-1, 1):
-        pts = []
-        steps = 10
-        if side < 0:
-            outer_x = -half
-            pts.append((outer_x, spring))
-            pts.append((outer_x, attic))
-            pts.append((0.0, attic))
-            pts.append((0.0, spring + ro))
-            for i in range(1, steps):
-                a = math.pi / 2 + (math.pi / 2) * i / steps
-                pts.append((math.cos(a) * ro, spring + math.sin(a) * ro))
-            pts.append((-ro, spring))
-        else:
-            # broken: stepped jagged top descending to the right
-            pts.append((ro, spring))
-            for i in range(1, steps):
-                a = (math.pi / 2) * (1 - i / steps) * 0 + (math.pi / 2) * i / steps
-                pass
-            pts = [(ro, spring)]
-            arc = [(math.cos(a) * ro, spring + math.sin(a) * ro) for a in
-                   [(math.pi / 2) * (1 - i / steps) for i in range(steps + 1)]][::-1]
-            # arc from (ro, spring) up to (0, spring+ro): keep only up to ~55deg (collapsed above)
-            arc = [(math.cos(a) * ro, spring + math.sin(a) * ro) for a in [0.0, 0.15, 0.3, 0.45, 0.62]]
-            pts = list(reversed(arc))  # from top-of-break down to spring
-            pts = [(half, spring), (half, spring + 1.0 * s), (half - 0.3 * s, spring + 1.0 * s),
-                   (half - 0.3 * s, spring + 1.25 * s), (half - 0.62 * s, spring + 1.25 * s),
-                   (half - 0.62 * s, spring + 1.5 * s), (arc[-1][0] + 0.12 * s, spring + 1.5 * s)]
-            pts += list(reversed(arc))
-            pts.append((ro, spring))
-        b = bag.begin(key)
-        prism(b, [(C.x + x, C.z + z) for x, z in pts], C.y - pd / 2 + 0.04 * s, C.y + pd / 2 - 0.04 * s)
-        bag.end(key, rnd.random())
-    # attic cornice (left 2/3 only) + broken entablature blocks
+        for k, dx in enumerate((0.0, 0.22)):
+            column(bag, rnd, key, (C.x + side * (r + 0.07 * s + dx * s), C.y - pd / 2 - 0.02 * s + k * 0.12 * s,
+                                   C.z + 0.5 * s), spring - 0.4 * s, 0.075 * s, plinth=False, flutes=0)
+    # ---- arch orders (right side upper blocks missing in the outer orders)
+    pointed_voussoirs(bag, rnd, key, P, r, e, o1, pd, n=17, missing=(), keystone=1.1)
+    pointed_voussoirs(bag, rnd, key, P, r, e + 0.0, o1 + o2, pd * 0.7, n=21, missing={4, 5}, ymove=-0.12 * s)
+    # hood moulding: thin projecting ring in front
+    rr = r + o1 + o2 * 0.95
+    pointed_voussoirs(bag, rnd, key, P, rr, e, o3, 0.22 * s, n=27, missing={3, 4, 5, 6}, gap=0.004,
+                      keystone=1.0, ymove=-pd * 0.42, jit=0.006)
+    # ---- tracery in the arch head: rose ring + central mullion + two lancets (right one broken)
+    az = apex(0)
+    rc = Vector((C.x, C.y, P.z + az * 0.52))
     b = bag.begin(key)
-    box(b, (C.x - half * 0.38, C.y, attic + 0.08 * s + C.z), (half * 1.3, pd + 0.24 * s, 0.16 * s))
-    box(b, (C.x - half * 0.4, C.y, attic + 0.22 * s + C.z), (half * 1.24, pd + 0.1 * s, 0.14 * s))
-    vs = box(b, (C.x - half * 0.7, C.y, attic + 0.5 * s + C.z), (half * 0.55, pd * 0.8, 0.42 * s))
-    jitter_verts(vs, 0.03 * s, 2.0, 3)
-    bag.end(key, 0.3)
-    # fallen voussoirs / blocks at the foot (in the water) on the right
-    for k in range(7):
+    rose_r = 0.42 * s
+    lathe_ring = []
+    segs = 20
+    for k in range(segs):
+        if 3 <= k <= 6:
+            continue  # broken piece of the rose
+        a0, a1 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
+        pts = []
+        for j in range(3):
+            a = a0 + (a1 - a0) * j / 2
+            pts.append((math.cos(a) * rose_r, math.sin(a) * rose_r))
+        for j in range(2, -1, -1):
+            a = a0 + (a1 - a0) * j / 2
+            pts.append((math.cos(a) * (rose_r + 0.08 * s), math.sin(a) * (rose_r + 0.08 * s)))
+        prism(b, [(rc.x + x, rc.z + z) for x, z in pts], rc.y - 0.08 * s, rc.y + 0.08 * s)
+    # foils (cusps) inside the rose: three small circles
+    for q in range(3):
+        a = math.pi / 2 + q * 2 * math.pi / 3
+        cc = rc + Vector((math.cos(a) * rose_r * 0.45, 0, math.sin(a) * rose_r * 0.45))
+        if q == 2:
+            continue
+        pts = []
+        for j in range(14):
+            aa = 2 * math.pi * j / 14
+            pts.append((math.cos(aa) * 0.2 * s, math.sin(aa) * 0.2 * s))
+        ptsi = [(x * 0.72, z * 0.72) for x, z in reversed(pts)]
+        # ring as 14 small blocks
+        for j in range(14):
+            j2 = (j + 1) % 14
+            quad = [pts[j], pts[j2], (pts[j2][0] * 0.72, pts[j2][1] * 0.72), (pts[j][0] * 0.72, pts[j][1] * 0.72)]
+            prism(b, [(cc.x + x, cc.z + z) for x, z in quad], rc.y - 0.06 * s, rc.y + 0.06 * s)
+    # central mullion
+    box(b, (C.x, C.y, P.z + (az * 0.52 - rose_r) / 2 - 0.0 * s), (0.11 * s, 0.16 * s, az * 0.52 - rose_r + 0.1 * s))
+    bag.end(key, 0.4)
+    # sub-lancets under the rose
+    for side in (-1,):
+        cx = C.x + side * r * 0.5
+        pointed_voussoirs(bag, rnd, key, (cx, C.y, P.z - 0.05 * s), r * 0.5 - 0.06 * s, 0.22 * s, 0.09 * s,
+                          0.14 * s, n=9, keystone=1.0, gap=0.0, jit=0.004)
+    pointed_voussoirs(bag, rnd, key, (C.x + r * 0.5, C.y, P.z - 0.05 * s), r * 0.5 - 0.06 * s, 0.22 * s,
+                      0.09 * s, 0.14 * s, n=9, missing={4, 5, 6, 7, 8}, keystone=1.0, gap=0.0, jit=0.004)
+    # ---- wall / spandrels around the arch (right part collapsed, stepped)
+    ro = o1 + o2
+    arc = [arch_pt(t / 24, r, e, ro) for t in range(25)]       # right springer -> apex -> left springer
+    left = [(x, z) for (x, z) in arc if x <= 0.0]
+    b = bag.begin(key)
+    pts = [(-half, 0.0), (-half, wall_top - spring), (0.0, wall_top - spring)] + \
+        [(x, z) for (x, z) in left if x > -r - ro + 1e-4][1:] + [(-r - ro, 0.0)]
+    pts = [(x, z) for (x, z) in pts]
+    prism(b, [(C.x + x, P.z + z) for x, z in pts], C.y - pd * 0.3, C.y + pd * 0.45)
+    right = [(x, z) for (x, z) in arc if x >= 0.0]
+    cut = [p for p in right if p[1] < apex(ro) * 0.55]
+    hi = cut[-1][1]
+    pts = [(r + ro, 0.0), (half, 0.0), (half, 1.3 * s), (half - 0.32 * s, 1.3 * s), (half - 0.32 * s, 1.55 * s),
+           (cut[-1][0] + 0.25 * s, 1.55 * s), (cut[-1][0] + 0.25 * s, hi)] + list(reversed(cut))[:-1]
+    prism(b, [(C.x + x, P.z + z) for x, z in pts], C.y - pd * 0.3, C.y + pd * 0.45)
+    bag.end(key, rnd.random())
+    # ---- gable (wimperg) over the arch: left half intact with coping, right broken
+    gz0 = wall_top - 0.7 * s
+    gz1 = wall_top + 1.7 * s
+    gw = half - 0.1 * s
+    b = bag.begin(key)
+    gpts = [(-gw, gz0), (0.0, gz0), (0.0, gz1)]
+    prism(b, [(C.x + x, C.z + z) for x, z in gpts], C.y - pd * 0.48, C.y - pd * 0.2)
+    gpts = [(0.0, gz0), (gw * 0.55, gz0), (gw * 0.55, gz0 + 0.3 * s), (gw * 0.3, gz0 + 0.3 * s),
+            (gw * 0.3, gz0 + 0.85 * s), (0.08 * s, gz0 + 0.85 * s), (0.0, gz1 - 0.35 * s)]
+    prism(b, [(C.x + x, C.z + z) for x, z in gpts], C.y - pd * 0.48, C.y - pd * 0.2)
+    # coping blocks with crockets along the left slope
+    n = 8
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n - 0.01
+        x0, z0 = -gw + gw * t0, gz0 + (gz1 - gz0) * t0
+        x1, z1 = -gw + gw * t1, gz0 + (gz1 - gz0) * t1
+        mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+        ang = math.atan2(z1 - z0, x1 - x0)
+        box(b, (C.x + mx, C.y - pd * 0.34, C.z + mz + 0.05 * s), (math.hypot(x1 - x0, z1 - z0), 0.4 * s, 0.13 * s),
+            rot=Matrix.Rotation(-ang, 3, "Y"))
+        vs = box(b, (C.x + mx - 0.04 * s, C.y - pd * 0.34, C.z + mz + 0.17 * s), (0.12 * s, 0.14 * s, 0.14 * s))
+        jitter_verts(vs, 0.04 * s, 6, k)
+    # finial on the apex
+    lathe(b, (C.x, C.y - pd * 0.34, C.z + gz1 - 0.05 * s), [(0.08 * s, 0), (0.16 * s, 0.12 * s), (0.05 * s, 0.3 * s),
+                                                          (0.12 * s, 0.38 * s), (0.0, 0.55 * s)], segs=8)
+    # blind trefoil carving in the gable: a recessed small pointed niche
+    bag.end(key, 0.7)
+    # ---- pinnacles on the piers
+    pinnacle(bag, rnd, key, (C.x - half + pw / 2, C.y, C.z + wall_top), 0.5 * s, 2.3 * s)
+    pinnacle(bag, rnd, key, (C.x + half - pw / 2, C.y, C.z + spring + 1.3 * s), 0.5 * s, 2.3 * s, broken=True)
+    # ---- platform / steps
+    b = bag.begin(key)
+    for k in range(3):
+        vs = box(b, (C.x + 0.4 * s, C.y + 0.3 * s, C.z - 0.12 * s - k * 0.17 * s),
+                 (2 * half + 1.6 * s + k * 0.8 * s, pd + 1.2 * s + k * 0.7 * s, 0.18 * s))
+        jitter_verts(vs, 0.03 * s, 1.0, k)
+    bag.end(key, 0.6)
+    # fallen blocks
+    for k in range(8):
         b = bag.begin(key)
-        p = Vector((C.x + rnd.uniform(0.6, 3.2) * s, C.y + rnd.uniform(-1.4, 0.6) * s, C.z + rnd.uniform(-0.15, 0.05) * s))
-        vs = box(b, p, (rnd.uniform(0.3, 0.55) * s, rnd.uniform(0.3, 0.5) * s, rnd.uniform(0.22, 0.34) * s),
+        p = Vector((C.x + rnd.uniform(0.8, 3.4) * s, C.y + rnd.uniform(-1.6, 0.4) * s, C.z + rnd.uniform(-0.2, 0.0) * s))
+        vs = box(b, p, (rnd.uniform(0.25, 0.5) * s, rnd.uniform(0.25, 0.45) * s, rnd.uniform(0.2, 0.3) * s),
                  rot=Matrix.Rotation(rnd.uniform(-0.5, 0.5), 3, "Y") @ Matrix.Rotation(rnd.uniform(0, 3), 3, "Z"))
         jitter_verts(vs, 0.03 * s, 3.0, k)
         bag.end(key, rnd.random())
-    # stepped platform the arch stands on
+    # ---- ruined arcade receding to the right
+    bays = [(0.0, 2.55, True, True), (1.55, 2.5, True, True), (3.1, 2.45, True, False), (4.6, 1.3, False, False),
+            (6.0, 2.4, True, False)]
+    x0 = C.x + half + 0.75 * s
+    tops = []
+    for k, (dx, h, whole, arch_next) in enumerate(bays):
+        bx = x0 + dx * s
+        by = C.y + (0.5 + 0.38 * k) * s
+        hh = h * s
+        if whole:
+            column(bag, rnd, key, (bx, by, C.z - 0.1 * s), hh, 0.12 * s, flutes=0)
+        else:
+            column(bag, rnd, key, (bx, by, C.z - 0.1 * s), hh + 0.3 * s, 0.12 * s, broken=hh, flutes=0)
+        tops.append((bx, by, C.z - 0.1 * s + hh))
+        if arch_next and k + 1 < len(bays):
+            span = (bays[k + 1][0] - dx) * s
+            ax = bx + span / 2
+            pointed_voussoirs(bag, rnd, key, (ax, by + 0.19 * s, C.z - 0.1 * s + hh + 0.1 * s), span / 2 - 0.05 * s,
+                              0.25 * s, 0.17 * s, 0.32 * s, n=11, keystone=1.1, missing=() if k < 1 else {7, 8, 9, 10})
+            if k == 0:
+                b = bag.begin(key)
+                # wall above the first bay arch, ragged top
+                ap = math.sqrt((span / 2 - 0.05 * s + 0.25 * s + 0.17 * s) ** 2 - (0.25 * s) ** 2)
+                zz = C.z - 0.1 * s + hh + 0.1 * s
+                wpts = [(bx - 0.1 * s, zz), (bx - 0.1 * s, zz + ap + 0.35 * s), (bx + span * 0.35, zz + ap + 0.5 * s),
+                        (bx + span * 0.6, zz + ap + 0.2 * s), (bx + span + 0.05 * s, zz + ap - 0.1 * s),
+                        (bx + span + 0.05 * s, zz)]
+                prism(b, wpts, by + 0.32 * s, by + 0.48 * s)
+                bag.end(key, 0.5)
+    # a fallen column leaning against the last standing one
     b = bag.begin(key)
-    for k in range(3):
-        box(b, (C.x, C.y + 0.1 * s, C.z - 0.15 * s - k * 0.18 * s), (2 * half + 0.8 * s + k * 0.7 * s,
-                                                                      pd + 0.9 * s + k * 0.6 * s, 0.2 * s))
-    bag.end(key, 0.6)
-    # colonnade receding to the right behind the arch
-    cols = []
-    for k, (dx, dy, h, br) in enumerate([(3.15, 1.0, 3.6, None), (4.25, 1.4, 3.6, None), (5.35, 1.8, 3.6, 2.4),
-                                          (6.45, 2.2, 3.6, 1.1), (7.5, 2.6, 3.6, None)]):
-        base = (C.x + dx * s, C.y + dy * s, C.z - 0.1 * s)
-        column(bag, rnd, key, base, h * s, 0.17 * s, broken=None if br is None else br * s)
-        cols.append((base, h * s, br))
-    # architrave over the first two columns (and a fragment over the last)
-    b = bag.begin(key)
-    xa, xb = C.x + 3.0 * s, C.x + 4.45 * s
-    vs = box(b, ((xa + xb) / 2, C.y + 1.2 * s, C.z + 3.6 * s + 0.12 * s), (xb - xa + 0.3 * s, 0.4 * s, 0.26 * s),
-             rot=Matrix.Rotation(-0.02, 3, "Y"))
-    jitter_verts(vs, 0.02 * s, 2, 5)
-    box(b, ((xa + xb) / 2 - 0.05 * s, C.y + 1.2 * s, C.z + 3.6 * s + 0.31 * s), (xb - xa + 0.1 * s, 0.46 * s, 0.12 * s))
-    vs = box(b, (C.x + 7.7 * s, C.y + 2.6 * s, C.z + 3.6 * s + 0.12 * s), (0.9 * s, 0.4 * s, 0.26 * s),
-             rot=Matrix.Rotation(0.12, 3, "Y"))
-    jitter_verts(vs, 0.02 * s, 2, 6)
-    # wall stub linking pier to colonnade
-    vs = box(b, (C.x + half + 0.45 * s, C.y + 0.5 * s, C.z + 0.8 * s), (0.9 * s, 0.4 * s, 1.6 * s))
-    jitter_verts(vs, 0.04 * s, 1.2, 7)
-    bag.end(key, 0.5)
+    fx = x0 + 5.3 * s
+    lathe(b, (0, 0, 0), [(0.12 * s, 0), (0.12 * s, 2.3 * s)], segs=14, cap_top=True, cap_bot=True)
+    bag.end(key, 0.3)
     obs = bag.build(mats)
     arch = obs[key]
-    # ivy
+    # place the fallen column: it was built at origin into the same mesh -> move its verts
+    me = arch.data
+    import numpy as np
+    co = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    n_fall = 14 * 2
+    tail = co[-n_fall:]
+    M = Matrix.Translation((fx - 0.9 * s, C.y + 2.0 * s, C.z - 0.15 * s)) @ Matrix.Rotation(-0.95, 4, "Y")
+    for i in range(len(tail)):
+        tail[i] = M @ Vector(tail[i])
+    co[-n_fall:] = tail
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    # ---- ivy curtains and climbers
     surf = SurfaceBVH([arch])
     ib = Bag("archivy")
     if ivy_amt:
-        for k in range(int(22 * ivy_amt)):
-            x = rnd.uniform(-half - 0.2 * s, half * 0.3)
-            st = C + Vector((x, -pd / 2 - 0.12 * s, attic - rnd.uniform(0, 0.3) * s))
-            if x > -ri and x < ri:
-                st = C + Vector((x, -pd / 2 - 0.1 * s, spring + math.sqrt(max(0, ro * ro - x * x)) + 0.05 * s))
-            ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(10, 45)), step=0.07 * s, leaf=0.085 * s,
-                      density=2.4, branch=0.05, hang=True, off=0.05 * s)
-        for k in range(int(10 * ivy_amt)):
+        for k in range(int(26 * ivy_amt)):
+            t = rnd.uniform(0.45, 1.0) if rnd.random() < 0.75 else rnd.uniform(0.0, 0.45)
+            x, z = arch_pt(t, r, e, o1 + o2 + o3)
+            st = Vector((C.x + x, C.y - pd * 0.55, P.z + z + 0.04 * s))
+            ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(8, 40)), step=0.07 * s, leaf=0.1 * s,
+                      density=2.6, branch=0.06, hang=True, off=0.05 * s)
+        for k in range(int(12 * ivy_amt)):
+            st = Vector((C.x - half + rnd.uniform(0, pw), C.y - pd / 2 - 0.08 * s, C.z + wall_top - rnd.uniform(0, 0.3)))
+            ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(15, 55)), step=0.07 * s, leaf=0.1 * s,
+                      density=2.6, branch=0.06, hang=True, off=0.05 * s)
+        for k in range(int(12 * ivy_amt)):
             side = -1 if rnd.random() < 0.7 else 1
-            st = C + Vector((side * (ri + pw * rnd.uniform(0, 1)), -pd / 2 - 0.05 * s, rnd.uniform(0.3, 0.8) * s))
+            st = Vector((C.x + side * (r + pw * rnd.uniform(0, 1.2)), C.y - pd / 2 - 0.05 * s, C.z + rnd.uniform(0.3, 0.8) * s))
             ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(20, 60)), step=0.07 * s, up_bias=0.8,
-                      leaf=0.08 * s, density=1.8, branch=0.12, max_gap=0.5 * s)
-        for (base, h, br) in cols:
-            top = (br or h) - 0.1 * s
-            st = Vector(base) + Vector((0, -0.2 * s, top))
-            ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(10, 40)), step=0.07 * s, leaf=0.08 * s,
-                      density=2.2, branch=0.05, hang=True, off=0.04 * s)
+                      leaf=0.09 * s, density=2.0, branch=0.12, max_gap=0.5 * s)
+        for (bx, by, tz) in tops:
+            for q in range(2):
+                st = Vector((bx + rnd.uniform(-0.1, 0.1), by - 0.2 * s, tz + 0.05))
+                ivy_crawl(ib, rnd, surf, st, steps=int(rnd.uniform(8, 30)), step=0.07 * s, leaf=0.09 * s,
+                          density=2.4, branch=0.05, hang=True, off=0.04 * s)
     iobs = ib.build(mats)
-    # small tree on the attic
     tb = Bag("archtree")
-    swamp_tree(tb, rnd, C + Vector((-half * 0.75, 0, attic + 0.6 * s)), 2.2 * s, lean=0.2, moss=1.0,
+    swamp_tree(tb, rnd, (C.x - half + 0.3 * s, C.y + 0.2 * s, C.z + wall_top - 0.2 * s), 2.0 * s, lean=-0.35, moss=1.2,
                leaves=1.4, r0=0.06 * s, trunk_frac=0.3, leaf_size=0.07 * s, buttress=0.4,
                style=dict(spread=(0.6, 1.3), droop=0.2))
     tobs = tb.build(mats)
-    return dict(arch=arch, ivy=iobs, tree=tobs, spring=spring, attic=attic, half=half)
+    return dict(arch=arch, ivy=iobs, tree=tobs, spring=spring, wall_top=wall_top, half=half, gable=gz1)
