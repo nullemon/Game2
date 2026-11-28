@@ -71,7 +71,10 @@ def build_panel():
     W = H = 640
     setup(W, H, SAMPLES)
     mat = mat_ink("ink", rim=0.5)
-    slab = shape("slab", [rounded_rect(572, 540, 64, seed=11, wobble=13.0, chips=10, step=4)], 26, 8, mat)
+    holes = []
+    for hx, hz, hr in ((-236, 214, 7), (244, -196, 5), (-226, -206, 4), (252, 226, 3)):
+        holes.append([[x + hx * PX, z + hz * PX] for x, z in circle_pts(hr, 24, seed=hx % 17, wobble=0.8)])
+    slab = shape("slab", [rounded_rect(572, 540, 64, seed=11, wobble=13.0, chips=10, step=4)] + holes, 26, 8, mat)
     slab.location.z = 0.12
     organic(slab, voxel_px=1.5, disp_px=6.0, scale=0.45, seed=2)
     rnd = random.Random(4)
@@ -156,7 +159,7 @@ def build_icon_bg(hover):
     organic(peb, voxel_px=1.0, disp_px=2.0, scale=0.25, seed=3)
     roots("root", mat, [(curl(36, -38, 14, -16, n=7, seed=4), 2.2, 0.5)])
     if hover:
-        glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.5, 0.5), reach=0.12, strength=2.4, alpha=0.8)
+        glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.36, 0.36), reach=0.3, strength=3.2, alpha=1.0)
     lights_back(scale=0.5)
     render(out("icon_bg_hover.png" if hover else "icon_bg.png"))
 
@@ -188,7 +191,7 @@ def glyph_scene(name, loops_list):
     for i, loops in enumerate(loops_list):
         o = shape(f"g{i}", loops, 4, 1.4, white, y=-0.12)
         organic(o, voxel_px=0.7, disp_px=0.6, scale=0.15, seed=i, smooth=0.3)
-    glow_card("glow", 128, 128, lambda nb: sdf_ellipse(nb, 0.2, 0.2), reach=0.25, strength=0.6, alpha=0.18, y=-0.05)
+    glow_card("glow", 128, 128, lambda nb: sdf_ellipse(nb, 0.14, 0.14), reach=0.12, strength=0.5, alpha=0.1, y=-0.05)
     lights_back(scale=0.5)
     render(out(name))
 
@@ -221,7 +224,7 @@ def build_stars():
     mat = mat_ink("ink", rim=1.6, rim_pow=3.0)
     st = shape("star", [star_pts(52, 23, seed=1)], 14, 4, mat)
     organic(st, voxel_px=0.9, disp_px=1.6, scale=0.2, seed=5)
-    glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.42, 0.42), reach=0.2, strength=3.2, alpha=0.95)
+    glow_card("halo", 128, 128, lambda nb: sdf_ellipse(nb, 0.22, 0.22), reach=0.42, strength=3.6, alpha=1.0)
     lights_back(scale=0.5, power=1.4)
     render(out("star_full.png"))
     setup(128, 128, SAMPLES)
@@ -262,7 +265,7 @@ def build_beads():
     bm = bmesh.new()
     flora.lumpy_blob(bm, Vector((0, 0, 0)), 0.1, rnd, squash=1.2, subdiv=3, rough=0.1)
     finish_bm("seed", bm, mat_ink("ink", rim=1.4))
-    glow_card("halo", 64, 64, lambda nb: sdf_ellipse(nb, 0.11, 0.13), reach=0.17, strength=3.4, alpha=0.95)
+    glow_card("halo", 64, 64, lambda nb: sdf_ellipse(nb, 0.05, 0.05), reach=0.26, strength=3.2, alpha=0.95)
     lights_back(scale=0.3)
     render(out("bead_lit.png"))
     # off: black seed, faint rim
@@ -320,8 +323,8 @@ def build_pad(lit):
     roots("ring", mat, strands)
     # the hollow: a dark disc set back, with neutral light deep inside
     disc = shape("hollow", [circle_pts(176, seed=3, wobble=2.0)], 8, 3, mat_ink("hollowink", rim=0.2), y=0.18)
-    glow_card("core", W, H, lambda nb: sdf_ellipse(nb, 0.5, 0.5), reach=1.3, strength=2.4 if lit else 0.9,
-              alpha=0.85 if lit else 0.5, y=0.1, color="#e6f1ee", haze=0.35)
+    glow_card("core", W, H, lambda nb: sdf_ellipse(nb, 0.25, 0.25), reach=1.45, strength=1.8 if lit else 0.55,
+              alpha=0.75 if lit else 0.32, y=0.1, color="#e6f1ee", haze=0.35)
     lights_back(scale=2.0)
     render(out("deck_pad_lit.png" if lit else "deck_pad.png"))
 
@@ -330,7 +333,7 @@ def build_pad(lit):
 def build_glow():
     W, H = 512, 256
     setup(W, H, SAMPLES)
-    glow_card("pool", W, H, lambda nb: sdf_ellipse(nb, 1.1, 0.42), reach=1.0, strength=2.2, alpha=0.95, y=0.0, haze=0.4)
+    glow_card("pool", W, H, lambda nb: sdf_ellipse(nb, 0.9, 0.3), reach=0.62, strength=2.2, alpha=0.95, y=0.0, haze=0.4)
     render(out("glow_pool.png"))
 
 
@@ -343,8 +346,8 @@ def build_launcher():
     s.world.node_tree.nodes["Background"].inputs[0].default_value = hexcol("#050506")
     s.world.node_tree.nodes["Background"].inputs[1].default_value = 1.0
     # backlight glow behind where the jelly sits
-    glow_card("halo", W, H, lambda nb: nb.math("SUBTRACT", sdf_ellipse(nb, 1.25, 1.15), 0.0), reach=1.6, strength=2.6,
-              alpha=0.95, y=0.5, color="#e9efed", haze=0.3)
+    glow_card("halo", W, H, lambda nb: sdf_ellipse(nb, 0.55, 0.5), reach=1.5, strength=1.5,
+              alpha=0.85, y=0.5, color="#e9efed", haze=0.3)
     mat = mat_ink("ink", rim=0.9)
     rnd = random.Random(5)
     strands = []

@@ -264,7 +264,8 @@ def sdf_rect(nb, hw, hh, r):
 
 def sdf_ellipse(nb, a, b):
     x, z = _xz(nb)
-    return nb.math("SUBTRACT", _length(nb, nb.math("DIVIDE", x, a), nb.math("DIVIDE", z, b)), 1.0)
+    # approximate distance in units: normalised ellipse distance scaled by the smaller radius
+    return nb.math("MULTIPLY", nb.math("SUBTRACT", _length(nb, nb.math("DIVIDE", x, a), nb.math("DIVIDE", z, b)), 1.0), min(a, b))
 
 
 def _falloff(nb, d, reach):
