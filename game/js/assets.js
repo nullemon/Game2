@@ -119,6 +119,7 @@ export class Assets {
     for (let i = 0; i < 8; i++) add(`hero_${i}`, `assets/sprites/hero_${i}.png`);
     for (const s of SPRITES) add(s, `assets/sprites/${s}.png`);
     for (const s of OPTIONAL) add(s, `assets/sprites/${s}.png`);
+    add('logo', 'assets/ui/logo.png');
     let done = 0;
     await Promise.all(jobs.map(async ([key, paths]) => {
       let im = null;

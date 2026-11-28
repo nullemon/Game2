@@ -3,14 +3,14 @@
 const KEY = 'mosswing.secrets';
 
 export const SECRETS = {
-  retro: 'an old cartridge hums awake',
-  moon: 'the moon winked back',
-  owl: 'the old owl remembers your name',
-  glades: 'three hidden glades, one golden heart',
-  hat: 'a tiny hat, worn with great dignity',
-  patience: 'someone was watching you wait',
-  flock: 'not one left behind',
-  seasons: 'the hollows keep their own calendar',
+  retro: 'Retro cartridge',
+  moon: 'The moon winked back',
+  owl: 'The old owl',
+  glades: 'All three glades: golden jelly unlocked',
+  hat: 'The seedling in a hat',
+  patience: 'A patient visitor',
+  flock: 'Nobody left behind',
+  seasons: 'A seasonal surprise',
 };
 export const SECRET_IDS = Object.keys(SECRETS);
 

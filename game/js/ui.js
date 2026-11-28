@@ -1,15 +1,17 @@
-// Minimal, elegant canvas UI: thin lines, small caps, warm off-white.
+// Canvas UI. Hand-made look: chunky storybook headings (Rakkas), letterpress body
+// text (IM Fell English), and ink-drawn buttons whose outlines wobble like a pen
+// line. Copy is plain and warm; no tracked-out small caps.
 
 import { VIEW_W, VIEW_H } from './game.js';
 import { rgba } from './render.js';
 import { ORB_COLORS, SPR } from './assets.js';
 
 const TAU = Math.PI * 2;
-const SERIF = '"Cormorant Garamond", "Cormorant", Garamond, Georgia, serif';
-// Cormorant's old-style figures make "1" read like a roman numeral; numbers use lining figures.
-const NUM = 'Marcellus, "Cormorant Garamond", Georgia, serif';
-const TEXT = '#e6d6bd'; // warm, muted parchment
-const ROMAN = ['I', 'II', 'III', 'IV'];
+export const DISPLAY = 'Rakkas, "IM Fell English", Georgia, serif';
+export const BODY = '"IM Fell English", Georgia, serif';
+const TEXT = '#efe2c8';   // parchment
+const INK = '#0d0a08';    // button fill
+const GOLD = '#ffd27a';
 const FX_ICON = ['grow', 'shrink', 'fast', 'slow'];
 const FX_DUR = { grow: 9, shrink: 9, fast: 6, slow: 6 };
 
@@ -18,14 +20,16 @@ export function fmtTime(s) {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
+// tiny deterministic noise so hand-drawn outlines stay still between frames
+function hash(n) { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+
 export class UI {
   constructor(ctx, assets) {
     this.ctx = ctx;
     this.A = assets;
     this.buttons = [];
     this.hover = null;
-    // The UI is laid out in a centred 1280-wide frame; on wider screens (fold cover
-    // screens) main.js translates by `ox`, and edge items use left/right.
+    // Laid out in a centred 1280-wide frame; main.js translates by ox on wider screens.
     this.ox = 0;
     this.oy = 0; // vertical offset applied while drawing (HUD lifted into a top band)
   }
@@ -44,163 +48,257 @@ export class UI {
     return null;
   }
 
-  text(str, x, y, { size = 24, weight = 500, alpha = 1, color = TEXT, align = 'center', spacing = 0, italic = false, caps = false, base = 'middle', num = false } = {}) {
+  isHover(x, y, w, h) {
+    const p = this.hover;
+    return !!p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+  }
+
+  /** font: 'body' (IM Fell) or 'display' (Rakkas). In body text, digit runs are set in
+   *  Rakkas: IM Fell's old-style figures make "1" read like a dotless i. */
+  text(str, x, y, { size = 24, alpha = 1, color = TEXT, align = 'center', font = 'body', italic = false, base = 'middle', shadow = true } = {}) {
     const ctx = this.ctx;
-    ctx.font = `${italic ? 'italic ' : ''}${num ? 400 : weight} ${num ? Math.round(size * 0.82) : size}px ${num ? NUM : SERIF}`;
-    ctx.textAlign = align; ctx.textBaseline = base;
+    const bodyF = `${italic ? 'italic ' : ''}${size}px ${BODY}`, numF = `${Math.round(size * 0.92)}px ${DISPLAY}`;
+    const segs = font === 'display' || !/\d/.test(str)
+      ? [[str, font === 'display' ? `${size}px ${DISPLAY}` : bodyF]]
+      : str.split(/(\d[\d:.,]*)/).filter(Boolean).map((t) => [t, /^\d/.test(t) ? numF : bodyF]);
+    let total = 0;
+    for (const sg of segs) { ctx.font = sg[1]; sg.push(ctx.measureText(sg[0]).width); total += sg[2]; }
+    let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+    ctx.textAlign = 'left'; ctx.textBaseline = base;
+    for (const [t, f, w] of segs) {
+      ctx.font = f;
+      if (shadow) { ctx.fillStyle = `rgba(0,0,0,${0.55 * alpha})`; ctx.fillText(t, cx + 1, y + 2); }
+      ctx.fillStyle = rgba(color, alpha);
+      ctx.fillText(t, cx, y);
+      cx += w;
+    }
+  }
+
+  /** A wobbly, pen-drawn rounded rectangle. */
+  inkRect(x, y, w, h, r, seed, { fill = null, stroke = TEXT, alpha = 0.6, width = 1.6 } = {}) {
+    const ctx = this.ctx;
+    const pts = [];
+    const n = Math.max(24, Math.round((w + h) / 9));
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      // walk the rounded-rect perimeter
+      const per = 2 * (w + h - 4 * r) + TAU * r;
+      let d = t * per, px, py;
+      const sides = [w - 2 * r, (Math.PI / 2) * r, h - 2 * r, (Math.PI / 2) * r, w - 2 * r, (Math.PI / 2) * r, h - 2 * r, (Math.PI / 2) * r];
+      let k = 0;
+      while (k < 7 && d > sides[k]) { d -= sides[k]; k++; }
+      switch (k) {
+        case 0: px = x + r + d; py = y; break;
+        case 1: { const a = -Math.PI / 2 + d / r; px = x + w - r + Math.cos(a) * r; py = y + r + Math.sin(a) * r; break; }
+        case 2: px = x + w; py = y + r + d; break;
+        case 3: { const a = d / r; px = x + w - r + Math.cos(a) * r; py = y + h - r + Math.sin(a) * r; break; }
+        case 4: px = x + w - r - d; py = y + h; break;
+        case 5: { const a = Math.PI / 2 + d / r; px = x + r + Math.cos(a) * r; py = y + h - r + Math.sin(a) * r; break; }
+        case 6: px = x; py = y + h - r - d; break;
+        default: { const a = Math.PI + d / r; px = x + r + Math.cos(a) * r; py = y + r + Math.sin(a) * r; }
+      }
+      const j = (hash(seed + i * 3.1) - 0.5) * 2.4;
+      pts.push([px + j, py + (hash(seed + i * 7.7) - 0.5) * 2.4]);
+    }
+    const path = () => { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); };
+    if (fill) { path(); ctx.fillStyle = fill; ctx.fill(); }
+    ctx.lineJoin = 'round';
+    path(); ctx.strokeStyle = rgba(stroke, alpha); ctx.lineWidth = width; ctx.stroke();
+    // a second, offset pass like a pen going over the line again
+    ctx.save(); ctx.translate((hash(seed + 99) - 0.5) * 2, (hash(seed + 98) - 0.5) * 2);
+    path(); ctx.strokeStyle = rgba(stroke, alpha * 0.35); ctx.lineWidth = width * 0.8; ctx.stroke();
+    ctx.restore();
+  }
+
+  inkCircle(x, y, r, seed, { fill = null, stroke = TEXT, alpha = 0.6, width = 1.6 } = {}) {
+    const ctx = this.ctx, n = 28;
+    const path = (o) => {
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * TAU, rr = r + (hash(seed + (i % n) * 2.3 + o) - 0.5) * 2.2;
+        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (fill) { path(0); ctx.fillStyle = fill; ctx.fill(); }
+    path(0); ctx.strokeStyle = rgba(stroke, alpha); ctx.lineWidth = width; ctx.stroke();
+    path(5); ctx.strokeStyle = rgba(stroke, alpha * 0.35); ctx.lineWidth = width * 0.8; ctx.stroke();
+  }
+
+  /** A hand-inked brush line (tapered, slightly wavy). */
+  line(x0, y0, x1, y1, color = TEXT, alpha = 0.35, w = 1.4) {
+    const ctx = this.ctx, n = 16, seed = x0 * 0.13 + y0 * 0.71;
     ctx.fillStyle = rgba(color, alpha);
-    const s = caps ? str.toUpperCase() : str;
-    if ('letterSpacing' in ctx) {
-      ctx.letterSpacing = `${spacing}px`;
-      // letterSpacing adds trailing space; compensate when centred
-      const dx = align === 'center' ? spacing / 2 : align === 'right' ? spacing : 0;
-      ctx.fillText(s, x + dx, y);
-      ctx.letterSpacing = '0px';
-    } else ctx.fillText(s, x, y);
+    ctx.beginPath();
+    const top = [], bot = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t + (hash(seed + i) - 0.5) * 1.2;
+      const th = w * (0.35 + Math.sin(t * Math.PI) * 0.9);
+      top.push([x, y - th / 2]); bot.push([x, y + th / 2]);
+    }
+    top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    bot.reverse().forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.closePath(); ctx.fill();
   }
 
-  line(x0, y0, x1, y1, color = TEXT, alpha = 0.35, w = 1) {
-    const ctx = this.ctx;
-    ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  }
-
-  panel(x, y, w, h, alpha = 0.32) {
-    const ctx = this.ctx;
-    ctx.fillStyle = `rgba(10,8,7,${alpha})`;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 3); ctx.fill();
-    ctx.strokeStyle = rgba(TEXT, 0.22); ctx.lineWidth = 1; ctx.stroke();
+  panel(x, y, w, h, alpha = 0.5) {
+    this.inkRect(x, y, w, h, 14, x * 0.37 + y, { fill: `rgba(8,6,5,${alpha})`, alpha: 0.3 });
   }
 
   button(label, x, y, w, h, action, { accent = TEXT, primary = false } = {}) {
-    const ctx = this.ctx;
-    const hov = this.hover && this.hover.x >= x && this.hover.x <= x + w && this.hover.y >= y && this.hover.y <= y + h;
-    ctx.fillStyle = `rgba(12,9,8,${hov ? 0.5 : 0.3})`;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = rgba(primary ? accent : TEXT, hov ? 0.8 : primary ? 0.6 : 0.32); ctx.lineWidth = 1; ctx.stroke();
-    this.text(label, x + w / 2, y + h / 2 + 1, { size: 19, weight: 600, spacing: 3.5, caps: true, alpha: hov ? 1 : 0.85, color: primary ? accent : TEXT });
+    const hov = this.isHover(x, y, w, h);
+    const seed = x * 0.91 + y * 0.37 + label.length;
+    this.inkRect(x, y, w, h, Math.min(16, h / 2), seed, {
+      fill: hov ? 'rgba(30,24,18,0.82)' : `rgba(13,10,8,${primary ? 0.82 : 0.7})`,
+      stroke: primary ? accent : TEXT, alpha: hov ? 0.95 : primary ? 0.8 : 0.5, width: primary ? 2 : 1.6,
+    });
+    this.text(label, x + w / 2, y + h / 2 + 1, { size: h > 40 ? 23 : 19, font: 'display', alpha: hov ? 1 : 0.92, color: primary ? accent : TEXT, shadow: false });
     this.buttons.push({ x, y: y + this.oy, w, h, action });
   }
 
   star(x, y, r, filled, color, alpha = 1) {
-    const ctx = this.ctx;
+    const ctx = this.ctx, seed = x * 0.3 + y;
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.42 : r;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = (i % 2 ? r * 0.45 : r) * (1 + (hash(seed + i) - 0.5) * 0.12);
       ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
     }
     ctx.closePath();
-    if (filled) { ctx.fillStyle = rgba(color, 0.9 * alpha); ctx.fill(); }
-    ctx.strokeStyle = rgba(filled ? color : TEXT, (filled ? 0.9 : 0.4) * alpha); ctx.lineWidth = 1; ctx.stroke();
+    ctx.lineJoin = 'round';
+    if (filled) { ctx.fillStyle = rgba(color, 0.95 * alpha); ctx.fill(); }
+    ctx.strokeStyle = rgba(filled ? color : TEXT, (filled ? 0.9 : 0.45) * alpha); ctx.lineWidth = 1.6; ctx.stroke();
   }
 
   iconButton(kind, x, y, r, action, muted) {
     const ctx = this.ctx;
-    ctx.strokeStyle = rgba(TEXT, 0.45); ctx.lineWidth = 1;
-    ctx.fillStyle = 'rgba(10,8,7,0.25)';
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = rgba(TEXT, 0.8); ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    const hov = this.isHover(x - r, y - r, r * 2, r * 2);
+    this.inkCircle(x, y, r, x * 0.7 + y, { fill: hov ? 'rgba(30,24,18,0.75)' : 'rgba(10,8,7,0.55)', alpha: hov ? 0.9 : 0.55 });
+    ctx.strokeStyle = rgba(TEXT, 0.88); ctx.fillStyle = rgba(TEXT, 0.88); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
-    if (kind === 'pause') { ctx.moveTo(x - 4, y - 7); ctx.lineTo(x - 4, y + 7); ctx.moveTo(x + 4, y - 7); ctx.lineTo(x + 4, y + 7); }
-    else if (kind === 'fullscreen') {
-      const d = muted ? -1 : 1, q = 7, e = 3; // muted flag reused as "is fullscreen"
+    if (kind === 'pause') {
+      ctx.moveTo(x - 4.5, y - 7); ctx.lineTo(x - 4, y + 7); ctx.moveTo(x + 4, y - 7.5); ctx.lineTo(x + 4.5, y + 7);
+      ctx.stroke();
+    } else if (kind === 'fullscreen') {
+      const d = muted ? -1 : 1, q = 7, e = 4; // `muted` doubles as "is fullscreen"
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const cx = x + sx * q, cy = y + sy * q;
         ctx.moveTo(cx - sx * e * d, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - sy * e * d);
       }
+      ctx.stroke();
     } else {
-      ctx.moveTo(x - 9, y - 3); ctx.lineTo(x - 5, y - 3); ctx.lineTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.lineTo(x - 5, y + 3); ctx.lineTo(x - 9, y + 3); ctx.closePath();
-      if (muted) { ctx.moveTo(x + 4, y - 4); ctx.lineTo(x + 10, y + 4); ctx.moveTo(x + 10, y - 4); ctx.lineTo(x + 4, y + 4); }
-      else { ctx.moveTo(x + 4, y - 4); ctx.quadraticCurveTo(x + 8, y, x + 4, y + 4); ctx.moveTo(x + 7, y - 7); ctx.quadraticCurveTo(x + 13, y, x + 7, y + 7); }
+      // speaker: a little filled horn
+      ctx.moveTo(x - 9, y - 3); ctx.lineTo(x - 5, y - 3.5); ctx.lineTo(x + 1, y - 8.5); ctx.lineTo(x + 0.5, y + 8.5); ctx.lineTo(x - 5, y + 3.5); ctx.lineTo(x - 9, y + 3); ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      if (muted) { ctx.moveTo(x + 5, y - 4); ctx.lineTo(x + 11, y + 4); ctx.moveTo(x + 11, y - 4); ctx.lineTo(x + 5, y + 4); }
+      else { ctx.moveTo(x + 5, y - 4); ctx.quadraticCurveTo(x + 9, y, x + 5, y + 4); ctx.moveTo(x + 8, y - 7.5); ctx.quadraticCurveTo(x + 14, y, x + 8, y + 7.5); }
+      ctx.stroke();
     }
-    ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.lineCap = 'butt';
     this.buttons.push({ x: x - r - 6, y: y - r - 6 + this.oy, w: r * 2 + 12, h: r * 2 + 12, action: kind });
   }
 
   // ------------------------------------------------------------ screens
   drawLoading(p) {
     const ctx = this.ctx;
-    ctx.fillStyle = '#0b0907'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
-    this.text('mosswing', 640, 330, { size: 30, spacing: 12, caps: true, alpha: 0.6 });
-    this.line(540, 380, 740, 380, TEXT, 0.15);
-    this.line(540, 380, 540 + 200 * p, 380, TEXT, 0.6);
+    ctx.fillStyle = '#060504'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    this.text('Mosswing', 640, 330, { size: 44, font: 'display', alpha: 0.75 });
+    this.line(540, 384, 740, 384, TEXT, 0.15, 2);
+    if (p > 0.01) this.line(540, 384, 540 + 200 * p, 384, TEXT, 0.7, 2.4);
+  }
+
+  drawLogo(cx, cy, w, alpha = 1) {
+    const logo = this.A.get('logo');
+    const ctx = this.ctx;
+    if (!logo) { this.text('Mosswing', cx, cy, { size: 96, font: 'display', alpha }); return; }
+    const h = w * (logo.height / logo.width);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(logo, cx - w / 2, cy - h / 2, w, h);
+    ctx.globalAlpha = 1;
   }
 
   drawTitle(t, pal, muted, fs = false) {
-    const k = Math.min(1, Math.max(0, (t - 0.6) / 3.2)), a = k * k * (3 - 2 * k);
-    this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26 + (1 - a) * 18, alpha: 0.86 * a });
-    this.line(520, 372, 760, 372, pal.rim, 0.45 * a);
-    this.text('a flight through the hollows', 640, 402, { size: 24, italic: true, alpha: 0.7 * a });
-    const blink = 0.45 + 0.35 * Math.sin(t * 2.2);
-    this.text('tap to begin', 640, 560, { size: 20, weight: 600, spacing: 6, caps: true, alpha: blink * a });
-    this.iconButton('mute', this.right - 44, 44, 18, 'mute', muted);
-    this.iconButton('fullscreen', this.right - 92, 44, 18, 'fullscreen', fs);
+    const k = Math.min(1, Math.max(0, (t - 0.4) / 2.4)), a = k * k * (3 - 2 * k);
+    // the wordmark settles into place
+    this.drawLogo(640, 300 + (1 - a) * 14, 820, a);
+    const pulse = 0.7 + 0.3 * Math.sin(t * 2.4);
+    this.ctx.globalAlpha = a;
+    this.inkRect(530, 518, 220, 58, 22, 41, { fill: 'rgba(8,6,5,0.72)', alpha: 0.45 * pulse });
+    this.ctx.globalAlpha = 1;
+    this.text('Tap to start', 640, 548, { size: 30, font: 'display', alpha: (0.88 + 0.12 * Math.sin(t * 2.4)) * a, shadow: false });
+    this.iconButton('mute', this.right - 44, 44, 20, 'mute', muted);
+    this.iconButton('fullscreen', this.right - 96, 44, 20, 'fullscreen', fs);
   }
 
-  drawSecretToast(text, t) {
-    const a = Math.min(1, t / 0.6) * Math.min(1, Math.max(0, (4.5 - t) / 1));
+  /** A found secret / cheat: a little label card at the bottom of the screen. */
+  drawSecretToast(text, t, label = 'Secret found') {
+    const a = Math.min(1, t / 0.4) * Math.min(1, Math.max(0, (4.5 - t) / 0.8));
     if (a <= 0) return;
     const ctx = this.ctx;
-    const g = ctx.createLinearGradient(0, 600, 0, 690);
-    g.addColorStop(0, 'rgba(6,5,4,0)'); g.addColorStop(0.5, `rgba(6,5,4,${0.45 * a})`); g.addColorStop(1, 'rgba(6,5,4,0)');
-    ctx.fillStyle = g; ctx.fillRect(this.left, 600, VIEW_W, 90);
-    this.text('✧', 640, 626, { size: 14, alpha: 0.7 * a, color: '#ffd27a' });
-    this.text(text, 640, 652, { size: 24, italic: true, alpha: 0.9 * a, color: '#f2dfb8' });
+    ctx.font = `24px ${BODY}`;
+    const w = Math.max(300, ctx.measureText(text).width + 70), h = 74, x = 640 - w / 2, y = 604 + (1 - Math.min(1, t / 0.4)) * 16;
+    ctx.globalAlpha = a;
+    this.inkRect(x, y, w, h, 16, 7, { fill: 'rgba(10,8,6,0.86)', stroke: GOLD, alpha: 0.55 });
+    this.text(label, 640, y + 22, { size: 17, font: 'display', color: GOLD, alpha: 0.95, shadow: false });
+    this.text(text, 640, y + 50, { size: 24, alpha: 0.95, shadow: false });
+    ctx.globalAlpha = 1;
   }
 
   drawSelect(t, levels, save, assets, sel, muted, extra = {}) {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(8,6,5,0.35)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
-    this.text('choose a hollow', 640, 112, { size: 22, weight: 600, spacing: 8, caps: true, alpha: 0.8 });
-    this.line(560, 140, 720, 140, TEXT, 0.3);
+    ctx.fillStyle = 'rgba(6,5,4,0.45)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    this.text('Choose a level', 640, 108, { size: 44, font: 'display', alpha: 0.95 });
     const cw = 330, ch = 380, gap = 40;
     const x0 = 640 - (cw * 3 + gap * 2) / 2;
     levels.forEach((L, i) => {
-      const x = x0 + i * (cw + gap), y = 190;
-      const hov = (this.hover && this.hover.x >= x && this.hover.x <= x + cw && this.hover.y >= y && this.hover.y <= y + ch) || sel === i;
-      // preview
+      const x = x0 + i * (cw + gap), y = 178;
+      const hov = this.isHover(x, y, cw, ch) || sel === i;
+      // preview window into the level
       ctx.save();
-      ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 3); ctx.clip();
+      ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 16); ctx.clip();
       const sky = assets.get(`bg_${L.key}_sky`);
-      const k = Math.max(cw / sky.width, ch / sky.height) * (hov ? 1.04 : 1);
-      ctx.globalAlpha = hov ? 0.95 : 0.75;
+      const k = Math.max(cw / sky.width, ch / sky.height) * (hov ? 1.05 : 1);
+      ctx.globalAlpha = hov ? 1 : 0.8;
       ctx.drawImage(sky, x + cw / 2 - (sky.width * k) / 2, y + ch / 2 - (sky.height * k) / 2, sky.width * k, sky.height * k);
       for (const l of ['far', 'mid', 'near']) {
         const im = assets.get(`bg_${L.key}_${l}`), kk = (ch * 1.25) / im.height;
         ctx.drawImage(im, 0, 0, cw / kk, im.height, x, y - ch * 0.2, cw, ch * 1.25);
       }
-      const g = ctx.createLinearGradient(0, y + ch * 0.35, 0, y + ch);
-      g.addColorStop(0, 'rgba(8,6,5,0)'); g.addColorStop(1, 'rgba(8,6,5,0.88)');
+      const g = ctx.createLinearGradient(0, y + ch * 0.4, 0, y + ch);
+      g.addColorStop(0, 'rgba(6,5,4,0)'); g.addColorStop(1, 'rgba(6,5,4,0.92)');
       ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x, y, cw, ch);
       ctx.restore();
-      ctx.strokeStyle = rgba(hov ? L.palette.rim : TEXT, hov ? 0.75 : 0.25); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 3); ctx.stroke();
-      this.text(ROMAN[i], x + cw / 2, y + 250, { size: 20, weight: 600, spacing: 4, alpha: 0.6, color: L.palette.rim });
-      this.text(L.name, x + cw / 2, y + 285, { size: 34, weight: 500, alpha: 0.96 });
+      this.inkRect(x, y, cw, ch, 16, i * 13 + 5, { stroke: hov ? L.palette.rim : TEXT, alpha: hov ? 0.85 : 0.35, width: hov ? 2.2 : 1.6 });
+      this.text(`Level ${i + 1}`, x + cw / 2, y + 236, { size: 20, color: L.palette.rim, alpha: 0.9 });
+      this.text(L.name, x + cw / 2, y + 274, { size: 36, font: 'display' });
       const best = save.levels[L.id];
-      for (let s = 0; s < 3; s++) this.star(x + cw / 2 - 30 + s * 30, y + 326, 9, best && best.stars > s, L.palette.rim);
-      this.text(best ? `best  ${best.saved} saved  ·  ${fmtTime(best.time)}` : 'unflown', x + cw / 2, y + 355, { size: 17, italic: true, alpha: 0.6 });
+      for (let s = 0; s < 3; s++) this.star(x + cw / 2 - 32 + s * 32, y + 318, 11, best && best.stars > s, L.palette.rim);
+      this.text(best ? `Best: ${best.saved} saved in ${fmtTime(best.time)}` : 'Not played yet', x + cw / 2, y + 352, { size: 19, alpha: 0.75 });
       this.buttons.push({ x, y, w: cw, h: ch, action: `level:${i}` });
     });
-    this.button('back', this.left + 40, 32, 120, 40, 'title');
-    this.iconButton('mute', this.right - 44, 52, 18, 'mute', muted);
-    // tiny '~' mark: opens the code box (touch-friendly cheat entry)
-    this.text('~', this.right - 30, 650, { size: 26, alpha: 0.35 });
-    this.buttons.push({ x: this.right - 56, y: 624, w: 52, h: 52, action: 'codes' });
-    if (extra.cheats) this.text(extra.cheats, 640, 676, { size: 14, weight: 600, spacing: 3, caps: true, alpha: 0.5, color: '#ffd27a' });
-    this.text('1 · 2 · 3  or  tap a hollow', 640, 640, { size: 16, spacing: 3, caps: true, alpha: 0.38 });
-    if (extra.total) this.text(`secrets  ${extra.secrets} / ${extra.total}`, this.right - 70, 690, { size: 14, weight: 600, spacing: 3, caps: true, align: 'right', alpha: extra.secrets ? 0.55 : 0.3, color: '#ffd27a' });
+    this.button('Back', this.left + 36, 30, 120, 44, 'title');
+    this.iconButton('mute', this.right - 44, 52, 20, 'mute', muted);
+    this.text('Press 1, 2 or 3, or tap a level', 640, 600, { size: 19, alpha: 0.55 });
+    // little cheat box opener: a hand-drawn key
+    const kx = this.right - 46, ky = 662;
+    this.inkCircle(kx, ky, 20, 31, { fill: 'rgba(10,8,7,0.5)', alpha: 0.4 });
+    ctx.strokeStyle = rgba(TEXT, 0.6); ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(kx - 5, ky, 5, 0, TAU); ctx.moveTo(kx, ky); ctx.lineTo(kx + 10, ky); ctx.moveTo(kx + 7, ky); ctx.lineTo(kx + 7, ky + 5); ctx.moveTo(kx + 10, ky); ctx.lineTo(kx + 10, ky + 4); ctx.stroke();
+    ctx.lineCap = 'butt';
+    this.buttons.push({ x: kx - 26, y: ky - 26, w: 52, h: 52, action: 'codes' });
+    if (extra.total) this.text(`Secrets: ${extra.secrets} of ${extra.total}`, this.right - 80, 662, { size: 19, align: 'right', alpha: extra.secrets ? 0.85 : 0.5, color: GOLD });
+    if (extra.cheats) this.text(extra.cheats, 640, 690, { size: 17, alpha: 0.7, color: GOLD });
     if (extra.gold) {
       // the golden jelly: tap to wear it
-      const img = this.A.get('hero_0'), x = this.left + 70, y = 668, on = extra.skin === 'gold';
-      ctx.save(); ctx.globalAlpha = on ? 1 : 0.55;
-      ctx.fillStyle = on ? 'rgba(255,200,100,0.18)' : 'rgba(10,8,7,0.3)';
-      ctx.beginPath(); ctx.arc(x, y, 26, 0, TAU); ctx.fill();
-      ctx.strokeStyle = rgba('#ffd27a', on ? 0.8 : 0.35); ctx.lineWidth = 1; ctx.stroke();
+      const img = this.A.get('hero_0'), x = this.left + 66, y = 662, on = extra.skin === 'gold';
+      ctx.save();
+      this.inkCircle(x, y, 26, 17, { fill: on ? 'rgba(255,200,100,0.2)' : 'rgba(10,8,7,0.45)', stroke: GOLD, alpha: on ? 0.85 : 0.4 });
+      ctx.globalAlpha = on ? 1 : 0.6;
       ctx.drawImage(img, x - 24, y - 24, 48, 48);
       if (on) { ctx.globalCompositeOperation = 'color'; ctx.fillStyle = 'rgba(217,162,58,0.7)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, TAU); ctx.fill(); }
       ctx.restore();
-      this.text(on ? 'golden' : 'jelly', x + 40, y + 2, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.5, color: '#ffd27a' });
+      this.text(on ? 'Golden jelly' : 'Tap for gold', x + 38, y + 1, { size: 18, align: 'left', alpha: 0.75, color: GOLD });
       this.buttons.push({ x: x - 30, y: y - 30, w: 60, h: 60, action: 'skin' });
     }
   }
@@ -208,15 +306,12 @@ export class UI {
   drawHUD(game, muted, debugFps) {
     const ctx = this.ctx, pal = game.level.palette;
     const n = game.aliveCount();
-    // flock count
-    const hero = this.A.get('hero_0');
-    ctx.globalAlpha = 0.95;
     const L0 = this.left;
-    ctx.drawImage(hero, L0 + 30, 22, 46, 46);
-    ctx.globalAlpha = 1;
-    this.text(`${n}`, L0 + 82, 46, { size: 30, weight: 600, align: 'left', alpha: 0.92, num: true });
-    this.text('flock', L0 + 84 + (n > 9 ? 34 : 18), 48, { size: 14, weight: 600, spacing: 3, caps: true, align: 'left', alpha: 0.45 });
-    // effects
+    // flock count: the jelly and a big hand-printed number
+    const hero = this.A.get('hero_0');
+    ctx.drawImage(hero, L0 + 24, 16, 54, 54);
+    this.text(`× ${n}`, L0 + 82, 44, { size: 32, font: 'display', align: 'left' });
+    // effects with countdown rings
     let ex = L0 + 190;
     for (const k of FX_ICON) {
       const v = game.fx[k];
@@ -229,93 +324,90 @@ export class UI {
       const sz = SPR.orb.size * (r / SPR.orb.r);
       ctx.drawImage(img, ex - sz / 2, 45 - sz / 2, sz, sz);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = rgba(TEXT, 0.15); ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(TEXT, 0.15); ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(ex, 45, r + 5, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = rgba(ORB_COLORS[k], 0.9);
+      ctx.strokeStyle = rgba(ORB_COLORS[k], 0.95);
       ctx.beginPath(); ctx.arc(ex, 45, r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * (v / FX_DUR[k])); ctx.stroke();
-      ex += 52;
+      ex += 54;
     }
-    // progress line
-    const L = game.level, px0 = 470, px1 = 810, py = 30;
-    this.line(px0, py, px1, py, TEXT, 0.18);
-    const prog = Math.min(1, (game.camX + VIEW_W / 2) / L.length);
-    this.line(px0, py, px0 + (px1 - px0) * prog, py, pal.rim, 0.55);
+    // progress thread: lanterns and the gate
+    const Lv = game.level, px0 = 470, px1 = 810, py = 32;
+    this.line(px0, py, px1, py, TEXT, 0.25, 2.2);
+    const prog = Math.min(1, (game.camX + VIEW_W / 2) / Lv.length);
+    this.line(px0, py, px0 + (px1 - px0) * prog, py, pal.rim, 0.75, 2.6);
     for (const c of game.checkpoints) {
-      const x = px0 + (px1 - px0) * (c.x / L.length);
-      ctx.fillStyle = rgba(c.lit ? (pal.lantern || pal.accent) : TEXT, c.lit ? 0.9 : 0.35);
-      ctx.beginPath(); ctx.arc(x, py, 2.2, 0, TAU); ctx.fill();
+      const x = px0 + (px1 - px0) * (c.x / Lv.length);
+      ctx.fillStyle = rgba(c.lit ? (pal.lantern || pal.accent) : TEXT, c.lit ? 0.95 : 0.4);
+      ctx.beginPath(); ctx.arc(x, py, 3.4, 0, TAU); ctx.fill();
     }
-    const gx = px0 + (px1 - px0) * (game.gate.x / L.length);
-    ctx.strokeStyle = rgba(pal.rim, 0.7); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(gx, py, 4, 0, TAU); ctx.stroke();
-    ctx.fillStyle = rgba(TEXT, 0.95);
-    ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 3, 0, TAU); ctx.fill();
+    const gx = px0 + (px1 - px0) * (game.gate.x / Lv.length);
+    this.inkCircle(gx, py, 6, 3, { stroke: pal.rim, alpha: 0.85, width: 1.8 });
+    ctx.fillStyle = rgba(TEXT, 1);
+    ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 4.5, 0, TAU); ctx.fill();
 
-    this.iconButton('pause', this.right - 44, 44, 18, 'pause');
-    this.iconButton('mute', this.right - 92, 44, 18, 'mute', muted);
+    this.iconButton('pause', this.right - 44, 44, 20, 'pause');
+    this.iconButton('mute', this.right - 96, 44, 20, 'mute', muted);
 
-    // level intro
+    // level intro card
     if (game.stats.time < 4 && game.stats.retries === 0 && n > 0) {
       const t = game.stats.time, a = Math.min(1, t / 0.8) * Math.min(1, (4 - t) / 1.2);
-      const idx = game.level.id - 1;
-      this.text(ROMAN[idx] || '', 640, 250, { size: 20, weight: 600, spacing: 6, alpha: 0.7 * a, color: pal.rim });
-      this.text(game.level.name, 640, 300, { size: 64, weight: 500, spacing: 6, alpha: 0.95 * a });
+      this.text(`Level ${game.level.id}`, 640, 246, { size: 24, alpha: 0.85 * a, color: pal.rim });
+      this.text(game.level.name, 640, 300, { size: 72, font: 'display', alpha: 0.95 * a });
     }
-    // lost
+    // flock lost
     if (n === 0 && !game.completing) {
       const a = Math.min(1, game.overTimer / 0.6);
-      this.text('the flock is lost', 640, 330, { size: 40, italic: true, alpha: 0.85 * a });
-      this.text('returning to the last lantern', 640, 378, { size: 16, weight: 600, spacing: 4, caps: true, alpha: 0.45 * a });
+      this.text('Your flock is lost', 640, 326, { size: 52, font: 'display', alpha: 0.95 * a });
+      this.text('Back to the last lantern…', 640, 380, { size: 24, alpha: 0.7 * a });
     }
     if (debugFps != null) {
-      this.text(`${debugFps.toFixed(0)} fps  ·  bodies ${window.Matter.Composite.allBodies(game.world).length}  ·  x ${Math.round(game.camX)}`, L0 + 30, 92, { size: 15, weight: 600, align: 'left', alpha: 0.8 });
+      this.text(`${debugFps.toFixed(0)} fps   bodies ${window.Matter.Composite.allBodies(game.world).length}   x ${Math.round(game.camX)}`, L0 + 30, 96, { size: 16, align: 'left', alpha: 0.8 });
     }
   }
 
   drawPause(pal, sound, quality = 'auto') {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(6,5,4,0.66)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
-    this.text('paused', 640, 220, { size: 46, italic: true, alpha: 0.92 });
-    this.line(580, 258, 700, 258, pal.rim, 0.45);
-    this.button('resume', 520, 300, 240, 46, 'resume', { primary: true, accent: pal.rim });
-    this.button('last lantern', 520, 360, 240, 46, 'retry');
-    this.button('restart', 520, 420, 240, 46, 'restart');
-    this.button('hollows', 520, 480, 240, 46, 'levels');
-    const vol = sound.muted ? 'muted' : sound.volume > 0.8 ? 'full' : sound.volume > 0.5 ? 'soft' : 'hush';
-    this.button(`sound · ${vol}`, 410, 540, 220, 36, 'volume');
+    ctx.fillStyle = 'rgba(5,4,3,0.7)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    this.text('Paused', 640, 200, { size: 60, font: 'display' });
+    this.button('Resume', 510, 270, 260, 52, 'resume', { primary: true, accent: pal.rim });
+    this.button('Back to lantern', 510, 334, 260, 48, 'retry');
+    this.button('Restart level', 510, 394, 260, 48, 'restart');
+    this.button('Level select', 510, 454, 260, 48, 'levels');
+    const vol = sound.muted ? 'off' : sound.volume > 0.8 ? 'loud' : sound.volume > 0.5 ? 'medium' : 'quiet';
+    this.button(`Sound: ${vol}`, 400, 524, 230, 42, 'volume');
     const qn = { auto: 'auto', 2: 'high', 1: 'medium', 0: 'low' }[quality];
-    this.button(`quality · ${qn}`, 650, 540, 220, 36, 'quality');
-    this.text('esc  resume  ·  r  last lantern  ·  m  mute', 640, 610, { size: 15, spacing: 3, caps: true, alpha: 0.4 });
+    this.button(`Quality: ${qn}`, 650, 524, 230, 42, 'quality');
+    this.text('Esc resume     R back to lantern     M mute', 640, 610, { size: 18, alpha: 0.5 });
   }
 
   drawResult(t, level, res, best, isLast) {
     const ctx = this.ctx, pal = level.palette;
     const a = Math.min(1, t / 0.8);
-    ctx.fillStyle = `rgba(6,5,4,${0.5 * a})`; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = `rgba(5,4,3,${0.55 * a})`; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = a;
-    this.panel(400, 130, 480, 470, 0.4);
-    this.text(level.name, 640, 190, { size: 40, weight: 500, alpha: 0.95 });
-    this.text('the flock is home', 640, 230, { size: 20, italic: true, alpha: 0.65 });
-    this.line(560, 258, 720, 258, pal.rim, 0.45);
+    this.panel(390, 122, 500, 486, 0.72);
+    this.text(level.name, 640, 178, { size: 44, font: 'display' });
+    this.text('Your flock made it home', 640, 220, { size: 22, alpha: 0.75 });
     for (let s = 0; s < 3; s++) {
       const k = Math.min(1, Math.max(0, (t - 0.5 - s * 0.35) * 3));
-      this.star(580 + s * 60, 310, 20 * (0.7 + 0.3 * k), s < res.stars && k > 0, pal.rim, Math.max(0.3, k));
+      this.star(576 + s * 64, 282, 22 * (0.7 + 0.3 * k), s < res.stars && k > 0, pal.rim, Math.max(0.3, k));
     }
-    this.text(`${res.saved}`, 530, 385, { size: 44, weight: 500, num: true });
-    this.text('saved', 530, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
-    this.text(`${res.max}`, 640, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
-    this.text('gathered', 640, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
-    this.text(fmtTime(res.time), 750, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
-    this.text('time', 750, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
-    if (res.glimmerTotal) this.text(`glimmers  ${res.glimmers} / ${res.glimmerTotal}`, 640, 448, { size: 15, weight: 600, spacing: 3, caps: true, alpha: 0.55, color: pal.accent });
-    if (res.full) this.text('every seed carried home  ·  the gate remembers gold', 640, 108, { size: 20, italic: true, alpha: 0.8 * Math.min(1, t / 1.5), color: '#ffd27a' });
+    const col = (x, v, label, al = 1) => {
+      this.text(v, x, 362, { size: 44, font: 'display', alpha: al });
+      this.text(label, x, 398, { size: 19, alpha: 0.6 });
+    };
+    col(526, `${res.saved}`, 'saved');
+    col(640, `${res.max}`, 'collected', 0.8);
+    col(754, fmtTime(res.time), 'time', 0.8);
+    if (res.glimmerTotal) this.text(`Glimmers: ${res.glimmers} of ${res.glimmerTotal}`, 640, 434, { size: 20, alpha: 0.8, color: pal.accent });
+    if (res.full) this.text('Nobody left behind. The gate turns gold.', 640, 96, { size: 24, alpha: 0.9 * Math.min(1, t / 1.5), color: GOLD });
     const next = level.stars.find((s) => res.saved < s);
-    this.text(next ? `save ${next} for the next star` : best && best.isNew ? 'a new best' : 'every star is yours', 640, 478, { size: 17, italic: true, alpha: 0.6 });
-    const bw = 136, by = 516;
-    this.button('retry', 420, by, bw, 44, 'restart');
-    this.button('hollows', 572, by, bw, 44, 'levels');
-    if (!isLast) this.button('next', 724, by, bw, 44, 'next', { primary: true, accent: pal.rim });
-    else this.button('title', 724, by, bw, 44, 'title', { primary: true, accent: pal.rim });
+    this.text(next ? `Save ${next} to earn the next star` : best && best.isNew ? 'New best!' : 'All stars earned', 640, 466, { size: 21, alpha: 0.75 });
+    const bw = 140, by = 516;
+    this.button('Retry', 414, by, bw, 48, 'restart');
+    this.button('Levels', 570, by, bw, 48, 'levels');
+    if (!isLast) this.button('Next', 726, by, bw, 48, 'next', { primary: true, accent: pal.rim });
+    else this.button('Title', 726, by, bw, 48, 'title', { primary: true, accent: pal.rim });
     ctx.globalAlpha = 1;
   }
 }

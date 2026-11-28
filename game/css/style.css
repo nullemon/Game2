@@ -15,23 +15,23 @@ canvas#game {
 #mw-code {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(4, 3, 2, 0.55); z-index: 10;
-  font-family: "Cormorant Garamond", Georgia, serif; color: #e8dcc6;
+  font-family: "IM Fell English", Georgia, serif; color: #efe2c8;
 }
 #mw-code form {
   display: flex; flex-direction: column; gap: 14px; align-items: center;
-  padding: 28px 34px; border: 1px solid rgba(232, 220, 198, 0.25);
-  background: rgba(12, 10, 8, 0.82); border-radius: 4px;
+  padding: 28px 34px; border: 2px solid rgba(239, 226, 200, 0.35);
+  background: rgba(12, 10, 8, 0.9); border-radius: 18px 22px 16px 20px;
 }
-#mw-code label { font-size: 15px; letter-spacing: 5px; text-transform: uppercase; opacity: 0.7; }
+#mw-code label { font: 26px Rakkas, Georgia, serif; opacity: 0.9; }
 #mw-code input {
-  width: min(70vw, 300px); padding: 8px 10px; font: italic 24px "Cormorant Garamond", Georgia, serif;
+  width: min(70vw, 300px); padding: 8px 10px; font: 26px "IM Fell English", Georgia, serif;
   color: #f2e8d6; background: transparent; border: 0; border-bottom: 1px solid rgba(232, 220, 198, 0.4);
   text-align: center; outline: none;
 }
 #mw-code input::placeholder { color: rgba(232, 220, 198, 0.4); font-size: 16px; }
 #mw-code .mw-code-row { display: flex; gap: 12px; }
 #mw-code button {
-  font: 600 13px "Cormorant Garamond", Georgia, serif; letter-spacing: 4px; text-transform: uppercase;
+  font: 20px Rakkas, Georgia, serif;
   color: #e8dcc6; background: transparent; border: 1px solid rgba(232, 220, 198, 0.35);
-  padding: 7px 16px; cursor: pointer;
+  padding: 6px 22px; cursor: pointer; border-radius: 14px 16px 13px 17px;
 }

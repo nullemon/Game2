@@ -117,7 +117,7 @@ const S = {
   pendingHot: null, deckFlash: 0,
 };
 
-const cheats = new Cheats((text, on) => { sound.secretChime(); S.toast = { text, t: 0 }; });
+const cheats = new Cheats((text, on) => { sound.secretChime(); S.toast = { text, t: 0, label: on ? 'Cheat on' : 'Cheats' }; });
 Game.cheats = cheats;
 cheats.onChange((code, on) => {
   if (code === 'pixels' && on !== !!secrets.data.retro) toggleRetro();
@@ -126,8 +126,8 @@ cheats.onChange((code, on) => {
   if (code === null && renderer) { renderer.mossmap = false; renderer.skin = secrets.goldUnlocked ? secrets.data.skin : 'default'; }
 });
 function cheatLine() {
-  const on = [...cheats.active].map((k) => CHEATS[k].name.toLowerCase());
-  return on.length ? `cheats  ·  ${on.join('  ·  ')}` : '';
+  const on = [...cheats.active].map((k) => CHEATS[k].name);
+  return on.length ? `Cheats on: ${on.join(', ')}` : '';
 }
 
 // a found secret: soft chime + one poetic line
@@ -135,13 +135,13 @@ function discover(id, line) {
   const fresh = id ? secrets.find(id) : true;
   if (!fresh) return false;
   sound.secretChime();
-  S.toast = { text: line || SECRETS[id], t: 0 };
+  S.toast = { text: line || SECRETS[id], t: 0, label: id ? `Secret found  ${secrets.count} of ${secrets.total}` : 'Secret found' };
   return true;
 }
 function toggleRetro() {
   secrets.set('retro', !secrets.data.retro);
   sound.setRetro(secrets.data.retro);
-  if (!discover('retro')) { sound.secretChime(); S.toast = { text: secrets.data.retro ? 'an old cartridge hums awake' : 'back to the present', t: 0 }; }
+  if (!discover('retro')) { sound.secretChime(); S.toast = { text: secrets.data.retro ? 'Retro mode on' : 'Retro mode off', t: 0, label: 'Retro' }; }
 }
 
 function transition(cb, speed = 2.6) {
@@ -178,18 +178,18 @@ const hooks = {
   gameover: () => transition(() => { S.game.respawn(); }, 1.6),
   secret: (id) => discover(id),
   owl: () => { sound.hoot(); discover('owl'); },
-  goldglimmer: () => { sound.secretChime(); S.toast = { text: 'the owl\'s gift glows warm in the flock', t: 0 }; },
+  goldglimmer: () => { sound.secretChime(); S.toast = { text: 'The owl dropped a golden glimmer', t: 0, label: 'Gift' }; },
   glade: (lvl) => {
     if (!secrets.glade(lvl)) return;
     const n = secrets.gladeCount;
-    if (n >= 3) { discover('glades'); setTimeout(() => { S.toast = { text: 'the golden jelly stirs  ·  tap the jelly on the level list', t: 0 }; }, 3200); }
-    else discover(null, `a hidden glade  ·  ${n} of 3`);
+    if (n >= 3) { discover('glades'); setTimeout(() => { S.toast = { text: 'Tap the jelly on the level screen to wear it', t: 0, label: 'Golden jelly unlocked' }; }, 3200); }
+    else discover(null, `Hidden glade ${n} of 3`);
   },
   complete: (res) => {
     if (cheats.gameplayActive) {
       S.best = { ...(save.levels[S.game.level.id] || {}), isNew: false };
       S.result = res; S.resultT = 0; S.state = 'result';
-      S.toast = { text: 'flown with cheats  ·  bests stay untouched', t: 0 };
+      S.toast = { text: 'Cheats were on, so this run isn\'t saved as a best', t: 0, label: 'Cheats' };
       return;
     }
     if (res.full) discover('flock');
@@ -440,7 +440,7 @@ function drawScene(ctx, dt) {
   }
   if (S.toast) {
     S.toast.t += dt;
-    uiFrame(() => ui.drawSecretToast(S.toast.text, S.toast.t));
+    uiFrame(() => ui.drawSecretToast(S.toast.text, S.toast.t, S.toast.label));
     if (S.toast.t > 4.5) S.toast = null;
   }
   if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
@@ -472,15 +472,15 @@ function drawDeck(dt) {
   bg.addColorStop(0, deckRgba(pal.rim, 0.16)); bg.addColorStop(0.08, '#0a0807'); bg.addColorStop(1, '#040303');
   ctx.fillStyle = bg; ctx.fillRect(0, d.hingeTop, d.w, d.y + d.h - d.hingeTop);
   const cx = d.w / 2, top = d.y, H = d.h, W = d.w;
-  const font = (sz, w = 500, it = false) => `${it ? 'italic ' : ''}${w} ${sz}px "Cormorant Garamond", Georgia, serif`;
+  const font = (sz, w = 500, it = false) => (w >= 600 ? `${sz}px Rakkas, Georgia, serif` : `${it ? 'italic ' : ''}${sz}px "IM Fell English", Georgia, serif`);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   S.deckButtons = [];
   S.deckFlash = Math.max(0, S.deckFlash - dt * 2.5);
   if (!g || S.state !== 'play') {
-    ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.font = font(Math.min(44, H * 0.16), 500);
-    ctx.fillText('M O S S W I N G', cx, top + H * 0.42);
+    const logo = assets.get('logo');
+    if (logo) { const lw = Math.min(W * 0.6, 560), lh = lw * logo.height / logo.width; ctx.drawImage(logo, cx - lw / 2, top + H * 0.38 - lh / 2, lw, lh); }
     ctx.fillStyle = deckRgba(DECK_TEXT, 0.4); ctx.font = font(Math.min(20, H * 0.07), 400, true);
-    ctx.fillText(S.state === 'pause' ? 'paused  ·  tap resume above' : 'flex mode  ·  the hollows above, your wings below', cx, top + H * 0.6);
+    ctx.fillText(S.state === 'pause' ? 'Paused. Tap Resume above.' : 'Flex mode: the game is up top, your controls down here', cx, top + H * 0.68);
     return;
   }
   const L = g.level, pad = Math.min(W, H) * 0.06;
@@ -488,10 +488,8 @@ function drawDeck(dt) {
   const hero = assets.get('hero_0'), hs = Math.min(64, H * 0.24);
   ctx.drawImage(hero, pad, top + pad, hs, hs);
   ctx.fillStyle = deckRgba(DECK_TEXT, 0.95); ctx.textAlign = 'left';
-  ctx.font = `400 ${Math.round(hs * 0.7)}px Marcellus, Georgia, serif`;
-  ctx.fillText(String(g.aliveCount()), pad + hs + 10, top + pad + hs / 2);
-  ctx.font = font(13, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.45);
-  ctx.fillText('F L O C K', pad + hs + 12, top + pad + hs + 6);
+  ctx.font = `${Math.round(hs * 0.7)}px Rakkas, Georgia, serif`;
+  ctx.fillText(`× ${g.aliveCount()}`, pad + hs + 10, top + pad + hs / 2);
   // power-ups with countdown rings
   let ex = pad + 22;
   const ey = top + pad + hs + 42;
@@ -505,7 +503,7 @@ function drawDeck(dt) {
   }
   // centre: the level as a thread with lanterns and the gate
   const px0 = W * 0.3, px1 = W * 0.68, py = top + H * 0.32;
-  ctx.textAlign = 'center'; ctx.font = font(Math.min(24, H * 0.085), 500); ctx.fillStyle = deckRgba(DECK_TEXT, 0.8);
+  ctx.textAlign = 'center'; ctx.font = font(Math.min(30, H * 0.1), 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.8);
   ctx.fillText(L.name, (px0 + px1) / 2, py - 26);
   ctx.strokeStyle = deckRgba(DECK_TEXT, 0.18); ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px1, py); ctx.stroke();
@@ -521,7 +519,7 @@ function drawDeck(dt) {
   ctx.strokeStyle = deckRgba(pal.rim, 0.8); ctx.beginPath(); ctx.arc(gx, py, 7, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = deckRgba(DECK_TEXT, 1); ctx.beginPath(); ctx.arc(px0 + (px1 - px0) * prog, py, 5, 0, Math.PI * 2); ctx.fill();
   ctx.font = font(15, 400, true); ctx.fillStyle = deckRgba(DECK_TEXT, 0.4);
-  ctx.fillText('tap anywhere to fly  ·  hold to keep rising', (px0 + px1) / 2, top + H * 0.62);
+  ctx.fillText('Tap anywhere to fly. Hold to keep rising.', (px0 + px1) / 2, top + H * 0.62);
   // right: the wing pad, which breathes and flares on every stroke
   const pr = Math.min(H * 0.3, W * 0.09), pxc = W - pad - pr - 10, pyc = top + H * 0.55;
   const flare = S.deckFlash;
@@ -530,7 +528,7 @@ function drawDeck(dt) {
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(pxc, pyc, pr * 2.2, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = deckRgba(pal.rim, 0.5 + 0.4 * flare); ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(pxc, pyc, pr * (1 - 0.06 * flare + 0.02 * Math.sin(S.t * 2)), 0, Math.PI * 2); ctx.stroke();
-  ctx.font = font(15, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.6); ctx.fillText('F L Y', pxc, pyc);
+  ctx.font = font(26, 600); ctx.fillStyle = deckRgba(DECK_TEXT, 0.75); ctx.fillText('Fly', pxc, pyc);
   // small pause + mute
   const bs = 18, by = top + pad + 6;
   const btn = (x, label, action) => {
@@ -602,7 +600,7 @@ window.__mw = { sound, cheats, fold, view,
 
 (async function boot() {
   requestAnimationFrame(frame);
-  try { document.fonts && document.fonts.load('500 40px "Cormorant Garamond"'); document.fonts.load('400 30px Marcellus'); } catch (e) { /* ignore */ }
+  try { document.fonts && document.fonts.load('40px Rakkas'); document.fonts.load('24px "IM Fell English"'); document.fonts.load('italic 24px "IM Fell English"'); } catch (e) { /* ignore */ }
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
@@ -612,7 +610,7 @@ window.__mw = { sound, cheats, fold, view,
   renderer.mossmap = cheats.has('mossmap');
   resize();
   sound.retro = !!secrets.data.retro;
-  if (SEASON) setTimeout(() => discover('seasons', SEASON === 'winter' ? 'snow has found the hollows' : SEASON === 'halloween' ? 'the lanterns grin tonight' : 'a year of flying  ·  thank you'), 2500);
+  if (SEASON) setTimeout(() => discover('seasons', SEASON === 'winter' ? 'It\'s snowing in the hollows' : SEASON === 'halloween' ? 'The lanterns are grinning tonight' : 'One year of flying. Thank you!'), 2500);
   renderer.reduced = reducedMotion;
   renderer.setPixelScale(view.scale * view.dpr);
   if (settings.quality !== 'auto') renderer.quality = settings.quality;

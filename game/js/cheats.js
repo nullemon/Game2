@@ -6,16 +6,16 @@
 const STORE = 'mosswing_cheats_v1';
 
 export const CHEATS = {
-  glassheart: { name: 'Glass Heart', line: 'nothing here can break you', gameplay: true },
-  bloom:      { name: 'Bloom', line: 'the flock begins ten strong', gameplay: true },
-  featherfall:{ name: 'Featherfall', line: 'the air holds you gently', gameplay: true },
-  slowdream:  { name: 'Slow Dream', line: 'time drifts at half a breath', gameplay: true },
-  colossus:   { name: 'Colossus', line: 'grown large, and staying so', gameplay: true },
-  pebble:     { name: 'Pebble', line: 'small enough for every crack', gameplay: true },
-  wayfinder:  { name: 'Wayfinder', line: 'press N (or tap the top-right corner) to leap to the next lantern', gameplay: true },
-  pixels:     { name: 'Pixels', line: 'the old way of seeing', gameplay: false },
-  golden:     { name: 'Golden', line: 'a gilded skin, freely given', gameplay: false },
-  mossmap:    { name: 'Moss Map', line: 'secrets glow where they hide', gameplay: false },
+  glassheart: { name: 'Glass Heart', line: 'Hazards can\'t hurt you', gameplay: true },
+  bloom:      { name: 'Bloom', line: 'Start every level with ten', gameplay: true },
+  featherfall:{ name: 'Featherfall', line: 'Low gravity', gameplay: true },
+  slowdream:  { name: 'Slow Dream', line: 'Half-speed game', gameplay: true },
+  colossus:   { name: 'Colossus', line: 'Your flock stays big', gameplay: true },
+  pebble:     { name: 'Pebble', line: 'Your flock stays tiny', gameplay: true },
+  wayfinder:  { name: 'Wayfinder', line: 'Press N or tap under the top-right buttons to skip ahead', gameplay: true },
+  pixels:     { name: 'Pixels', line: 'Retro pixel mode', gameplay: false },
+  golden:     { name: 'Golden', line: 'Golden jelly skin', gameplay: false },
+  mossmap:    { name: 'Moss Map', line: 'Secrets glow where they hide', gameplay: false },
 };
 
 export class Cheats {
@@ -45,7 +45,7 @@ export class Cheats {
     if (code === 'clear' || code === 'reset') {
       const had = this.active.size;
       this.active.clear(); this.save();
-      this.onToast(had ? 'all cheats released' : 'no cheats to release', false);
+      this.onToast(had ? 'All cheats turned off' : 'No cheats were on', false);
       this.listeners.forEach((f) => f(null, false));
       return true;
     }
@@ -57,7 +57,7 @@ export class Cheats {
     const on = !this.active.has(code);
     if (on) this.active.add(code); else this.active.delete(code);
     this.save();
-    this.onToast(on ? `${c.name.toLowerCase()} — ${c.line}` : `${c.name.toLowerCase()} — released`, on);
+    this.onToast(on ? `${c.name}: ${c.line}` : `${c.name} turned off`, on);
     this.listeners.forEach((f) => f(code, on));
     return true;
   }
@@ -89,9 +89,9 @@ export class Cheats {
     wrap.id = 'mw-code';
     wrap.innerHTML = `
       <form>
-        <label for="mw-code-in">whisper a word</label>
+        <label for="mw-code-in">Enter a cheat code</label>
         <input id="mw-code-in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" />
-        <div class="mw-code-row"><button type="submit">speak</button><button type="button" data-x>close</button></div>
+        <div class="mw-code-row"><button type="submit">OK</button><button type="button" data-x>Cancel</button></div>
       </form>`;
     document.body.appendChild(wrap);
     const input = wrap.querySelector('input');
@@ -102,7 +102,7 @@ export class Cheats {
       e.preventDefault();
       if (!this.enter(input.value)) {
         input.value = '';
-        input.placeholder = 'the moss does not know that word';
+        input.placeholder = 'Unknown code, try again';
         return;
       }
       close();

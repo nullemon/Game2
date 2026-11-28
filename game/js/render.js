@@ -965,7 +965,7 @@ export class Renderer {
     }
 
     // hints
-    ctx.font = 'italic 500 22px "Cormorant Garamond", Georgia, serif';
+    ctx.font = '23px "IM Fell English", Georgia, serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const h of L.hints) {
       if (!vis(h.x, 300)) continue;
@@ -1071,7 +1071,7 @@ export class Renderer {
       ctx.drawImage(A.get(`orb_${o.kind}`), -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
       if (o.kind === 'clone' && o.n > 1) {
-        ctx.font = '600 15px "Cormorant Garamond", Georgia, serif';
+        ctx.font = '17px Rakkas, Georgia, serif';
         ctx.fillStyle = rgba(pal.text, 0.75); ctx.textAlign = 'center';
         ctx.fillText(`${o.n}`, o.x, y + o.r + 16);
       }
@@ -1227,7 +1227,7 @@ export class Renderer {
 
     if (game.toast) {
       const tt = game.toast, a = clamp(1 - tt.t / 1.4, 0, 1);
-      ctx.font = '500 26px "Cormorant Garamond", Georgia, serif';
+      ctx.font = '28px Rakkas, Georgia, serif';
       ctx.fillStyle = rgba(pal.text, a); ctx.textAlign = 'center';
       ctx.fillText(tt.text, tt.x, tt.y - 40 - tt.t * 30);
     }
