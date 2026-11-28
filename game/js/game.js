@@ -239,6 +239,12 @@ export class Game {
         break;
       }
       case 'stone': {
+        if (e.to && e.to[1] > e.y) {
+          // crusher: travel exactly down to the local floor surface
+          let fy = Infinity;
+          for (let x = e.x - e.w / 2; x <= e.x + e.w / 2; x += 10) fy = Math.min(fy, yAt(L.floor, x));
+          e = { ...e, to: [e.to[0], fy - e.h / 2 + 4] };
+        }
         const b = Bodies.rectangle(e.x, e.y, e.w, e.h, {
           isStatic: true, friction: 0.5, label: 'stone', chamfer: { radius: 6 }, collisionFilter: { category: CAT_TERRAIN },
         });

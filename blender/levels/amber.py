@@ -61,7 +61,7 @@ def render(path):
 # ============================================================================ SKY
 def build_sky():
     pct, spp = cfg(40)
-    s = L.new_scene(1920, 1080, spp, False, pct)
+    s = L.new_scene(1920, 1080, spp, False, pct, look="AgX - Punchy")
     s.cycles.volume_bounces = 1
     s.cycles.volume_max_steps = 160
     cd = bpy.data.cameras.new("SkyCam")
@@ -217,7 +217,8 @@ def build_far():
     pct, spp = cfg(32)
     L.new_scene(3840, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=0.0)
-    bpy.context.scene.view_settings.exposure = 0.6
+    bpy.context.scene.view_settings.exposure = 0.45
+    bpy.context.scene.view_settings.look = "AgX - Punchy"
     L.set_world(None, 0.3, top=hexcol("#56707e"), bottom=hexcol("#6c5a40"))
     L.sun(SUN_DIR, 12.0, SUN_COL, 1.5)
     rnd = random.Random(11)
@@ -289,7 +290,7 @@ def build_far():
     ob = mist.obj("FallMist", L.mat_volume("FallMistV", 0.22, "#eee4d2", 0.3))
     ob["no_wrap"] = True
 
-    vm = L.mat_volume("FarHaze", 0.05, "#f2d8aa", 0.55, falloff=(0.0, 1.2, 2.5), noise_amt=0.45,
+    vm = L.mat_volume("FarHaze", 0.05, "#f8d898", 0.55, falloff=(0.0, 1.2, 2.5), noise_amt=0.45,
                       noise_scale=0.3, W=W, zdecay=4.0, ydepth=(4, 44, 0.35))
     L.volume_box((W / 2, 26, 5.4), (W + 2, 56, 10.8), vm)
     L.cloud_gobo(-2, W + 2, 0, 90, 24, cell=0.5, thresh=-0.33, scale=0.16, seed=4, stretch=(1.0, 0.3))
@@ -325,7 +326,8 @@ def build_mid():
     L.new_scene(6400, 1080, spp, True, pct)
     L.strip_camera(W, tilt_deg=3.0)
     s = bpy.context.scene
-    s.view_settings.exposure = 0.7
+    s.view_settings.exposure = 0.55
+    s.view_settings.look = "AgX - Punchy"
     L.set_world(None, 0.55, top=hexcol("#3a6c86"), bottom=hexcol("#3a4a30"))
     L.sun(SUN_MID, 10.0, SUN_COL, 1.0)
     # warm front fill (no haze contribution): reveals moss, bark and leaf detail in the lit band
@@ -424,7 +426,7 @@ def build_mid():
                                        color2="#6f7a36"))
     bleaf.obj("MidFern", L.mat_leaf("MidFernM", dark="#24391a", light="#4d6a2a", trans="#c0b040", trans_amt=0.4))
 
-    vm = L.mat_volume("MidHaze", 0.05, "#f6e4b4", 0.7, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
+    vm = L.mat_volume("MidHaze", 0.05, "#fadca0", 0.7, falloff=(2.0, 0.7, 2.5), noise_amt=0.5,
                       noise_scale=0.25, W=W, zdecay=6.0)
     L.volume_box((W / 2, 9, 6.0), (W + 2, 26, 14), vm)
     rim = L.sun(Vector((-0.6, -0.75, -0.25)), 6.0, hexcol("#ffc580"), 2.0, name="RimMid")

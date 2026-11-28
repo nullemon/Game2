@@ -14,6 +14,10 @@ function loadSave() {
   return { levels: {} };
 }
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } }
+const SETTINGS_KEY = 'mosswing.settings';
+const settings = (() => { try { return { quality: 'auto', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch (e) { return { quality: 'auto' }; } })();
+function writeSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } }
+const reducedMotion = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
@@ -31,8 +35,10 @@ function resize() {
   view.ox = (w - VIEW_W * view.scale) / 2; view.oy = (h - VIEW_H * view.scale) / 2;
   view.dpr = dpr;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  if (renderer) renderer.setPixelScale(view.scale * dpr);
 }
 window.addEventListener('resize', resize);
+let renderer = null;
 resize();
 
 const assets = new Assets();
@@ -41,7 +47,6 @@ const input = new Input(canvas, view);
 input.onGesture = () => sound.unlock();
 canvas.addEventListener('pointermove', (e) => { ui.hover = input.toLogical(e); });
 
-let renderer = null;
 const ui = new UI(ctx, assets);
 let save = loadSave();
 
@@ -76,8 +81,14 @@ const hooks = {
   checkpoint: () => sound.checkpoint(),
   gate: () => sound.gate(),
   saved: () => {},
-  snap: () => sound.snap(),
+  snap: (sx) => sound.snap(sx),
+  arm: (sx) => sound.arm(sx),
   slam: () => sound.slam(),
+  rumble: (sx) => sound.rumble(sx),
+  thud: (k, sx) => sound.thud(k, sx),
+  wake: () => sound.wake(),
+  glimmer: (n) => sound.glimmer(n),
+  plop: (sx) => sound.plop(sx),
   gameover: () => transition(() => { S.game.respawn(); }, 1.6),
   complete: (res) => {
     const L = S.game.level;
@@ -100,6 +111,13 @@ function doAction(a) {
   sound.click();
   if (a === 'mute') { sound.toggleMute(); return; }
   if (a === 'volume') { sound.cycleVolume(); return; }
+  if (a === 'quality') {
+    const order = ['auto', 2, 1, 0];
+    settings.quality = order[(order.indexOf(settings.quality) + 1) % order.length];
+    renderer.quality = settings.quality === 'auto' ? 2 : settings.quality;
+    writeSettings(); return;
+  }
+  if (a === 'fullscreen') { toggleFullscreen(); return; }
   if (a === 'pause') { if (S.state === 'play') S.state = 'pause'; return; }
   if (a === 'resume') { S.state = 'play'; return; }
   if (a === 'retry') { transition(() => { S.game.respawn(); S.state = 'play'; }); return; }
@@ -118,6 +136,7 @@ function handleInput() {
   }
   const k = (c) => input.pressed(c);
   if (k('KeyM')) sound.toggleMute();
+  if (k('KeyF')) toggleFullscreen();
   switch (S.state) {
     case 'title':
       if (input.flapPressed() || k('Enter')) { sound.click(); transition(() => { S.state = 'select'; }); }
@@ -159,7 +178,7 @@ function frame(now) {
   if (fpsAcc > 0.5) {
     S.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
     // adaptive quality: step down if the device struggles for a few seconds
-    if (renderer && !document.hidden) {
+    if (renderer && !document.hidden && settings.quality === 'auto' && (S.state === 'play' || S.state === 'title')) {
       S.slow = S.fps < 45 ? (S.slow || 0) + 1 : 0;
       if (S.slow >= 6 && renderer.quality > 0) { renderer.quality--; S.slow = 0; console.info(`[mosswing] quality -> ${renderer.quality}`); }
     }
@@ -175,14 +194,18 @@ function frame(now) {
     let steps = 0;
     let pressed = S.state === 'play' && input.flapPressed();
     const holding = S.state === 'play' && input.holding();
+    if (g.slowmo > 0) { g.slowmo -= dt; S.acc -= dt * 0.65; }
     while (S.acc >= 1 / 60 && steps < 5) {
       g.step(S.state === 'play' ? { pressed, holding } : null);
       pressed = false; S.acc -= 1 / 60; steps++;
     }
     if (steps === 5) S.acc = 0;
     sound.update(dt, g.speedMult());
+    updateSoundscape(g);
   } else {
     sound.update(dt, 1);
+    sound.setTension(0);
+    if (S.state !== 'pause') sound.setLoops(0, 0, 0, 0);
   }
   if (S.state === 'result') S.resultT += dt;
 
@@ -212,19 +235,42 @@ function draw(dt) {
   } else if (S.state === 'title' || S.state === 'select') {
     const L = LEVELS[0];
     S.panX += dt * 26;
-    renderer.drawPanorama(L.key, L.palette, S.panX, S.t, dt, L.shafts);
-    if (S.state === 'title') ui.drawTitle(S.t, L.palette, sound.muted);
+    renderer.drawPanorama(L, S.panX, S.t, dt);
+    if (S.state === 'title') ui.drawTitle(S.t, L.palette, sound.muted, isFullscreen());
     else ui.drawSelect(S.t, LEVELS, save, assets, S.sel, sound.muted);
   } else if (S.game) {
     renderer.drawGame(S.game, S.state === 'pause' ? 0 : dt);
     if (S.state === 'play') ui.drawHUD(S.game, sound.muted, DEBUG ? S.fps : null);
-    else if (S.state === 'pause') ui.drawPause(S.game.level.palette, sound);
+    else if (S.state === 'pause') ui.drawPause(S.game.level.palette, sound, settings.quality);
     else if (S.state === 'result') ui.drawResult(S.resultT, S.game.level, S.result, S.best, S.levelIdx === LEVELS.length - 1);
   }
   if (S.fade > 0) { const fe = S.fade * S.fade * (3 - 2 * S.fade); ctx.fillStyle = `rgba(6,5,4,${fe})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   ctx.restore();
 }
 
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen() {
+  try {
+    if (isFullscreen()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+  } catch (e) { /* not supported */ }
+}
+
+// spatial loops (thornwheel whirr, vent whoosh) and the tension pulse
+function updateSoundscape(g) {
+  const al = g.moss.filter((m) => m.alive);
+  if (!al.length) { sound.setLoops(0, 0, 0, 0); sound.setTension(0); return; }
+  const cx = al.reduce((a, m) => a + m.body.position.x, 0) / al.length, cy = al.reduce((a, m) => a + m.body.position.y, 0) / al.length;
+  let wv = 0, wp = 0, vv = 0, vp = 0;
+  for (const w of g.wheels) { const d = Math.hypot(w.x - cx, w.y - cy), v = Math.max(0, 1 - d / 420); if (v > wv) { wv = v; wp = (w.x - g.camX - 640) / 640; } }
+  for (const v of g.vents) { const d = Math.hypot(v.x - cx, (v.mouthY + v.dir * v.h / 2) - cy), k = Math.max(0, 1 - d / 380); if (k > vv) { vv = k; vp = (v.x - g.camX - 640) / 640; } }
+  sound.setLoops(wv * wv, wp, vv, vp);
+  const mid = g.camX + VIEW_W / 2;
+  const tense = (g.level.tense || []).some(([a, b]) => mid > a - 200 && mid < b);
+  sound.setTension(tense ? 1 : 0);
+}
+
+window.addEventListener('blur', () => { if (S.state === 'play') S.state = 'pause'; });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && S.state === 'play') S.state = 'pause';
   if (sound.ctx) { if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume(); }
@@ -254,6 +300,9 @@ window.__mw = {
   await assets.load(PALETTES, (p) => { S.load = p; });
   renderer = new Renderer(ctx, assets);
   renderer.debug = DEBUG;
+  renderer.reduced = reducedMotion;
+  renderer.setPixelScale(view.scale * view.dpr);
+  if (settings.quality !== 'auto') renderer.quality = settings.quality;
   sound.onEvent = (name) => {
     const key = S.game ? S.game.level.key : LEVELS[0].key;
     if (name === 'bird' && PALETTES[key].birds && Math.random() < 0.6) renderer.spawnBirds();

@@ -94,7 +94,13 @@ export class UI {
     ctx.strokeStyle = rgba(TEXT, 0.8); ctx.lineWidth = 1.4; ctx.lineCap = 'round';
     ctx.beginPath();
     if (kind === 'pause') { ctx.moveTo(x - 4, y - 7); ctx.lineTo(x - 4, y + 7); ctx.moveTo(x + 4, y - 7); ctx.lineTo(x + 4, y + 7); }
-    else {
+    else if (kind === 'fullscreen') {
+      const d = muted ? -1 : 1, q = 7, e = 3; // muted flag reused as "is fullscreen"
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const cx = x + sx * q, cy = y + sy * q;
+        ctx.moveTo(cx - sx * e * d, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - sy * e * d);
+      }
+    } else {
       ctx.moveTo(x - 9, y - 3); ctx.lineTo(x - 5, y - 3); ctx.lineTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.lineTo(x - 5, y + 3); ctx.lineTo(x - 9, y + 3); ctx.closePath();
       if (muted) { ctx.moveTo(x + 4, y - 4); ctx.lineTo(x + 10, y + 4); ctx.moveTo(x + 10, y - 4); ctx.lineTo(x + 4, y + 4); }
       else { ctx.moveTo(x + 4, y - 4); ctx.quadraticCurveTo(x + 8, y, x + 4, y + 4); ctx.moveTo(x + 7, y - 7); ctx.quadraticCurveTo(x + 13, y, x + 7, y + 7); }
@@ -112,7 +118,7 @@ export class UI {
     this.line(540, 380, 540 + 200 * p, 380, TEXT, 0.6);
   }
 
-  drawTitle(t, pal, muted) {
+  drawTitle(t, pal, muted, fs = false) {
     const k = Math.min(1, Math.max(0, (t - 0.6) / 3.2)), a = k * k * (3 - 2 * k);
     this.text('MOSSWING', 640, 300, { size: 104, weight: 500, spacing: 26 + (1 - a) * 18, alpha: 0.86 * a });
     this.line(520, 372, 760, 372, pal.rim, 0.45 * a);
@@ -120,6 +126,7 @@ export class UI {
     const blink = 0.45 + 0.35 * Math.sin(t * 2.2);
     this.text('tap to begin', 640, 560, { size: 20, weight: 600, spacing: 6, caps: true, alpha: blink * a });
     this.iconButton('mute', VIEW_W - 44, 44, 18, 'mute', muted);
+    this.iconButton('fullscreen', VIEW_W - 92, 44, 18, 'fullscreen', fs);
   }
 
   drawSelect(t, levels, save, assets, sel, muted) {
@@ -227,7 +234,7 @@ export class UI {
     }
   }
 
-  drawPause(pal, sound) {
+  drawPause(pal, sound, quality = 'auto') {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(6,5,4,0.66)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.text('paused', 640, 220, { size: 46, italic: true, alpha: 0.92 });
@@ -237,7 +244,9 @@ export class UI {
     this.button('restart', 520, 420, 240, 46, 'restart');
     this.button('hollows', 520, 480, 240, 46, 'levels');
     const vol = sound.muted ? 'muted' : sound.volume > 0.8 ? 'full' : sound.volume > 0.5 ? 'soft' : 'hush';
-    this.button(`sound · ${vol}`, 540, 540, 200, 36, 'volume');
+    this.button(`sound · ${vol}`, 410, 540, 220, 36, 'volume');
+    const qn = { auto: 'auto', 2: 'high', 1: 'medium', 0: 'low' }[quality];
+    this.button(`quality · ${qn}`, 650, 540, 220, 36, 'quality');
     this.text('esc  resume  ·  r  last lantern  ·  m  mute', 640, 610, { size: 15, spacing: 3, caps: true, alpha: 0.4 });
   }
 
@@ -260,9 +269,10 @@ export class UI {
     this.text('gathered', 640, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
     this.text(fmtTime(res.time), 750, 385, { size: 44, weight: 500, alpha: 0.7, num: true });
     this.text('time', 750, 420, { size: 14, weight: 600, spacing: 4, caps: true, alpha: 0.5 });
+    if (res.glimmerTotal) this.text(`glimmers  ${res.glimmers} / ${res.glimmerTotal}`, 640, 448, { size: 15, weight: 600, spacing: 3, caps: true, alpha: 0.55, color: pal.accent });
     const next = level.stars.find((s) => res.saved < s);
-    this.text(next ? `save ${next} for the next star` : best && best.isNew ? 'a new best' : 'every star is yours', 640, 462, { size: 17, italic: true, alpha: 0.6 });
-    const bw = 136, by = 500;
+    this.text(next ? `save ${next} for the next star` : best && best.isNew ? 'a new best' : 'every star is yours', 640, 478, { size: 17, italic: true, alpha: 0.6 });
+    const bw = 136, by = 516;
     this.button('retry', 420, by, bw, 44, 'restart');
     this.button('hollows', 572, by, bw, 44, 'levels');
     if (!isLast) this.button('next', 724, by, bw, 44, 'next', { primary: true, accent: pal.rim });

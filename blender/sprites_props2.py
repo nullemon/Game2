@@ -321,12 +321,12 @@ def build_vent(path):
     bm, mb = bmesh.new(), bmesh.new()
     top = 0.92
     # crater rim: ring of chiselled stones around the mouth (mouth axis = +Z, later tilted toward the camera)
-    n = 12
+    n = 14
     for k in range(n):
         a = 2 * math.pi * k / n + rnd.uniform(-0.08, 0.08)
-        rr = 0.33 + rnd.uniform(-0.02, 0.03)
+        rr = 0.46 + rnd.uniform(-0.02, 0.03)
         c = Vector((math.cos(a) * rr * 1.2, math.sin(a) * rr, top - 0.1 + rnd.uniform(-0.04, 0.03)))
-        s_ = rnd.uniform(0.14, 0.19)
+        s_ = rnd.uniform(0.12, 0.16)
         vs = blob(bm, c, s_, k + 3, squash=(1.0, 0.9, 1.2), subdiv=3, rough=0.18)
         chisel(vs, rnd, c, 4, (0.65, 0.9))
         out = Vector((math.cos(a), math.sin(a), 0))
@@ -336,21 +336,21 @@ def build_vent(path):
     vs = blob(mb, (0, 0, 0.05), 1.0, 9, squash=(1.15, 0.75, 0.82), subdiv=5, rough=0.1, freq=2.0)
     for v in vs:
         d = math.hypot(v.co.x / 1.2, v.co.y)
-        if d < 0.34 and v.co.z > 0.4:
-            v.co.z = 0.4 - (0.34 - d) * 1.2
+        if d < 0.44 and v.co.z > 0.4:
+            v.co.z = 0.4 - (0.44 - d) * 1.2
         if v.co.z > top - 0.12:
             v.co.z = top - 0.12 + (v.co.z - top + 0.12) * 0.2
     for x, z, r in ((-0.95, 0.15, 0.17), (0.98, 0.12, 0.15), (-0.62, 0.45, 0.15), (0.66, 0.42, 0.16), (-0.25, 0.25, 0.12)):
         vv = blob(mb, (x, -0.35, z), r, int(x * 9 + 20), squash=(1.2, 0.9, 0.85), subdiv=3, rough=0.2)
         chisel(vv, rnd, Vector((x, -0.35, z)), 4, (0.7, 0.9))
-    T = Matrix.Rotation(math.radians(-24), 4, "X")  # tilt mouth toward camera
+    T = Matrix.Rotation(math.radians(28), 4, "X")  # tilt mouth toward camera
     for b_ in (bm, mb):
         for v in b_.verts:
             v.co = T @ v.co
             if abs(v.co.x) > 1.2:
                 v.co.x = math.copysign(1.2 + (abs(v.co.x) - 1.2) * 0.15, v.co.x)
         b_.normal_update()
-    samp = surface_samples(mb, 1700, rnd, weight=lambda f: max(0.0, f.normal.z - 0.3)) \
+    samp = surface_samples(mb, 1700, rnd, weight=lambda f: max(0.0, f.normal.z - 0.3) * (1 if math.hypot(f.calc_center_median().x, f.calc_center_median().y + 0.3) > 0.55 else 0)) \
         + surface_samples(bm, 500, rnd, weight=lambda f: max(0.0, f.normal.z - 0.45))
     obj("rim", bm, stone)
     obj("mound", mb, mat_stone("vmd", "#080706", "#1a1714", "#1c2a12", 1.0, 2.0, 0.5))
@@ -358,18 +358,19 @@ def build_vent(path):
          mat_moss_hair("vm", "#030402", "#1d2a10", "#6a7a40", 0.3, sheen=0.25))
     # throat: dark funnel with a soft spore glow at the bottom
     gb = bmesh.new()
-    bmesh.ops.create_circle(gb, cap_ends=True, segments=32, radius=0.32,
-                            matrix=T @ Matrix.Translation((0, 0, 0.42)) @ Matrix.Diagonal((1.15, 1, 1, 1)))
+    bmesh.ops.create_circle(gb, cap_ends=True, segments=32, radius=0.25,
+                            matrix=Matrix.Diagonal((1.2, 1.05, 1, 1)))
     gm = new_mat("throat")
     nb = NB(gm)
     oc = coord(nb, "Object")
     vl = nb.n("ShaderNodeVectorMath", operation="LENGTH")
     nb.l(oc, vl.inputs[0])
     nz = noise_tex(nb, 14, 3, 0.5, oc)
-    f = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", vl.outputs["Value"], 0.4), clamp=True), 1.3)
+    f = nb.math("POWER", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", vl.outputs["Value"], 0.3), clamp=True), 1.8)
     f = nb.math("MULTIPLY", f, nb.math("ADD", nb.math("MULTIPLY", nz.outputs["Fac"], 0.8), 0.6))
-    nb.finish(nb.emission(hexcol("#b0e0a0"), nb.math("MULTIPLY", f, 1.1)))
-    obj("throat", gb, gm)
+    nb.finish(nb.emission(hexcol("#b0e0a0"), nb.math("MULTIPLY", f, 1.4)))
+    tob = obj("throat", gb, gm)
+    tob.matrix_world = T @ Matrix.Translation((0, 0.06, 0.74))
     mo = bmesh.new()
     for i in range(16):
         p = Vector((rnd.gauss(0, 0.12), -0.3, top + rnd.uniform(-0.15, 0.3)))

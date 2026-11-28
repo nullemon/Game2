@@ -1,6 +1,7 @@
 // Fully synthesized WebAudio: evolving pad, wind bed and soft one-shots.
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const clampPan = (p) => Math.max(-0.9, Math.min(0.9, p || 0));
 
 export class Sound {
   constructor() {
@@ -305,6 +306,7 @@ export class Sound {
     const now = this.ctx.currentTime;
     this.windGain.gain.setTargetAtTime(this.windTarget * speedFactor, now, 0.8);
     this.musicFilter.frequency.setTargetAtTime(900 + 700 * Math.sin(now * 0.05) ** 2, now, 1);
+    this.pulseTick(dt);
     if (this.ambience && (this.ambTimer -= dt) <= 0) {
       this.ambTimer = 8 + Math.random() * 17;
       if (!this.muted) this.ambientEvent();
@@ -386,11 +388,99 @@ export class Sound {
     ch.concat(ch.map((m) => m + 12)).forEach((m, i) => setTimeout(() => this.bell(mtof(m + 24), 0.06, 3), i * 90));
   }
 
-  snap() {
+  pan(x) { return clampPan((x - 640) / 700); }
+
+  thud(k, sx = 640) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.noiseHit(now, 3000, 900, 0.09, 0.08, 1.5, 'bandpass');
-    this.tone(this.sfx, now, 260, 140, 0.12, 0.06, 'triangle', 0.003);
+    if (now - (this.lastThud || 0) < 0.07) return;
+    this.lastThud = now;
+    const out = this.panned(this.pan(sx));
+    this.tone(out, now, 150 + k * 40, 55, 0.18 + k * 0.1, 0.04 + k * 0.14, 'sine', 0.004);
+    this.noiseHit(now, 900, 200, 0.16, 0.02 + k * 0.06, 0.8, 'lowpass', out);
+  }
+
+  wake() {
+    if (!this.ctx || !this.music) return;
+    const ch = this.music.chords[(this.chordIdx + 1) % this.music.chords.length];
+    [0, 1, 2].forEach((i) => setTimeout(() => this.bell(mtof(ch[i + 1] + 12), 0.07, 1.6), i * 110));
+  }
+
+  glimmer(n) {
+    if (!this.ctx || !this.music) return;
+    const ch = this.music.chords[0];
+    this.bell(mtof(ch[n % ch.length] + 36), 0.035, 0.9);
+  }
+
+  plop(sx = 640) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
+    this.tone(out, now, 380, 900, 0.1, 0.05);
+    this.noiseHit(now, 700, 300, 0.25, 0.03, 0.8, 'lowpass', out);
+  }
+
+  rumble(sx = 640) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
+    this.noiseHit(now, 160, 90, 0.7, 0.09, 0.9, 'lowpass', out);
+    this.tone(out, now, 48, 40, 0.7, 0.06, 'sine', 0.2);
+  }
+
+  arm(sx = 640) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
+    this.noiseHit(now, 4000, 2500, 0.3, 0.02, 3, 'bandpass', out);
+  }
+
+  // continuous spatial loops: thornwheel whirr and vent whoosh (0..1 levels)
+  setLoops(whirr, whirrPan, vent, ventPan) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (!this.whirr) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 62;
+      const am = ctx.createOscillator(); am.frequency.value = 9; const amg = ctx.createGain(); amg.gain.value = 0.5; am.connect(amg);
+      const vca = ctx.createGain(); vca.gain.value = 0.5; amg.connect(vca.gain);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 2.5;
+      const g = ctx.createGain(); g.gain.value = 0; const p = ctx.createStereoPanner();
+      o.connect(vca); vca.connect(bp); bp.connect(g); g.connect(p); p.connect(this.sfx);
+      o.start(); am.start();
+      this.whirr = { g, p };
+      const n = ctx.createBufferSource(); n.buffer = this.noise; n.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.7;
+      const vg = ctx.createGain(); vg.gain.value = 0; const vp = ctx.createStereoPanner();
+      n.connect(f); f.connect(vg); vg.connect(vp); vp.connect(this.sfx); n.start();
+      this.ventLoop = { g: vg, p: vp };
+    }
+    this.whirr.g.gain.setTargetAtTime(whirr * 0.05, now, 0.15);
+    this.whirr.p.pan.setTargetAtTime(clampPan(whirrPan), now, 0.15);
+    this.ventLoop.g.gain.setTargetAtTime(vent * 0.12, now, 0.25);
+    this.ventLoop.p.pan.setTargetAtTime(clampPan(ventPan), now, 0.25);
+  }
+
+  // sparse rhythmic pulse fading in during hazard-dense stretches
+  setTension(v) { this.tension = v; }
+  pulseTick(dt) {
+    if (!this.ctx || !this.music) return;
+    this.tensionLv = (this.tensionLv || 0) + ((this.tension || 0) - (this.tensionLv || 0)) * Math.min(1, dt * 0.6);
+    if (this.tensionLv < 0.03) return;
+    this.beatT = (this.beatT || 0) - dt;
+    if (this.beatT > 0) return;
+    this.beat = ((this.beat || 0) + 1) % 8;
+    this.beatT = 0.42;
+    const pattern = [1, 0, 0.5, 0, 0.8, 0, 0.4, 0.3];
+    const v = pattern[this.beat] * this.tensionLv;
+    if (v <= 0) return;
+    const now = this.ctx.currentTime;
+    const ch = this.music.chords[(this.chordIdx + 3) % this.music.chords.length];
+    this.tone(this.musicBus, now, mtof(ch[0] - 12 + (this.beat === 4 ? 7 : 0)), mtof(ch[0] - 12) * 0.98, 0.35, 0.18 * v, 'sine', 0.005);
+    if (this.beat % 2 === 0) this.noiseHit(now, 5200, 3000, 0.05, 0.012 * v, 1, 'highpass', this.musicBus);
+  }
+
+  snap(sx = 640) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
+    this.noiseHit(now, 3000, 900, 0.09, 0.08, 1.5, 'bandpass', out);
+    this.tone(out, now, 260, 140, 0.12, 0.06, 'triangle', 0.003);
   }
 
   slam() {

@@ -68,16 +68,16 @@ def build_rock(path):
     # sparse irregular cracks
     edge = voronoi(nb, 1.1, v2, "DISTANCE_TO_EDGE", "4D", w=w2)
     cm = noise_tex(nb, 1.1, 2, 0.5, v1, "4D", 0.0, w=w1)
-    cmask = nb.math("GREATER_THAN", cm.outputs["Fac"], 0.56)
-    crack = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 40.0), 1.0)), cmask))
+    cmask = nb.math("MULTIPLY", nb.math("GREATER_THAN", cm.outputs["Fac"], 0.6), 0.6)
+    crack = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.math("MINIMUM", nb.math("MULTIPLY", edge.outputs["Distance"], 70.0), 1.0)), cmask))
     # pebbles of varied size, only in some cells
-    peb = voronoi(nb, 6.0, v2, "F1", "4D", w=w2)
+    peb = voronoi(nb, 8.0, v2, "F1", "4D", w=w2)
     sepc = nb.n("ShaderNodeSeparateColor")
     nb.l(peb.outputs["Color"], sepc.inputs[0])
     rsz = sepc.outputs[0]
     pr = nb.math("ADD", 0.12, nb.math("MULTIPLY", rsz, 0.16))
     pebble = nb.math("POWER", nb.math("MAXIMUM", nb.math("SUBTRACT", 1.0, nb.math("DIVIDE", peb.outputs["Distance"], pr)), 0.0), 0.5)
-    pebble = nb.math("MULTIPLY", pebble, nb.math("GREATER_THAN", sepc.outputs[1], 0.55))
+    pebble = nb.math("MULTIPLY", pebble, nb.math("GREATER_THAN", sepc.outputs[1], 0.4))
     h = nb.math("ADD", nb.math("MULTIPLY", rock.outputs["Fac"], 0.6), nb.math("MULTIPLY", fine.outputs["Fac"], 0.15))
     h = nb.math("ADD", h, nb.math("MULTIPLY", strata, 0.18))
     h = nb.math("MULTIPLY", h, nb.math("POWER", crack, 0.5))

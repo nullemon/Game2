@@ -378,7 +378,7 @@ def mat_trap(name="trap"):
     n1 = noise_tex(nb, 20, 6, 0.6, oc)
     geo = nb.n("ShaderNodeNewGeometry")
     outc = nb.ramp(n1.outputs["Fac"], [(0.3, hexcol("#040603")), (0.8, hexcol("#121a0a"))])
-    outer = principled(nb, outc, 0.5, 0.25, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), coat=0.25, sheen=0.3, sheen_col=hexcol("#fff0dc"))
+    outer = principled(nb, outc, 0.55, 0.15, bump_node(nb, n1.outputs["Fac"], 0.3, 0.01), sheen=0.3, sheen_col=hexcol("#fff0dc"))
     v = voronoi(nb, 40, oc)
     dots = nb.math("LESS_THAN", v.outputs["Distance"], 0.18)
     inc = nb.mix_rgb(dots, hexcol("#5a0f10"), hexcol("#a8381c"))

@@ -357,7 +357,7 @@ def principled(nb, base, rough=0.6, spec=0.5, normal=None, sheen=0.0, sheen_col=
         p.inputs["Sheen Tint"].default_value = sheen_col or (1, 1, 1, 1)
     if coat:
         p.inputs["Coat Weight"].default_value = coat
-        p.inputs["Coat Roughness"].default_value = 0.22
+        p.inputs["Coat Roughness"].default_value = 0.4
     if trans:
         nb._set(p.inputs["Transmission Weight"], trans)
     if sss:
