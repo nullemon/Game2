@@ -226,10 +226,12 @@ export function makeWorld(parent,cfg,tier='light'){
    const en=fx.enc,encOn=!show&&!run&&!!en&&en.vis,road=!show&&!run&&!encOn&&!!fx.road;
    const obj=wr||fig;if(wr)fig.visible=false;if(bw)bw.root.visible=show||run||encOn||road;else fig.visible=show||encOn||road;
    if(encOn||road){const ex=encOn?en.x:fx.road.x,ez=encOn?en.z:fx.road.z,an=encOn?en.anim:'stand';obj.position.set(ex,encOn?en.y:0,ez);
-    if(an==='peek'&&!(aw&&aw.has('watcher_peek'))){obj.position.x+=en.lx*en.lean*.34;obj.position.z+=en.lz*en.lean*.34;}
-    const face=Math.atan2(-(camera.position.x-ex),-(camera.position.z-ez));
-    if(wr){obj.rotation.set(0,an==='glimpse'?en.yaw:face,0);if(aw){const clip={glimpse:'watcher_glimpse_walk',stand:'watcher_stand',peek:'watcher_peek',face:'watcher_lunge'}[an]||'watcher_idle';
-      if(!aw.play(clip,.15))aw.play(an==='glimpse'?'watcher_walk':'watcher_idle',.15);const wk=aw.actions.watcher_walk;if(wk&&an==='glimpse'&&!aw.has('watcher_glimpse_walk'))wk.timeScale=3.2;
+    const face=Math.atan2(-(camera.position.x-ex),-(camera.position.z-ez)),yw=an==='glimpse'||an==='peek'?en.yaw:an==='turn'?en.yaw:face;
+    if(an==='peek'&&!(aw&&aw.has('watcher_peek'))){const k=en.t<1.15?en.t/1.15:en.t<2.15?1:Math.max(0,1-(en.t-2.15)/.25);obj.position.x+=-Math.cos(yw)*.34*k;obj.position.z+=Math.sin(yw)*.34*k;}
+    /* turn_away walks her off along her own +Z from 0.95 s */
+    if(an==='turn'){const m=Math.max(0,en.t-en.tt-.95)*.67;obj.position.x+=Math.sin(yw)*m;obj.position.z+=Math.cos(yw)*m;}
+    if(wr){obj.rotation.set(0,yw,0);if(aw){const clip={glimpse:'watcher_glimpse_walk',stand:'watcher_stand',peek:'watcher_peek',face:'watcher_lunge',turn:'watcher_turn_away',crouch:'watcher_crouch'}[an]||'watcher_idle';
+      if(!aw.play(clip,.15))aw.play(an==='glimpse'?'watcher_walk':'watcher_idle',.15);const wk=aw.actions.watcher_walk,gw=aw.actions.watcher_glimpse_walk;if(gw)gw.timeScale=2.2/1.6;if(wk&&an==='glimpse'&&!gw)wk.timeScale=3.2;
       talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);}}
     else obj.rotation.set(0,Math.atan2(camera.position.x-ex,camera.position.z-ez),0);}
    if(run){const k=fx.runT/.5,rz=s.roomOpen?-8.7:-7.3,half=s.roomOpen?1.7:1.0;wr.position.set(-half+2*half*k,0,rz);wr.rotation.set(0,-Math.PI/2,0);
@@ -248,6 +250,9 @@ export function makeWorld(parent,cfg,tier='light'){
    if(!bw)props.figMat.opacity=1;}
   /* her figure for glass reflections: rendered once from the real model (falls back to the painted stand-in) */
   if(fx.reflect&&!reflRT&&baked.watcher)reflTexture();fx.reflTex=reflRT?reflRT.texture:null;
+  /* Alka's shawl: the foyer's own static shawl only stands in when alka_props isn't loaded; the rail shawl rides the jhoola */
+  {const bf=baked.interior_foyer,ba=baked.alka_props;if(bf&&bf.nodes.shawl)bf.nodes.shawl.visible=!ba&&!!s.a&&s.a.shawl==='chair';
+   if(ba&&bf&&bf.nodes.jhoola){const sr=ba.nodes.alka_shawl_rail;if(sr&&sr.parent!==bf.nodes.jhoola)bf.nodes.jhoola.attach(sr);}}
   props.applyAlka(s,fx,camera,dt,age);
   fx.doorRoomY=baked.interior_back&&baked.interior_back.nodes.door_room?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
   /* ceiling dust: a burst of falling specks just in front of you (no allocations: one Points buffer) */

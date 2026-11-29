@@ -34,6 +34,12 @@ official, ungated Hugging Face repos, and every licence allows commercial use:
   The breathing, the walk-past whisper and the giggle remain procedural (`sfx.py`). The walk-past grains are
   now cut from v2 takes.
 
+- **v7 additions** (letters, Alka's hum and far call, You's reactions, Watcher hum/laugh, end-card line) use the
+  same pipeline, references and take checks. `alka_hum` and `watcher_hum_close` are the Dia lullaby hum
+  voice-converted to Alka with **ChatterboxVC** (`ResembleAI/chatterbox`, MIT), which keeps the radio-hum melody.
+  `watcher_laugh_soft` is a Chatterbox-Turbo `[laugh]` take in Alka's voice. It was chosen because Dia's earlier
+  laugh and breath attempts (v2 extras) came out as noise or screams.
+
 Auditioned, not used: Veena native voices for DAD/YOU. All 11 Veena speakers are female (median F0
 200–270 Hz), so they could not voice those characters.
 

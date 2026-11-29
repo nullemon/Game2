@@ -13,6 +13,7 @@ import * as DIR from './director.js';
 import * as ROAM from './roam.js';
 import * as ENC from './encounters.js';
 import * as ALKA from './alka.js';
+import { LETTERS } from './systems.js';
 import { makePuzzles,newRadio,clarity,RADIO,CODE } from './puzzles.js';
 import { faceCanvas } from './props.js';
 import { makeUI } from './ui.js';
@@ -105,7 +106,7 @@ function finishChapter(){
  q('.tr-end-lives').textContent=`Lamps still lit · ${s.lives} / 3`;
  q('.tr-number').textContent=`0 / ${MILESTONES}`;endAnim=performance.now();
  /* all three letters: the hidden last line */
- const all=ALKA.lettersFound(s.a)===3,hid=q('.tr-end-hidden');hid.hidden=!all;if(all){hid.textContent=`\u201c${vo.entry('ending_letters').text}\u201d`;setTimeout(()=>{if(page==='end')vo.play('ending_letters');},1300);}
+ const all=ALKA.lettersFound(s.a)===LETTERS.length,hid=q('.tr-end-hidden');hid.hidden=!all;if(all){hid.textContent=`\u201c${vo.entry('ending_letters').text}\u201d`;setTimeout(()=>{if(page==='end')vo.play('ending_letters');},1300);}
  audio.play('end');HAPTICS.success();PF.report('gameover',{score:s.score});surface('end');
 }
 function gameOver(){
@@ -248,17 +249,17 @@ function directorEvent(e){
 let reflectT=0,alkaSynced=false,rockNext=0;const loops={rain:null,wipers:null,rocker:null,steam:null};
 function quietLoops(){for(const k in loops)if(loops[k]){loops[k].stop(.2);loops[k]=null;}}const road={x:-3.3,z:0};
 /** angle (rad) of a world point off the centre of your view, or -1 when it's outside the view or behind a wall */
-function see(x,y,z,los=true){
+function see(x,y,z,los=true,skip=.35){
  const cam=world.camera,dx=x-s.x,dy=y-CONFIG.walk.eye,dz=z-s.z,d=Math.hypot(dx,dz)||1e-3,cp=Math.cos(pitch);
  const fx=-Math.sin(yaw)*cp,fy=Math.sin(pitch),fz=-Math.cos(yaw)*cp,dl=Math.hypot(dx,dy,dz)||1e-3,c=(fx*dx+fy*dy+fz*dz)/dl,a=Math.acos(Math.max(-1,Math.min(1,c)));
  /* horizontal / vertical half-angles of the camera */
  const vh=T.MathUtils.degToRad(cam.fov)/2,hh=Math.atan(Math.tan(vh)*cam.aspect);
  const yawTo=Math.atan2(-dx,-dz);let dyaw=Math.abs(Math.atan2(Math.sin(yawTo-yaw),Math.cos(yawTo-yaw)));const el=Math.abs(Math.atan2(dy,d)-pitch);
  if(dyaw>hh||el>vh)return -1;
- if(los&&s.slammed&&!WATCH.clear(barriersNow(),s.x,s.z,x,z,.35))return -1;
+ if(los&&s.slammed&&!WATCH.clear(barriersNow(),s.x,s.z,x,z,skip))return -1;
  return a;}
 let bsCache=null,bsAt=-1;function barriersNow(){if(bsAt!==s.age){bsAt=s.age;bsCache=barriersOf(s);}return bsCache;}
-const ectx={yaw:0,rand,overlay:false,speaking:false,hunting:false,jumpscares:true,see:(x,y,z)=>see(x,y,z,s.slammed)},actx={rand,speaking:false,overlay:false,see:(x,y,z)=>see(x,y,z,true)};
+const ectx={yaw:0,rand,overlay:false,speaking:false,hunting:false,jumpscares:true,see:(x,y,z)=>see(x,y,z,s.slammed)},actx={rand,speaking:false,overlay:false,see:(x,y,z)=>see(x,y,z,true,.75)};
 /** player footsteps by surface */
 function surfaceAt(x,z){if(z<.2)return z<-7.62?'floor':'tile';if(z<2.7)return 'wood';if(z<8.13)return Math.abs(x)<1.1?'stone':'grass';if(z<12.6)return 'gravel';return 'road';}
 function roamEmit(kind,x,z,zone){
@@ -307,14 +308,14 @@ function roadside(){
 }
 /* ---------- Aunt Alka's letters ---------- */
 const letterEl=q('.tr-letter'),letterImg=q('.tr-letter-img'),letterOk=[false,false,false];
-for(let i=1;i<=3;i++){const im=new Image();im.onload=()=>{letterOk[i-1]=im.src;};im.onerror=()=>{};im.src=new URL(`assets/ui/letter_${i}.png`,document.baseURI).href;}
+LETTERS.forEach((L,i)=>{const im=new Image();im.onload=()=>{letterOk[i]=im.src;};im.onerror=()=>{};im.src=new URL(L.img,document.baseURI).href;});
 function openLetter(i){
  if(s.a.letters[i-1])return;s.a.letters[i-1]=true;letterOpen=i;audio.play('page');HAPTICS.tap();resetInput();
  if(letterOk[i-1]){letterImg.src=letterOk[i-1];letterImg.hidden=false;}else letterImg.hidden=true;
- q('.tr-letter-head').textContent=`Letter ${i} of 3`;q('.tr-letter-text').textContent=vo.entry('letter_'+i).text||ALKA.LETTER_TEXT[i-1];
- letterEl.hidden=false;voice('letter_'+i,{cut:true});
- const n=ALKA.lettersFound(s.a),lc=q('.tr-letters');lc.hidden=false;lc.querySelector('span').textContent=`${n} / 3`;lc.classList.remove('tr-new');void lc.offsetWidth;lc.classList.add('tr-new');
- if(n===3)later(vo.length('letter_'+i)+.8,()=>voice('you_letters'));
+ const L=LETTERS[i-1];q('.tr-letter-head').textContent=`Letter ${i} of ${LETTERS.length}`;q('.tr-letter-text').textContent=vo.entry(L.vo).text||ALKA.LETTER_TEXT[i-1]||'';
+ letterEl.hidden=false;voice(L.vo,{cut:true});
+ const n=ALKA.lettersFound(s.a),lc=q('.tr-letters');lc.hidden=false;lc.querySelector('span').textContent=`${n} / ${LETTERS.length}`;lc.classList.remove('tr-new');void lc.offsetWidth;lc.classList.add('tr-new');
+ if(n===LETTERS.length)later(vo.length(L.vo)+.8,()=>voice('you_letters'));
  refresh(true);
 }
 function closeLetter(){if(!letterOpen)return;letterOpen=0;letterEl.hidden=true;audio.play('page',{vol:.5});refresh(true);}

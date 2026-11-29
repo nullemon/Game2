@@ -487,12 +487,12 @@ def synth_line_v2(r):
         a = dsp.pitch_shift(dsp.trim_silence(a, -40, keep=0.03), 6.0)[: int(1.6 * SR)]
         return G.fx_distant(dsp.fade(a, 0.01, 0.15))
     if s == "alka_hum":  # the radio-lullaby hum, voice-converted to Alka: same melody, her voice
-        a = load_take("_x_hum_alka_vc")[: int(9.6 * SR)]
+        a = load_take("_x_hum_alka_vc")[: int(8.2 * SR)]
         a = dsp.fade(a / (np.abs(a).max() + 1e-9), 0.6, 2.2)  # long tail-off so a loop/stop is soft
         return fx_room(a)
     if s == "watcher_hum":  # 3 s of the same hum, breathy and right at the ear
         a = load_take("_x_hum_alka_vc")[int(5.0 * SR): int(8.1 * SR)]
-        a = dsp.whisperize(dsp.resample(a, 2 ** (1.0 / 12)), 0.55, seed=31)  # a semitone lower, breathier
+        a = dsp.whisperize(dsp.resample(a, 2 ** (1.0 / 12)), 0.3, seed=31)  # a semitone lower, breathier
         st = G.fx_whisper(dsp.fade(a, 0.25, 0.6), path=((0, 0.85), (1, 0.7)))
         return dsp.behind(dsp.to_mono(st), 0.75) * 0.4 + st * 0.6
     if s == "watcher_laugh":  # Chatterbox-Turbo [laugh] in Alka's voice, slowed a touch and breathy
@@ -531,14 +531,14 @@ def fx_far_wrong(x, seed=0):
     """Distant, upstairs, sweet - but slightly wrong: slow pitch wobble + a faint shadow an octave down."""
     n = len(x)
     t = np.arange(n) / SR
-    wob = 1.0 + 0.012 * np.sin(2 * np.pi * 0.9 * t) + 0.006 * np.sin(2 * np.pi * 2.3 * t + 1.0)
+    wob = 1.0 + 0.006 * np.sin(2 * np.pi * 0.9 * t) + 0.003 * np.sin(2 * np.pi * 2.3 * t + 1.0)
     idx = np.clip(np.cumsum(wob) - wob[0], 0, n - 1)
     y = np.interp(idx, np.arange(n), x)
     shadow = dsp.resample(y, 2 ** (12 / 12))[:n]  # octave down (and slower), very quiet
-    y = y + dsp.pad(shadow, n) * 0.10
-    y = dsp.lp(y, 2600, 4)
+    y = y + dsp.pad(shadow, n) * 0.06
+    y = dsp.lp(y, 3600, 4)
     y = dsp.hp(y, 160, 2)
-    y = dsp.reverb(y, G.ir("house"), wet=0.6, dry=0.55)
+    y = dsp.reverb(y, G.ir("house"), wet=0.42, dry=0.7)
     return dsp.fade(G.trim_tail(y, -48), 0.02, 0.6)
 
 
@@ -567,7 +567,12 @@ def stage_post():
         if r["kind"] == "tts":
             c = CHOICES[lid]
             a, sr = sf.read(take_path(lid, c["take"]))
-            y = V7_FX[r["fx"]](pre(lid, a, sr)) if r["fx"] in V7_FX else G.process_line(r, pre(lid, a, sr))
+            if lid == "ending_letters":  # end-card line: ghostly but it must read clearly
+                y = G.fx_ghost(pre(lid, a, sr), semis=-1.0, dist=1.0, swell=0.4, chorus_mix=0.25, path=((0, -0.1), (1, 0.1)))
+            elif r["fx"] in V7_FX:
+                y = V7_FX[r["fx"]](pre(lid, a, sr))
+            else:
+                y = G.process_line(r, pre(lid, a, sr))
         else:
             y = synth_line_v2(r)
         stereo = r["fx"] in G.STEREO_FX

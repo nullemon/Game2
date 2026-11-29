@@ -243,5 +243,117 @@
   "text": "She found you.",
   "duration": 2.328,
   "stereo": true
+ },
+ "letter_1": {
+  "file": "letter_1.mp3",
+  "speaker": "ALKA",
+  "text": "Dear ones. Another year, another letter you will never answer. The house is quiet. She is not.",
+  "duration": 7.968,
+  "stereo": false
+ },
+ "letter_2": {
+  "file": "letter_2.mp3",
+  "speaker": "ALKA",
+  "text": "I keep her company, so she doesn't go looking. She likes the radio. She likes the children's songs.",
+  "duration": 7.787,
+  "stereo": false
+ },
+ "letter_3": {
+  "file": "letter_3.mp3",
+  "speaker": "ALKA",
+  "text": "If you're reading this, I couldn't keep her waiting. Don't let her see you in the glass.",
+  "duration": 5.079,
+  "stereo": false
+ },
+ "alka_call_far": {
+  "file": "alka_call_far.mp3",
+  "speaker": "ALKA",
+  "text": "Beta? Is that you?",
+  "duration": 2.448,
+  "stereo": false
+ },
+ "you_who": {
+  "file": "you_who.mp3",
+  "speaker": "YOU",
+  "text": "Who's there?",
+  "duration": 2.583,
+  "stereo": false
+ },
+ "you_saw": {
+  "file": "you_saw.mp3",
+  "speaker": "YOU",
+  "text": "Did something just… move?",
+  "duration": 4.336,
+  "stereo": false
+ },
+ "you_aunt": {
+  "file": "you_aunt.mp3",
+  "speaker": "YOU",
+  "text": "Aunt Alka?",
+  "duration": 2.463,
+  "stereo": false
+ },
+ "you_nothing": {
+  "file": "you_nothing.mp3",
+  "speaker": "YOU",
+  "text": "…Nothing. There's nothing there.",
+  "duration": 3.79,
+  "stereo": false
+ },
+ "you_chai": {
+  "file": "you_chai.mp3",
+  "speaker": "YOU",
+  "text": "Still warm. Someone was just here.",
+  "duration": 3.413,
+  "stereo": false
+ },
+ "you_shawl": {
+  "file": "you_shawl.mp3",
+  "speaker": "YOU",
+  "text": "Wasn't that on the chair?",
+  "duration": 3.697,
+  "stereo": false
+ },
+ "you_letters": {
+  "file": "you_letters.mp3",
+  "speaker": "YOU",
+  "text": "Her handwriting. All of them… the same hand.",
+  "duration": 4.992,
+  "stereo": false
+ },
+ "you_behind": {
+  "file": "you_behind.mp3",
+  "speaker": "YOU",
+  "text": "Don't turn around. Don't turn around.",
+  "duration": 5.033,
+  "stereo": false
+ },
+ "ending_letters": {
+  "file": "ending_letters.mp3",
+  "speaker": "ALKA",
+  "text": "You read them all. Then you know why I stayed.",
+  "duration": 3.986,
+  "stereo": true
+ },
+ "alka_hum": {
+  "file": "alka_hum.mp3",
+  "speaker": "ALKA",
+  "text": "",
+  "duration": 9.825,
+  "stereo": false
+ },
+ "watcher_hum_close": {
+  "file": "watcher_hum_close.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 3.934,
+  "stereo": true
+ },
+ "watcher_laugh_soft": {
+  "file": "watcher_laugh_soft.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 2.755,
+  "stereo": true
  }
 }

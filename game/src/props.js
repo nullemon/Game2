@@ -152,14 +152,14 @@ export function makeProps(scene,glow){
   const steamTex=tex(64,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h*.7,2,w/2,h*.6,w*.5);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);},1,1);
   const steam=[0,1,2].map(i=>{const sp=new T.Sprite(new T.SpriteMaterial({map:steamTex,transparent:true,depthWrite:false,opacity:.3,fog:true}));sp.scale.set(.07,.16,1);cup.add(sp);return sp;});
   const shawlGeo=new T.PlaneGeometry(.55,.8,4,6);{const p=shawlGeo.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*9)*.025+Math.sin(p.getY(i)*7)*.02);}
-  const shawlA=new T.Mesh(shawlGeo,shawlM);shawlA.position.set(...SPOT.shawl_chair);shawlA.rotation.set(-1.1,Math.PI/2,0);A.add(shawlA);
+  const shawlA=new T.Mesh(shawlGeo,shawlM);shawlA.position.set(SPOT.shawl_chair[0],.5,SPOT.shawl_chair[2]);shawlA.rotation.set(-1.1,Math.PI/2,0);A.add(shawlA);
   const shawlB=new T.Mesh(shawlGeo,shawlM);shawlB.position.set(...SPOT.shawl_rail);shawlB.rotation.set(0,-Math.PI/2,0);shawlB.visible=false;A.add(shawlB);
-  const rocker=new T.Group();rocker.position.set(...SPOT.rocker);A.add(rocker);const rk=new T.Group();rocker.add(rk);rocker.rotation.y=.6;
+  const rocker=new T.Group();rocker.position.set(SPOT.rocker[0],0,SPOT.rocker[2]);A.add(rocker);const rk=new T.Group();rocker.add(rk);rocker.rotation.y=.6;
   add(rk,BOX,woodM,0,.42,0,.46,.05,.44);add(rk,BOX,woodM,0,.78,-.21,.46,.7,.05);for(const x of [-.2,.2]){add(rk,BOX,woodM,x,.21,0,.04,.42,.04);const r1=add(rk,TOR,woodM,x,.02,0,.42,.42,.08);r1.rotation.y=Math.PI/2;r1.scale.set(.06,.42,.42);}
   const chap=new T.Group();chap.position.set(...SPOT.chappals);A.add(chap);for(const x of [-.07,.07])add(chap,BOX,rubber,x,.01,0,.09,.018,.24);
   const puddle=new T.Mesh(new T.CircleGeometry(.22,16),new T.MeshBasicMaterial({color:0x1d2630,transparent:true,opacity:.55,fog:true,depthWrite:false}));puddle.rotation.x=-Math.PI/2;puddle.position.set(SPOT.chappals[0],.004,SPOT.chappals[2]);A.add(puddle);
-  const phone=new T.Group();phone.position.set(...SPOT.phone);A.add(phone);add(phone,BOX,basic(0x111111),0,.04,0,.16,.08,.2);add(phone,BOX,basic(0x161616),0,.1,0,.2,.04,.06);
-  const letters=[1,2,3].map(i=>{const m=new T.Mesh(new T.PlaneGeometry(.16,.21),paperM);m.position.set(...SPOT['letter_'+i]);m.position.y+=.004;m.rotation.set(-Math.PI/2,0,.4*i);A.add(m);return m;});
+  const phone=new T.Group();phone.position.set(SPOT.phone[0],.72,SPOT.phone[2]);A.add(phone);add(phone,BOX,basic(0x111111),0,.04,0,.16,.08,.2);add(phone,BOX,basic(0x161616),0,.1,0,.2,.04,.06);
+  const letters=[1,2,3].map(i=>{const m=new T.Mesh(new T.PlaneGeometry(.16,.21),paperM);m.position.set(...SPOT['letter_'+i]);m.position.y+=.012;m.rotation.set(-Math.PI/2,0,.4*i);A.add(m);return m;});
   const letterGlow=letters.map(l=>{const h=halo(A,glow,l.position.x,l.position.y+.05,l.position.z,.3,.25);return h;});
   /* reflections: her figure in the glass (window, photo, radio face) */
   const reflMat=new T.MeshBasicMaterial({map:wTex,transparent:true,opacity:0,depthWrite:false,fog:true,color:0xbfc6c6});
@@ -183,10 +183,12 @@ export function makeProps(scene,glow){
     /* the shawl */
     const onRail=a.shawl==='rail';const sc=an('alka_shawl_chair')||shawlA,sr=an('alka_shawl_rail')||shawlB;sc.visible=!onRail;sr.visible=onRail;
     /* the rocking chair rocks until you look at it */
-    const rr=an('alka_rocker');const rot=Math.sin(age*2.2)*.12*a.rock;if(rr){const b0=abase.get('alka_rocker');rr.rotation.x=b0.r.x+rot;}else rk.rotation.x=rot;
+    const rr=an('alka_rocker');const rot=Math.sin(age*2.2)*.12*a.rock;if(rr){const b0=abase.get('alka_rocker');rr.rotation.z=b0.r.z+rot;}else rk.rotation.x=rot;
     /* letters: gone once picked up; a faint glint until then (letter 1 only once the post box has been opened) */
     for(let i=0;i<3;i++){const ln=an('alka_letter_'+(i+1))||letters[i],show=!a.letters[i]&&(i>0||s.key>=1);ln.visible=show;letterGlow[i].visible=show&&!ag;letterGlow[i].material.opacity=.18+.08*Math.sin(age*2.4+i);}
-    const ph=an('alka_phone');if(ph){const b0=abase.get('alka_phone');ph.position.x=b0.p.x+(a.phone==='ringing'?Math.sin(age*90)*.002:0);}
+    const ph=an('alka_phone_handset');if(ph){const b0=abase.get('alka_phone_handset');const r=a.phone==='ringing'&&(age%2.4)<1.2;ph.position.y=b0.p.y+(r?Math.abs(Math.sin(age*60))*.006:0);ph.rotation.z=b0.r.z+(r?Math.sin(age*75)*.04:0);}
+    /* steam: a soft alpha plane, turned to you, breathing */
+    if(st){if(!st.userData.ok){st.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.depthWrite=false;o.material.blending=T.AdditiveBlending;}});st.userData.ok=true;}camera.getWorldPosition(cam);st.rotation.y=Math.atan2(cam.x-st.position.x,cam.z-st.position.z);st.traverse(o=>{if(o.isMesh)o.material.opacity=.35+.2*Math.sin(age*1.7);});}
     /* reflection */
     for(const k in reflQ)reflQ[k].visible=f.reflect===k;if(f.reflect){reflMat.opacity=Math.min(.6,(f.reflectT||0)*1.5);if(f.reflTex&&reflMat.map!==f.reflTex){reflMat.map=f.reflTex;reflMat.needsUpdate=true;}}
     /* frosted glass shadow: 2.4 s across */

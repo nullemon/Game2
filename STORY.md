@@ -72,7 +72,10 @@ She walks node to node at 0.55 m/s and pauses 4–12 s at each. Unless an encoun
 - Caught: lunge, scream at 0.35 s, black, "You're late."; then a life lost and a respawn at the ◆ checkpoint.
 - 3 diya lives, and GAME OVER: "She found you."
 
-## 3. Aunt Alka: present, never seen (v7)
+## 3. Traces, letters, foley (v7 systems; data-driven)
+
+Everything here is switched on per phase, state flag or zone from the tables in `game/src/systems.js` (`ENCOUNTERS`, `FAKES`, `TRACES`, `LETTERS`, `DIRECTOR`). Re-sequencing for the next story revision means editing those tables. The story beats below are the current v7 wiring and are expected to change.
+
 
 **Traces** (`game/src/alka.js`; drawn by `props.js` from `alka_props.glb` nodes, with placeholders until it ships):
 - **Chai** on the photo console, steaming; a quiet `chai_steam_hiss` loop when you are near. Examine: `you_chai`.
@@ -164,6 +167,9 @@ Characters ship **skinned**: an armature from the MakeHuman rig, glTF skin plus 
 - `whisper` (breathy, close, stereo-panned)
 - `ghost` (pitch −2 st, reverse-reverb swell, chorus, distortion)
 - `distant` (heavy low-pass + room)
+- `letter` (warm, light house reverb, faint chorus bloom; no distortion)
+- `room` (another room: muffled low-pass + heavy room, mono)
+- `far_wrong` (distant upstairs, slow pitch wobble + faint octave-down shadow)
 
 | id | speaker | line | direction | fx |
 |---|---|---|---|---|
@@ -202,6 +208,22 @@ Characters ship **skinned**: an armature from the MakeHuman rig, glTF skin plus 
 | watcher_scream | WATCHER | (jumpscare scream, 1.2 s) | — | ghost |
 | child_giggle | CHILD | (giggle, 1.5 s) | distant | distant |
 | gameover_alka | ALKA | She found you. | flat, close | ghost |
+| letter_1 | ALKA | Dear ones. Another year, another letter you will never answer. The house is quiet. She is not. | letter read aloud; warm but tired old woman | letter |
+| letter_2 | ALKA | I keep her company, so she doesn't go looking. She likes the radio. She likes the children's songs. | letter read aloud; warm but tired | letter |
+| letter_3 | ALKA | If you're reading this, I couldn't keep her waiting. Don't let her see you in the glass. | letter read aloud; warm, afraid underneath | letter |
+| alka_hum | ALKA | (humming the radio lullaby from another room, ~9.5 s) | from a room you can't reach; the same melody as car_radio_hum | room |
+| alka_call_far | ALKA | Beta? Is that you? | distant, upstairs, sweet; maybe not her (slightly wrong) | far_wrong |
+| you_who | YOU | Who's there? | whispered, breathy | in |
+| you_saw | YOU | Did something just… move? | whispered, breathy | in |
+| you_aunt | YOU | Aunt Alka? | whispered, breathy | in |
+| you_nothing | YOU | …Nothing. There's nothing there. | whispered, breathy, relieved and unsure | in |
+| you_chai | YOU | Still warm. Someone was just here. | whispered, breathy | in |
+| you_shawl | YOU | Wasn't that on the chair? | whispered, breathy | in |
+| you_letters | YOU | Her handwriting. All of them… the same hand. | whispered, breathy | in |
+| you_behind | YOU | Don't turn around. Don't turn around. | whispered, breathy, frozen | in |
+| watcher_hum_close | WATCHER | (very close breathy hum, 3 s) | at your ear; Alka's hum, wrong | whisper |
+| watcher_laugh_soft | WATCHER | (soft broken female laugh, 2 s) | close, behind-left | whisper |
+| ending_letters | ALKA | You read them all. Then you know why I stayed. | end card, hidden line (all 3 letters found) | ghost |
 
 Subtitles: the game shows `speaker + line` exactly as written above (sound-only lines show nothing).
 
