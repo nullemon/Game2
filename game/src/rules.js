@@ -4,7 +4,7 @@
    chase) → 7 explanation (ending) → done.
    This file owns: targets + what USE does, collision (two levels: ground floor and the rooftop), checklists, checkpoints.
    main.js owns the voiced/scripted sequences and moves the phases on through setPhase(). */
-import { ROOMS, WALLS0, WALLS1, furnBoxes, roomAt, floorY, levelAt, BACK_DZ, SEARCH, EYE } from './layout.js';
+import { ROOMS, WALLS0, WALLS1, furnBoxes, roomAt, floorY, levelAt, SEARCH, EYE } from './layout.js';
 export const CHAPTERS=[
   {id:'journey',name:'The Journey',time:'May 2016 · 11:00 AM'},
   {id:'arrival',name:'Arrival',time:'8:30 PM'},
@@ -15,8 +15,8 @@ export const CHAPTERS=[
   {id:'room',name:'The Room',time:'3:20 AM'},
   {id:'explanation',name:'The Explanation',time:'3:25 AM'}];
 export const MILESTONES=CHAPTERS.length;
-/* the lock on the room's door: the day we came (16) · people in the evening photo (7) · plates on the table (4) */
-export const CODE=[1,6,7,4];
+/* the lock on the room's door: the date circled on the kitchen calendar (19) · people in the evening photo (7) · plates on the table (4) */
+export const CODE=[1,9,7,4];
 export const BAGS=3,BOXES=5,SEATS=4,FUSES=3;
 /* interactables: x,z (and y for the marker), label, verb; lvl 1 = rooftop */
 export const targets={
@@ -27,28 +27,28 @@ export const targets={
   sign:{x:0,z:.26,y:2.95,label:'House sign',action:'Read',high:true},
   /* evening chores */
   bag_1:{x:-1.0,z:1.0,y:.25,label:'Bag',action:'Pick up'},bag_2:{x:-.45,z:1.35,y:.25,label:'Bag',action:'Pick up'},bag_3:{x:-1.5,z:1.55,y:.25,label:'Suitcase',action:'Pick up'},
-  gbed:{x:4.45,z:-8.6,y:.6,label:'Guest bed',action:'Put the bag down'},
-  photo:{x:-1.06,z:-3.12,y:1.21,label:'Family photograph',action:'Look'},
-  box_1:{x:-4.6,z:-14.3,y:.6,label:'Cardboard box',action:'Search'},box_2:{x:-3.6,z:-14.35,y:.85,label:'Box of old things',action:'Search'},
-  box_3:{x:-2.3,z:-12.85,y:.65,label:'Crate',action:'Search'},box_4:{x:-4.4,z:-12.9,y:.55,label:'Tin trunk',action:'Search'},box_5:{x:-5.75,z:-13.6,y:1.2,label:'Shelf',action:'Search'},
-  stack_plates:{x:-5.6,z:-9.4,y:.95,label:'Steel plates',action:'Take 4'},stack_spoons:{x:-5.6,z:-10.0,y:.95,label:'Spoons',action:'Take 4'},stack_glasses:{x:-5.6,z:-10.6,y:.95,label:'Glasses',action:'Take 4'},
-  seat_1:{x:-4.45,z:-7.6,y:.8,label:'Place',action:'Set'},seat_2:{x:-3.35,z:-7.6,y:.8,label:'Place',action:'Set'},seat_3:{x:-3.9,z:-7.95,y:.8,label:'Place',action:'Set'},seat_4:{x:-3.9,z:-7.25,y:.8,label:'Place',action:'Set'},
-  calendar:{x:-6.28,z:-8.6,y:1.5,label:'Calendar',action:'Look'},
-  tv:{x:-2.05,z:-4.85,y:1.0,label:'Television',action:'Look'},
+  gbed:{x:2.95,z:-7.3,y:.55,label:'Foot of the beds',action:'Put the bag down'},
+  photo:{x:-1.10,z:-3.15,y:1.23,label:'Family photograph',action:'Look'},
+  box_1:{x:-1.45,z:-11.85,y:.45,label:'Cardboard cartons',action:'Search'},box_2:{x:-2.7,z:-11.95,y:.35,label:'Tin trunk',action:'Search'},
+  box_3:{x:-3.95,z:-12.05,y:1.2,label:'Steel rack',action:'Search'},box_4:{x:-4.75,z:-11.4,y:.8,label:'Wooden crate',action:'Search'},box_5:{x:-4.55,z:-10.2,y:.4,label:'Jute sack',action:'Search'},
+  stack:{x:-1.3,z:-9.05,y:.93,label:'Plates, spoons, glasses',action:'Take 4'},
+  seat_1:{x:-2.9,z:-6.48,y:.77,label:'Place',action:'Set'},seat_2:{x:-1.7,z:-6.48,y:.77,label:'Place',action:'Set'},seat_3:{x:-2.9,z:-7.02,y:.77,label:'Place',action:'Set'},seat_4:{x:-1.7,z:-7.02,y:.77,label:'Place',action:'Set'},
+  calendar:{x:-4.55,z:-9.5,y:1.7,label:'Calendar',action:'Look'},
+  tv:{x:4.8,z:-3.55,y:1.0,label:'Television',action:'Look'},
   chai:{x:3.36,z:-3.17,y:1,label:'Cup of chai',action:'Look'},rocker:{x:-3.75,z:-3.45,y:.8,label:'Rocking chair',action:'Look'},chappals:{x:-.55,z:-.62,y:.1,label:'Wet chappals',action:'Look'},
   /* people (positions follow the cast every frame) */
   dad:{x:0,z:0,y:1.6,label:'Dad',action:'Talk'},mom:{x:0,z:0,y:1.6,label:'Mom',action:'Talk'},cousin:{x:0,z:0,y:1.5,label:'Cousin',action:'Talk'},
   sister:{x:0,z:0,y:1.5,label:'Sister',action:'Talk'},alka:{x:0,z:0,y:1.6,label:'Aunt Alka',action:'Talk'},cousin2:{x:0,z:0,y:1.0,label:'Cousin 2',action:'Talk'},
   /* dinner */
-  plate:{x:-3.35,z:-7.6,y:.8,label:'Your plate',action:'Eat'},sink:{x:-2.6,z:-11.3,y:.95,label:'Kitchen sink',action:'Put the plate in'},
+  plate:{x:-1.7,z:-7.02,y:.8,label:'Your plate',action:'Eat'},sink:{x:-4.85,z:-8.3,y:.9,label:'Kitchen sink',action:'Put the plate in'},
   /* midnight */
-  window:{x:6.28,z:-7.6,y:1.4,label:'Window',action:'Check'},phone:{x:5.95,z:-9.85,y:.62,label:'Your phone',action:'Take'},
-  fusebox:{x:-1.42,z:-10.9,y:1.6,label:'Fuse box',action:'Open'},
-  fuse_k:{x:-5.6,z:-11.0,y:.95,label:'Kitchen drawer',action:'Search'},fuse_p:{x:-2.3,z:-20.15,y:.85,label:'Desk drawer',action:'Search'},fuse_r:{x:-3.5,z:-17.85,y:.8,label:'Behind the water tank',action:'Search',lvl:1},
+  window:{x:5.36,z:-8.1,y:1.5,label:'Window',action:'Check'},phone:{x:1.25,z:-5.9,y:.55,label:'Your phone',action:'Take'},
+  fusebox:{x:-.6,z:-14.6,y:1.55,label:'Fuse box',action:'Open'},
+  fuse_k:{x:-2.75,z:-8.85,y:.78,label:'Kitchen drawer',action:'Search'},fuse_p:{x:-3.95,z:-12.0,y:.8,label:'Rack, middle shelf',action:'Search'},fuse_r:{x:.75,z:-21.0,y:.05,label:'By the water tank',action:'Search',lvl:1},
   radio:{x:2.82,z:-3.2,y:1.2,label:'Old radio',action:'Tune the dial'},
   landline:{x:1.9,z:-4.98,y:.8,label:'Ringing telephone',action:'Answer'},
-  hide_bed:{x:4.45,z:-8.6,y:.4,label:'Under the bed',action:'Hide'},hide_cup:{x:-5.6,z:-16.2,y:1.0,label:'Cupboard',action:'Hide'},
-  lock:{x:.55,z:-22.95,y:1.05,label:'Brass lock',action:'Try the code'},roomdoor:{x:0,z:-23.0,y:1.1,label:'The door',action:'Push'}
+  hide_bed:{x:1.7,z:-7.5,y:.25,label:'Under the bed',action:'Hide'},hide_cup:{x:3.5,z:-8.7,y:1.0,label:'Cupboard',action:'Hide'},
+  lock:{x:.6,z:-17.95,y:1.05,label:'Brass lock',action:'Try the code'},roomdoor:{x:0,z:-18.0,y:1.1,label:'The door',action:'Push'}
 };
 export function actionFor(s,id){
   if(id==='gate')return s.key===2?'Unlock':s.gateTried?'Rattle':'Open';
@@ -65,14 +65,14 @@ const OLD=[wall(-3.19,0,4.82,.33),wall(3.19,0,4.82,.33),wall(-5.58,-2.68,.34,5.4
   wall(-5.49,2.12,.40,.37),wall(-2.94,2.12,.40,.37),wall(2.95,2.12,.40,.37),wall(5.5,2.12,.40,.37),wall(-4.47,.77,1.34,.46),wall(4.47,.70,1.34,.60),
   wall(-4.3,5.4,.94,.92),wall(6.05,4.0,2.9,.14),wall(2.43,13.57,1.7,1.5),wall(2.87,14.95,1.8,1.5),wall(3.31,16.33,1.7,1.5),
   wall(-3.75,-3.45,.95,.6),wall(1.90,-4.98,.45,.45)];
-/* the corridor stub's own side walls are replaced by the long hallway's (layout WALLS0) */
-const isCorridor=b=>Math.abs((b[0]+b[2])/2)>1.4&&Math.abs((b[0]+b[2])/2)<1.7&&(b[1]+b[3])/2<-5.6&&(b[1]+b[3])/2>-7.4;
-export const walls=[...OLD.filter(b=>(b[1]+b[3])/2>-5.4),...OLD.filter(b=>(b[1]+b[3])/2<=-5.4&&!isCorridor(b)).map(b=>[b[0],b[1]+BACK_DZ,b[2],b[3]+BACK_DZ]),
-  wall(-1.53,-21.98,.24,2.3),wall(1.53,-21.98,.24,2.3),...WALLS0,...furnBoxes()];
-const gateWall=wall(0,8.12,2.14,.21),frontWall=wall(0,0,1.62,.22),roomWall=wall(0,-23.1,1.55,.28),veranda=wall(0,2.75,1.2,.15);
+/* LAYOUT_V8 §3: the living room + yard walls stay; the old back of the house is replaced by the v8 walls */
+const REMOVED=OLD.filter(b=>(b[1]+b[3])/2<-5.2);
+export const walls=[...OLD.filter(b=>!REMOVED.includes(b)),...WALLS0,...furnBoxes()];
+const gateWall=wall(0,8.12,2.14,.21),frontWall=wall(0,0,1.62,.22),roomWall=wall(0,-18.12,1.55,.28),veranda=wall(0,2.75,1.2,.15);
 /* chapters' checkpoints: where a chapter (re)starts and where a lost life puts you back */
-export const checkpoints={drive:{x:0,z:14.25,yaw:0},arrival:{x:0,z:12.6,yaw:0},evening:{x:0,z:-1.2,yaw:0},dinner:{x:-2.85,z:-7.6,yaw:Math.PI/2},cousin2:{x:3.0,z:-12.4,yaw:-Math.PI/2},
-  midnight:{x:4.4,z:-7.9,yaw:Math.PI/2},hall:{x:0,z:-14.6,yaw:0},room:{x:0,z:-22.2,yaw:0},chase:{x:0,z:-24.4,yaw:Math.PI}};
+/* yaw: forward = (−sin yaw, −cos yaw); 0 looks into the house (−z), π/2 looks toward −x */
+export const checkpoints={drive:{x:0,z:14.25,yaw:0},arrival:{x:0,z:12.6,yaw:0},evening:{x:0,z:-1.2,yaw:0},dinner:{x:-1.7,z:-7.55,yaw:0},cousin2:{x:2.2,z:-11.4,yaw:-Math.PI/2},
+  midnight:{x:1.7,z:-7.75,yaw:Math.PI},hall:{x:0,z:-12.0,yaw:0},room:{x:0,z:-17.3,yaw:0},chase:{x:0,z:-19.4,yaw:Math.PI}};
 export const DAD_PATH=[[1.6,12.4],[0.85,9.3],[0.8,7.4],[0.85,4.4],[1.25,2.7],[1.45,1.95]];
 export function newRun(){
   return {ch:0,phase:'ride',t:0,age:0,score:0,x:0,z:14.25,lvl:0,y:0,lives:3,cp:'drive',rideLen:14,frozen:false,seated:false,power:1,porch:0,
@@ -125,7 +125,7 @@ export function barriers(s){
   return all;
 }
 const R=.235;
-export function freeAt(s,x,z,bs=barriers(s),r=R){return Math.abs(x)<9.05&&z<15.3&&z>-28.2&&!bs.some(b=>x>b[0]-r&&x<b[2]+r&&z>b[1]-r&&z<b[3]+r);}
+export function freeAt(s,x,z,bs=barriers(s),r=R){return Math.abs(x)<9.05&&z<15.3&&z>-23.1&&!bs.some(b=>x>b[0]-r&&x<b[2]+r&&z>b[1]-r&&z<b[3]+r);}
 const STILL=['ride','parked','door','dinner','c2','wake','ending','done'];
 export function move(s,dx,dz){
   if(s.frozen||s.seated||STILL.includes(s.phase))return 0;
@@ -146,7 +146,7 @@ export function available(s){
       if(s.carrying==='bag')L.push('gbed');
       else if(!s.carrying){for(let i=1;i<=BAGS;i++)if(!(s.bagTaken&&s.bagTaken[i]))L.push('bag_'+i);
         for(let i=0;i<BOXES;i++)if(!s.boxes[i])L.push('box_'+(i+1));
-        for(const k of ['plates','spoons','glasses'])if(s.table[k]<SEATS)L.push('stack_'+k);}
+        if(s.table.glasses<SEATS)L.push('stack');}
       else for(let i=0;i<SEATS;i++)if(!s.seats[i].includes(s.carrying))L.push('seat_'+(i+1));
       L.push('photo','calendar','tv','chai','rocker','chappals','cousin','sister','alka','mom','dad','cousin2');return L;}
     case 'dinnercall':return ['cousin','sister','alka'];
@@ -172,7 +172,7 @@ function sight(s,x,z,id){
   if(id==='sign'&&(s.z<.3||s.z>5))return false;
   if((id==='postbox'||id==='key'||id==='gate')&&s.z<8.15)return false;
   if(id==='photo'&&s.z<-3.3)return false;
-  if(id==='lock'||id==='roomdoor')return s.z>-23.05;
+  if(id==='lock'||id==='roomdoor')return s.z>-18.05;
   return true;
 }
 export function findTarget(s,yaw,reach,pitch=0){
@@ -201,7 +201,7 @@ export function use(s,id,yaw,reach,pitch=0){
     case 'gbed':if(s.carrying!=='bag')return '';s.carrying='';s.bags++;if(s.bags>=BAGS)s.chores.bags=true;return 'bag_down';
     case 'photo':if(s.ch===2){const first=!s.chores.photo;s.chores.photo=true;s.photoSeen=true;return first?'photo':'photo_again';}return s.ch===5?'photo_night':'photo_again';
     case 'box_1':case 'box_2':case 'box_3':case 'box_4':case 'box_5':{const i=+id.slice(-1)-1;s.boxes[i]=1;const left=s.boxes.filter(b=>!b).length;if(!left){s.charger=true;s.chores.charger=true;return 'charger';}return 'box_'+(i+1);}
-    case 'stack_plates':case 'stack_spoons':case 'stack_glasses':s.carrying=id.slice(6);return 'take_'+s.carrying;
+    case 'stack':s.carrying=s.table.plates<SEATS?'plates':s.table.spoons<SEATS?'spoons':'glasses';return 'take_'+s.carrying;
     case 'seat_1':case 'seat_2':case 'seat_3':case 'seat_4':{const i=+id.slice(-1)-1,k=s.carrying;if(!k||s.seats[i].includes(k))return '';s.seats[i].push(k);s.table[k]++;
       if(s.table[k]>=SEATS)s.carrying='';if(s.table.plates+s.table.spoons+s.table.glasses>=SEATS*3)s.chores.table=true;return 'set_'+k;}
     case 'calendar':s.calendarSeen=true;return 'calendar';

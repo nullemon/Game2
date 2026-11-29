@@ -15,7 +15,7 @@ export function readIndex(j){
 }
 export function sound(settings){
  let a,master,amb,fx,vo,rainFilter,rainGain,engine,engineGain,noise,night,nightFilter,nightTimer=0,mode='quiet',nextAt={};let muted=false,duck=1;
- let lx=0,lz=0,lyaw=0;
+ let lx=0,lz=0,lyaw=0,silT=0;
  const samples=new Map(),raw=new Map();let sfxIndex=new Map();
  /* recorded sfx, if the sound designer shipped any (same names as the procedural sounds win over them) */
  (async()=>{try{const r=await fetch(new URL('index.json',SFX_BASE));if(!r.ok)return;sfxIndex=readIndex(await r.json());
@@ -53,7 +53,7 @@ export function sound(settings){
   }
   if(a.state==='suspended')void a.resume().catch(()=>{});volume();
  }
- const NIGHT={out:[1,9000],park:[.6,2400],drive:[.4,2000],inside:[.4,2200],quiet:[0,600]};
+ const NIGHT={out:[1,9000],park:[.6,2400],drive:[.4,2000],inside:[.4,2200],storm:[.1,1600],dark:[.05,1400],roof:[.2,5000],quiet:[0,600]};
  function pan(x){const p=a.createStereoPanner?a.createStereoPanner():null;if(p){p.pan.value=x;p.connect(night);return p;}return night;}
  function cricket(at,f,v,x){const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.connect(g).connect(pan(x));g.gain.setValueAtTime(0,at);
   const n=3+Math.floor(Math.random()*2);for(let i=0;i<n;i++){const t=at+i*.034;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.007);g.gain.linearRampToValueAtTime(0,t+.026);}
@@ -68,7 +68,7 @@ export function sound(settings){
    nextAt[k]=Math.max(nextAt[k]||0,now);while(nextAt[k]<ahead){cricket(nextAt[k],f+Math.random()*60,.09+.05*Math.random(),pn);nextAt[k]+=.42+Math.random()*.5+(Math.random()<.12?2.5*Math.random():0);}}
   nextAt.f=Math.max(nextAt.f||now+2,now);if(nextAt.f<ahead){const x=Math.random()*1.6-.8,f=180+Math.random()*140,n=2+Math.floor(Math.random()*4);for(let i=0;i<n;i++)frog(nextAt.f+i*(.33+Math.random()*.08),f,.13+.06*Math.random(),x);nextAt.f+=4+Math.random()*7;}
   nextAt.g=Math.max(nextAt.g||now+9,now);if(nextAt.g<ahead){if(mode==='inside')gecko(nextAt.g,.07);nextAt.g+=14+Math.random()*16;}}
- function bed(m,t){if(!a)return;mode=m;const time=a.currentTime,[nv,nf]=NIGHT[m]||NIGHT.quiet;night.gain.setTargetAtTime(nv,time,m==='quiet'?.05:.6);nightFilter.frequency.setTargetAtTime(nf,time,.3);rainGain.gain.setTargetAtTime(({drive:.25,inside:.105,out:.40,quiet:.0,park:.27})[m]||0,time,.165);rainFilter.frequency.setTargetAtTime(m==='drive'||m==='park'?850:m==='inside'?440:2900,time,.24);engineGain.gain.setTargetAtTime(m==='drive'?.078:m==='park'?.033:0,time,.22);engine.frequency.setTargetAtTime(39+(m==='drive'?11+3*Math.sin(t*1.19):0),time,.1);
+ function bed(m,t){if(!a)return;mode=m;const time=a.currentTime,[nv,nf]=NIGHT[m]||NIGHT.quiet;night.gain.setTargetAtTime(nv,time,m==='quiet'?.05:.6);nightFilter.frequency.setTargetAtTime(nf,time,.3);rainGain.gain.setTargetAtTime(({drive:.25,inside:.105,storm:.2,dark:.24,roof:.62,out:.40,quiet:.0,park:.27})[m]||0,time,.165);rainFilter.frequency.setTargetAtTime(m==='drive'||m==='park'?850:m==='inside'?440:m==='storm'||m==='dark'?560:m==='roof'?3600:2900,time,.24);engineGain.gain.setTargetAtTime(m==='drive'?.078:m==='park'?.033:0,time,.22);engine.frequency.setTargetAtTime(39+(m==='drive'?11+3*Math.sin(t*1.19):0),time,.1);
   if(m==='quiet')hush();}
  /* ---------- positional helpers ---------- */
  /** relative placement of a world point: pan -1..1, behind 0..1, distance */
@@ -137,7 +137,7 @@ export function sound(settings){
  if(sample(name,o))return;
  /* procedural stand-ins for the v7 foley names */
  const FALL={knock2:'knock',knock_answer:'knockin',step_road:'rainstep',step_gravel:'rainstep',step_grass:'rainstep',step_stone:'rainstep',step_wood:'step',step_tile:'step',dad_step:'dadstep',
-  bare_step:'barestep',car_door:'exit',engine:'exit',postbox:'lid',page:'note',handle:'lockopen',cloth:'window',window:'window',wind:'windgust',breath:'coldbreath',rocker:'rockcreak',cup:'cupclink',landline:'ringinside',floorcreak:'creak',radio_knob:'wheel',radio_power:'radio_off',photo:'photo',step_floor:'step',cloth_rustle:'window',car_door_open:'exit',postbox_close:'lid',key_jingle:'key',photo_down:'photo',stir:'cupclink',handle_front:'lockrattle'};
+  bare_step:'barestep',car_door:'exit',engine:'exit',postbox:'lid',page:'note',handle:'lockopen',cloth:'window',window:'window',wind:'windgust',breath:'coldbreath',rocker:'rockcreak',cup:'cupclink',landline:'ringinside',floorcreak:'creak',radio_knob:'wheel',radio_power:'radio_off',photo:'photo',step_floor:'step',cloth_rustle:'window',car_door_open:'exit',postbox_close:'lid',key_jingle:'key',photo_down:'photo',stir:'cupclink',handle_front:'lockrattle',door_slam_far:'door_slam_far'};
  if(FALL[name]&&FALL[name]!==name){if(sample(FALL[name],o))return;name=FALL[name];}
  const out=o?at(o):tb;
  switch(name){
@@ -211,6 +211,28 @@ export function sound(settings){
  case 'heartbeat_one': thump(0,.18,tb,55);thump(.16,.12,tb,48);break;
  case 'cupclink': tone(2900,2850,.25,.06,0,'sine',out);tone(4100,4000,.18,.03,0,'sine',out);break;
  case 'over': tone(55,27,2.2,.25);hiss(2.2,.2,500,0,60);break;
+ /* ---- v8 ---- */
+ case 'sting_big': {/* the big one: a screech cluster, a sub drop and a noise slam (after silence) */
+  for(const f of [233,247,349,370,523,554,740])tone(f*1.02,f*.86,1.4,.075,0,'sawtooth',out);hiss(.9,.7,4200,0,600,'band',out);tone(48,22,1.4,.6,0,'sine',out);
+  {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',3),t0=a.currentTime;o2.type='sawtooth';o2.frequency.setValueAtTime(900,t0);o2.frequency.exponentialRampToValueAtTime(2400,t0+.35);bp.frequency.value=2600;o2.connect(bp).connect(g).connect(out);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.28,t0+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+.9);o2.start(t0);o2.stop(t0+.95);}break;}
+ case 'click': tone(1800,1200,.02,.25,0,'square',out);thump(.01,.35,out,120);break;
+ case 'blowout': hiss(.25,.6,5000,0,1200,'band',out);tone(120,60,.5,.3,0,'square',out);for(const t of [.05,.12,.3])tone(3000,800,.05,.12,t,'square',out);thump(.02,.4,out,80);break;
+ case 'hum_mains': tone(100,100,1.6,.05,0,'sawtooth',out);tone(50,50,1.6,.06,0,'sine',out);break;
+ case 'lighter': for(const t of [0,.18])tone(4200,2600,.03,.08,t,'square',out);hiss(.5,.12,2200,.2,900,'band',out);break;
+ case 'touch': hiss(1.2,.09,1800,0,900,'band',out);hiss(.8,.05,700,.3,300,'low',out);break;
+ case 'gasp': hiss(.55,.3,1500,0,500,'band',out);tone(520,300,.4,.04,0,'triangle',out);break;
+ case 'hiss_back': hiss(.5,.35,2600,0,1800,'band',out);syllable(0,.45,.2,1800,3200,out);break;
+ case 'scratch': for(let i=0;i<6;i++)hiss(.06,.12,3400,i*.07+Math.random()*.03,1800,'band',out);break;
+ case 'snap': tone(900,200,.04,.35,0,'square',out);hiss(.05,.4,3000,0,1500,'band',out);tone(1300,300,.03,.25,.09,'square',out);break;
+ case 'alarm': for(let i=0;i<8;i++)tone(2050,2050,.09,.09,i*.18,'square',out);break;
+ case 'ringtone': {/* a 2016 phone ringtone, tinny, from somewhere else in the house */const lp=cut('low',.7);lp.frequency.value=1400;lp.connect(out);
+  const N=[784,988,1175,988,784,659,784,988];for(let r=0;r<2;r++)N.forEach((f,i)=>tone(f,f,.16,.07,r*1.9+i*.2,'square',lp));break;}
+ case 'fuse_in': thump(0,.3,out,180);tone(1400,1200,.04,.1,.02,'square',out);break;
+ case 'drip': tone(1800,600,.08,.05,0,'sine',out);break;
+ case 'laugh_all': for(let i=0;i<6;i++){syllable(i*.22,.18,.09,700+Math.random()*300,1800+Math.random()*500,out);tone(260+Math.random()*80,200,.15,.03,i*.22,'triangle',out);}break;
+ case 'boo': syllable(0,.4,.35,500,1400,out);thump(0,.25,out,90);break;
+ case 'static_burst': hiss(1.2,.4,3000,0,2600,'band',out);break;
+ case 'door_slam_far': {const lp=cut('low',.7);lp.frequency.value=900;lp.connect(out);hiss(.6,.7,700,0,60,'low',lp);tone(60,30,.5,.45,0,'sine',lp);break;}
  }}
  /* ---------- loops (call every frame; only AudioParam ramps, no allocations) ---------- */
  function radio(level,clear){if(!a)return;const t=a.currentTime;
@@ -240,5 +262,8 @@ export function sound(settings){
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},
+  /** the silence before a stinger: ambience and effects drop to almost nothing for sec, then come back */
+  silence(sec){if(!a)return;const t0=a.currentTime;amb.gain.cancelScheduledValues(t0);amb.gain.setTargetAtTime(.02,t0,.15);fx.gain.setTargetAtTime(settings.effects*.12,t0,.15);
+   clearTimeout(silT);silT=setTimeout(()=>{volume();},sec*1000);},
   get ctx(){return a;},get samples(){return samples.size;},get voBus(){return vo;},get fxBus(){return fx;}};
 }

@@ -27,6 +27,8 @@ HAIR_PART, HAIR_BACK = .97, .62
 GLIDE_V = 1.6                # m/s root speed for watcher_glimpse_walk
 TURN_V = .7 / 1.05           # m/s root speed during the 2 steps of watcher_turn_away (from 0.95 s, toward +Z)   # lunge hair sweep (aim = sideways part, -1 down, backward)
 SKIN = (.66, .66, .65)       # sRGB median skin tone: pale grey
+WET = os.environ.get('WET', '1') == '1'   # v8 darker/wetter look: deeper under-eyes + mouth, longer fingers, eye shine
+FINGER_STRETCH = 1.42 if WET else 1.3
 
 
 # ------------------------------------------------------------------ body
@@ -57,7 +59,7 @@ def watcher_human():
 
 
 STRETCH = {'neck_01': 1.45, 'lowerarm_l': 1.08, 'lowerarm_r': 1.08, 'hand_l': 1.1, 'hand_r': 1.1,
-           **{f'{f}_0{k}_{s}': 1.3 for f in mh.FINGERS for k in (1, 2, 3) for s in 'lr' if f != 'thumb'}}
+           **{f'{f}_0{k}_{s}': FINGER_STRETCH for f in mh.FINGERS for k in (1, 2, 3) for s in 'lr' if f != 'thumb'}}
 
 
 def stretch_bones(h, scales):
@@ -114,6 +116,15 @@ def watcher_skin_texture(h, rig, size):
     # bruise-dark lips, mouth corners
     lips = mh.lips_mask(P)
     lin = lin * (1 - lips[..., None] * .6) + lum * np.array([.62, .5, .6]) * lips[..., None] * .6
+    if WET:
+        # v8: hollow, bruised under-eyes; near-black lips with dark wet streaks running down from the mouth corners
+        ue = ((x - .33) / .34) ** 2 + ((y - 6.98) / .15) ** 2
+        under = mh.smoothstep(1.25, .1, ue) * mh.smoothstep(.5, .8, z)
+        lin *= (1 - .62 * under)[..., None]
+        lin = lin * (1 - under[..., None] * .3) + under[..., None] * .3 * lin * np.array([.75, .6, .85])
+        lin *= (1 - .55 * lips)[..., None]
+        streak = mh.smoothstep(.05, .0, np.abs(x - .24 - .04 * (6.62 - y))) * mh.smoothstep(6.68, 6.6, y) * mh.smoothstep(6.05, 6.35, y)
+        lin *= (1 - .55 * streak * (z > .9))[..., None]
     try:
         inner = mh.mask_img('sys/textures/mpfb_inside-mouth.jpg', size)
         inner = inner * (x < .45) * (y > 6.2) * (y < 7.0)
@@ -191,6 +202,8 @@ def eye_texture(size):
     out = white * (1 - iris[..., None]) + milky * iris[..., None]
     pup = lum < np.percentile(lum[iris > .5], 3) if (iris > .5).any() else np.zeros_like(lum, bool)
     out[pup] = [.02, .02, .02]
+    if WET:
+        out = out * 1.12 + .03          # wetter, brighter whites (the shine itself is the glow mesh watcher_eyeshine)
     return mh.save_img(np.concatenate([l2s(out), img[..., 3:4]], -1), f'watcher_eye_{size}', fmt='png')
 
 
@@ -461,7 +474,28 @@ def build(tier):
     ho = mh.make_mesh('watcher_hair', mh.to_game(fv, off=off), ff, ff, fuv, smat)
     A.set_weights(ho, Wh, names)
     hair = A.finish_mesh([ho], 'watcher_hair', arm)
-    ctx = dict(P=P, rig=rig, bind=bind, sp=sp, off=off, st=A.Stand(P), hb=hb)
+    # v8 eye shine: two tiny emissive catchlights on the corneas (skinned to the head) -> node `watcher_eyeshine`
+    shine = None
+    if WET:
+        ev = pos['eyes']
+        fwd = rig.grot('head') @ np.array([0, 0, 1.])
+        hup = rig.grot('head') @ np.array([0, 1., 0])
+        sv, sf = [], []
+        for sx in (1, -1):
+            e = ev[(ev[:, 0] - rig.gpos('head')[0]) * sx > 0]
+            c = e.mean(0)
+            r = np.percentile(np.linalg.norm(e - c, axis=1), 90)
+            pc = c + fwd * (r * 1.02) + hup * r * .22 + np.cross(hup, fwd) * r * .12
+            vv, ff, _ = mh.ellipsoid(pc, r * .17, r * .17, r * .05, 8, 4, mh.frame(np.cross(hup, fwd), hup))
+            sf += [[x + len(sv) for x in f] for f in ff]
+            sv += list(vv)
+        sv = np.array(sv)
+        sm = mh.flat_material('watcher_eyeshine', (1, 1, 1), emit=(.85, .92, 1.0), strength=3.0)
+        so = mh.make_mesh('watcher_eyeshine', mh.to_game(sv, off=off), sf, mat=sm)
+        A.set_weights(so, A.onehot_W(len(sv), names, 'head'), names)
+        shine = A.finish_mesh([so], 'watcher_eyeshine', arm, kind='glow')
+        shine.visible_shadow = False
+    ctx = dict(P=P, rig=rig, bind=bind, sp=sp, off=off, st=A.Stand(P), hb=hb, shine=shine, ground=float(ymin))
     ctx['armL'] = A.ArmPose.capture(rig, 'l', (.2, 0, -1))
     ctx['armR'] = A.ArmPose.capture(rig, 'r', (-.2, 0, -1))
     print('[watcher]', tier, 'tris body', mh.ob_tris(body), 'hair', mh.ob_tris(hair), 'bones', nb,
@@ -746,6 +780,311 @@ def clips(ctx):
             A.Clip('watcher_crouch', TC, crouch, extra=crouch_hair)]
 
 
+# ------------------------------------------------------------------ v8 clips (STORY_V8: much scarier)
+
+CRAWL_T = 1.6                # s per crawl cycle (ceiling / wall)
+CRAWL_V = .55                # m/s root speed of watcher_ceiling_crawl / watcher_wall_crawl
+CHASE_T = 1.2                # s: two jerky run cycles
+CHASE_V = 3.2                # m/s root speed of watcher_chase_run
+DRAG_T = 2.4                 # s per drag cycle (one pull per arm)
+DRAG_V = .45                 # m/s root speed of watcher_floor_drag
+V8_SPEED = {'watcher_ceiling_crawl': CRAWL_V, 'watcher_wall_crawl': CRAWL_V, 'watcher_chase_run': CHASE_V,
+            'watcher_floor_drag': DRAG_V}
+
+
+def v8_clips(ctx):
+    import family_anim as FA
+    st, armL, armR = ctx['st'], ctx['armL'], ctx['armR']
+    rig0 = ctx['rig']
+    g = ctx['ground']
+
+    def claw(s, k=1.0):
+        return {f: A.curl_R(rig0, s, f, (a * k, b * k, c * k), spread=sp * (1 if s == 'l' else -1)) for f, a, b, c, sp in
+                (('index', .05, .45, .55, -.18), ('middle', .08, .5, .6, -.05), ('ring', .12, .55, .6, .08),
+                 ('pinky', .15, .6, .6, .2), ('thumb', -.1, .3, .4, 0))}
+
+    def splay(s, k=1.0):
+        """fingers spread flat (on a surface), tips curling slightly: long spider fingers"""
+        return {f: A.curl_R(rig0, s, f, (-.15 * k, .12 * k, .25 * k), spread=sp * k * (1 if s == 'l' else -1)) for f, sp in
+                (('index', -.28), ('middle', -.08), ('ring', .12), ('pinky', .3), ('thumb', 0))}
+
+    def hair(part=0.0, back=0.0, sway=0.0, down=None):
+        out = {}
+        for s_, sx in (('l', 1), ('r', -1)):
+            d = np.array([sx * part + sway, -1, -back]) if down is None else np.asarray(down, float) + np.array([sx * part, 0, 0])
+            out['hair_' + s_] = dict(aim_mh=d, follow=0.0)
+        return out
+
+    def stutter(t, period, seed=3):
+        """jerky time: holds and lurches (periodic)"""
+        n = 6
+        u = (t % period) / period * n
+        k = math.floor(u)
+        f = u - k
+        hold = .35 + .3 * ((math.sin(k * 12.9898 + seed) * 43758.5453) % 1.0)
+        f2 = 0.0 if f < hold else A.ss((f - hold) / (1 - hold)) ** .7
+        return (math.floor(t / period) * n + k + f2) / n * period
+
+    # ---------------------------------------------------------- crawl on a surface (floor / ceiling / wall)
+    def crawl_pose(rig, t, n, f, O, period, speed, head):
+        """spider crawl on hands and feet on the plane through O with normal n (toward her body), travelling along f.
+        elbows up and backward, knees out: limbs bent the wrong way. head(rig, t) turns the head."""
+        n, f = nrm(n), nrm(f)
+        l = np.cross(n, f)                       # her left (MH +x when n=+Y, f=+Z)
+        tt = stutter(t, period)
+        ph = (tt / period) % 1.0
+        beta = .18
+        hd_ = nrm(f * math.cos(beta) - n * math.sin(beta))
+        belly = nrm(-n * math.cos(beta) - f * math.sin(beta))
+        Rb = mh.frame(hd_, belly) @ mh.frame(Y, Z).T
+        rig.R['Root'] = Rb @ rig.R['Root']
+        rig.fk()
+        bob = .25 * math.sin(4 * math.pi * ph)
+        pel = O + n * (4.4 + bob) - f * 2.0
+        rig.T = rig.T + (pel - rig.gpos('pelvis'))
+        rig.fk()
+        A.wrot(rig, 'pelvis', hd_, .12 * math.sin(2 * math.pi * ph))
+        spine(rig, yaw=.18 * math.sin(2 * math.pi * ph), roll=.1 * math.cos(2 * math.pi * ph), pitch=-.10)
+        stride = speed * period * 10
+        rig.fk()
+        hipc = (rig.gpos('thigh_l') + rig.gpos('thigh_r')) / 2
+        shc = (rig.gpos('upperarm_l') + rig.gpos('upperarm_r')) / 2
+
+        def contact(base, ph0, spread, side):
+            q = (ph - ph0) % 1.0
+            stance = .62
+            if q < stance:
+                u = q / stance
+                df, lift = stride / 2 - stride * u, 0.0
+            else:
+                u = (q - stance) / (1 - stance)
+                df = -stride / 2 + stride * A.ss(u)
+                lift = 1.3 * math.sin(math.pi * u) ** .7
+            p = base + f * df + l * side * spread
+            p = p - n * np.dot(p - O, n)         # on the plane
+            return p, lift
+        for s, sx, ph0 in (('l', 1, 0.0), ('r', -1, .5)):
+            # feet (diagonal pairs with the opposite hands)
+            p, lift = contact(hipc + f * .3, ph0 + .5, 2.3, sx)
+            ank = p + n * (.75 + lift)
+            fR = mh.frame(nrm(f * .7 + l * sx * .7), n) @ mh.frame(Z, Y).T
+            FA.ik_leg_pole(rig, s, ank, fR, nrm(l * sx * 1.0 + n * .9 + f * .2))
+        rig.fk()
+        for s, sx, ph0 in (('l', 1, 0.0), ('r', -1, .5)):
+            p, lift = contact(shc + f * 3.0, ph0, 2.8, sx)
+            hd = nrm(f * .75 + l * sx * .55 - n * .1)
+            wr = p - hd * 1.05 + n * (.35 + lift)
+            A.apply_world(rig, s, A.ArmPose(wr, hd, -n, nrm(l * sx * .55 + n * 1.0 - f * .7), splay(s)))
+        rig.fk()
+        head(rig, t, ph)
+        return ph
+
+    def ceiling(rig, t):
+        O = np.array([0, g, 0])
+
+        def head(rig, t, ph):
+            # the head twisted round (far too far) so the face looks DOWN at you, small jerks
+            jit = .04 * math.sin(t * 29) * (math.sin(t * 3.1) > .6)
+            look(rig, yaw=2.55 + jit, pitch=-.25 + .1 * math.sin(2 * math.pi * ph), roll=.15, neck_share=.45)
+            FA.jaw(rig, .25 + .15 * max(0, math.sin(t * 1.7)))
+        crawl_pose(rig, t, -Y, Z, O, CRAWL_T, CRAWL_V, head)
+
+    def wall(rig, t):
+        O = np.array([0, g, 0])
+
+        def head(rig, t, ph):
+            # head-first down the wall: the head bent back so the face turns out into the room
+            jit = .05 * math.sin(t * 31) * (math.sin(t * 2.3) > .5)
+            look(rig, pitch=-1.25 + jit, roll=.35 + .08 * math.sin(2 * math.pi * ph), yaw=.2, neck_share=.5)
+            FA.jaw(rig, .2 + .15 * max(0, math.sin(t * 2.1)))
+        crawl_pose(rig, t, Z, -Y, O + np.array([0, 12.0, 0]), CRAWL_T, CRAWL_V, head)
+
+    # ---------------------------------------------------------- chase run: fast, jerky, arms forward
+    c_stride = CHASE_V * (CHASE_T / 2) * 10
+    reachL = A.ArmPose((.6, .4, 5.3), nrm((.1, .1, 1)), nrm((.15, -1, .2)), (.8, -.8, -.4), claw('l', .8))
+    reachR = A.ArmPose((-.6, .1, 5.4), nrm((-.1, .1, 1)), nrm((-.15, -1, .2)), (-.8, -.8, -.4), claw('r', .8))
+
+    def chase(rig, t):
+        tt = stutter(t, CHASE_T / 2, seed=7) * .35 + t * .65       # mostly steady (feet must not slide) + lurches
+        ph = (tt / (CHASE_T / 2)) % 1.0
+        c, s2 = math.cos(2 * math.pi * ph), math.sin(2 * math.pi * ph)
+        bob = .35 * math.cos(4 * math.pi * ph - .9)
+        hips(rig, shift=(.15 * s2, -1.35 + bob, .3), yaw=-.18 * c, roll=.08 * s2, pitch=.22)
+        spine(rig, yaw=.12 * c, roll=-.10 * s2, pitch=.36)
+        jit = .06 * math.sin(t * 37) * (math.sin(t * 5.3) > .3)
+        look(rig, pitch=-.55 + .05 * math.cos(4 * math.pi * ph), roll=.22 + jit, yaw=jit, neck_share=.55)
+        rig.fk()
+        f = rig.grot('head') @ np.array([0, 0, 1.])
+        elev = math.asin(max(-1, min(1, f[1])))
+        lat, up, fw = A.chest_axes(rig, 'head')
+        A.wrot(rig, 'head', lat, -(0.05 - elev))
+        FA.jaw(rig, .55 + .1 * math.sin(t * 19))
+        ank, fR, bR = A.walk_feet(st, ph, c_stride, stance=.34, step_w=.85, lift=2.2, heel_up=.7, toe_up=.12)
+        ctx.setdefault('ik_err_chase', []).append(st.legs(rig, ank, fR, bR))
+        for s_, a0, k0 in (('l', reachL, 0), ('r', reachR, math.pi)):
+            sw = math.sin(2 * math.pi * ph + k0)
+            A.apply_arm(rig, s_, a0.offset(d=(0, .5 * sw, .6 * sw)))
+
+    # ---------------------------------------------------------- head snap (1.6 s one-shot): face turned away, then SNAP to you
+    def level_face(rig, k, elev_t=0.0):
+        rig.fk()
+        f = rig.grot('head') @ np.array([0, 0, 1.])
+        elev = math.asin(max(-1, min(1, f[1])))
+        lat, up, fw = A.chest_axes(rig, 'head')
+        A.wrot(rig, 'head', lat, -(elev_t - elev) * k)
+
+    def head_snap(rig, t):
+        snap = A.keys(t, [(0, 0), (.72, 0), (.80, 1.12), (.88, .96), (.98, 1.0), (1.6, 1.0)])
+        trem = .012 * math.sin(t * 43) * (t < .72) + .02 * math.sin(t * 61) * (t > .8)
+        breathe(rig, t, 1.6, .4)
+        look(rig, yaw=-1.62 * (1 - snap) + trem, pitch=.15 * (1 - snap), roll=-.1 * (1 - snap) + .14 * snap + trem, neck_share=.3)
+        level_face(rig, snap)
+        FA.jaw(rig, A.keys(t, [(0, 0), (.95, 0), (1.6, .35)]))
+        for s_, a0 in (('l', armL), ('r', armR)):
+            A.apply_arm(rig, s_, a0)
+        st.legs(rig)
+
+    def head_snap_hair(t, rig):
+        snap = A.keys(t, [(0, 0), (.72, 0), (.85, 1), (1.6, 1)])
+        return hair(part=.35 + .55 * snap, back=.2 + .4 * snap, sway=.3 * (1 - snap))
+
+    # ---------------------------------------------------------- face close (3.2 s one-shot): face filling the frame, mouth opening
+    def face_close(rig, t):
+        lean = A.keys(t, [(0, .85), (3.2, 1.0)])
+        hips(rig, shift=(0, -.3, .6 * lean), pitch=.06)
+        spine(rig, pitch=.16 * lean)
+        breathe(rig, t, 2.2, .3)
+        trem = .01 * math.sin(t * 47) + .015 * math.sin(t * 13)
+        tilt = A.keys(t, [(0, .05), (1.5, .2), (3.2, .32)])
+        look(rig, roll=tilt + trem, yaw=.05 * math.sin(t * .9) + trem, neck_share=.5)
+        level_face(rig, 1.0, .04)
+        FA.jaw(rig, A.keys(t, [(0, .02), (.6, .05), (2.6, .78), (3.2, .9)]) + .02 * math.sin(t * 23) * (t > 1.5))
+        for s_, a0 in (('l', armL), ('r', armR)):
+            A.apply_arm(rig, s_, a0)
+        st.legs(rig)
+
+    def face_close_hair(t, rig):
+        return hair(part=.62, back=.5, sway=0.0)
+
+    # ---------------------------------------------------------- reach (2.6 s one-shot): an arm reaching out of the dark to you
+    reach_pose = A.ArmPose((-.2, 1.2, 6.4), nrm((0, -.05, 1)), nrm((-.1, -1, -.1)), (-.9, -.7, -.3), splay('r', 1.0))
+    reach_claw = reach_pose.offset(d=(0, -.2, .1), curls=claw('r', 1.1))
+
+    def reach(rig, t):
+        k = A.keys(t, [(0, 0), (.3, 0), (1.9, 1), (2.6, 1)])
+        cl = A.keys(t, [(0, 0), (1.9, 0), (2.3, 1), (2.6, 1)])
+        hips(rig, shift=(-.1 * k, -.3 * k, .9 * k), pitch=.08 * k)
+        spine(rig, pitch=.18 * k, yaw=.12 * k)
+        breathe(rig, t, 1.8, .5)
+        look(rig, roll=-.2 - .1 * k, pitch=.1 - .45 * k, yaw=-.05, neck_share=.5)
+        FA.jaw(rig, .1 + .25 * cl)
+        A.apply_arm(rig, 'r', A.blend_arm(A.blend_arm(armR, reach_pose, k), reach_claw, cl))
+        A.apply_arm(rig, 'l', armL.offset(curls=claw('l', .5 + .5 * k)))
+        ank = dict(st.ank)
+        ank['r'] = st.ank['r'] + np.array([0, .6 * math.sin(math.pi * min(1, max(0, (t - .5) / .6))), 2.5 * A.ss((t - .5) / .6)])
+        st.legs(rig, ank)
+
+    def reach_hair(t, rig):
+        k = A.keys(t, [(0, 0), (.3, 0), (1.9, 1), (2.6, 1)])
+        return hair(part=.3 + .45 * k, back=.2 + .3 * k, sway=.15 * k)
+
+    # ---------------------------------------------------------- bed lean (5 s loop): over the sleeper's face, looking straight down
+    TBL = 5.0
+
+    def bed_lean(rig, t):
+        b = math.sin(2 * math.pi * t / TBL)
+        hips(rig, shift=(0, -4.6, -1.0), pitch=.35)
+        spine(rig, pitch=1.05 + .03 * b)
+        breathe(rig, t, 2.5, .6)
+        tilt = A.keys(t, [(0, -.1), (1.6, -.32), (2.2, -.28), (3.6, .12), (5.0, -.1)])
+        look(rig, pitch=.35, roll=tilt + .01 * math.sin(t * 41), neck_share=.4)
+        rig.fk()
+        f = rig.grot('head') @ np.array([0, 0, 1.])
+        lat, up, fw = A.chest_axes(rig, 'head')
+        # face straight down (head forward axis -> -Y)
+        ang = math.atan2(f[2], -f[1])
+        A.wrot(rig, 'head', lat, ang * .9)
+        FA.jaw(rig, .12 + .05 * b)
+        # kneeling: knees on the floor, feet behind
+        ank, fR = dict(st.ank), dict(st.footR)
+        for s_, sx in (('l', 1), ('r', -1)):
+            ank[s_] = np.array([st.ank[s_][0] + sx * .6, g + .7, st.ank[s_][2] - 3.2])
+            fR[s_] = rotm(X, 1.3) @ st.footR[s_]
+            FA.ik_leg_pole(rig, s_, ank[s_], fR[s_], np.array([sx * .3, 0, 1]))
+        rig.fk()
+        # right hand: fingertips down to the sleeper's face (the touch), left hand planted on the mattress
+        hc = rig.gpos('head')
+        ft = np.array([hc[0] - .6, g + 2.6, hc[2] + .4])
+        touch = .3 * A.keys(t, [(0, 0), (1.8, 0), (2.6, 1), (3.6, 1), (4.4, 0)], TBL)
+        hdR = nrm(np.array([.2, -1, .4]))
+        A.apply_world(rig, 'r', A.ArmPose(ft - hdR * 2.0 + np.array([0, -touch * 3, 0]), hdR, nrm(np.array([.3, .1, -1])),
+                                          np.array([-1, .6, -.2]), splay('r', .6)))
+        A.apply_world(rig, 'l', A.ArmPose(np.array([hc[0] + 3.0, g + 1.5, hc[2] - .5]), nrm(np.array([.3, -1, .5])),
+                                          nrm(np.array([0, -.3, 1])), np.array([1, .6, -.3]), claw('l', .5)))
+
+    def bed_lean_hair(t, rig):
+        return hair(part=.30, down=(0, -1, .05))
+
+    # ---------------------------------------------------------- floor drag (2.4 s loop): dragging herself on her belly
+    def drag(rig, t):
+        rig.R['Root'] = rotm(X, math.pi / 2 - .12) @ rig.R['Root']
+        rig.fk()
+        if 'drag_T' not in ctx:
+            T0 = rig.T.copy()
+            hc = ctx['P'].h
+            ids = hc.group_verts('body')
+            W = rig0.W[ids]
+            m = W[:, [rig0.bi[x] for x in ('pelvis', 'spine_01', 'spine_02', 'thigh_l', 'thigh_r')]].sum(1) > .5
+            v = rig.skin(hc.co[ids][m], W[m])
+            rig.T = rig.T + np.array([0, g + .2 - v[:, 1].min(), -rig.gpos('pelvis')[2]])
+            ctx['drag_T'] = rig.T - T0
+            rig.T = T0
+        rig.T = rig.T + ctx['drag_T']
+        rig.fk()
+        ph = (t / DRAG_T) % 1.0
+        surge = math.sin(2 * math.pi * ph * 2)
+        rig.T = rig.T + np.array([0, .15 * max(0, surge), .25 * surge])
+        rig.fk()
+        spine(rig, pitch=-.32 - .06 * surge, roll=.12 * math.sin(2 * math.pi * ph), yaw=.15 * math.sin(2 * math.pi * ph))
+        look(rig, pitch=-.85 + .05 * surge, roll=.2 + .04 * math.sin(t * 29) * (math.sin(t * 2.7) > .5), neck_share=.5)
+        FA.jaw(rig, .35 + .2 * max(0, -surge))
+        # legs: dragged, limp, toes down
+        for s_, sx in (('l', 1), ('r', -1)):
+            rig.R['thigh_' + s_] = rotm(Z, sx * (.12 + .05 * math.sin(2 * math.pi * ph + sx))) @ rig.R['thigh_' + s_]
+            rig.R['calf_' + s_] = rotm(X, .25 + .15 * max(0, math.sin(2 * math.pi * ph + (0 if sx > 0 else math.pi))))
+            rig.R['foot_' + s_] = rotm(X, -.9)
+        rig.fk()
+        stride = DRAG_V * DRAG_T * 10
+        shc = (rig.gpos('upperarm_l') + rig.gpos('upperarm_r')) / 2
+        for s_, sx, ph0 in (('l', 1, 0.0), ('r', -1, .5)):
+            q = (ph - ph0) % 1.0
+            reach_f = .35
+            front, backz = shc[2] + 5.2, shc[2] + 5.2 - stride * (1 - reach_f)
+            if q < reach_f:
+                u = A.ss(q / reach_f)
+                z = backz + (front - backz) * u
+                lift = 1.6 * math.sin(math.pi * u)
+            else:
+                z = front - DRAG_V * 10 * (q - reach_f) * DRAG_T
+                lift = 0.0
+            p = np.array([shc[0] + sx * 1.6, g, z])
+            hd = nrm(np.array([sx * .25, -.1, 1]))
+            A.apply_world(rig, s_, A.ArmPose(p - hd * 1.1 + np.array([0, .35 + lift, 0]), hd, np.array([0, -1., 0]),
+                                             np.array([sx * 1, .8, -.3]), splay(s_, .8) if q >= reach_f else claw(s_, .7)))
+
+    def drag_hair(t, rig):
+        return hair(part=.35, down=(0, -1, .3))
+
+    return [A.Clip('watcher_ceiling_crawl', CRAWL_T, ceiling, extra=lambda t, rig: hair(part=.25, down=(0, -1, 0))),
+            A.Clip('watcher_wall_crawl', CRAWL_T, wall, extra=lambda t, rig: hair(part=.3, down=(0, -1, .25))),
+            A.Clip('watcher_chase_run', CHASE_T, chase, extra=lambda t, rig: hair(part=.5, back=.9)),
+            A.Clip('watcher_head_snap', 1.6, head_snap, loop=False, extra=head_snap_hair),
+            A.Clip('watcher_face_close', 3.2, face_close, loop=False, extra=face_close_hair),
+            A.Clip('watcher_reach', 2.6, reach, loop=False, extra=reach_hair),
+            A.Clip('watcher_bed_lean', TBL, bed_lean, extra=bed_lean_hair),
+            A.Clip('watcher_floor_drag', DRAG_T, drag, extra=drag_hair)]
+
+
 # ------------------------------------------------------------------ previews
 
 def previews(arm, tier):
@@ -784,6 +1123,92 @@ def previews(arm, tier):
     bpy.data.objects['watcher_hair'].hide_render = True
     mh.qa_render(os.path.join(PREV, f'anim_watcher_face_nohair{tag}.png'), (.0, 1.55, -.75), (0, 1.55, 0), lens=45, res=(540, 540), samples=24)
     bpy.data.objects['watcher_hair'].hide_render = False
+
+
+V8_VIEWS = {
+    'watcher_ceiling_crawl': ((-1.6, -1.9, -2.2), (0, -.55, 0)),     # node at the ceiling: looking up from below
+    'watcher_wall_crawl': ((-2.2, 1.2, -2.8), (0, 1.3, -.3)),
+    'watcher_chase_run': ((-3.0, 1.2, -.8), (0, .9, 0)),
+    'watcher_head_snap': ((.3, 1.6, -1.8), (0, 1.45, 0)),
+    'watcher_face_close': ((.0, 1.55, -1.2), (0, 1.5, -.1)),
+    'watcher_reach': ((-1.6, 1.5, -2.6), (0, 1.2, -.4)),
+    'watcher_bed_lean': ((-2.2, 1.2, -1.6), (0, .55, -.3)),
+    'watcher_floor_drag': ((-2.4, 1.0, -1.6), (0, .25, -.2)),
+}
+
+
+def torch_shot(path, eye, look_at, res=(540, 760), lens=30, samples=48, power=60):
+    """a dark room lit only by a torch-like spot from the camera (cold-white phone LED)"""
+    import bpy
+    sc = bpy.context.scene
+    w = sc.world.node_tree.nodes['Background']
+    old = tuple(w.inputs[0].default_value), w.inputs[1].default_value
+    w.inputs[0].default_value = (.002, .0025, .004, 1)
+    hidden = [o for o in sc.objects if o.type == 'LIGHT' or o.name.startswith('occ_')]
+    for o in hidden:
+        o.hide_render = True
+    e = np.array(eye)
+    lights = [bl.spot(tuple(e + [.08, -.06, 0]), tuple(look_at), color=(.86, .92, 1.0), power=power, angle=.75, blend=.55, radius=.01, name='torch')]
+    bl.preview(path, eye, look_at, lens=lens, res=res, samples=samples)
+    for o in lights:
+        bpy.data.objects.remove(o)
+    for o in hidden:
+        o.hide_render = False
+    w.inputs[0].default_value, w.inputs[1].default_value = old[0], old[1]
+
+
+def head_world(arm):
+    import bpy
+    bpy.context.view_layer.update()
+    hb = arm.matrix_world @ arm.pose.bones['head'].head
+    return np.array([hb.x, hb.z, -hb.y])
+
+
+def v8_previews(arm, tier):
+    from PIL import Image
+    tag = '' if tier == 'hd' else '_light'
+    rows = []
+    for c, (e, l) in V8_VIEWS.items():
+        p = os.path.join(bl.WORK, 'tmp_strip', f'{c}_v8row.png')
+        A.clip_strip(p, arm, c, 6, e, l, res=(190, 270), samples=8, lens=30)
+        rows.append(Image.open(p).convert('RGB'))
+    sheet = Image.new('RGB', (max(r.width for r in rows), sum(r.height for r in rows)))
+    y = 0
+    for r in rows:
+        sheet.paste(r, (0, y))
+        y += r.height
+    sheet.save(os.path.join(PREV, f'v8_chars_watcher_clips{tag}.png'))
+    # torch-lit close-ups (the game's framings)
+    shots = []
+    A.play(arm, 'watcher_face_close', 96)
+    h = head_world(arm)
+    shots.append(('face_close_045m', h + [0, .02, -.45], h + [0, .02, 0], 34))
+    A.play(arm, 'watcher_head_snap', 47)
+    h = head_world(arm)
+    shots.append(('head_snap_end', h + [.05, 0, -.9], h, 34))
+    for name, eye, lk, lens in shots[:1]:
+        pass
+    out = []
+    for clip, f, fn in (('watcher_face_close', 96, lambda h: (h + [0, .03, -.45], h + [0, .03, 0], 34)),
+                        ('watcher_face_close', 30, lambda h: (h + [0, .03, -.6], h + [0, .03, 0], 30)),
+                        ('watcher_head_snap', 47, lambda h: (h + [.05, 0, -.9], h, 34)),
+                        ('watcher_bed_lean', 60, lambda h: (np.array([h[0] + .04, .22, h[2] - .12]), h + [0, -.12, -.02], 28)),
+                        ('watcher_reach', 77, lambda h: (np.array([0, 1.6, -1.75]), np.array([0, 1.4, -.4]), 30)),
+                        ('watcher_ceiling_crawl', 20, lambda h: (np.array([.1, -1.15, -1.7]), np.array([0, -.5, -.2]), 26))):
+        A.play(arm, clip, f)
+        h = head_world(arm)
+        e, l, lens = fn(h)
+        p = os.path.join(PREV, f'v8_chars_watcher_torch_{clip[8:]}_{f}{tag}.png')
+        torch_shot(p, tuple(e), tuple(l), res=(540, 540) if 'face' in clip or 'snap' in clip else (540, 760), lens=lens,
+                   samples=24 if bl.QUICK else 64, power=25 if 'face' in clip or 'bed' in clip else 60)
+        out.append(p)
+    A.rest(arm)
+    print('[watcher] v8 previews', out, flush=True)
+    # where the face ends up (node-local game coords) for camera placement
+    for clip, f in (('watcher_face_close', 96), ('watcher_head_snap', 47), ('watcher_bed_lean', 0), ('watcher_reach', 77)):
+        A.play(arm, clip, f)
+        print(f'[watcher] head bone at {clip} f{f}:', np.round(head_world(arm), 3).tolist(), flush=True)
+    A.rest(arm)
 
 
 def head_cam(arm, dist=.45, up=.09):
@@ -898,15 +1323,23 @@ def run(tier):
     A.attach(hair, arm)
     if os.environ.get('NOBAKE') != '1':
         A.bake_vc_two([body, hair], arm, angle=.5)
-    cl = clips(ctx)
+    if ctx.get('shine') is not None:
+        A.attach(ctx['shine'], arm)
+    cl = clips(ctx) + v8_clips(ctx)
     A.bake_clips(arm, ctx['rig'], ctx['sp'], ctx['bind'], cl, extra_bones=[('hair_l',), ('hair_r',)])
     if ctx.get('ik_err'):
         print('[watcher] walk leg IK max miss (dm):', round(max(ctx['ik_err']), 3), flush=True)
+    for k in ('ik_err_chase',):
+        if ctx.get(k):
+            print(f'[watcher] {k} max (dm):', round(max(ctx[k]), 3), flush=True)
     if os.environ.get('NOPREV') != '1' and (tier == 'hd' or os.environ.get('PREV_LIGHT') == '1'):
-        previews(arm, tier)
+        if os.environ.get('V8ONLY') != '1':
+            previews(arm, tier)
+        v8_previews(arm, tier)
     if os.environ.get('NOEXPORT') == '1':
         return
-    p = A.export('watcher', tier, [arm])
+    p = A.export('watcher', tier, [arm], extra_manifest=dict(speeds=V8_SPEED, ceiling='node origin = ceiling plane (body hangs below)',
+                                                             wall='node origin = floor at the wall foot; wall plane = node z=0, room toward -Z'))
     print('[watcher] stats', tier, A.glb_stats(p), flush=True)
 
 

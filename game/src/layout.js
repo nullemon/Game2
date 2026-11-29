@@ -1,108 +1,103 @@
-/* v8 house layout (placeholder until blender/LAYOUT_V8.md lands): rooms, levels, collision walls, doors, interactable
-   spots, furniture and the Watcher's waypoint graph. Pure data + small helpers, no three.js.
-   Coordinates: game metres, x right, z toward the road (+) / into the house (−), y up. Front door at (0,0).
-   Level 0 = ground floor (+ the yard/road outside), level 1 = rooftop terrace (y = ROOF_Y).
-   The living room is the old foyer (interior_foyer.glb, unchanged). The END of the long hallway and THE ROOM are the old
-   interior_back.glb (corridor stub + back room) shifted by BACK_DZ along z. Everything in between is placeholder geometry
-   (house.js) built from this file, so swapping in the real LAYOUT_V8 numbers is a data edit. */
-export const ROOF_Y=3.35, BACK_DZ=-15.48, HALL_X=1.41, EYE=1.62;
-/* rooms: id → [minX,maxX,minZ,maxZ,level,label,surface] */
+/* v8 house layout — the numbers of blender/LAYOUT_V8.md (the env-art contract). Pure data + helpers, no three.js.
+   Game metres, x right, +z toward the road, y up; front door at (0,0). Level 0 = ground floor (+ yard/road),
+   level 1 = rooftop terrace (y ROOF_Y). Until the v8 scenes stream in, house.js builds placeholder geometry from this. */
+export const ROOF_Y=3.30, BACK_DZ=-10.5, EYE=1.62, CEIL=2.95;
+const wall=(x,z,w,d)=>[x-w/2,z-d/2,x+w/2,z+d/2];
+/* rooms (inner faces): id → [minX,maxX,minZ,maxZ,level,label,footstep surface] */
 export const ROOMS={
-  living:[-5.4,5.4,-5.25,-.17,0,'Living room','tile'],
-  hall:[-1.41,1.41,-23.1,-5.25,0,'Hallway','floor'],
-  kitchen:[-6.3,-1.65,-12.0,-5.6,0,'Kitchen','tile'],
-  storage:[-6.3,-1.65,-15.0,-12.2,0,'Storage','floor'],
-  parents:[-6.3,-1.65,-20.9,-15.2,0,"Parents' room",'floor'],
-  guest:[1.65,6.3,-10.6,-5.6,0,'Guest bedroom','floor'],
-  cousin2:[1.65,6.3,-15.0,-10.8,0,"Cousin 2's room",'floor'],
-  stairs:[1.65,6.3,-16.9,-15.1,0,'Stairs','floor'],
-  room:[-2.35,2.35,-27.97,-23.1,0,'The room','floor'],
-  roof:[-6.3,6.3,-21.0,-5.6,1,'Rooftop','roof']
+  living:[-5.425,5.425,-5.2,-.2,0,'Living room','tile'],
+  hall:[-.7,.7,-18.0,-5.2,0,'Hallway','floor'],
+  kitchen:[-5.425,-.85,-9.6,-5.5,0,'Kitchen','tile'],
+  storage:[-5.425,-.85,-12.55,-9.75,0,'Storage','floor'],
+  guest:[.85,5.425,-9.3,-5.5,0,'Guest bedroom','floor'],
+  cousin2:[.85,5.425,-12.55,-9.45,0,"Cousin 2's room",'floor'],
+  stairfoot:[-3.05,-.7,-13.9,-12.9,0,'Stairs','floor'],
+  stairs:[-3.05,-1.85,-18.5,-13.9,0,'Stairs','floor'],
+  parents:[.85,3.05,-18.0,-12.9,0,"Parents' room",'floor'],
+  room:[-2.35,2.35,-22.83,-18.26,0,'The room','floor'],
+  roof:[-3.05,3.05,-22.83,-13.0,1,'Rooftop','roof']
 };
-/** the dark section of the hallway (no lamp reaches it) */
-export const DARK=[-20.9,-15.4];
-/* the stairs: run along +x from STAIR_X0 (y 0) to STAIR_X1 (y ROOF_Y) inside the stairwell band */
-export const STAIR={x0:2.3,x1:5.7,z0:-16.9,z1:-15.1};
-const W=(x0,z0,x1,z1,t=.2)=>{const a=Math.min(x0,x1),b=Math.max(x0,x1),c=Math.min(z0,z1),d=Math.max(z0,z1);return [a-(a===b?t/2:0),c-(c===d?t/2:0),b+(a===b?t/2:0),d+(c===d?t/2:0)];};
-/** a wall line along z at x from z0..z1 with door gaps [[za,zb],…] */
-function lineZ(x,z0,z1,gaps=[]){const out=[];let a=Math.max(z0,z1),lo=Math.min(z0,z1);const g=gaps.map(p=>[Math.max(p[0],p[1]),Math.min(p[0],p[1])]).sort((p,q)=>q[0]-p[0]);
-  for(const [ga,gb] of g){if(ga<a)out.push(W(x,a,x,ga));a=gb;}if(a>lo)out.push(W(x,a,x,lo));return out;}
-function lineX(z,x0,x1,gaps=[]){const out=[];let a=Math.min(x0,x1);const hi=Math.max(x0,x1);for(const [ga,gb] of gaps.slice().sort((p,q)=>p[0]-q[0])){if(ga>a)out.push(W(a,z,ga,z));a=gb;}if(a<hi)out.push(W(a,z,hi,z));return out;}
-/* door gaps */
+/** the dark section of the hallway (dead bulb) */
+export const DARK=[-18.0,-14.1];
+/* the flight: x -3.05..-1.85, rising toward −z, y = ROOF_Y·clamp((−13.9−z)/4.1) */
+export const STAIR={x0:-3.05,x1:-1.85,zb:-13.9,zt:-18.0,zl:-18.5};
+/* doors (LAYOUT §4): hinge pivot + closed collider; open = no collider */
 export const DOORS={
-  hall_living:{x:0,z:-5.35,w:3.2,a:'living',b:'hall'},
-  kitchen:{x:-1.53,z:-7.1,w:1.0,a:'hall',b:'kitchen',axis:'z'},
-  storage:{x:-1.53,z:-13.5,w:1.0,a:'hall',b:'storage',axis:'z'},
-  parents:{x:-1.53,z:-16.3,w:1.0,a:'hall',b:'parents',axis:'z'},
-  guest:{x:1.53,z:-6.8,w:1.0,a:'hall',b:'guest',axis:'z'},
-  cousin2:{x:1.53,z:-11.9,w:1.0,a:'hall',b:'cousin2',axis:'z'},
-  stairs:{x:1.53,z:-16.0,w:1.2,a:'hall',b:'stairs',axis:'z'},
-  bath:{x:1.53,z:-18.6,w:1.0,a:'hall',b:'',axis:'z',closed:true},
-  room:{x:0,z:-23.1,w:1.55,a:'hall',b:'room'},
+  storage:{x:-.775,z:-10.75,w:.9,axis:'z',a:'hall',b:'storage',col:wall(-.775,-10.75,.12,.9)},
+  guest:{x:.775,z:-8.65,w:.9,axis:'z',a:'hall',b:'guest',col:wall(.775,-8.65,.12,.9)},
+  cousin2:{x:.775,z:-10.2,w:.9,axis:'z',a:'hall',b:'cousin2',col:wall(.775,-10.2,.12,.9)},
+  parents:{x:.775,z:-13.65,w:.9,axis:'z',a:'hall',b:'parents',col:wall(.775,-13.65,.12,.9)},
+  dining:{x:-.775,z:-6.7,w:1.6,axis:'z',a:'hall',b:'kitchen'},
+  stairfoot:{x:-.775,z:-13.4,w:1.0,axis:'z',a:'hall',b:'stairfoot'},
+  arch:{x:0,z:-5.35,w:1.4,a:'living',b:'hall'},
+  room:{x:0,z:-18.12,w:1.34,a:'hall',b:'room',col:wall(0,-18.12,1.55,.28)},
   front:{x:0,z:0,w:1.62,a:'living',b:'out'}
 };
-const gap=d=>[[d.z+d.w/2,d.z-d.w/2]];
-/* ground-floor walls of the new part (the living room and the shifted back room bring their own, see rules.js) */
+/* ground-floor walls of the new house (LAYOUT §3.3) */
 export const WALLS0=[
-  ...lineZ(-1.53,-5.35,-20.8,[...gap(DOORS.kitchen),...gap(DOORS.storage),...gap(DOORS.parents)]),
-  ...lineZ(1.53,-5.35,-20.8,[...gap(DOORS.guest),...gap(DOORS.cousin2),...gap(DOORS.stairs)]),
-  ...lineZ(-6.4,-5.4,-21.0),...lineZ(6.4,-5.4,-21.0),
-  ...lineX(-5.5,-6.4,-1.53),...lineX(-5.5,1.53,6.4),
-  ...lineX(-12.1,-6.4,-1.53),...lineX(-15.1,-6.4,-1.53),...lineX(-21.0,-6.4,-1.53),
-  ...lineX(-10.7,1.53,6.4),...lineX(-15.0,1.53,6.4),...lineX(-17.0,1.53,6.4),...lineX(-21.0,1.53,6.4),
-  W(1.53,-17.0,1.53,-20.8),/* bathroom: a shut door, never opens */
+  wall(-3.17,-5.35,4.94,.30),wall(3.17,-5.35,4.94,.30),
+  wall(-5.58,-9.05,.34,7.4),wall(5.58,-9.05,.34,7.4),wall(-3.16,-12.72,4.92,.36),wall(3.16,-12.72,4.92,.36),
+  wall(-.775,-5.70,.15,.40),wall(-.775,-8.55,.15,2.10),wall(-.775,-9.925,.15,.75),wall(-.775,-11.875,.15,1.35),
+  wall(.775,-6.85,.15,2.70),wall(.775,-9.425,.15,.65),wall(.775,-11.60,.15,1.90),
+  wall(-3.14,-9.675,4.58,.15),wall(3.14,-9.375,4.58,.15),
+  wall(-3.125,-15.51,.15,5.30),wall(3.125,-15.51,.15,5.30),wall(-2.91,-18.12,.58,.28),wall(2.91,-18.12,.58,.28),
+  wall(-.775,-15.96,.15,4.12),wall(-1.775,-15.96,.15,4.12),wall(.775,-13.05,.15,.30),wall(.775,-16.06,.15,3.92),
+  wall(-1.59,-18.12,1.85,.28),wall(1.59,-18.12,1.85,.28),wall(-1.11,-18.12,.79,.28),wall(1.11,-18.12,.79,.28),
+  wall(-2.49,-20.54,.28,5.1),wall(2.49,-20.54,.28,5.1),wall(0,-22.97,5,.29),
+  /* the stair foot's back (the flight's low end is open to the landing) */
+  wall(-1.3,-13.97,1.0,.12)
 ];
-/* rooftop: parapet, the stair hole railing, water tank, clothes-line posts */
-export const WALLS1=[
-  ...lineZ(-6.45,-5.45,-21.05),...lineZ(6.45,-5.45,-21.05),...lineX(-5.45,-6.45,6.45),...lineX(-21.05,-6.45,6.45),
-  W(2.2,-15.0,5.7,-15.0,.12),W(2.2,-17.0,5.7,-17.0,.12),W(2.2,-15.0,2.2,-17.0,.12),
-  [-5.3,-19.6,-3.7,-18.0],/* water tank */
-  [-5.9,-9.05,-5.75,-8.9],[5.75,-9.05,5.9,-8.9],[-5.9,-13.05,-5.75,-12.9],[5.75,-13.05,5.9,-12.9]
-];
-/* furniture: [id, room, x,z, w,d, h, kind]  (collision + placeholder visuals) */
+/* furniture colliders + placeholder visuals: [id,x,z,w,d,h,kind] (LAYOUT §6) */
 export const FURN=[
-  /* kitchen + dining */
-  ['dtable','kitchen',-3.9,-7.6,1.6,.95,.76,'table'],['chair1','kitchen',-4.95,-7.6,.45,.45,.9,'chair'],['chair2','kitchen',-2.85,-7.6,.45,.45,.9,'chair'],
-  ['chair3','kitchen',-3.9,-8.4,.45,.45,.9,'chair'],['chair4','kitchen',-3.9,-6.8,.45,.45,.9,'chair'],
-  ['counter','kitchen',-5.95,-10.0,.65,3.4,.9,'counter'],['stove','kitchen',-4.2,-11.65,1.4,.6,.9,'stove'],['sink','kitchen',-2.6,-11.65,1.1,.6,.9,'sink'],['shelf_k','kitchen',-6.1,-6.4,.35,1.2,1.9,'shelf'],
-  /* storage */
-  ['sh1','storage',-6.0,-13.6,.5,2.4,2.0,'shelf'],['box1','storage',-4.6,-14.55,.6,.55,.55,'box'],['box2','storage',-3.6,-14.6,.55,.5,.8,'box'],['box3','storage',-2.3,-12.6,.7,.55,.6,'box'],['trunk','storage',-4.4,-12.65,.9,.5,.5,'trunk'],
-  /* parents */
-  ['pbed','parents',-4.6,-18.9,1.8,2.1,.55,'bed'],['cupboard','parents',-6.0,-16.2,.6,1.4,2.1,'cupboard'],['pdesk','parents',-2.3,-20.4,.9,.5,.8,'table'],
-  /* guest bedroom: one bed + two floor mattresses */
-  ['gbed','guest',5.25,-8.6,1.9,2.0,.55,'bed'],['mat1','guest',2.95,-9.3,.9,1.9,.18,'mattress'],['mat2','guest',4.0,-6.6,1.9,.9,.18,'mattress'],
-  /* cousin 2 */
-  ['cbed','cousin2',5.25,-13.4,1.9,2.2,.55,'bed'],['cdesk','cousin2',2.2,-14.55,1.0,.55,.78,'table'],['cposters','cousin2',6.3,-12.0,.05,1.5,1.6,'poster'],
-  /* the living room TV on the small cabinet left of the hall opening (on the old box at -2.05,-4.95) */
-  ['tv','living',-2.05,-4.95,.74,.5,1.25,'tv']
+  ['room_mirror',0,-21.95,1.58,.39,1.9,'dresser'],['room_alm1',-2.05,-21.04,.65,2.7,2.0,'almirah'],['room_alm2',1.93,-21.68,.67,1.93,1.9,'almirah'],['room_trunk',-2.06,-18.82,.50,.88,.6,'trunk'],['room_charpai',2.03,-19.36,.62,.84,.5,'bed'],
+  ['tv',5.15,-3.55,.6,1.2,.9,'tv'],
+  ['dining_table',-2.30,-6.75,2.4,1.9,.76,'table'],
+  ['counter_l',-5.125,-8.30,.60,2.6,.9,'counter'],['counter_b',-3.85,-9.30,3.25,.60,.9,'counter'],['grocery',-1.55,-9.42,1.1,.36,1.9,'shelf'],
+  ['box1',-1.45,-12.2,.6,.6,.9,'box'],['box2',-2.7,-12.25,.9,.55,.55,'trunk'],['box3',-3.95,-12.3,1.0,.45,1.9,'shelf'],['box4',-5.1,-11.2,.6,1.4,1.5,'shelf'],['box5',-4.9,-10.2,.6,.6,.6,'box'],
+  ['cupboard_hide',3.5,-9.0,1.3,.55,2.0,'almirah'],
+  ['bed_cousin2',4.33,-11.88,1.95,1.15,.5,'bed'],['desk_cousin2',1.7,-9.85,1.1,.55,.76,'table'],
+  ['bed_parents',2.30,-15.9,1.5,1.95,.5,'bed'],['almirah_parents',1.40,-17.68,.9,.55,2.0,'almirah']
 ];
-/** collision boxes for a level from FURN (h > .1 blocks) */
-export function furnBoxes(){return FURN.filter(f=>f[7]!=='poster'&&f[7]!=='tv').map(f=>[f[2]-f[4]/2,f[3]-f[5]/2,f[2]+f[4]/2,f[3]+f[5]/2]);}
-/* where the lamps are (power ON): [x,y,z, radius] — placeholder vertex lighting; none in the dark section */
-export const LAMPS=[[-1.2,2.7,-7.0,4.5],[0,2.7,-10.5,4.2],[0,2.7,-14.0,3.6],[-4.0,2.7,-8.6,5.5],[-4.0,2.7,-13.6,3.4],[-4.0,2.7,-18.0,4.4],[4.0,2.7,-8.1,4.8],[4.0,2.7,-12.9,4.4],[4.0,2.7,-16.0,3]];
-/* Watcher waypoint graph: id → [x, y, z, zone]  (y>0.5 on level 0 = ceiling-crawl spot) */
+/* the guest-room cots: soft colliders (you can crawl under them to hide) */
+export const BEDS=[['bed_you',1.70,-6.55],['bed_cousin',2.95,-6.55],['bed_sister',4.20,-6.55]];
+export function furnBoxes(){return [...FURN.map(f=>wall(f[1],f[2],f[3],f[4])),...BEDS.map(b=>wall(b[1],b[2],.9,1.95))];}
+/* rooftop walls (LAYOUT §3.4) */
+export const WALLS1=[
+  wall(0,-12.85,6.4,.12),wall(-3.125,-15.51,.15,5.3),wall(3.125,-15.51,.15,5.3),
+  wall(-2.555,-20.55,.15,4.85),wall(2.555,-20.55,.15,4.85),wall(0,-22.97,5.26,.15),wall(-2.84,-18.12,.72,.15),wall(2.84,-18.12,.72,.15),
+  wall(-1.70,-16.75,.15,3.5),wall(-2.40,-15.05,1.55,.15),wall(1.45,-21.55,1.30,1.30),wall(-1.875,-18.55,.35,.12),
+  wall(-3.2,-16.0,.12,5.2)
+];
+/* placeholder lamps (power ON): [x,y,z,radius] — none in the dark section */
+export const LAMPS=[[0,2.8,-7.0,4.2],[0,2.8,-11.2,3.6],[-3.1,2.8,-7.5,4.6],[-3.1,2.8,-11.1,3.4],[3.1,2.8,-7.4,4.2],[3.1,2.8,-11.0,3.8],[1.95,2.8,-15.4,3.2]];
+/* waypoint graph (LAYOUT §8): id → [x,y,z,zone]  (ceiling crawl spots y 2.9; roof nodes y ROOF_Y) */
 export const NODES={
-  L1:[-3.6,0,-1.4,'living'],L2:[3.6,0,-1.6,'living'],L3:[-3.9,0,-4.2,'living'],L4:[3.9,0,-3.9,'living'],L5:[0,0,-3.2,'living'],
-  H1:[0,0,-6.2,'hall'],H2:[0,0,-9.0,'hall'],H3:[0,0,-12.0,'hall'],H4:[0,0,-15.0,'hall'],H5:[0,0,-18.0,'hall'],H6:[0,0,-21.5,'hall'],
-  K1:[-3.4,0,-9.6,'kitchen'],K2:[-2.4,0,-6.4,'kitchen'],S1:[-3.2,0,-13.6,'storage'],P1:[-3.0,0,-17.2,'parents'],P2:[-3.4,0,-20.2,'parents'],
-  G1:[3.6,0,-8.0,'guest'],C1:[3.6,0,-12.6,'cousin2'],T1:[3.2,0,-16.0,'stairs'],
-  R1:[0,0,-24.6,'room'],R2:[1.4,0,-26.4,'room'],R3:[-1.3,0,-25.6,'room'],
-  /* ceiling crawl (upside down on the hallway / living-room ceiling) */
-  c1:[0,2.72,-7.6,'hall'],c2:[0,2.72,-11.4,'hall'],c3:[0,2.72,-16.4,'hall'],c4:[0,2.72,-19.8,'hall'],c5:[-1.8,2.72,-3.0,'living'],
-  /* roof */
-  F1:[-3.0,0,-9.5,'roof'],F2:[3.0,0,-9.0,'roof'],F3:[-3.6,0,-16.8,'roof'],F4:[0,0,-20.0,'roof']
+  L0:[0,0,-1.2,'living'],L1:[-3,0,-2,'living'],L2:[2.9,0,-2.1,'living'],L4:[4.2,0,-3.4,'living'],L3:[0,0,-4.6,'living'],
+  H0:[0,0,-5.8,'hall'],D0:[-1.4,0,-6.7,'kitchen'],D1:[-2.3,0,-8.0,'kitchen'],D2:[-3.8,0,-6.2,'kitchen'],K0:[-3.7,0,-8.6,'kitchen'],K1:[-4.5,0,-7.7,'kitchen'],
+  H1:[0,0,-8.65,'hall'],G0:[1.6,0,-8.3,'guest'],G1:[2.3,0,-7.75,'guest'],G2:[3.9,0,-7.9,'guest'],
+  H2:[0,0,-10.4,'hall'],S0:[-1.6,0,-10.75,'storage'],S1:[-3.4,0,-11.2,'storage'],C0:[1.6,0,-10.2,'cousin2'],C1:[3.2,0,-10.6,'cousin2'],
+  H3:[0,0,-12.7,'hall'],SF0:[-1.8,0,-13.4,'stairfoot'],P0:[1.6,0,-13.65,'parents'],P1:[1.4,0,-15.9,'parents'],
+  H4:[0,0,-15.8,'hall'],H5:[0,0,-17.6,'hall'],RM0:[0,0,-19,'room'],RM1:[0,0,-20.6,'room'],
+  R0:[-2.55,3.3,-19.1,'roof'],R1:[.5,3.3,-20.4,'roof'],R2:[.8,3.3,-14.4,'roof'],
+  /* ceiling crawl (belly to the ceiling) */
+  c1:[0,2.9,-7.6,'hall'],c2:[0,2.9,-9.9,'hall'],c3:[0,2.9,-12.2,'hall'],c4:[0,2.9,-14.6,'hall'],c5:[0,2.9,-16.9,'hall'],
+  c6:[-5.2,2.9,-.4,'living'],c7:[5.2,2.9,-5.0,'living'],c8:[5.2,2.9,-5.7,'guest'],c9:[.95,2.9,-12.4,'cousin2'],c10:[2.2,2.9,-22.7,'room']
 };
-const EDGES=[['L1','L5'],['L2','L5'],['L1','L3'],['L2','L4'],['L3','L5'],['L4','L5'],['L5','H1'],['H1','H2'],['H2','H3'],['H3','H4'],['H4','H5'],['H5','H6'],['H6','R1'],['R1','R2'],['R1','R3'],['R2','R3'],
-  ['H1','K2'],['K2','K1'],['H3','S1'],['H4','P1'],['P1','P2'],['H1','G1'],['H3','C1'],['H4','T1'],['T1','F2'],['F1','F2'],['F2','F3'],['F3','F4'],['F1','F3'],
-  ['H1','c1'],['c1','c2'],['c2','c3'],['c3','c4'],['L5','c5']];
+const EDGES=[['L0','L1'],['L0','L2'],['L0','L3'],['L1','L2'],['L2','L4'],['L4','L3'],['L3','H0'],['H0','H1'],['H0','D0'],['D0','D1'],['D0','D2'],['D1','D2'],['D1','K0'],['K0','K1'],
+  ['H1','G0'],['G0','G1'],['G0','G2'],['G1','G2'],['H1','H2'],['H2','S0'],['S0','S1'],['H2','C0'],['C0','C1'],['H2','H3'],['H3','SF0'],['H3','P0'],['P0','P1'],['H3','H4'],['H4','H5'],['H5','RM0'],['RM0','RM1'],
+  ['R0','R1'],['R0','R2'],['R1','R2'],['SF0','R0'],
+  ['H0','c1'],['c1','c2'],['c2','c3'],['c3','c4'],['c4','c5'],['L1','c6'],['L4','c7'],['G2','c8'],['C1','c9'],['RM1','c10']];
 export const ADJ={};for(const k in NODES)ADJ[k]=[];for(const [a,b] of EDGES){ADJ[a].push(b);ADJ[b].push(a);}
-/** which room a point is in (level-aware); '' outside every room */
-export function roomAt(x,z,lvl=0,m=0){for(const k in ROOMS){const r=ROOMS[k];if(r[4]!==lvl)continue;if(x>r[0]+m&&x<r[1]-m&&z>r[2]+m&&z<r[3]-m)return k;}return '';}
-/** inside the stairwell band */
-export const onStairs=(x,z)=>x>ROOMS.stairs[0]&&x<6.4&&z>STAIR.z0&&z<STAIR.z1;
-/** floor height under (x,z) on a level */
-export function floorY(x,z,lvl){if(lvl===1)return ROOF_Y;if(onStairs(x,z))return Math.max(0,Math.min(1,(x-STAIR.x0)/(STAIR.x1-STAIR.x0)))*ROOF_Y;return 0;}
-/** level change on the stairs: returns the new level */
-export function levelAt(x,z,lvl){if(!onStairs(x,z))return lvl;if(lvl===0&&x>STAIR.x1)return 1;if(lvl===1&&x<STAIR.x1-.05)return 0;return lvl;}
-/* the checklist rooms at midnight */
+/* peek jambs (LAYOUT §8): [jamb x, jamb z, her yaw (faces the opening), zone you must be in, dark-only] — she stands
+   0.14 m beside the jamb (away from the opening) and 0.12 m behind the wall face and leans out past it */
+export const PEEKS=[[-.85,-7.45,-Math.PI/2,'hall'],[-.85,-11.2,-Math.PI/2,'hall'],[.85,-8.2,Math.PI/2,'hall'],[.85,-9.75,Math.PI/2,'hall'],[.85,-13.2,Math.PI/2,'hall',1],[-.85,-12.95,-Math.PI/2,'hall',1],[.67,-18.2,Math.PI,'hall',1]];
+/* dark-section stand spots, reflections */
+export const STANDS=[[0,-17.4],[.3,-16.2]];
+export const MIRRORS=[[4.80,1.0,-3.55,-1,0,'tv'],[5.40,1.5,-8.1,-1,0,'gwindow'],[-1.10,1.23,-3.30,0,1,'photo']];
+/** room at a point (level-aware) */
+export function roomAt(x,z,lvl=0,m=0){for(const k in ROOMS){const r=ROOMS[k];if(r[4]!==lvl)continue;if(x>r[0]+m&&x<r[1]-m&&z>r[2]+m&&z<r[3]-m)return k==='stairfoot'?'stairs':k;}return '';}
+export const onFlight=(x,z)=>x>STAIR.x0-.1&&x<STAIR.x1+.05&&z<STAIR.zb&&z>STAIR.zl;
+const ramp=z=>ROOF_Y*Math.max(0,Math.min(1,(STAIR.zb-z)/(STAIR.zb-STAIR.zt)));
+export function floorY(x,z,lvl){if(onFlight(x,z))return ramp(z);return lvl===1?ROOF_Y:0;}
+export function levelAt(x,z,lvl){if(onFlight(x,z))return ramp(z)>1.7?1:0;return lvl;}
 export const SEARCH=['living','parents','kitchen','cousin2','roof'];

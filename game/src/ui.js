@@ -8,24 +8,28 @@ export function makeUI(root,images){
  const el=document.createElement('div');el.className='tr-ui';el.innerHTML=`
  <section class="tr-page tr-menu" data-tr-page="menu" aria-label="Main menu">
   <div class="tr-cover"></div><div class="tr-cover-wash"></div><div class="tr-frame"></div>
-  <header class="tr-brand"><div class="tr-title"></div><div class="tr-rule"></div><div class="tr-chapter">Chapter 1<span>The Farmhouse</span></div></header>
-  <div class="tr-menu-nav">${btn('start','Play',true)}${btn('settings','Settings')}<p class="tr-menu-record" hidden></p></div>
+  <header class="tr-brand"><div class="tr-title"></div><div class="tr-rule"></div><div class="tr-chapter">A true story<span class="tr-credit">Based on a real-life experience by Om Sakalkar</span></div></header>
+  <div class="tr-menu-nav">${btn('start','Play',true)}${btn('chapters','Chapters')}${btn('settings','Settings')}<p class="tr-menu-record" hidden></p></div>
   <p class="tr-note tr-menu-note">Some doors<br>should stay closed.</p>
  </section>
  <section class="tr-hud" aria-label="First-person game" hidden>
   <div class="tr-vignette"></div><div class="tr-pulse"></div><div class="tr-black"></div><div class="tr-dust" hidden></div>
   <div class="tr-top"><div class="tr-top-left"><div class="tr-clock">8:30 PM</div><div class="tr-obj"><div><b class="tr-lives" aria-label="Lives">${ico('diya').repeat(3)}</b><b class="tr-ticks"></b><span class="tr-objective"></span></div></div><div class="tr-letters" hidden aria-label="Letters found"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>0 / 3</span></div></div><button type="button" class="tr-round tr-pause-btn" aria-label="Pause" data-tr-action="pause">${ico('pause')}</button></div>
-  <div class="tr-cross" aria-hidden="true"></div><div class="tr-way" hidden aria-hidden="true"><i></i><span></span></div>
+  <div class="tr-checks" hidden><b></b><ul></ul></div><div class="tr-cross" aria-hidden="true"></div><div class="tr-frost" aria-hidden="true"></div><div class="tr-shiver" aria-hidden="true"></div><div class="tr-run" hidden>RUN</div><div class="tr-breath" hidden><i></i><span>Breath</span></div><div class="tr-way" hidden aria-hidden="true"><i></i><span></span></div>
   <div class="tr-ride-label" hidden><span>May 2016</span><b>Rural Maharashtra, India</b></div>
   <div class="tr-dialog" hidden role="status"><b></b><span></span></div>
   <div class="tr-hint" hidden><svg viewBox="0 0 46 22" aria-hidden="true"><path d="M2 11h42M8 5l-6 6 6 6m30-12 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
-  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div><div class="tr-eyelid" aria-hidden="true"></div><div class="tr-eyes" hidden><span class="tr-eyes-label">Close your eyes</span><button type="button" class="tr-round tr-eyes-btn" aria-label="Hold to close your eyes (C)">${ico('eye')}${ico('shut')}</button><span class="tr-eyes-sub">Hold</span></div><div class="tr-letter" hidden role="dialog" aria-label="Aunt Alka's letter"><div class="tr-letter-card"><img class="tr-letter-img" alt="" hidden><div class="tr-letter-paper"><b class="tr-letter-head"></b><p class="tr-letter-text"></p><i class="tr-letter-sign">— A.</i></div><button type="button" class="tr-pz-btn tr-pz-close tr-letter-close" data-tr-letter="close">Fold it away</button></div></div><div class="tr-scare" aria-hidden="true" hidden><div class="tr-scare-face"></div></div>
+  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div><div class="tr-eyelid" aria-hidden="true"></div><div class="tr-eyes" hidden><span class="tr-eyes-label">Close your eyes</span><button type="button" class="tr-round tr-eyes-btn" aria-label="Hold to close your eyes (C)">${ico('eye')}${ico('shut')}</button><span class="tr-eyes-sub">Hold</span></div><div class="tr-letter" hidden role="dialog" aria-label="Aunt Alka's letter"><div class="tr-letter-card"><img class="tr-letter-img" alt="" hidden><div class="tr-letter-paper"><b class="tr-letter-head"></b><p class="tr-letter-text"></p><i class="tr-letter-sign">— A.</i></div><button type="button" class="tr-pz-btn tr-pz-close tr-letter-close" data-tr-letter="close">Fold it away</button></div></div><div class="tr-scare" aria-hidden="true" hidden><div class="tr-scare-face"></div></div><div class="tr-choice" hidden role="dialog"><div class="tr-choice-card"><b class="tr-choice-title"></b><div class="tr-choice-opts"></div></div></div><div class="tr-card" hidden><div class="tr-card-in"><small class="tr-card-ch"></small><h2 class="tr-card-title"></h2><em class="tr-card-time"></em><p class="tr-card-text"></p></div></div>
  </section>
  <section class="tr-page tr-pause" data-tr-page="pause" hidden aria-label="Paused">
   <div class="tr-pause-fog"></div><div class="tr-frame"></div><div class="tr-lamp"></div>
   <header class="tr-heading"><h1>Paused</h1><div class="tr-rule"></div></header>
   <div class="tr-pause-nav">${btn('resume','Resume',true)}${btn('settings','Settings')}${btn('menu','Main Menu')}</div>
   <p class="tr-note tr-pause-note">The night is still here.</p>
+ </section>
+ <section class="tr-page tr-chapters" data-tr-page="chapters" hidden aria-label="Chapters">
+  <div class="tr-frame"></div><header class="tr-heading"><h1>Chapters</h1><div class="tr-rule"></div></header>
+  <div class="tr-chapter-list"></div><div class="tr-chapters-back">${btn('back','Back')}</div>
  </section>
  <section class="tr-page tr-settings" data-tr-page="settings" hidden aria-label="Settings">
   <div class="tr-frame"></div><header class="tr-heading"><h1>Settings</h1><div class="tr-rule"></div></header>
@@ -34,13 +38,13 @@ export function makeUI(root,images){
   <div class="tr-setting-group"><h2>Display</h2>${slide('brightness','Brightness','sun')}${check('hd','HD graphics (powerful phones)')}${check('jumpscares','Jumpscares (flashes, shakes)')}</div>${btn('back','Back')}</div>
  </section>
  <section class="tr-page tr-end" data-tr-page="end" hidden aria-label="Chapter complete">
-  <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Chapter Complete</h1><div class="tr-rule"></div></header>
-  <div class="tr-end-body"><p class="tr-end-line">The face in the mirror was yours.<br>It smiled before you did.</p><p class="tr-end-hidden" hidden></p><output class="tr-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
+  <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Room I Never Should Have Entered</div><h1>The End</h1><div class="tr-rule"></div></header>
+  <div class="tr-end-body"><p class="tr-end-line tr-end-q1">If everyone was really on the rooftop…<br>then who was inside that room with me?</p><p class="tr-end-line tr-end-q2">I still don’t know if I was afraid of entering that room… or if something inside that room was waiting for me to enter.</p><p class="tr-end-credit">Based on a real-life experience by Om Sakalkar</p><p class="tr-end-hidden" hidden></p><output class="tr-number" hidden>0 / 8</output><div class="tr-end-label" hidden>Chapters</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
   <div class="tr-end-nav">${btn('start','Play Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">The door is still open.</p>
  </section>
  <section class="tr-page tr-end tr-over" data-tr-page="over" hidden aria-label="Game over">
-  <div class="tr-frame"></div><div class="tr-over-lamps">${ico('diya').repeat(3)}</div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Game Over</h1><div class="tr-rule"></div></header>
-  <div class="tr-end-body"><p class="tr-end-line tr-over-line">She found you.</p><output class="tr-over-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div></div>
+  <div class="tr-frame"></div><div class="tr-over-lamps">${ico('diya').repeat(3)}</div><header class="tr-heading"><div class="tr-chapter">Around Midnight</div><h1>Game Over</h1><div class="tr-rule"></div></header>
+  <div class="tr-end-body"><p class="tr-end-line tr-over-line">She found you.</p><output class="tr-over-number" hidden>0 / 8</output><div class="tr-end-label">You will wake again at midnight</div></div>
   <div class="tr-end-nav">${btn('retry','Try Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">Every lamp went out.</p>
  </section>`;
  root.append(el);
@@ -139,4 +143,37 @@ const style=`
 .tr-letter-text{margin:0;font:400 25px/1.2 'Caveat',cursive;color:#2b1c10}.tr-letter-sign{display:block;text-align:right;font:400 22px 'Caveat',cursive;color:#3b2717;margin-top:6px}
 .tr-end-hidden{margin-top:10px!important;font:400 20px/1.2 'Caveat',cursive;color:#e3a27a;letter-spacing:.03em}
 @media(orientation:landscape) and (max-height:620px){.tr-letter-text{font-size:22px}.tr-letter-paper{padding:12px 18px}.tr-end-hidden{font-size:17px}}
+
+/* ---- v8: chapter cards, checklist, choices, frost, shiver, RUN, breath, chapters page ---- */
+.tr-credit{display:block;margin-top:6px;font-size:12px;letter-spacing:.12em;color:#9d9284;text-transform:none}
+.tr-checks{position:absolute;top:calc(env(safe-area-inset-top,0px) + 98px);left:19px;max-width:min(330px,62vw);background:linear-gradient(90deg,#111013d8,#11101300);padding:6px 12px 8px 8px;border-left:1px solid #a06149;text-shadow:0 1px 2px #000;pointer-events:none}
+.tr-checks b{display:block;font-weight:400;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#d7a77a;margin-bottom:3px}
+.tr-checks ul{margin:0;padding:0;list-style:none;display:grid;gap:2px}.tr-checks li{font-size:14px;letter-spacing:.04em;color:#e9d6bd;display:flex;gap:7px;align-items:baseline}
+.tr-checks li::before{content:'';width:9px;height:9px;flex:0 0 9px;border:1px solid #cdb08c;transform:translateY(1px)}.tr-checks li.tr-done{color:#a79a8a;text-decoration:line-through}.tr-checks li.tr-done::before{background:#c98a52;border-color:#c98a52}
+.tr-checks li.tr-new{animation:tr-snuff .9s ease-out}
+@media(orientation:landscape) and (max-height:620px){.tr-checks{top:calc(env(safe-area-inset-top,0px) + 86px)}.tr-checks li{font-size:13px}}
+.tr-choice{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:14px;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#0305064d,#020304b0)}
+.tr-choice-card{pointer-events:auto;width:min(94vw,560px);display:grid;gap:10px;background:linear-gradient(170deg,#1b1715f2,#121011f5);border:1px solid #8c6a4a70;border-left:2px solid #8c4a36;border-radius:4px;padding:12px 14px 14px;animation:tr-enter .22s ease-out}
+.tr-choice-title{font-weight:400;font-size:17px;letter-spacing:.12em;text-transform:uppercase;color:#ecd2b4}
+.tr-choice-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.tr-choice-opts button{min-height:52px;font-size:19px!important;text-transform:none;letter-spacing:.03em;padding:6px 10px;line-height:1.15}
+.tr-choice-opts button.tr-used{opacity:.4}
+@media(orientation:portrait){.tr-choice{align-items:start;padding-top:calc(env(safe-area-inset-top,0px) + 150px)}}
+.tr-card{position:absolute;inset:0;z-index:8;background:#040404;display:grid;place-items:center;padding:24px;pointer-events:none;animation:tr-cardin .9s ease-out both}
+.tr-card.tr-out{animation:tr-cardout .9s ease-in both}
+@keyframes tr-cardin{from{opacity:0}to{opacity:1}}@keyframes tr-cardout{from{opacity:1}to{opacity:0}}
+.tr-card-in{max-width:min(640px,92vw);text-align:center;display:grid;gap:8px}.tr-card-ch{font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#a08670}
+.tr-card-title{margin:0;font:400 clamp(30px,8vw,48px)/1 'Permanent Marker','Creepster',serif;letter-spacing:.06em;color:#dcc3a6}.tr-card-time{font-style:normal;font-size:16px;letter-spacing:.2em;color:#b39f8a}
+.tr-card-text{margin:10px 0 0;font:400 clamp(21px,5.4vw,28px)/1.25 'Caveat',cursive;color:#e3cfb6}
+.tr-frost{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;background:radial-gradient(ellipse at 50% 50%,transparent 38%,#bcd6e622 60%,#d8ecf588 84%,#eef8ffcc 100%);mix-blend-mode:screen;transition:opacity 1.2s}
+.tr-shiver{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;box-shadow:inset 0 0 60px 10px #9fb4c055;transition:opacity .5s}
+.tr-hud.tr-touch .tr-shiver{opacity:1;animation:tr-shiv .14s linear 8}@keyframes tr-shiv{0%,100%{translate:0 0}50%{translate:2px -1px}}
+.tr-run{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 clamp(54px,16vw,96px)/1 'Permanent Marker','Creepster',serif;color:#e04a3c;letter-spacing:.2em;text-shadow:0 0 20px #000,0 0 40px #900;animation:tr-runp .5s ease-in-out infinite alternate;pointer-events:none;z-index:5}
+@keyframes tr-runp{from{transform:scale(1)}to{transform:scale(1.08)}}
+.tr-breath{position:absolute;right:19px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px + 103px + 140px);width:120px;display:grid;gap:3px;justify-items:center;pointer-events:none;z-index:6}.tr-breath i{display:block;width:100%;height:8px;border:1px solid #c9b295;background:linear-gradient(90deg,#9ec4d8 var(--b,100%),#2a2c2e var(--b,100%))}.tr-breath span{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#dccab4}
+.tr-chapters{background:radial-gradient(ellipse at 52% 15%,#15181c,#101418 62%,#0e1216);overflow-y:auto}.tr-chapters .tr-heading{position:relative;margin-top:calc(env(safe-area-inset-top,0px) + 30px)}
+.tr-chapter-list{width:min(86%,460px);margin:16px auto 10px;display:grid;gap:8px}.tr-chapter-list .tr-btn{min-height:50px;font-size:20px!important;justify-items:start;text-align:left}.tr-chapter-list .tr-btn small{display:block;font-size:12px;letter-spacing:.14em;color:#a99482}
+.tr-chapter-list .tr-btn[disabled]{opacity:.35}.tr-chapters-back{width:min(70%,300px);margin:0 auto 30px}
+.tr-end-q1,.tr-end-q2{font-size:21px!important;max-width:min(560px,90vw);margin:0 auto 10px!important}.tr-end-credit{margin-top:10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b49a82}
+@media(orientation:landscape) and (max-height:620px){.tr-end-q1,.tr-end-q2{font-size:17px!important;margin-bottom:6px!important}.tr-end-body{top:36%}}
+.tr-hud.tr-cine .tr-controls,.tr-hud.tr-cine .tr-cross{opacity:0;pointer-events:none}
 `;

@@ -25,7 +25,7 @@ SUIT = 'data/clothes/male_casualsuit06/male_casualsuit06'
 
 def cousin_human():
     """16, male, the joker: lanky, round cheerful face, big grin mouth"""
-    return Human(gender=1, age_years=16, muscle=.38, weight=.40, height=.52, proportions=.6, race=RACE_IN,
+    return Human(gender=1, age_years=16, muscle=.40, weight=.40, height=.62, proportions=.6, race=RACE_IN,
                  details={'nose/nose-flaring-incr': .35, 'nose/nose-width1-incr': .2, 'nose/nose-point-down': .1,
                           'mouth/mouth-scale-horiz-incr': .25, 'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-angles-up': .35,
                           'cheek/l-cheek-volume-incr': .2, 'cheek/r-cheek-volume-incr': .2, 'head/head-round': .3,
@@ -35,7 +35,7 @@ def cousin_human():
 
 def cousin2_human():
     """21, male, Alka's son, relaxed: taller, a little heavier, long face"""
-    return Human(gender=1, age_years=21, muscle=.5, weight=.52, height=.64, proportions=.6, race=RACE_IN,
+    return Human(gender=1, age_years=21, muscle=.5, weight=.52, height=.50, proportions=.6, race=RACE_IN,
                  details={'nose/nose-flaring-incr': .3, 'nose/nose-hump-incr': .2, 'nose/nose-width1-incr': .15,
                           'mouth/mouth-lowerlip-volume-incr': .25, 'mouth/mouth-upperlip-volume-incr': .1,
                           'eyebrows/eyebrows-trans-down': .25, 'eyes/l-eye-height2-decr': .2, 'eyes/r-eye-height2-decr': .2,
@@ -45,7 +45,7 @@ def cousin2_human():
 
 def sister_human():
     """~15, female, sensible: slim, oval face"""
-    return Human(gender=0, age_years=15, muscle=.38, weight=.40, height=.46, proportions=.6, race=RACE_IN, cup=.32, firmness=.6,
+    return Human(gender=0, age_years=15, muscle=.38, weight=.40, height=.92, proportions=.6, race=RACE_IN, cup=.32, firmness=.6,
                  details={'nose/nose-flaring-incr': .2, 'nose/nose-point-down': .1, 'nose/nose-width1-decr': .1,
                           'mouth/mouth-lowerlip-volume-incr': .25, 'mouth/mouth-upperlip-volume-incr': .1,
                           'head/head-oval': .45, 'chin/chin-prominent-decr': .1, 'eyes/l-eye-scale-incr': .15,
@@ -54,7 +54,7 @@ def sister_human():
 
 def aunt_human():
     """~50, female, warm: short, plump, round soft face"""
-    return Human(gender=0, age_years=50, muscle=.40, weight=.72, height=.30, race=RACE_IN, cup=.68, firmness=.3,
+    return Human(gender=0, age_years=50, muscle=.40, weight=.88, height=.34, race=RACE_IN, cup=.68, firmness=.3,
                  details={'nose/nose-flaring-incr': .4, 'nose/nose-width1-incr': .25, 'nose/nose-point-down': .2,
                           'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .15, 'mouth/mouth-angles-up': .2,
                           'cheek/l-cheek-volume-incr': .4, 'cheek/r-cheek-volume-incr': .4, 'head/head-round': .45,
@@ -111,7 +111,7 @@ def suit_texture(clo, rig, size, name, tee, tee_print=None, pants='track', pants
     n = noise2((size, size), size / 4, seed=seed, octaves=2)
     out_t = recolor(lin, tee, amount=.9, hp=18) * (.95 + .1 * n)[..., None]
     if tee_print is not None:
-        m, col = tee_print(P, N)
+        m, col = tee_print(P, N, rig)
         out_t = out_t * (1 - m[..., None]) + s2l(np.array(col, np.float32)) * (.9 + .15 * n)[..., None] * m[..., None]
     # neck rib + sleeve hems a shade darker
     out_t = np.where((shirt & (P[..., 1] > rig.head['neck_01'][1] - .55) & (np.abs(P[..., 0]) < .9))[..., None], out_t * .85, out_t)
@@ -145,11 +145,11 @@ def suit_texture(clo, rig, size, name, tee, tee_print=None, pants='track', pants
     return save_img(l2s(out), name)
 
 
-def print_circle_text(P, N):
+def print_circle_text(P, N, rig):
     """COUSIN's tee: a big white ring with a lightning bolt and two text bars on the chest (front)"""
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
     front = N[..., 2] > .2
-    cy = 4.95
+    cy = rig.head['spine_03'][1] + .2
     r = np.hypot(x, (y - cy))
     ring = (np.abs(r - .95) < .11) & front
     # bolt: a zig-zag polygon
@@ -159,11 +159,12 @@ def print_circle_text(P, N):
     return (ring | bolt | bars).astype(np.float32) * .95, (.86, .84, .78)
 
 
-def print_stripes(P, N):
+def print_stripes(P, N, rig):
     """COUSIN 2's tee: wide horizontal navy stripes (front and back), a chest pocket"""
     y = P[..., 1]
-    st = ((np.floor(y / .42) % 2) == 0) & (y > 2.6)
-    pocket = (N[..., 2] > .3) & (P[..., 0] > .55) & (P[..., 0] < 1.45) & (y > 4.3) & (y < 5.3)
+    y3 = rig.head['spine_03'][1]
+    st = ((np.floor((y - y3) / .42) % 2) == 0) & (y < y3 + 1.6)
+    pocket = (N[..., 2] > .3) & (P[..., 0] > .55) & (P[..., 0] < 1.45) & (y > y3 + .3) & (y < y3 + 1.3)
     m = st.astype(np.float32) * .85
     m = np.where(pocket, .3, m)
     return m, (.09, .12, .22)
@@ -236,7 +237,7 @@ def girl_skin_texture(h, rig, size, tone, name, y_top, kurti=(.30, .55, .60), le
     return save_img(l2s(lin), name)
 
 
-SAREE_ALKA = dict(body=(.20, .36, .30), border=(.45, .07, .10), zari=(.70, .55, .26), blouse=(.45, .08, .11))
+SAREE_ALKA = dict(body=(.60, .40, .09), border=(.05, .20, .09), zari=(.72, .55, .24), blouse=(.06, .22, .11))
 
 
 def saree_texture_pal(size, pal, name, seed=5, checks=True):
@@ -396,7 +397,7 @@ def studs(h, sizes=((.045, 0),), nose=False):
 # ================================================================== builders
 
 def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel, hair_col=(.035, .03, .026),
-              stubble=0.0, moustache=0.0, brows='eyebrow012', shorts_cut=.92):
+              stubble=0.0, moustache=0.0, brows='eyebrow012', shorts_cut=.92, moustache_shell=True):
     T = TIERS[tier]
     h = human
     rig = Rig(h)
@@ -453,7 +454,7 @@ def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel
     htex = hair_texture(hair, hsrc, T['hair'], hair_col, f'{tag}_hair_{T["hair"]}')
     P.add('hair', hair, tex_material(f'{tag}_hair_{tier}', htex, alpha=True, double=True, rough=.5))
     add_face_kit(P, tier, tag, brows=brows, lashes='eyelashes02', brow_col=(.045, .038, .032))
-    if moustache:
+    if moustache and moustache_shell:
         src = body
         mv = mh.moustache_mask(src.canon)
         fm = np.array([mv[f].max() > .02 for f in src.faces])
@@ -474,7 +475,7 @@ def build_cousin(tier):
 def build_cousin2(tier):
     return build_boy(tier, 'cousin2', cousin2_human(), tone=(.52, .36, .255), tee=(.62, .64, .60), tee_print=print_stripes,
                      pants='shorts', pants_col=(.36, .31, .22), hair_rel='short04', hair_col=(.032, .027, .024),
-                     stubble=.35, moustache=.55, brows='eyebrow012')
+                     stubble=.4, moustache=.45, brows='eyebrow012', moustache_shell=False)
 
 
 SIS = dict(kurti=(.25, .50, .58), motif=(.92, .90, .82), border=(.55, .12, .18), legging=(.80, .77, .70))
@@ -603,7 +604,7 @@ def build_saree_woman(tier, tag, human, pal, tone, skin_src, hair_grey=0.0, bun_
 
 def build_alka(tier):
     return build_saree_woman(tier, 'alka', aunt_human(), SAREE_ALKA, (.56, .39, .28),
-                             'data/skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png', hair_grey=.9, bun_scale=1.05)
+                             'data/skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png', hair_grey=1.8, bun_scale=1.05)
 
 
 def build_mom(tier):
@@ -672,7 +673,7 @@ def box_v(c, ax, ay, az, size, bev=.0):
     return v, f
 
 
-def bag_mesh(grip, length=5.2, w=2.4, hgt=2.6, drop=1.1):
+def bag_mesh(grip, length=4.6, w=2.2, hgt=2.4, drop=1.0):
     """duffel bag hanging below `grip` (MH dm): body a rounded box (long axis = MH z), two handle straps, end panels.
     -> list of (verts, faces, material key)"""
     out = []
@@ -736,3 +737,35 @@ def ladle_mesh(grip, shaft_dir, back=.7, length=3.0, bowl_r=.38):
     vs += list(bv)
     fs += [[x + k for x in f] for f in bf]
     return np.array(vs), fs
+
+
+LIGHTER = (.24, .13, .72)      # dm: width, depth, height of a cheap 2016 plastic lighter
+
+
+def lighter_mesh(grip, up, side):
+    """plastic lighter standing in the fist (body along `up` from just below the grip), steel cap + wheel on top.
+    -> [(verts, faces, key)], flame base point"""
+    up = nrm(up)
+    side = nrm(side - up * side.dot(up))
+    dep = np.cross(up, side)
+    w, d, hgt = LIGHTER
+    c = grip + up * (hgt * .5 - .35)
+    out = []
+    v, f = mh.box_mesh(c, side, up, dep, (w, hgt, d))
+    out.append((v, f, 'lighter'))
+    top = c + up * (hgt * .5 + .06)
+    v, f = mh.box_mesh(top, side, up, dep, (w * .95, .12, d * .95))
+    out.append((v, f, 'cap'))
+    flame_base = top + up * .1
+    return out, flame_base
+
+
+def flame_mesh(base, up):
+    """teardrop flame (glow), ~3 cm tall"""
+    up = nrm(up)
+    v, f, _ = ellipsoid(base + up * .16, .075, .18, .075, 8, 6, frame(np.cross(up, [0, 0, 1.]) if abs(up[2]) < .9 else np.array([1., 0, 0]), up))
+    rel = v - base
+    h = rel @ up
+    taper = np.clip(1 - (h - .16) / .2, .25, 1.0)
+    v = base + (rel - np.outer(h, up)) * np.where(h > .16, taper, 1.0)[:, None] + np.outer(h * 1.15, up)
+    return v, f

@@ -1,6 +1,6 @@
 {
  "_comment": "v8 new-character reference voices. speaker = Indic Parler-TTS named English speaker; semis = pitch shift applied when the reference clips are assembled (as v2 did for YOU +2 / ALKA -1). Sentences are disjoint from every v8 line so a Dia prompt never contains its own line.",
- "COUSIN": {"speaker": "Tarun", "semis": 2.5,
+ "COUSIN": {"speaker": "Tarun", "semis": 1.0,
    "desc": "Tarun speaks with a young, energetic, playful voice and an Indian English accent, sounding cheeky and excited. Tarun speaks quickly, with expressive, animated delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
    "sentences": ["Bro, you won't believe what happened at school today.", "The teacher caught me sleeping in class, again!", "Okay, okay, I'm ready. Just give me two minutes, bro.", "Trust me, this is going to be the best holiday ever."]},
  "SISTER": {"speaker": "Sneha", "semis": 1.5,

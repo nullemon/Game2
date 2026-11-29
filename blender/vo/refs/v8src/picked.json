@@ -1,0 +1,102 @@
+{
+ "COUSIN_0": {
+  "file": "COUSIN_0_t0.wav",
+  "wer": 0.0,
+  "asr": "Bro, you won't believe what happened at school today."
+ },
+ "COUSIN_1": {
+  "file": "COUSIN_1_t0.wav",
+  "wer": 0.0,
+  "asr": "The teacher caught me sleeping in class again."
+ },
+ "COUSIN_2": {
+  "file": "COUSIN_2_t1.wav",
+  "wer": 0.0,
+  "asr": "Okay, okay, I'm ready. Just give me two minutes, bro."
+ },
+ "COUSIN_3": {
+  "file": "COUSIN_3_t0.wav",
+  "wer": 0.0,
+  "asr": "Trust me, this is going to be the best holiday ever."
+ },
+ "SISTER_0": {
+  "file": "SISTER_0_t0.wav",
+  "wer": 0.0,
+  "asr": "I told you already it's in the blue bag."
+ },
+ "SISTER_1": {
+  "file": "SISTER_1_t0.wav",
+  "wer": 0.0,
+  "asr": "Why do you never listen to me?"
+ },
+ "SISTER_2": {
+  "file": "SISTER_2_t2.wav",
+  "wer": 0.0,
+  "asr": "That is not even funny. Tell him to stop it, please."
+ },
+ "SISTER_3": {
+  "file": "SISTER_3_t0.wav",
+  "wer": 0.0,
+  "asr": "I am not scared of anything I just want to sleep."
+ },
+ "COUSIN2_0": {
+  "file": "COUSIN2_0_t2.wav",
+  "wer": 0.0,
+  "asr": "Yeah, it's fine. It is fine. Just chill for a bit."
+ },
+ "COUSIN2_1": {
+  "file": "COUSIN2_1_t0.wav",
+  "wer": 0.0,
+  "asr": "We have got the whole night. Nobody is in a hurry."
+ },
+ "COUSIN2_2": {
+  "file": "COUSIN2_2_t0.wav",
+  "wer": 0.0,
+  "asr": "My exams are done, so now I just sleep and play all day."
+ },
+ "COUSIN2_3": {
+  "file": "COUSIN2_3_t2.wav",
+  "wer": 0.0,
+  "asr": "Honestly, this place is nice once you get used to it."
+ },
+ "ALKA_LIVE_0": {
+  "file": "ALKA_LIVE_0_t1.wav",
+  "wer": 0.125,
+  "asr": "Look how tall you have grown beta."
+ },
+ "ALKA_LIVE_1": {
+  "file": "ALKA_LIVE_1_t0.wav",
+  "wer": 0.0,
+  "asr": "Come sit. I'll make hot chai for everyone."
+ },
+ "ALKA_LIVE_2": {
+  "file": "ALKA_LIVE_2_t0.wav",
+  "wer": 0.0,
+  "asr": "Did you eat anything on the way? Wash your hands first."
+ },
+ "ALKA_LIVE_3": {
+  "file": "ALKA_LIVE_3_t0.wav",
+  "wer": 0.143,
+  "asr": "Food is almost ready just 5 more minutes."
+ },
+ "NARRATOR_0": {
+  "file": "NARRATOR_0_t2.wav",
+  "wer": 0.0,
+  "asr": "It was a long time ago now, but I still remember it clearly."
+ },
+ "NARRATOR_1": {
+  "file": "NARRATOR_1_t1.wav",
+  "wer": 0.0,
+  "asr": "some memories fade with time that one never did."
+ },
+ "NARRATOR_2": {
+  "file": "NARRATOR_2_t0.wav",
+  "wer": 0.0,
+  "asr": "I have told this story many times since then."
+ },
+ "NARRATOR_3": {
+  "file": "NARRATOR_3_t2.wav",
+  "wer": 0.0,
+  "asr": "And every time I stop at the same moment."
+ }
+}

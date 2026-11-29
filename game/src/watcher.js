@@ -11,7 +11,7 @@ export function newWatcher(){return {state:'idle',t:0,kind:'',x:0,z:-6,yaw:0,ax:
 export const ROOMS={};for(const k in LROOMS)ROOMS[k]=LROOMS[k].slice(0,4);
 const MIN={living:2.0,hall:1.6,room:1.5};export const MIN_D=new Proxy({},{get:(o,k)=>MIN[k]||1.5});
 /* spots she likes: her floor waypoints in that room */
-const SPOTS={};for(const k in NODES){const n=NODES[k];if(n[1]>.5)continue;(SPOTS[n[3]]=SPOTS[n[3]]||[]).push([n[0],n[2]]);}
+const SPOTS={};for(const k in NODES){const n=NODES[k];if(n[1]>.5&&n[3]!=='roof')continue;(SPOTS[n[3]]=SPOTS[n[3]]||[]).push([n[0],n[2]]);}
 /** the room of a point; outside the house → 'out' */
 export function zoneOf(x,z,lvl=0){if(z===undefined){z=x;x=0;}if(z>-.17&&lvl===0)return 'out';return roomAt(x,z,lvl,0)||(lvl===1?'roof':'hall');}
 let LV=0;/* the level the current query runs on (set by start/valid from s.lvl) */
@@ -64,7 +64,7 @@ function place(s,w,rand){
   w.mx=w.bx=w.ax;w.mz=w.bz=w.az;return true;
 }
 /** can an event start now? (inside after the slam, not in a cutscene or a voiced line) */
-export const HUNT_PHASES=['search','fused','loop','lock'];
+export const HUNT_PHASES=['search','fused','loop','lock','chase','room'];
 export function canStart(s,w,speaking){return w.enabled&&w.state==='idle'&&HUNT_PHASES.includes(s.phase)&&!speaking&&s.age-w.lastEnd>6&&s.age>=w.retryAt;}
 /** start an event; '' (and a retry in 3 s) when there is no valid place for her */
 /* doorways between rooms (and the front door from outside): where she walks in from when she isn't in your room */

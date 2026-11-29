@@ -13,6 +13,9 @@ const BASE = new URL('assets/baked/', document.baseURI);
 const loader = new GLTFLoader();
 const texLoader = new T.TextureLoader();
 
+/** v8 scenes from the env/character pipelines (LAYOUT_V8.md §1 + the cast): used as soon as their manifest exists */
+export const V8_SCENES = ['interior_living', 'interior_dining_kitchen', 'interior_hall_rooms', 'interior_room', 'rooftop',
+  'characters_cousin', 'characters_sister', 'characters_alka', 'characters_cousin2', 'characters_mom', 'characters_family', 'fp_hands'];
 /** Which baked scenes exist in this build (lets the game fall back while scenes are being made). */
 export const AVAILABLE = new Set();
 /** false in the LIGHT-only APK (built with android/build_apk.py --lite): no *_hd files shipped */
@@ -25,9 +28,55 @@ else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
 /* optional scenes made by other pipelines (animated Watcher, story props): light up as soon as their manifest exists */
-await Promise.all(['watcher', 'props', 'alka_props'].filter(n => !AVAILABLE.has(n)).map(async n => {
+await Promise.all(['watcher', 'props', 'alka_props', ...V8_SCENES].filter(n => !AVAILABLE.has(n)).map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not made yet */ }
 }));
+
+
+/* ---------- v8 dynamic light on baked surfaces ----------
+   Baked materials ignore real-time lights, so the power cut, the phone torch and the lighter are a few lines added to every
+   converted material: darken (unless the scene ships its own OFF lighting), then add a torch cone from the camera and two
+   warm point lights (lighter / lanterns), lit by the surface's own colour. One shader for every scene: cheap on phones. */
+export const DYN = {
+  uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 },
+  uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .9) },
+  uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) }
+};
+export function dynify(m, alb = 1, pw = false, self = false) {
+  if (m.userData.dyn) return m;
+  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 } };
+  m.userData.dyn = u;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    Object.assign(sh.uniforms, DYN, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDynW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDynW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
+      .replace('#include <opaque_fragment>', `{
+  float dk = uPw > .5 ? uPow : mix(mix(uAmb + uFlashD, 1.0, uPow), 1.0, uSelf);
+  vec3 alb = clamp(diffuseColor.rgb * uAlb, 0.0, 1.0);
+  vec3 tv = vDynW - uTorch.xyz; float td = max(length(tv), .05);
+  float cone = smoothstep(uTorchDir.w, uTorchDir.w + .07, dot(tv / td, uTorchDir.xyz)) * uTorch.w / (1.0 + td * td * .2);
+  cone += uTorch.w * .05 / (1.0 + td * td * 2.0);
+  vec3 p0 = vDynW - uPt0.xyz; float l0 = uPt0.w / (1.0 + dot(p0, p0) * 2.4);
+  vec3 p1 = vDynW - uPt1.xyz; float l1 = uPt1.w / (1.0 + dot(p1, p1) * 1.1);
+  outgoingLight = outgoingLight * dk + alb * (cone * vec3(1.0, .95, .86) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
+}
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'dyn' + (prev ? 'p' : '');
+  m.needsUpdate = true;
+  return m;
+}
+/* power ON/OFF for the v8 scenes: lightmaps_off (+_hd) swap material.lightMap; COLOR_1 = OFF vertex colours */
+const powered = new Set();
+export let POWER = 1;
+export function setPower(on) {
+  POWER = on ? 1 : 0; DYN.uPow.value = POWER;
+  for (const b of powered) b.power(on);
+}
 
 /** shared tuning, changed live by world.js (lightning, story lighting) */
 export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75, dim: 1 };
@@ -87,6 +136,7 @@ function convert(mesh, lightmaps, man) {
   if (src.alphaTest || (map && src.transparent)) { m.alphaTest = .45; m.transparent = false; }
   m.userData.base = { color: m.color.clone(), lmi: m.lightMapIntensity };
   m.name = src.name;
+  if (!m.userData.puddle) dynify(m, ud.unlit_map ? 1 : 1 / Math.max(1, m.color ? Math.max(m.color.r, m.color.g, m.color.b) : 1), /^pw_/.test(src.name || ''), /^win_/.test(src.name || '') || ud.unlit_map);
   src.dispose();
   mesh.material = m;
   all.add(m);
@@ -137,7 +187,7 @@ export async function loadBaked(name) {
   const man = await (await fetch(new URL(`${name}.json`, BASE))).json();
   const lightmaps = {};
   const hd = TIER === 'hd' && !!man.hd;
-  await Promise.all(Object.entries((hd && man.lightmaps_hd) || man.lightmaps || {}).map(async ([g, file]) => {
+  await Promise.all(Object.entries((hd && (man.lightmaps_on_hd || man.lightmaps_hd)) || man.lightmaps_on || man.lightmaps || {}).map(async ([g, file]) => {
     const t = await texLoader.loadAsync(new URL(file, BASE).href);
     t.flipY = false; t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true;
     lightmaps[g] = t;
@@ -154,12 +204,28 @@ export async function loadBaked(name) {
   /* the contract names nodes by their glTF name too (e.g. the skinned root 'dad'); fall back to names when no dyn tag */
   root.traverse(o => { if (o.name && !nodes[o.name] && !o.isBone) nodes[o.name] = o; });
   root.updateMatrixWorld(true);
+  /* power OFF data: COLOR_1 vertex colours now; OFF lightmaps fetched the first time the power goes */
+  const offKey = (hd && man.lightmaps_off_hd) ? 'lightmaps_off_hd' : 'lightmaps_off', hasOff = !!man[offKey];
+  const vcol = []; root.traverse(o => { if (o.isMesh && o.geometry.attributes.color_1) vcol.push([o, o.geometry.attributes.color, o.geometry.attributes.color_1]); });
+  let offMaps = null, offLoading = false, isOn = true;
+  const lmMeshes = []; root.traverse(o => { if (o.isMesh && o.material.lightMap) lmMeshes.push(o); });
+  function applyPower() {
+    for (const [o, on, off] of vcol) { o.geometry.attributes.color = isOn ? on : off; o.material.userData.dyn && (o.material.userData.dyn.uSelf.value = isOn ? 0 : 1); }
+    if (offMaps) for (const o of lmMeshes) { const g = Object.keys(lightmaps).find(k => lightmaps[k] === o.material.lightMap || offMaps[k] === o.material.lightMap); if (!g || !offMaps[g]) continue;
+      o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
+  }
+  const pb = { power(on) { isOn = !!on; if (!isOn && hasOff && !offMaps && !offLoading) { offLoading = true;
+      Promise.all(Object.entries(man[offKey]).map(async ([g, file]) => { const tx = await texLoader.loadAsync(new URL(file, BASE).href); tx.flipY = false; tx.channel = 1; tx.colorSpace = T.SRGBColorSpace; return [g, tx]; }))
+        .then(list => { offMaps = Object.fromEntries(list); applyPower(); }).catch(e => console.warn('[baked] off lightmaps', name, String(e))); }
+    applyPower(); } };
+  if (vcol.length || hasOff) { powered.add(pb); if (!POWER) pb.power(false); }
   const dispose = () => {
+    powered.delete(pb); if (offMaps) for (const tx of Object.values(offMaps)) tx.dispose();
     root.removeFromParent();
     root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); all.delete(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); } });
     for (const t of Object.values(lightmaps)) t.dispose();
   };
-  return { root, nodes, bones, animations: gltf.animations || [], dispose };
+  return { root, nodes, bones, animations: gltf.animations || [], dispose, man };
 }
 
 /** Apply exposure / lightning flash to every baked material (cheap: uniforms only). */

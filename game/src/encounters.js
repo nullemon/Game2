@@ -9,19 +9,19 @@
    Pure-ish state on s.e; ctx gives the view tests; emit(event,data) tells main.js what to play/show. */
 import { barriers, freeAt } from './rules.js';
 import { ROOMS, clear, inRoom, setLevel } from './watcher.js';
-import { NODES, roomAt } from './layout.js';
+import { NODES, roomAt, PEEKS, MIRRORS } from './layout.js';
 import { ENCOUNTERS, FAKES, DIRECTOR, CHAIN, on } from './systems.js';
 export const E={HUNT_GAP:50,HUNT_CAUGHT:60,AWAY:.6};
 export function newEncounters(){return {tension:.15,next:-1,last:'',key:'',type:'',t:0,x:0,z:0,y:0,yaw:0,vis:false,anim:'',phase:'',seen:0,away:0,approaches:0,
   surf:-1,face:0,huntAt:-99,huntCool:-99,hunts:0,beats:0,fakes:0,chained:0,counts:{},keyCounts:{},log:[],enabled:true,chain:null,torchOff:0,tv:0,bag:null};}
-/* hallway crossings / far-end floor drags: [ax,az,bx,bz] */
-const CROSS=[[-1.25,-8.6,1.25,-8.6],[-1.25,-12.4,1.25,-12.4],[-1.25,-17.5,1.25,-17.5],[-1.25,-20.2,1.25,-20.2],[-1.2,-22.2,1.2,-22.2],[-4.3,-4.95,-2.9,-4.95],[2.0,-4.95,4.3,-4.95],[1.2,-6.9,-1.2,-7.0]];
-/* doorframes she peeks from: [jamb x (room-side wall face), jamb z, her yaw, zone you must be in, dark-section only] */
-const PEEK=[[-1.63,-6.6,-Math.PI/2,'hall'],[-1.63,-13.0,-Math.PI/2,'hall'],[-1.63,-15.8,-Math.PI/2,'hall',1],[1.63,-7.3,Math.PI/2,'hall'],[1.63,-12.4,Math.PI/2,'hall'],[1.63,-16.6,Math.PI/2,'hall',1],[-.7,-22.96,Math.PI,'hall',1]];
-/* reach: a dark side doorway; she stands inside, arm out into the hall: [x,z,yaw (facing the hall)] */
-const REACH=[[-1.9,-7.1,-Math.PI/2],[-1.9,-13.5,-Math.PI/2],[-1.9,-16.3,-Math.PI/2],[1.9,-6.8,Math.PI/2],[1.9,-11.9,Math.PI/2],[1.9,-16.0,Math.PI/2]];
+/* hallway crossings / far-end floor drags: [ax,az,bx,bz] (doorway to doorway across the hallway) */
+const CROSS=[[-1.4,-6.7,1.3,-8.4],[-1.2,-10.75,1.2,-10.2],[-1.2,-13.4,1.2,-13.65],[-.6,-16.9,.6,-16.9],[-.6,-17.6,.6,-17.6],[-3.6,-4.7,-1.2,-4.7],[1.2,-4.7,3.8,-4.7],[-3.2,-8.0,-1.2,-6.4]];
+/* doorframes she peeks from: layout PEEKS [jamb x, jamb z, her yaw, zone you must be in, dark-section only] */
+const PEEK=PEEKS;
+/* reach: a dark side doorway; she stands inside, arm out toward the hall: [x,z,yaw] */
+const REACH=[[-1.2,-10.75,-Math.PI/2],[1.2,-8.65,Math.PI/2],[1.2,-10.2,Math.PI/2],[1.2,-13.65,Math.PI/2],[-1.25,-13.4,-Math.PI/2],[-1.3,-6.7,-Math.PI/2]];
 /* reflective surfaces: [x,y,z, nx,nz, name] (normal = the side you look from) */
-export const SURF=[[-2.05,1.02,-4.68,0,1,'tv'],[6.28,1.4,-7.6,-1,0,'gwindow'],[-1.10,1.225,-3.29,0,1,'photo']];
+export const SURF=MIRRORS;
 const ang=(s,yaw,x,z)=>{const dx=x-s.x,dz=z-s.z,d=Math.hypot(dx,dz)||1e-3;return Math.acos(Math.max(-1,Math.min(1,(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d)));};
 const pick=(list,rand)=>list[Math.floor(rand()*list.length)];
 const T=s=>DIRECTOR.timing[s.ch]||DIRECTOR.timing[5];
@@ -33,7 +33,7 @@ function options(s,e,ctx){
   const o=[];
   for(const k in ENCOUNTERS){const c=ENCOUNTERS[k],t=c.type||k;
     if(!on(c.when,s)||k===e.last)continue;if(c.max!==undefined&&(e.keyCounts[k]||0)>=c.max)continue;if(ctx.overlay&&!c.duringPuzzle)continue;
-    if(c.dark&&!(s.z<-14&&s.z>-21))continue;
+    if(c.dark&&!(s.z<-11&&s.z>-18.1))continue;
     if(t==='glimpse'&&!crossing(s,e,ctx,false,c))continue;
     if(t==='reflection'&&surface(s,ctx)<0)continue;
     if(t==='peek'&&!peekSpot(s,ctx,false,null,c))continue;
@@ -53,7 +53,7 @@ function crossing(s,e,ctx,apply,c){
 }
 function peekSpot(s,ctx,apply,e,c){
   setLevel(s.lvl);const bs=barriers(s),zn=zone(s);
-  for(const p of PEEK){if(p[3]!==zn)continue;if(p[4]&&!(s.roomAjar||s.roomOpen)&&p[1]<-22)continue;if(c&&c.dark&&!p[4])continue;
+  for(const p of PEEK){if(p[3]!==zn)continue;if(p[4]&&!(s.roomAjar||s.roomOpen)&&p[1]<-18)continue;if(c&&c.dark&&!p[4])continue;
     const d=Math.hypot(p[0]-s.x,p[1]-s.z);if(d<2.2||d>9)continue;
     const cc=Math.cos(p[2]),sn=Math.sin(p[2]),hx=p[0]-cc*.12,hz=p[1]+sn*.12;
     if(ang(s,ctx.yaw,hx,hz)>.65)continue;if(!clear(bs,s.x,s.z,hx,hz,.45))continue;
@@ -61,9 +61,9 @@ function peekSpot(s,ctx,apply,e,c){
   return false;
 }
 function crawlSpot(s,ctx,apply,e){
-  for(const k of ['c1','c2','c3','c4','c5']){const n=NODES[k];if(n[3]!==zone(s))continue;const d=Math.hypot(n[0]-s.x,n[2]-s.z);if(d<3||d>9)continue;
+  for(const k of ['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10']){const n=NODES[k];if(n[3]!==zone(s))continue;const d=Math.hypot(n[0]-s.x,n[2]-s.z);if(d<3||d>9)continue;
     if(ctx.see(n[0],2.7,n[2])<0||ang(s,ctx.yaw,n[0],n[2])>.7)continue;
-    if(apply){e.x=n[0];e.z=n[2];e.y=2.72;const dz=Math.sign(s.z-n[2])||1;e.ax=n[0];e.az=n[2];e.bx=n[0];e.bz=n[2]+dz*Math.min(3.2,d-1.6);e.yaw=dz>0?Math.PI:0;}return true;}
+    if(apply){e.x=n[0];e.z=n[2];e.y=2.9;const L=Math.min(3.2,d-1.6),ux=(s.x-n[0])/d,uz=(s.z-n[2])/d;e.ax=n[0];e.az=n[2];e.bx=n[0]+ux*L;e.bz=n[2]+uz*L;e.yaw=Math.atan2(-ux,-uz);}return true;}
   return false;
 }
 function reachSpot(s,ctx,apply,e){
@@ -153,8 +153,8 @@ function step(s,e,dt,ctx,emit){
     case 'crawl':{/* across the ceiling toward you; held in the light: the head snaps round, then she scurries off */
       if(e.phase==='crawl'){const k=Math.min(1,e.t/2.6);e.x=e.ax+(e.bx-e.ax)*k;e.z=e.az+(e.bz-e.az)*k;if(see>=0&&see<.35)e.seen+=dt;
         if(e.seen>.55||k>=1){e.phase='snap';e.tt=e.t;e.anim='snap';emit('snap',{});}}
-      else if(e.phase==='snap'){if(e.t-e.tt>.55){e.phase='flee';e.tt=e.t;e.anim='crawl';e.fd=-Math.sign(e.bz-e.az)||1;e.yaw+=Math.PI;e.fz=e.z;}}
-      else{const k=(e.t-e.tt)*4.2;e.z=e.fz+e.fd*k;if(e.t-e.tt>1.1||see<0)end(s,e,emit,true);}
+      else if(e.phase==='snap'){if(e.t-e.tt>.55){e.phase='flee';e.tt=e.t;e.anim='crawl';e.fx=e.x;e.fz=e.z;e.fdx=-(e.bx-e.ax);e.fdz=-(e.bz-e.az);{const l=Math.hypot(e.fdx,e.fdz)||1;e.fdx/=l;e.fdz/=l;}e.yaw+=Math.PI;}}
+      else{const k=(e.t-e.tt)*4.2;e.x=e.fx+e.fdx*k;e.z=e.fz+e.fdz*k;if(e.t-e.tt>1.1||see<0)end(s,e,emit,true);}
       if(e.t>7)end(s,e,emit,false);break;}
     case 'reach':{/* in the light she snatches the arm back */const lit=ctx.lit(e.x,1.3,e.z);if(lit)e.seen+=dt;
       if(e.seen>.22&&e.phase==='reach'){e.phase='back';e.tt=e.t;emit('hiss',{x:e.x,z:e.z});}

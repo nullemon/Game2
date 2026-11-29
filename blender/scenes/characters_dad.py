@@ -4,12 +4,17 @@ characters_dad_hd.glb (HD).
 Nodes: `dad` = armature root (node origin at the feet, facing -Z), meshes `dad_body` and `dad_phone`
 (the phone is skinned to the `phone` bone, a child of `hand_l`; its scale is keyed 1 in dad_phone and
 ~0 in every other clip). Bind pose = the idle stance; vertex colours are baked in it.
-Clips: dad_idle, dad_walk (in place), dad_talk, dad_phone, dad_wave (one-shot)."""
+Clips: dad_idle, dad_walk (in place), dad_talk, dad_phone, dad_wave (one-shot) + the v8 family set from
+blender/family_anim.py (dad_run, dad_sit_idle, dad_sit_eat, dad_sit_floor, dad_bed_relax, dad_lie_sleep, dad_laugh, dad_carry_bag,
+dad_cook, dad_point, dad_startled_jump, dad_look_worried, dad_stand_confused, dad_run_in). Mesh `dad_props` = bag + ladle on
+bones `bag`/`ladle` (children of hand_r), scale-keyed like the phone."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..')); import bl
 import math
 import numpy as np
 import mh
 import mh_anim as A
+import family as F
+import family_anim as FA
 from mh import rotm, nrm
 
 PREV = os.path.join(os.path.dirname(__file__), '..', 'out', 'previews')
@@ -58,7 +63,13 @@ def build(tier):
     c_b, L_b, W_b, N_b = M[:3, :3] @ pc + M[:3, 3], M[:3, :3] @ L, M[:3, :3] @ Wd, M[:3, :3] @ N
     A.restore(rig, bind)
     sp = A.Space(off, (0, 0, 0))
-    extra = [('phone', 'hand_l', c_b, c_b + L_b * .8)]
+    # v8 props in the right hand (bag, ladle; see blender/family.py)
+    grip = F.palm_centre(P, 'r')
+    hdr, pnr, ltr = F.hand_frame(rig, 'r')
+    shaft = nrm(-F.thumb_dir(rig, 'r', grip) + .35 * hdr)
+    wr_r = rig.gpos('hand_r')
+    extra = [('phone', 'hand_l', c_b, c_b + L_b * .8), ('bag', 'hand_r', grip, grip + np.array([0, -3.0, 0])),
+             ('ladle', 'hand_r', grip, grip + shaft * 3.0)]
     arm = A.build_armature('dad', rig, sp, extra)
     names = A.bone_names(rig, extra)
     nb = len(names)
@@ -83,7 +94,25 @@ def build(tier):
         A.set_weights(o, A.onehot_W(len(o.data.vertices), names, 'phone'), names)
     phone = A.finish_mesh(po, 'dad_phone', arm)
     phone.visible_shadow = False
-    ctx = dict(P=P, rig=rig, bind=bind, st=st, armL=armL, armR=armR, ph=ph, phone_snap=phone_snap, off=off)
+    pr = []
+    bag_m = mh.flat_material('bag_navy', (.035, .05, .11), rough=.75)
+    strap_m = mh.flat_material('bag_strap', (.02, .02, .022), rough=.6)
+    for k, (v, f, key) in enumerate(F.bag_mesh(grip)):
+        ob = mh.make_mesh(f'dad_bag{k}', mh.to_game(v, off=off), f, mat=bag_m if key == 'bag' else strap_m, smooth=key == 'bag')
+        mh._recalc(ob)
+        A.set_weights(ob, A.onehot_W(len(v), names, 'bag'), names)
+        pr.append(ob)
+    v, f = F.ladle_mesh(grip, shaft)
+    ob = mh.make_mesh('dad_ladle', mh.to_game(v, off=off), f, mat=mh.flat_material('steel', (.42, .42, .43), rough=.25))
+    mh._recalc(ob)
+    A.set_weights(ob, A.onehot_W(len(v), names, 'ladle'), names)
+    pr.append(ob)
+    props = A.finish_mesh(pr, 'dad_props', arm)
+    props.visible_shadow = False
+    B = np.stack([hdr, pnr, ltr], 1)
+    ctx = dict(P=P, rig=rig, bind=bind, st=st, armL=armL, armR=armR, ph=ph, phone_snap=phone_snap, off=off, props=('bag', 'ladle', 'phone'),
+               kind='m', ground=float(ymin - mh.SOLE * 10), ladle_local=B.T @ shaft, palm_local=B.T @ (grip - wr_r), ladle_grip=3.0 + .38 * 1.6,
+               props_ob=props)
     print('[dad]', tier, 'tris body', mh.ob_tris(body), 'phone', mh.ob_tris(phone), 'bones', nb, flush=True)
     return arm, body, phone, sp, ctx
 
@@ -216,7 +245,7 @@ def clips(ctx):
         st.legs(rig)
 
     def phone_scale(name):
-        return lambda t, rig=None: {'phone': 1.0 if name == 'dad_phone' else .001}
+        return lambda t, rig=None: {'phone': 1.0 if name == 'dad_phone' else .001, 'bag': .001, 'ladle': .001}
 
     out = [A.Clip('dad_idle', TI, idle), A.Clip('dad_walk', WALK_T, walk), A.Clip('dad_talk', TT, talk),
            A.Clip('dad_phone', TP, phone), A.Clip('dad_wave', TW, wave, loop=False)]
@@ -248,17 +277,28 @@ def run(tier):
     light_rig()
     A.attach(body, arm)
     A.attach(phone, arm)
+    A.attach(ctx['props_ob'], arm)
     if os.environ.get('NOBAKE') != '1':
-        A.bake_vc_two([body, phone], arm)
+        A.bake_vc_two([body, phone, ctx['props_ob']], arm)
     cl = clips(ctx)
-    rep = A.bake_clips(arm, ctx['rig'], sp, ctx['bind'], cl, extra_bones=[('phone',)])
+    A.restore(ctx['rig'], ctx['bind'])
+    FA.SPEED.clear()
+    fam = FA.family_clips(ctx, 'dad', skip=('idle', 'walk', 'talk', 'wave'))
+    rep = A.bake_clips(arm, ctx['rig'], sp, ctx['bind'], cl + fam, extra_bones=[('phone',), ('bag',), ('ladle',)])
     if ctx.get('ik_err'):
         print('[dad] walk leg IK max miss (dm):', round(max(ctx['ik_err']), 3), flush=True)
     if os.environ.get('NOPREV') != '1' and (tier == 'hd' or os.environ.get('PREV_LIGHT') == '1'):
         previews(arm, tier)
     if os.environ.get('NOEXPORT') == '1':
         return
-    p = A.export('characters_dad', tier, [arm])
+    if os.environ.get('NOPREV') != '1' and (tier == 'hd' or os.environ.get('PREV_LIGHT') == '1'):
+        sys.path.insert(0, os.path.dirname(__file__))
+        import characters_family as CF
+        CF.turnaround('dad', arm, '' if tier == 'hd' else '_light')
+        CF.contact_sheet('dad', arm, fam, '' if tier == 'hd' else '_light')
+    man = dict(speeds=dict(FA.SPEED, dad_walk=WALK_V), run_in_dist=round(ctx.get('run_in_dist', 0), 3),
+               seat=dict(chair_seat_y=FA.SEAT_H, chair_hip_z=FA.SEAT_Z))
+    p = A.export('characters_dad', tier, [arm], extra_manifest=man)
     print('[dad] stats', tier, A.glb_stats(p), flush=True)
 
 

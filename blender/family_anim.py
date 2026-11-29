@@ -27,6 +27,11 @@ RUN_IN_DIST = 3.2     # m: run_in starts this far behind the node
 SPEED = {}            # filled per clip name: m/s root speed for in-place loops
 
 
+def fr(x):
+    """durations on whole frames (loops close exactly)"""
+    return round(x * A.FPS) / A.FPS
+
+
 def jaw(rig, a):
     rig.fk()
     lat, up, fw = A.chest_axes(rig, 'head')
@@ -89,14 +94,19 @@ class Kit:
         self.armL = ctx.get('armL') or A.ArmPose.capture(rig, 'l', (.3, 0, -1))
         self.armR = ctx.get('armR') or A.ArmPose.capture(rig, 'r', (-.3, 0, -1))
         self.ground = ctx['ground']          # MH y of the game floor
-        body = self.P.pieces[0].asset
-        self.bv, self.bW = body.v, body.W
-        bsum = lambda names: body.W[:, [rig.bi[x] for x in names]].sum(1)
+        # measurements on the full base mesh (identical for both tiers, incl. parts hidden under clothes)
+        h = self.P.h
+        ids = h.group_verts('body')
+        self.bv, self.bW = h.co[ids], rig.W[ids]
+        bsum = lambda names: self.bW[:, [rig.bi[x] for x in names]].sum(1)
         self.m_seat = bsum(['pelvis', 'thigh_l', 'thigh_r']) > .5
+        self.m_butt = bsum(['pelvis']) > .45
         self.m_feet = bsum(['foot_l', 'foot_r', 'ball_l', 'ball_r']) > .5
         self.m_torso = bsum(['pelvis', 'spine_01', 'spine_02', 'spine_03']) > .5
         self.m_back = bsum(['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r']) > .5
         self.mouth_rest = self._mouth()
+        self.arm_len = (np.linalg.norm(rig.head['lowerarm_r'] - rig.head['upperarm_r']) +
+                        np.linalg.norm(rig.head['hand_r'] - rig.head['lowerarm_r']))
         self.cache = {}
 
     def _mouth(self):
@@ -158,8 +168,8 @@ class Kit:
                 A.restore(rig, self.bind)
                 self.legs_sit(rig, a)
                 A.wrot(rig, 'spine_01', X, -lean)
-                v = self.skin_sel(rig, self.m_seat | self.m_feet)
-                ms = self.m_seat[self.m_seat | self.m_feet]
+                v = self.skin_sel(rig, self.m_butt | self.m_feet)
+                ms = self.m_butt[self.m_butt | self.m_feet]
                 butt = v[ms][:, 1].min()
                 foot = v[~ms][:, 1].min()
                 err = abs((foot - butt) - (mh.SOLE * 10 - seat))
@@ -221,7 +231,7 @@ def family_clips(ctx, p, skip=()):
         c = A.Clip(full, dur, fn, loop=loop)
 
         def extra(t, rig, prop=prop):
-            d = {b: (dict(s=1.0) if b == prop else .001) for b in props}
+            d = {b: (dict(s=1.0) if b == prop or (prop == 'lighter' and b == 'flame') else .001) for b in props}
             if prop == 'bag' and 'bag' in props:
                 sw = ctx.get('_bag_sway', 0.0)
                 d['bag'] = dict(s=1.0, aim_mh=np.array([.05, -1, sw]), follow=0.0)
@@ -281,7 +291,7 @@ def family_clips(ctx, p, skip=()):
     add('talk', TT, talk)
 
     # ------------------------------------------------------------------ walk (in place)
-    WT, WV = (1.05, .9) if fem else (1.1, 1.0)
+    WT, WV = (fr(1.07), .9) if fem else (fr(1.1), 1.0)
     w_stride = WV * WT * 10
     w_step = .7 if saree else (.8 if fem else .85)
     w_lift = .55 if saree else .85
@@ -315,9 +325,9 @@ def family_clips(ctx, p, skip=()):
     add('walk', WT, walk, speed=WV)
 
     # ------------------------------------------------------------------ run (in place)
-    RT, RV = (.72, 2.9) if fem else (.68, 3.3)
+    RT, RV = (fr(.73), 2.9) if fem else (fr(.7), 3.3)
     if saree:
-        RT, RV = .70, 2.4
+        RT, RV = fr(.7), 2.4
     r_stride = RV * RT * 10
     r_fw = A.ArmPose((0, 0, 0), Z, Y, (0, 0, -1))
 
@@ -396,7 +406,7 @@ def family_clips(ctx, p, skip=()):
         w = up
         mid = (wr_pl + wr_m) / 2 + np.array([-.3, .6, .6])
         if w < .5:
-            wr = wr_pl * (1 - 2 * w) ** 2 + mid * 2 * (2 * w) * (1 - 2 * w) * .5 + wr_pl * 0 + (2 * w) ** 2 * mid if False else wr_pl + (mid - wr_pl) * A.ss(2 * w)
+            wr = wr_pl + (mid - wr_pl) * A.ss(2 * w)
         else:
             wr = mid + (wr_m - mid) * A.ss(2 * w - 1)
         hd = nrm(hd_pl * (1 - w) + hd_m * w)
@@ -464,6 +474,7 @@ def family_clips(ctx, p, skip=()):
             T0 = rig.T.copy()
             K.lift_to(rig, K.m_seat, K.ground, 0.0)
             K.cache['bed'] = rig.T - T0
+            rig.T = T0
         rig.T = rig.T + K.cache['bed']
         rig.fk()
 
@@ -504,6 +515,7 @@ def family_clips(ctx, p, skip=()):
             T0 = rig.T.copy()
             K.lift_to(rig, K.m_back, K.ground, 0.0)
             K.cache['lie'] = rig.T - T0
+            rig.T = T0
         rig.T = rig.T + K.cache['lie']
         rig.fk()
 
@@ -565,7 +577,7 @@ def family_clips(ctx, p, skip=()):
     add('wave', TW, wave, loop=False)
 
     # ------------------------------------------------------------------ carry_bag (walk with a duffel in the right hand)
-    CT, CV = (1.15, .85) if fem else (1.15, .9)
+    CT, CV = (fr(1.17), .85) if fem else (fr(1.17), .9)
     c_stride = CV * CT * 10
 
     def carry_arm(rig, s, ph):
@@ -576,8 +588,7 @@ def family_clips(ctx, p, skip=()):
         lat, up, fw = A.chest_axes(rig, 'spine_03')
         sw = .25 * math.sin(2 * math.pi * ph + .6)
         ctx['_bag_sway'] = .12 * math.sin(2 * math.pi * ph + 1.4)
-        wr = sh + np.array([-1.05, 0, 0]) - up * 5.35 * (1 if not fem else .95) + fw * (.35 + sw * .3)
-        wr[1] = sh[1] - (sh[1] - (K.ground + 7.0)) * 0 - 5.3
+        wr = sh + np.array([-1.05, -K.arm_len * .955, .35 + sw * .3])
         A.apply_world(rig, 'r', A.ArmPose(wr, nrm(np.array([-.12, -1, .1])), nrm(np.array([.9, 0, .2])), np.array([-.4, 0, -1]), K.grip('r')))
         return True
 
@@ -624,7 +635,8 @@ def family_clips(ctx, p, skip=()):
             d = want
         grip_off = ctx.get('ladle_grip', 3.0)               # fist centre -> bowl bottom distance (dm)
         fist = tip - d * grip_off
-        wr = fist - hd * ctx.get('palm_off', .75)
+        pl = ctx.get('palm_local', (.75, 0, 0))
+        wr = fist - (pl[0] * hd + pl[1] * pn + pl[2] * np.cross(hd, pn))
         A.apply_world(rig, 'r', A.ArmPose(wr, hd, pn, np.array([-1, -.6, -.5]), K.grip('r')))
         rig.fk()
         lw = pot + np.array([2.3, .05, -.2])
@@ -717,6 +729,47 @@ def family_clips(ctx, p, skip=()):
         jaw(rig, .05 + .06 * shrug)
         st.legs(rig)
     add('stand_confused', TCo, confused)
+
+    # ------------------------------------------------------------------ lighter (COUSIN 2, 6 s): sitting, a lit lighter by his face
+    if 'lighter' in props:
+        TLi = 6.0
+        lt_local = ctx['lighter_local']
+
+        def hand_for(dir_local, hd, want):
+            best = None
+            b1 = nrm(np.cross(hd, [0, 1, 0]) if abs(hd[1]) < .9 else np.cross(hd, [1, 0, 0]))
+            b2 = np.cross(hd, b1)
+            for ang in np.linspace(-math.pi, math.pi, 90, endpoint=False):
+                pn = nrm(b1 * math.cos(ang) + b2 * math.sin(ang))
+                lt = np.cross(hd, pn)
+                d = dir_local[0] * hd + dir_local[1] * pn + dir_local[2] * lt
+                sc = d @ want
+                if best is None or sc > best[0]:
+                    best = (sc, pn)
+            return best[1]
+
+        def lighter(rig, t):
+            floor_base(rig)
+            w = math.sin(2 * math.pi * t / TLi)
+            spine(rig, pitch=.16 + .02 * w, yaw=.04 * A.loop_noise(t, TLi, 2, .5))
+            breathe(rig, t, TLi / 1.5)
+            look(rig, yaw=-.08 + .12 * A.loop_noise(t, TLi, 8, .4), pitch=.08 + .04 * A.loop_noise(t, TLi, 6, .4))
+            jaw(rig, talk_jaw(t, TLi, ((1.6, 2.4), (4.4, 4.9))) * .9)
+            rig.fk()
+            hc = rig.gpos('head')
+            lat, up, fw = A.chest_axes(rig, 'spine_03')
+            sway = .1 * math.sin(2 * math.pi * t / 3.0)
+            fist = hc - lat * (.75 + sway) - up * 3.0 + fw * 2.6
+            hd = nrm(lat * .8 + fw * .6 - up * .1)
+            pn = hand_for(lt_local, hd, np.array([0, 1., 0]))
+            pl = ctx.get('palm_local', (.75, 0, 0))
+            wr = fist - (pl[0] * hd + pl[1] * pn + pl[2] * np.cross(hd, pn))
+            A.apply_world(rig, 'r', A.ArmPose(wr, hd, pn, nrm(-lat - up * .6 - fw * .2), K.grip('r', .9)))
+            rig.fk()
+            kn = rig.gpos('calf_l')
+            A.apply_world(rig, 'l', A.ArmPose(kn + np.array([-.5, 1.05, -.6]), nrm(np.array([-.5, -.35, 1])), nrm(np.array([.2, -1, .1])),
+                                            np.array([1, -.2, -.5]), K.open_hand('l', 1.7)))
+        add('lighter', TLi, lighter, prop='lighter')
 
     # ------------------------------------------------------------------ run_in (3.2 s one-shot, root motion): arrive hurriedly
     TR = 3.2
