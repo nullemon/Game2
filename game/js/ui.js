@@ -163,19 +163,10 @@ export class UI {
     const ctx = this.ctx, seed = x * 0.3 + y;
     const simg = this.A.get(filled ? 'ui_star_full' : 'ui_star_empty');
     if (simg) {
+      // the lit / unlit look is baked into the Blender sprites; no runtime glow
       const s = r * 2.6, prev = ctx.globalAlpha;
       ctx.globalAlpha = prev * alpha;
-      if (filled) {
-        // earned: soft light pooling behind the black star
-        const pool = this.A.get('ui_glow_pool');
-        if (pool) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(pool, x - s * 1.1, y - s * 0.6, s * 2.2, s * 1.2); ctx.globalCompositeOperation = 'source-over'; }
-        ctx.drawImage(simg, x - s / 2, y - s / 2, s, s);
-      } else {
-        // empty: a faint pale ghost of the star, readable on black slabs
-        ctx.filter = 'brightness(6) grayscale(1)'; ctx.globalAlpha = prev * alpha * 0.28;
-        ctx.drawImage(simg, x - s / 2, y - s / 2, s, s);
-        ctx.filter = 'none';
-      }
+      ctx.drawImage(simg, x - s / 2, y - s / 2, s, s);
       ctx.globalAlpha = prev;
       return;
     }
@@ -345,8 +336,8 @@ export class UI {
     const L0 = this.left;
     // flock count: the jelly and a big hand-printed number
     const hero = this.A.get('hero_0');
-    ctx.drawImage(hero, L0 + 24, 16, 54, 54);
-    this.text(`× ${n}`, L0 + 82, 44, { size: 32, font: 'display', align: 'left' });
+    ctx.drawImage(hero, L0 + 20, 10, 66, 66);
+    this.text(`× ${n}`, L0 + 88, 44, { size: 40, font: 'display', align: 'left' });
     // effects with countdown rings
     let ex = L0 + 190;
     for (const k of FX_ICON) {
@@ -377,8 +368,8 @@ export class UI {
     // level intro card
     if (game.stats.time < 4 && game.stats.retries === 0 && n > 0) {
       const t = game.stats.time, a = Math.min(1, t / 0.8) * Math.min(1, (4 - t) / 1.2);
-      this.text(`Level ${game.level.id}`, 640, 246, { size: 24, alpha: 0.85 * a, color: pal.rim });
-      this.text(game.level.name, 640, 300, { size: 72, font: 'display', alpha: 0.95 * a });
+      this.text(`Level ${game.level.id}`, 640, 132, { size: 26, alpha: 0.85 * a });
+      this.text(game.level.name, 640, 180, { size: 64, font: 'display', alpha: 0.95 * a });
     }
     // flock lost
     if (n === 0 && !game.completing) {
@@ -396,7 +387,7 @@ export class UI {
     const ctx = this.ctx, Lv = game.level;
     const vine = this.A.get('ui_thread');
     if (vine) {
-      ctx.drawImage(vine, px0 - 10, py - 12 * k, px1 - px0 + 20, 24 * k);
+      ctx.drawImage(vine, px0 - 10, py - 18 * k, px1 - px0 + 20, 36 * k);
     } else {
       this.line(px0, py, px1, py, TEXT, 0.25, 2.2);
       this.line(px0, py, px0 + (px1 - px0) * prog, py, pal.rim, 0.75, 2.6);
@@ -404,15 +395,15 @@ export class UI {
     const bead = (key, x, s, fb) => { const im = this.A.get(key); if (im) ctx.drawImage(im, x - s / 2, py - s / 2, s, s); else fb(); };
     for (const c of game.checkpoints) {
       const x = px0 + (px1 - px0) * (c.x / Lv.length);
-      bead(c.lit ? 'ui_bead_lit' : 'ui_bead_off', x, 18 * k, () => {
+      bead(c.lit ? 'ui_bead_lit' : 'ui_bead_off', x, 24 * k, () => {
         ctx.fillStyle = rgba(c.lit ? (pal.lantern || pal.accent) : TEXT, c.lit ? 0.95 : 0.4);
         ctx.beginPath(); ctx.arc(x, py, 3.4 * k, 0, TAU); ctx.fill();
       });
     }
     const gx = px0 + (px1 - px0) * (game.gate.x / Lv.length);
-    bead('ui_bead_gate', gx, 24 * k, () => this.inkCircle(gx, py, 6 * k, 3, { stroke: pal.rim, alpha: 0.85, width: 1.8 }));
+    bead('ui_bead_gate', gx, 30 * k, () => this.inkCircle(gx, py, 6 * k, 3, { stroke: pal.rim, alpha: 0.85, width: 1.8 }));
     const yx = px0 + (px1 - px0) * prog;
-    bead('ui_bead_you', yx, 26 * k, () => { ctx.fillStyle = rgba(TEXT, 1); ctx.beginPath(); ctx.arc(yx, py, 4.5 * k, 0, TAU); ctx.fill(); });
+    bead('ui_bead_you', yx, 34 * k, () => { ctx.fillStyle = rgba(TEXT, 1); ctx.beginPath(); ctx.arc(yx, py, 4.5 * k, 0, TAU); ctx.fill(); });
   }
 
   drawPause(pal, sound, quality = 'auto') {

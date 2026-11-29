@@ -249,8 +249,6 @@ function amberHollow() {
     hints: [
       { x: 560, y: 300, t: 'Tap or hold to fly' },
       { x: 1160, y: 250, t: 'Orbs add to your flock' },
-      { x: 1560, y: 250, t: 'Warm air lifts you' },
-      { x: 2780, y: 300, t: 'Keep clear of the thorns' },
       { x: 4400, y: 300, t: 'Push crates out of the way' },
       { x: 5600, y: 300, t: 'Grow big to shove the boulder' },
       { x: 7300, y: 260, t: 'Shrink to squeeze through' },
@@ -326,10 +324,8 @@ function lanternMire() {
     ],
     decor: [{ k: 'vine', x: 1600, h: 220, top: true }, { k: 'vine', x: 5900, h: 160, top: true }],
     hints: [
-      { x: 520, y: 300, t: 'Something lives in the mire' },
       { x: 1250, y: 470, t: 'Let the trap snap, then fly past' },
       { x: 2800, y: 330, t: 'Wait for the stones to lift' },
-      { x: 4400, y: 250, t: 'Push the hanging gates' },
     ],
     gate: { x: 9960 },
     stars: [1, 6, 11],
@@ -425,9 +421,7 @@ function rosefall() {
     ],
     decor: [{ k: 'vine', x: 1350, h: 130, isle: 330, top: true }, { k: 'vine', x: 7020, h: 110, isle: 330, top: true }],
     hints: [
-      { x: 520, y: 330, t: 'Mind the drop' },
       { x: 3150, y: 250, t: 'Grab the slow orb for the thorns' },
-      { x: 8350, y: 220, t: 'Bring everyone for the final stretch' },
     ],
     gate: { x: 10560 },
     stars: [1, 8, 13],

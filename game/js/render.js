@@ -929,10 +929,24 @@ export class Renderer {
     }
     // hanging roots, tendrils, curling vines
     this.bendItems(lc.hang, flock, dt, x0, x1, 50, impacts);
-    // batched: thin tendrils / curls in one path, thick roots in another, leaves in one fill
+    // Blender-rendered hanging roots (sprites/hang_a..c): each cluster sways from its anchor.
+    const hangImgs = ['hang_a', 'hang_b', 'hang_c'].map((k) => this.A.get(k)).filter(Boolean);
+    if (hangImgs.length) {
+      for (const hgi of lc.hang) {
+        if (!vis(hgi.x, 60)) continue;
+        const img = hangImgs[(Math.abs(Math.round(hgi.x * 7.13)) >> 2) % hangImgs.length];
+        const h = Math.max(30, hgi.len * 1.6), w = img.width * (h / img.height);
+        const rot = (Math.sin(t * 0.9 + hgi.ph) * 0.06 * swayK + hgi.bend * 0.8) + hgi.lean * 0.15;
+        ctx.save(); ctx.translate(hgi.x, hgi.y - 4); ctx.rotate(rot);
+        if (hgi.ph > Math.PI) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w / 2, 0, w, h);
+        ctx.restore();
+      }
+    }
+    // fallback (no sprites): batched thin tendrils / curls, thick roots and leaves
     ctx.strokeStyle = BLACK; ctx.fillStyle = BLACK; ctx.lineCap = 'round';
     const thin = new Path2D(), thick = new Path2D(), leaves = new Path2D();
-    for (const hgi of lc.hang) {
+    for (const hgi of (hangImgs.length ? [] : lc.hang)) {
       if (!vis(hgi.x, 40)) continue;
       const sw = (Math.sin(t * 0.9 + hgi.ph) * 0.08 * swayK + hgi.bend) * hgi.len;
       const tx = hgi.x + Math.sin(hgi.lean) * hgi.len * 0.4 + sw, ty = hgi.y + hgi.len;
