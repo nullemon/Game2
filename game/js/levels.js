@@ -486,7 +486,7 @@ function glowrootDeep() {
     light: [[0, '#2a5a64', '#1e4a58', 0.12], [0.5, '#35505f', '#2a3e5a', 0.14], [1, '#2a6464', '#1e5458', 0.13]],
     music: { chords: [[43, 50, 55, 58, 62], [39, 46, 51, 55, 58], [41, 48, 53, 56, 60], [38, 45, 50, 53, 57]], len: 10, wave: 'sine' },
     speed: [{ x: 0, s: 88 }, { x: 1600, s: 96 }, { x: 3600, s: 90 }, { x: 5600, s: 96 }, { x: 7600, s: 100 }],
-    dark: { level: 0.9, r: 180 },
+    dark: { level: 0.62, r: 240 },
     floor, ceiling,
     rocks: [
       crag(1250, 0, 250, 1260, 330, 81),
@@ -572,7 +572,7 @@ function stormreach() {
     light: [[0, '#5a6a7e', '#4a5a70', 0.14], [0.5, '#4e5c70', '#3e4c62', 0.16], [1, '#6a7488', '#ffd890', 0.16]],
     music: { chords: [[40, 47, 52, 55, 59], [36, 43, 48, 52, 55], [38, 45, 50, 53, 57], [35, 42, 47, 50, 54]], len: 8, wave: 'triangle' },
     speed: [{ x: 0, s: 96 }, { x: 2400, s: 102 }, { x: 4200, s: 96 }, { x: 6200, s: 104 }, { x: 8300, s: 110 }],
-    dark: { level: 0.55, r: 230 },
+    dark: { level: 0.36, r: 260 },
     storm: { lightning: true, every: 5.5 },
     // gust zones (camera-centre range): x/y = push direction & strength, every = cycle, warn = rain-lean lead
     wind: [
