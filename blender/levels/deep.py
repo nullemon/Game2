@@ -150,7 +150,7 @@ def build_far(o):
     zf = 1.9
     # rolling cavern floor with pools in the hollows
     rid = periodic(W, [(1, 0.2), (3, 0.15), (5, 0.1), (9, 0.05)], 3)
-    _hf(fb, "rock_far", -30, W + 30, 26, 60, 300, 20, lambda x, y: zf - 0.25 + rid(x) + 0.25 * pnoise(x, y, W, 0.4))
+    _hf(fb, "rock_far", -30, W + 30, -30, 62, 300, 40, lambda x, y: zf - 0.25 + rid(x) + 0.25 * pnoise(x, y, W, 0.4))
     # three depth planes of columns, clustered with big gaps (not evenly spaced)
     for (x, y, r) in [(2.4, 52, 0.7), (4.0, 46, 1.1), (5.6, 55, 0.5),            # cluster A
                       (13.8, 48, 1.4), (15.6, 56, 0.6), (17.2, 44, 0.8),          # cluster B (big one)
@@ -174,15 +174,16 @@ def build_far(o):
             D.shroom(mb, rnd, (x + rnd.gauss(0, 0.6), y + rnd.gauss(0, 0.5), zf - 0.2), rnd.uniform(0.12, 0.35),
                      rnd.uniform(0.06, 0.16), violet=rnd.random() < 0.25)
         lights.append(((x, y - 0.5, zf + 0.3), 9.0, D.GLOW))
-    D.spores(mb, rnd, "spore", 120, 0, W, 28, 50, zf, 8, r=0.02)
+    D.spores(mb, rnd, "spore", 45, 0, W, 28, 50, zf, 6, r=0.012)
     bag.build(mats)
     mb.build(mats)
     for ob in fb.build(mats).values():
         ob["no_wrap"] = True
     light_list(lights)
-    water_plane("water", -30, W + 30, 24, 60, zf - 0.05, period=W, base="#010304", rough=0.04, ripple=0.04)
+    water_plane("water", -30, W + 30, -30, 62, zf - 0.02, period=W, fade=(50.0, 61.0), base="#010304", rough=0.04, ripple=0.04)
     D.crack_gobo("roof", -20, W + 20, 0, 70, 14.5, [(6.5, 45, 1.0, 3.0), (15.2, 50, 1.6, 4.0), (28.4, 46, 0.8, 2.4)], res=0.25, W=W)
-    env(W, fog_y=(14, 70), dens=0.03, low=0.08, emission_strength=0.85, z_floor=zf, day=1.2, shaft=10.0, fill=0.25, top=15)
+    env(W, fog_y=(10, 70), dens=0.04, low=0.08, emission_strength=1.6, z_floor=zf, day=4.0, shaft=110.0, fill=0.3, top=15,
+        fog_color="#9db8b8")
     wrap_duplicates(W, margin=16.0)
 
 
@@ -224,7 +225,7 @@ def build_mid(o):
     # spore veil + its light
     D.spores(mb, rnd, "spore", 340, BX - 1.3, BX + 1.3, BY - 1.0, BY + 1.0, zf, 5.2, r=0.018)
     D.spores(mb, rnd, "spore", 140, BX - 3.5, BX + 3.5, BY - 3.0, BY + 2.0, zf, 7.5, r=0.014)
-    D.emissive_volume_column("sporefall", BX, BY, zf, 5.4, 1.0, strength=1.0, dens=0.25)
+    D.emissive_volume_column("sporefall", BX, BY, zf, 5.4, 1.2, strength=0.55, dens=0.15)
     lights += [((BX, BY - 1.2, 3.8), 150.0, D.GLOW), ((BX, BY - 1.2, zf + 0.4), 90.0, D.GLOW)]
     # pool under the veil and rocks around it
     for (dx, dy, s) in [(-3.4, -1.0, 1.0), (3.0, -0.6, 0.8), (-1.8, 1.8, 0.6), (4.2, 2.0, 0.7)]:
@@ -305,7 +306,7 @@ def build_near(o):
     fb = Bag("near_floor")
     _hf(fb, "rock_dim", -30, W + 30, 1, 12, 600, 10, lambda x, y: zf - 0.2 + rid(x) + 0.3 * pnoise(x, y, W, 0.7))
     # framing columns: about one per screen, irregular, some leaning, mostly dark
-    xs = [3.0, 13.5, 21.0, 34.0, 46.5, 52.0, 66.0, 79.5, 88.0, 98.5]
+    xs = [3.0, 22.5, 41.0, 49.5, 73.0, 92.0]
     for x in xs:
         r = rnd.uniform(0.7, 1.6)
         D.column(bag, rnd, "rock_dim", x + rnd.uniform(-1, 1), rnd.uniform(4.0, 6.5), zf - 1.5, 13.5, r,
@@ -352,6 +353,11 @@ def build_front(o):
     mats = D.deep_mats()
     mats["rock_dim"] = D.vein_rock_mat("front_rock", base="#0e1316", dark="#020304", vein_strength=0.6, vein_amt=0.4,
                                        moss_amt=0.3, bump=0.6)
+    # front layer sits over the gameplay: mushrooms only hint at their glow
+    mats["cap"] = D.cap_mat("front_cap", top="#050809", rim_strength=0.5)
+    mats["cap_v"] = D.cap_mat("front_cap_v", top="#07060a", glow=D.VIOLET, rim_strength=0.4)
+    mats["gills"] = D.glow_mat("front_gills", D.GLOW, 0.5)
+    mats["gills_v"] = D.glow_mat("front_gills_v", D.VIOLET, 0.4, core="#cbbcff")
     rnd = random.Random(9)
     bag = Bag("front")
     mb = Bag("front_shrooms")
@@ -361,10 +367,13 @@ def build_front(o):
         x = rnd.uniform(0, W)
         D.rock_blob(bag, rnd, "rock_dim", (x, rnd.uniform(-0.6, 0.6), 0.5 + rid(x)), rnd.uniform(0.25, 0.75),
                     rnd.uniform(0.25, 0.5), rnd.uniform(0.2, 0.6), rough=0.4)
-    for i in range(18):
+    b = bag.begin("rock_dim")   # solid base so the strip's bottom edge is always filled
+    K.box(b, (W / 2, 0.6, -0.2), (W + 8, 3.0, 1.5))
+    bag.end("rock_dim", 0.5)
+    for i in range(7):
         x = rnd.uniform(0, W)
-        D.stalactite(bag, rnd, "rock_dim", x, rnd.uniform(-0.4, 0.4), 0.4 + rid(x), rnd.uniform(0.4, 1.7),
-                     rnd.uniform(0.08, 0.25), up=True)
+        D.stalactite(bag, rnd, "rock_dim", x, rnd.uniform(-0.4, 0.4), 0.4 + rid(x), rnd.uniform(0.3, 0.9),
+                     rnd.uniform(0.12, 0.3), up=True)
     for i in range(16):
         x = rnd.uniform(0, W)
         D.shroom_cluster(mb, rnd, x, rnd.uniform(-0.6, 0.2), 0.5 + rid(x), s=rnd.uniform(0.5, 1.0), n=rnd.randint(2, 5),

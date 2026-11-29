@@ -130,7 +130,11 @@ export class Game {
     // entities
     this.orbs = []; this.wheels = []; this.traps = []; this.props = []; this.stones = [];
     this.vents = []; this.sleepers = []; this.glimmers = [];
+    this.lights = []; this.rockfalls = []; this.rocks = [];
     L.entities.forEach((e, i) => this.addEntity(e, i));
+    // storm state (Stormreach): wind gusts, lightning, rain lean
+    this.wind = { x: 0, y: 0, warn: 0, gust: null, phase: 0 };
+    this.lightning = 0; this.nextBolt = 3 + Math.random() * 3; this.bolt = null;
     this.water = (L.water || []).map(([x0, x1, y]) => ({ x0, x1, y }));
     // secrets: hidden glade, the old owl
     this.glade = L.glade ? { ...L.glade, cx: (L.glade.x0 + L.glade.x1) / 2, gy: L.glade.top + 58, taken: false } : null;
@@ -253,6 +257,14 @@ export class Game {
       case 'sleeper':
         // rest on the surface found below the given point
         this.sleepers.push({ x: e.x, y: this.probe(e.x, e.y - 30, 1) - 20, awake: false, ph: Math.random() * 6, hat: !!e.hat });
+        break;
+      case 'light':
+        // bioluminescent light source in the dark (glowing cap clusters, spore pools)
+        this.lights.push({ x: e.x, y: e.y ?? (e.top ? yAt(L.ceiling, e.x) + 10 : yAt(L.floor, e.x) - 8), r: e.r || 190, top: !!e.top, ph: Math.random() * 6, kind: e.kind || 'cap' });
+        break;
+      case 'rockfall':
+        // loose rocks drop from the ceiling while the camera passes (dust trickles first)
+        this.rockfalls.push({ x: e.x, w: e.w || 140, every: e.every || 1.6, t: e.delay || 0, size: e.size || 20, warn: 0, active: false, next: null });
         break;
       case 'glimmer':
         if (!this.glimmersTaken.has(idx)) this.glimmers.push({ x: e.x, y: e.y, idx, ph: Math.random() * 6 });
@@ -557,6 +569,8 @@ export class Game {
     }
 
     // flock
+    this.updateStorm(camMoving);
+
     const tScale = this.targetScale();
     const rightLimit = this.camX + VIEW_W - 90;
     for (const m of this.moss) {
@@ -578,6 +592,7 @@ export class Game {
       // cancel Matter's horizontal air drag (it is meant for vertical floatiness only)
       vx /= (1 - AIR);
       vx += ((camMoving ? camStep * 0.9 : 1.3) - vx) * 0.05;
+      if (this.wind.x || this.wind.y) { vx += this.wind.x * (m.r > 30 ? 0.45 : m.r < 14 ? 1.25 : 1); vy += this.wind.y * (m.r > 30 ? 0.5 : 1); }
       if (vy > 9) vy = 9;
       const sp = Math.hypot(vx, vy);
       if (sp > 13) { vx *= 13 / sp; vy *= 13 / sp; }
@@ -707,6 +722,8 @@ export class Game {
       const ma = A.plugin && A.plugin.moss, mb = B.plugin && B.plugin.moss;
       if (ma && !mb) ma._depth = Math.max(ma._depth, p.collision.depth);
       if (mb && !ma) mb._depth = Math.max(mb._depth, p.collision.depth);
+      const rk = A.label === 'fallrock' ? A : B.label === 'fallrock' ? B : null, mm = ma || mb;
+      if (rk && mm && rk.speed > 3.2 && !rk.plugin.spent) mm._rockHit = true;
     }
 
     const camL = this.camX;
@@ -716,6 +733,7 @@ export class Game {
       if (m._depth > m.r * 0.42) m.crush += m._depth > m.r * 0.8 ? 3 : 1;
       else m.crush = Math.max(0, m.crush - 1);
       if (m.crush > 7) { this.kill(m, 'crush'); continue; }
+      if (m._rockHit) { m._rockHit = false; this.kill(m, 'rock'); continue; }
       if (camMoving && x + m.r < camL) { this.kill(m, 'left'); continue; }
       if (y - m.r > VIEW_H + 30) { this.kill(m, 'fall'); continue; }
       if (!isFinite(x) || !isFinite(y)) { this.kill(m, 'nan'); continue; }
@@ -861,6 +879,80 @@ export class Game {
 
   // Crusher cycle (0..1 eased travel from a to b): rest up, slam down fast,
   // rest down, rise slowly. Gives a readable rhythm with a generous safe window.
+  // ------------------------------------------------------------ storm (wind, lightning, rockfall)
+  updateStorm(camMoving) {
+    const L = this.level, S = L.storm;
+    const cx = this.camX + VIEW_W / 2;
+    // wind gusts: zones [{x0, x1, every, dur, x, y, warn}] – telegraphed by the rain leaning first
+    this.wind.x *= 0.9; this.wind.y *= 0.9;
+    if (Math.abs(this.wind.x) < 0.002) this.wind.x = 0;
+    if (Math.abs(this.wind.y) < 0.002) this.wind.y = 0;
+    this.wind.warn = Math.max(0, this.wind.warn - DT * 1.5);
+    for (const z of (L.wind || [])) {
+      if (cx < z.x0 || cx > z.x1) { z.t = 0; continue; }
+      z.t = (z.t || 0) + DT;
+      const cyc = z.every, u = z.t % cyc, warn = z.warn ?? 0.9, dur = z.dur ?? 1.4;
+      if (u > cyc - warn) {
+        if (!z.warned) { z.warned = true; this.hook('gust', Math.hypot(z.x, z.y)); }
+        this.wind.warn = Math.max(this.wind.warn, 1 - (cyc - u) / warn);
+        this.wind.lean = Math.atan2(z.y, z.x || 0.001);
+      } else if (u < dur) {
+        const k = Math.sin((u / dur) * Math.PI);
+        this.wind.x = z.x * k * 0.16; this.wind.y = z.y * k * 0.16;
+        this.wind.lean = Math.atan2(z.y, z.x || 0.001);
+        z.warned = false;
+      }
+    }
+    // lightning: random flashes in storm levels (also briefly reveals the dark)
+    this.lightning = Math.max(0, this.lightning - DT * 2.6);
+    if (S && S.lightning) {
+      this.nextBolt -= DT;
+      if (this.nextBolt <= 0) {
+        this.nextBolt = (S.every || 5) * (0.6 + Math.random() * 0.9);
+        this.lightning = 1;
+        const bx = this.camX + 200 + Math.random() * (VIEW_W - 400);
+        this.bolt = { x: bx, seed: Math.random() * 1000, t: 0 };
+        this.hook('thunder', bx - this.camX);
+      }
+      if (this.bolt) { this.bolt.t += DT; if (this.bolt.t > 0.5) this.bolt = null; }
+    }
+    // rockfalls
+    for (const rf of this.rockfalls) {
+      const on = rf.x > this.camX - 60 && rf.x < this.camX + VIEW_W + 140;
+      if (!on) continue;
+      rf.t += DT;
+      if (rf.next == null) rf.next = rf.x - rf.w / 2 + Math.random() * rf.w;
+      const lead = 0.7;
+      rf.warn = Math.max(0, 1 - (rf.every - rf.t) / lead);
+      if (rf.warn > 0 && Math.random() < 0.4) {
+        const cy = yAt(L.ceiling, rf.next);
+        this.parts.add({ x: rf.next + (Math.random() - 0.5) * 16, y: cy + 4, vx: (Math.random() - 0.5) * 8, vy: 40 + Math.random() * 60, kind: 'drop', color: '#141210', size: 1.6, life: 0.9, grav: 400, drag: 0.98 });
+      }
+      if (rf.t >= rf.every) {
+        rf.t = 0;
+        const cy = yAt(L.ceiling, rf.next);
+        const r = rf.size * (0.8 + Math.random() * 0.5);
+        const b = Bodies.circle(rf.next, cy + r + 6, r, { density: 0.0012, friction: 0.5, restitution: 0.15, frictionAir: 0.004, label: 'fallrock', collisionFilter: { category: CAT_PROP } });
+        Body.setVelocity(b, { x: (Math.random() - 0.5) * 0.6, y: 1.5 });
+        Body.setAngularVelocity(b, (Math.random() - 0.5) * 0.2);
+        Composite.add(this.world, b);
+        this.rocks.push({ body: b, r, age: 0 });
+        this.hook('rumble', rf.next - this.camX);
+        rf.next = rf.x - rf.w / 2 + Math.random() * rf.w;
+      }
+    }
+    for (let i = this.rocks.length - 1; i >= 0; i--) {
+      const rk = this.rocks[i];
+      rk.age += DT;
+      // rocks that have landed and slowed are harmless rubble; old ones crumble away
+      if (rk.age > 0.6 && rk.body.speed < 1.2) rk.body.plugin.spent = true;
+      if (rk.age > 7 || rk.body.position.x < this.camX - 200 || rk.body.position.y > VIEW_H + 200) {
+        Composite.remove(this.world, rk.body);
+        this.rocks.splice(i, 1);
+      }
+    }
+  }
+
   stoneE(s, time) {
     const u = ((((time / s.period) + s.phase) % 1) + 1) % 1;
     if (u < 0.45) return 0;

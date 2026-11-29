@@ -331,7 +331,9 @@ export class Renderer {
     for (let x = 500 + R() * 600; x < L.length - 200; x += 900 + R() * 700) {
       const y = yAt(L.floor, x), slope = Math.abs(yAt(L.floor, x + 60) - yAt(L.floor, x - 60)) / 120;
       if (slope > 0.25 || clear(x) < 330 || Math.abs(x - game.gate.x) < 300) continue;
-      const k = ['tree_a', 'tree_b', 'tree_c', 'tree_d'][(R() * 4) | 0];
+      // each biome has its own Blender-rendered tree set (decor_<biome>_a..c); fall back to the shared set
+      const biome = ['a', 'b', 'c'].map((c) => `${L.key}_${c}`).filter((k) => this.A.get(`decor_${k}`));
+      const k = biome.length ? biome[(R() * biome.length) | 0] : ['tree_a', 'tree_b', 'tree_c', 'tree_d'][(R() * 4) | 0];
       const h = k === 'tree_d' ? 170 + R() * 60 : 200 + R() * Math.min(220, clear(x) * 0.5);
       trees.push({ k, x, y: y + h * 0.07, h, flip: R() < 0.5 });
     }
@@ -1240,6 +1242,32 @@ export class Renderer {
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 
+    // falling rocks (Stormreach)
+    for (const rk of game.rocks || []) {
+      const b = rk.body;
+      if (!vis(b.position.x, 60)) continue;
+      const k = rk.r / SPR.boulder.r, sz = SPR.boulder.size * k;
+      ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
+      ctx.drawImage(this.dark('boulder', 0.9), -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    }
+    // bioluminescent light sources (Glowroot Deep): glowing cap clusters / spore pools
+    for (const lt of game.lights || []) {
+      if (!vis(lt.x, 120)) continue;
+      const pulse = 0.75 + 0.25 * Math.sin(t * 1.7 + lt.ph);
+      ctx.globalCompositeOperation = 'lighter';
+      this.drawGlow(lt.x, lt.y + (lt.top ? 18 : -18), 46 * pulse, pal.rim, 0.35 * pulse);
+      this.drawGlow(lt.x, lt.y + (lt.top ? 10 : -10), 16, '#ffffff', 0.35 * pulse);
+      ctx.globalCompositeOperation = 'source-over';
+      const img = this.dark('decor_mushroom', 0.95);
+      if (img) {
+        const h = 54, w = img.width * (h / img.height);
+        ctx.save(); ctx.translate(lt.x, lt.y); if (lt.top) ctx.scale(1, -1);
+        ctx.drawImage(img, -w / 2, -h + 6, w, h);
+        ctx.restore();
+      }
+    }
+
     if (game.toast) {
       const tt = game.toast, a = clamp(1 - tt.t / 1.4, 0, 1);
       drawText(ctx, tt.text, tt.x, tt.y - 40 - tt.t * 30, { size: 30, alpha: a });
@@ -1249,10 +1277,90 @@ export class Renderer {
     ctx.restore();
 
     const flockScreen = flock.map((f) => [f[0] - cam, f[1]]);
+    if (L.dark) this.drawDarkness(game, cam, t);
+    if (L.storm) this.drawStorm(game, cam, t, dt);
     this.drawAmbient(dt, cam, pal, t, flockScreen);
     this.drawOccluders(cam);
     this.drawFront(L.key, cam);
     this.drawPost(t, game, pal, ls);
+  }
+
+  // ------------------------------------------------------------ Glowroot Deep: darkness
+  // Everything beyond the flock's own light (and glowing caps, lanterns, orbs) sinks into
+  // darkness; lightning or lit sources reveal what hides there.
+  drawDarkness(game, cam, t) {
+    const L = game.level, D = L.dark;
+    let c = this.darkCanvas;
+    if (!c || c.width !== Math.ceil(VIEW_W / 2)) { c = this.darkCanvas = document.createElement('canvas'); c.width = Math.ceil(VIEW_W / 2); c.height = VIEW_H / 2; }
+    const g = c.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, c.width, c.height);
+    const level = (D.level ?? 0.9) * (1 - (game.lightning || 0) * 0.8);
+    g.fillStyle = `rgba(1,3,6,${level})`; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r, a = 1) => {
+      const sx = (x - cam) / 2, sy = y / 2, rr = r / 2;
+      if (sx < -rr || sx > c.width + rr) return;
+      const gr = g.createRadialGradient(sx, sy, rr * 0.15, sx, sy, rr);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, rr, 0, TAU); g.fill();
+    };
+    const R0 = D.r || 175;
+    for (const m of game.moss) if (m.alive) hole(m.body.position.x, m.body.position.y, R0 * Math.sqrt(m.r / BASE_DRAW_R) * (0.96 + 0.04 * Math.sin(t * 3 + m.seed * 7)));
+    for (const lt of game.lights || []) hole(lt.x, lt.y + (lt.top ? 30 : -30), lt.r * (0.9 + 0.1 * Math.sin(t * 1.7 + lt.ph)), 0.95);
+    for (const cp of game.checkpoints) hole(cp.x, cp.baseY - 120, cp.lit ? 230 : 120, cp.lit ? 0.95 : 0.6);
+    for (const o of game.orbs) if (!o.taken) hole(o.x, o.y, 90, 0.7);
+    for (const v of game.vents) hole(v.x, v.mouthY + v.dir * 60, 150, 0.65);
+    for (const gl of game.glimmers) hole(gl.x, gl.y, 50, 0.6);
+    for (const tr of game.traps) hole(tr.mx, tr.my, 70, tr.state === 'arm' || tr.state === 'snap' ? 0.8 : 0.35);
+    if (game.gate) hole(game.gate.x, game.gate.portalY, 300, 0.95);
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(c, 0, 0, VIEW_W, VIEW_H);
+    // a faint cool tint of the light around the flock
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of game.moss) if (m.alive) this.drawGlow(m.body.position.x - cam, m.body.position.y, 110, L.palette.rim, 0.06);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ------------------------------------------------------------ Stormreach: rain, wind lean, lightning
+  drawStorm(game, cam, t, dt) {
+    const ctx = this.ctx, W = game.wind || { x: 0, y: 0, warn: 0 };
+    if (!this.rain) this.rain = Array.from({ length: 170 }, () => ({ x: Math.random() * 1900, y: Math.random() * VIEW_H, s: 0.7 + Math.random() * 0.6, l: 14 + Math.random() * 18 }));
+    // rain leans hard into the coming gust (the telegraph), then streams with it
+    const gustLean = (W.lean ?? 0.35);
+    const k = Math.min(1, Math.max(W.warn || 0, Math.min(1, Math.hypot(W.x, W.y) * 6)));
+    // fall direction: mostly down, slanted by the wind (gust x<0 pushes the rain left)
+    const gx = Math.cos(gustLean), gy = Math.sin(gustLean);
+    const vx0 = 0.22, vx = vx0 + (gx * 1.4 - vx0) * k, vy = 1 + Math.max(0, gy) * 0.4 * k;
+    ctx.strokeStyle = 'rgba(205,214,228,0.28)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const spd = 1100 * dt;
+    for (const d of this.rain) {
+      d.x += vx * spd * d.s - (game.camV || 0) * dt * 0.4; d.y += vy * spd * d.s;
+      if (d.y > VIEW_H + 20) { d.y = -20; d.x = Math.random() * (VIEW_W + 300) - 150; }
+      if (d.x < -200) d.x += VIEW_W + 400; else if (d.x > VIEW_W + 200) d.x -= VIEW_W + 400;
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - vx * d.l * (1 + k), d.y - vy * d.l * (1 + k));
+    }
+    ctx.stroke();
+    // lightning bolt + flash
+    if (game.bolt) {
+      const b = game.bolt, a = Math.max(0, 1 - b.t / 0.5), r = rng(Math.round(b.seed));
+      let x = b.x - cam, y = 0;
+      const pts = [[x, y]];
+      while (y < 320 + r() * 200) { x += (r() - 0.5) * 46; y += 18 + r() * 26; pts.push([x, y]); }
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [w, al] of [[7, 0.18], [2.2, 0.9]]) {
+        ctx.strokeStyle = `rgba(225,235,255,${al * a})`; ctx.lineWidth = w; ctx.beginPath();
+        pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (game.lightning > 0.01) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(190,205,235,${game.lightning * 0.22})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   // golden jelly skin (unlocked by the three hidden glades)

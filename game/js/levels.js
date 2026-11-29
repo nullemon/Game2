@@ -456,6 +456,180 @@ function rosefall() {
   };
 }
 
-export const LEVELS = [amberHollow(), lanternMire(), rosefall()];
+// ---------------------------------------------------------------- Level 4
+// Glowroot Deep: underground and dark. The flock's own glow, glowing cap clusters,
+// spore vents and lanterns are the only light; thorns wait unseen until you near them.
+const light = (x, extra = {}) => ({ type: 'light', x, ...extra });
+function glowrootDeep() {
+  const ceiling = edge(alcove([
+    [0, 150], [500, 175], [900, 130], [1400, 160], [1800, 200], [2200, 150], [2650, 190], [3100, 140],
+    [3600, 165], [4000, 140], [4500, 175], [5000, 150], [5500, 160], [5900, 185], [6450, 175], [6800, 160],
+    [7050, 230], [7250, 300], [7550, 300], [7800, 170], [8300, 140], [8900, 160], [9400, 150], [10200, 140],
+  ], 6160, 6320, 46), 'ceil', 72, { jagAmp: 26 });
+  const floor = edge([
+    [0, 590], [600, 575], [1000, 600], [1500, 585], [1750, 640], [2050, 650], [2300, 600], [2550, 645],
+    [2850, 655], [3100, 600], [3600, 590], [4100, 605], [4600, 590], [5100, 600], [5500, 585], [5900, 600],
+    [6400, 595], [6800, 590], [7050, 520], [7250, 470], [7550, 470], [7800, 590], [8300, 600], [8800, 590],
+    [9300, 600], [9700, 585], [10200, 580],
+  ], 'floor', 71, { jagAmp: 26 });
+  const crusher = (x, phase) => stone(x, 220, 110, 280, { to: [x, 440], period: 4.2, phase });
+  return {
+    id: 4, key: 'deep', name: 'Glowroot Deep', length: 10200, shafts: 0.3,
+    palette: {
+      rim: '#9ff0e6', fog: '#2a5a64', ambient: '#5fd0c8', accent: '#c6a6ff',
+      sky: ['#05101a', '#1a3a48'], text: '#d8f3ef', life: 'fireflies', firefly: '#a6fff0', lights: true,
+      grade: '#1e4a58', halo: '#bde8e0', rock: '#06100f', light: [0.1, -1], lightPos: [0.5, 0.3], lightCore: '#d8fff8',
+    },
+    light: [[0, '#2a5a64', '#1e4a58', 0.12], [0.5, '#35505f', '#2a3e5a', 0.14], [1, '#2a6464', '#1e5458', 0.13]],
+    music: { chords: [[43, 50, 55, 58, 62], [39, 46, 51, 55, 58], [41, 48, 53, 56, 60], [38, 45, 50, 53, 57]], len: 10, wave: 'sine' },
+    speed: [{ x: 0, s: 88 }, { x: 1600, s: 96 }, { x: 3600, s: 90 }, { x: 5600, s: 96 }, { x: 7600, s: 100 }],
+    dark: { level: 0.9, r: 180 },
+    floor, ceiling,
+    rocks: [
+      crag(1250, 0, 250, 1260, 330, 81),
+      crag(2400, 0, 230, 2410, 300, 82),
+      crag(2650, 720, 220, 2660, 520, 83),
+      chunk(3350, 400, 200, 70, 84),
+      crag(4550, 720, 230, 4560, 470, 85),
+      crag(8550, 0, 240, 8560, 290, 86),
+      crag(9550, 720, 260, 9560, 500, 87),
+      // shrink slit through the root knot
+      bare(wall(7600, 7860, -40, 330, 88)),
+      bare(wall(7600, 7860, 372, 760, 89)),
+    ],
+    curtains: [[6160, 6320]],
+    tense: [[3700, 5400], [5900, 6700], [8000, 9100]],
+    glade: { x0: 6160, x1: 6320, top: 46 },
+    start: { x: 330, y: 360 },
+    checkpoints: [{ x: 1650 }, { x: 3500 }, { x: 5500 }, { x: 7150, spawnY: 380 }, { x: 8950 }],
+    entities: [
+      light(620), light(1080, { top: true }), light(1500),
+      orb('clone', 1350, 420, { n: 3 }),
+      ...glimmers(700, 360, 1050, 330, 4, -30),
+      // spore vents: lifted over crags in the dark
+      vent(1900, { h: 320 }), light(1900, { r: 220, kind: 'pool' }),
+      sleeper(2410, 300),
+      vent(2900, { h: 330 }), light(2900, { r: 220, kind: 'pool' }),
+      orb('clone', 3350, 340, { n: 2 }), sleeper(3350, 380),
+      // hidden thorns: only seen when your glow (or a cap) reaches them
+      light(3900, { top: true }),
+      wheel(4050, 300, 42, { spin: 1.2 }),
+      wheel(4350, 460, 44, { path: [[4350, 360], [4350, 520]], speed: 80, spin: -1.6 }),
+      light(4650), ...glimmers(4420, 300, 4700, 300, 4, -20),
+      wheel(4900, 260, 42, { spin: -1.3 }),
+      wheel(5250, 470, 44, { spin: 1.5 }),
+      light(5150, { top: true }),
+      orb('clone', 5650, 400, { n: 3 }),
+      // crushers (their runes glow, so they read in the dark)
+      crusher(6000, 0.2), crusher(6450, 0.55),
+      light(6250), light(6700, { top: true }),
+      orb('shrink', 7350, 400),
+      ...glimmers(7650, 351, 7820, 351, 3, 0),
+      light(7520, { r: 160 }), light(7950),
+      orb('clone', 8150, 380, { n: 4 }),
+      trap(8350), trap(8700, { flip: true }), trap(9050),
+      light(8500, { top: true }), light(8850),
+      vent(9300, { h: 300 }), light(9300, { r: 220, kind: 'pool' }),
+      wheel(9700, 300, 40, { spin: 1.4 }),
+      sleeper(9850, 560),
+    ],
+    decor: [{ k: 'vine', x: 2200, h: 180, top: true }, { k: 'vine', x: 5000, h: 160, top: true }],
+    hints: [
+      { x: 560, y: 300, t: 'Your glow lights the way' },
+      { x: 3700, y: 300, t: 'Thorns hide in the dark' },
+    ],
+    gate: { x: 9960 },
+    stars: [1, 7, 12],
+  };
+}
+
+// ---------------------------------------------------------------- Level 5
+// Stormreach: the clifftops in a storm. Gusts shove the flock (the rain leans first),
+// lightning lights the dark for a heartbeat, rocks shake loose from the overhangs.
+const rockfall = (x, extra = {}) => ({ type: 'rockfall', x, ...extra });
+function stormreach() {
+  const ceiling = edge(alcove([
+    [0, 120], [700, 150], [1300, 120], [1900, 160], [2500, 135], [3100, 180], [3700, 150], [4200, 130],
+    [4800, 160], [5400, 130], [6000, 160], [6400, 210], [6700, 300], [7100, 300], [7400, 170], [8000, 140],
+    [8600, 165], [9200, 140], [9800, 160], [10600, 130],
+  ], 3900, 4060, 40), 'ceil', 92, { jagAmp: 30 });
+  const floor = edge([
+    [0, 590], [800, 600], [1400, 575], [1900, 600], [2400, 585], [2900, 620], [3400, 595], [3900, 600],
+    [4500, 610], [5100, 590], [5600, 600], [6000, 590], [6400, 600], [6700, 600], [7100, 600], [7350, 640],
+    [7600, 700], [7900, 700], [8100, 620], [8600, 595], [9200, 600], [9800, 590], [10600, 585],
+  ], 'floor', 91, { jagAmp: 30 });
+  const crusher = (x, phase) => stone(x, 200, 110, 300, { to: [x, 420], period: 3.9, phase });
+  return {
+    id: 5, key: 'storm', name: 'Stormreach', length: 10600, shafts: 0.2,
+    palette: {
+      rim: '#dfe6f0', fog: '#5a6a7e', ambient: '#8a9ab0', accent: '#ffe9b0',
+      sky: ['#151a24', '#4a5668'], text: '#e6ebf2', life: 'leaves', birds: false,
+      grade: '#4a5a70', halo: '#c8d4e0', rock: '#0b0c0f', light: [-0.2, -0.98], lightPos: [0.7, 0.25], lightCore: '#f2f6ff',
+    },
+    light: [[0, '#5a6a7e', '#4a5a70', 0.14], [0.5, '#4e5c70', '#3e4c62', 0.16], [1, '#6a7488', '#ffd890', 0.16]],
+    music: { chords: [[40, 47, 52, 55, 59], [36, 43, 48, 52, 55], [38, 45, 50, 53, 57], [35, 42, 47, 50, 54]], len: 8, wave: 'triangle' },
+    speed: [{ x: 0, s: 96 }, { x: 2400, s: 102 }, { x: 4200, s: 96 }, { x: 6200, s: 104 }, { x: 8300, s: 110 }],
+    dark: { level: 0.55, r: 230 },
+    storm: { lightning: true, every: 5.5 },
+    // gust zones (camera-centre range): x/y = push direction & strength, every = cycle, warn = rain-lean lead
+    wind: [
+      { x0: 600, x1: 2400, every: 4.4, dur: 1.5, x: -0.6, y: 0, warn: 1.1 },
+      { x0: 2400, x1: 4200, every: 3.8, dur: 1.3, x: -0.25, y: 0.5, warn: 1 },
+      { x0: 6200, x1: 8300, every: 4.0, dur: 1.2, x: 0, y: -0.5, warn: 1 },
+      { x0: 8300, x1: 10300, every: 3.4, dur: 1.2, x: -0.55, y: 0.2, warn: 0.9 },
+    ],
+    floor, ceiling,
+    rocks: [
+      crag(1100, 720, 260, 1110, 470, 101),
+      chunk(1700, 330, 220, 80, 102),
+      crag(3300, 0, 240, 3310, 300, 103),
+      chunk(5000, 380, 240, 75, 104),
+      crag(5650, 720, 240, 5660, 480, 105),
+      crag(8900, 0, 250, 8910, 300, 106),
+      chunk(9500, 420, 200, 70, 107),
+    ],
+    curtains: [[3900, 4060]],
+    tense: [[2400, 4200], [4300, 6100], [8300, 10200]],
+    glade: { x0: 3900, x1: 4060, top: 40 },
+    start: { x: 330, y: 360 },
+    checkpoints: [{ x: 2300 }, { x: 4150 }, { x: 6100 }, { x: 8250 }, { x: 9350, spawnY: 330 }],
+    entities: [
+      orb('clone', 900, 380, { n: 3 }),
+      ...glimmers(1300, 330, 1600, 300, 4, -30),
+      sleeper(1700, 300),
+      rockfall(2800, { every: 1.8 }), rockfall(3500, { every: 1.6, delay: 0.8 }),
+      orb('clone', 3100, 420, { n: 2 }),
+      wheel(3750, 330, 40, { spin: 1.4 }),
+      // lightning-lit stretch: thorns you see best in the flashes
+      wheel(4600, 280, 42, { spin: -1.2 }),
+      wheel(4950, 520, 44, { path: [[4950, 440], [4950, 540]], speed: 70, spin: 1.5 }),
+      orb('fast', 5250, 300),
+      wheel(5450, 250, 40, { spin: 1.3 }),
+      wheel(5800, 380, 44, { path: [[5800, 260], [5800, 470]], speed: 110, spin: -1.8 }),
+      orb('clone', 6150, 420, { n: 3 }),
+      // updraft gusts under the crushers
+      crusher(6800, 0.15), crusher(7200, 0.5),
+      orb('grow', 7350, 420),
+      boulder(7700, 560, 90),
+      sleeper(8200, 560),
+      orb('clone', 8450, 380, { n: 4 }),
+      rockfall(8800, { every: 1.5 }),
+      wheel(9100, 450, 42, { spin: -1.6 }),
+      trap(9350, { isle: 400, scale: 0.7 }),
+      wheel(9700, 280, 40, { orbit: [9700, 330, 120], speed: 1.2, spin: 2 }),
+      rockfall(9950, { every: 1.4, delay: 0.5 }),
+      sleeper(9500, 395),
+    ],
+    decor: [{ k: 'vine', x: 1900, h: 160, top: true }, { k: 'vine', x: 8000, h: 150, top: true }],
+    hints: [
+      { x: 650, y: 300, t: 'When the rain leans, a gust is coming' },
+      { x: 2700, y: 260, t: 'Rocks fall where dust trickles' },
+    ],
+    gate: { x: 10360 },
+    stars: [1, 8, 14],
+  };
+}
+
+export const LEVELS = [amberHollow(), lanternMire(), rosefall(), glowrootDeep(), stormreach()];
 
 export const PALETTES = Object.fromEntries(LEVELS.map((l) => [l.key, l.palette]));

@@ -183,24 +183,48 @@ def banner(bag, rnd, pole_base, pole_h, cloth_key="cloth", wood_key="bark", leng
 
 
 # ------------------------------------------------------------------ rock forms
-def crag(bag, rnd, key, base, rx, ry, h, segs=28, rough=0.22, top_round=0.18, lean=0.0, seed=None):
-    """Sea stack / cliff headland: near-vertical rugged walls, a broken flat-ish top.
-    Built by lathing a profile with angle+height noise, then scaling x/y."""
+def crag(bag, rnd, key, base, rx, ry, h, segs=28, rough=0.22, top_round=0.18, lean=0.0, seed=None, jag=0.12,
+         strata=0.08, nz=None):
+    """Sea stack / cliff headland: near-vertical eroded walls with horizontal strata
+    notches, a serrated broken top. Rock noise is evaluated in world-scale
+    coordinates (so wide headlands are as rugged as thin stacks)."""
     B = Vector(base)
     sd = seed if seed is not None else rnd.uniform(0, 99)
-    prof = [(1.08, -1.5), (1.04, 0.0), (1.0, h * 0.25), (0.97, h * 0.55), (0.93, h * 0.8),
-            (0.86, h * (1 - top_round)), (0.62, h * (1 - top_round * 0.35)), (0.25, h), (0.0, h * 1.005)]
-
-    def rf(a, z):
-        n1 = noise.fractal(Vector((math.cos(a) * 1.4 + sd, math.sin(a) * 1.4, z * 0.9)), 0.6, 2.0, 5)
-        strata = 0.06 * math.sin(z * 9 + sd) * (0.5 + 0.5 * noise.noise(Vector((a * 2, z, sd))))
-        return 1 + rough * n1 + strata
+    nz = nz or max(8, int(h * 7))
+    segs = max(segs, int((rx + ry) * 9))
     b = bag.begin(key)
-    rings = lathe(b, (0, 0, 0), prof, segs=segs, rfun=rf)
-    for ring in rings:
-        for v in ring:
-            z = v.co.z
-            v.co = B + Vector((v.co.x * rx + lean * z, v.co.y * ry, z))
+    rings = []
+    # tops per angle: serrated, quantised a little (broken blocks)
+    def top_at(a):
+        tj = noise.fractal(Vector((math.cos(a) * rx * 0.9 + sd, math.sin(a) * ry * 0.9, 7.7)), 0.7, 2.2, 4)
+        hh = h * (1 + jag * tj) - h * top_round * (0.5 + 0.5 * math.sin(a * 2 + sd)) * 0.4
+        return hh
+    tops = [top_at(2 * math.pi * k / segs) for k in range(segs)]
+    for j in range(nz + 1):
+        t = j / nz
+        ring = []
+        for k in range(segs):
+            a = 2 * math.pi * k / segs
+            z = -1.2 + (tops[k] + 1.2) * t
+            co, si = math.cos(a), math.sin(a)
+            wp = Vector((co * rx * 1.3 + sd, si * ry * 1.3, z * 1.1))
+            n1 = noise.fractal(wp, 0.62, 2.1, 5)
+            rid = noise.ridged_multi_fractal(wp * 1.7, 0.9, 2.0, 4, 1.0, 2.0) * 0.12
+            band = math.sin(z * 7.0 / max(0.3, h) * 3.0 + sd)
+            notch = strata * max(0.0, band - 0.55) * 2.2
+            shoulder = 1.0 - 0.35 * max(0.0, (t - 0.86) / 0.14) ** 2     # slight rounding at the very top
+            r = (1 + rough * n1 - rid - notch) * shoulder
+            ring.append(b.verts.new(B + Vector((co * rx * r + lean * max(0.0, z), si * ry * r, z))))
+        rings.append(ring)
+    for j in range(nz):
+        for k in range(segs):
+            k2 = (k + 1) % segs
+            b.faces.new((rings[j][k], rings[j][k2], rings[j + 1][k2], rings[j + 1][k]))
+    # cap: fan to a jittered centre slightly below the rim
+    c = B + Vector((lean * h, 0, sum(tops) / segs - h * 0.04))
+    cv = b.verts.new(c)
+    for k in range(segs):
+        b.faces.new((rings[-1][k], rings[-1][(k + 1) % segs], cv))
     bag.end(key, rnd.random())
 
 

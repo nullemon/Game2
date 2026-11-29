@@ -354,29 +354,28 @@ def build_far(o):
     rnd = random.Random(31)
     bag = Bag("far")
     zs = 0.0
-    # ---- distant headlands (deep, wide, flat-topped cliffs), hand-placed with gaps
-    for (x, y, rx, ry, h, lean) in [(3.0, 70, 5.0, 3.0, 3.2, 0.0), (12.5, 76, 3.6, 2.6, 2.4, 0.05),
-                                    (20.5, 66, 4.2, 3.0, 3.8, -0.04), (30.0, 74, 5.5, 3.4, 2.8, 0.03),
-                                    (36.5, 62, 2.6, 2.0, 2.2, 0.0)]:
-        S.crag(bag, rnd, "far_rock", (x, y, zs - 0.2), rx, ry, h, segs=40, rough=0.18, top_round=0.12, lean=lean)
-    # a ruined tower on the big headland (scale cue)
-    A.round_tower(bag, rnd, "far_stone", (21.6, 66, zs + 3.65), 0.28, 1.3, roof=False, broken=True)
-    A.round_tower(bag, rnd, "far_stone", (2.2, 70, zs + 3.05), 0.22, 0.8, roof=False, broken=True)
-    # ---- sea stacks (closer, slender), clustered off the headlands; one natural arch
-    for (x, y, r, h, lean) in [(6.4, 38, 0.75, 3.2, 0.06), (7.8, 44, 0.45, 2.2, -0.05), (9.0, 35, 0.3, 1.3, 0.1),
-                               (16.0, 46, 0.6, 2.8, 0.0), (17.1, 40, 0.38, 1.6, 0.08),
-                               (25.6, 34, 0.95, 3.6, -0.03), (27.4, 38, 0.5, 2.4, 0.05), (28.4, 33, 0.28, 1.1, 0.0),
-                               (33.8, 42, 0.55, 2.5, 0.04)]:
-        S.crag(bag, rnd, "rock", (x, y, zs - 0.3), r, r * 0.9, h, segs=24, rough=0.24, top_round=0.25, lean=lean)
-    # natural arch: two legs and a lintel between the stacks at ~25
-    S.crag(bag, rnd, "rock", (22.0, 44, zs - 0.3), 0.55, 0.5, 2.6, segs=20, rough=0.22)
-    S.crag(bag, rnd, "rock", (23.8, 44, zs - 0.3), 0.5, 0.5, 2.4, segs=20, rough=0.22)
+    # ---- distant headlands: big cliff masses at staggered depths, with gaps of open sea
+    for (x, y, rx, ry, h, lean, jag) in [(2.5, 74, 4.4, 2.6, 3.6, 0.0, 0.14), (9.6, 82, 3.0, 2.0, 2.4, 0.05, 0.2),
+                                         (19.8, 66, 3.6, 2.8, 4.4, -0.03, 0.12), (24.6, 72, 2.2, 1.8, 3.0, 0.0, 0.2),
+                                         (31.5, 78, 4.8, 3.0, 3.1, 0.02, 0.16), (37.6, 64, 2.0, 1.6, 2.4, 0.0, 0.25)]:
+        S.crag(bag, rnd, "far_rock", (x, y, zs - 0.2), rx, ry, h, rough=0.16, lean=lean, jag=jag, strata=0.1)
+    A.round_tower(bag, rnd, "far_stone", (20.6, 66, zs + 4.2), 0.26, 1.2, roof=False, broken=True)
+    A.round_tower(bag, rnd, "far_stone", (1.6, 74, zs + 3.4), 0.2, 0.75, roof=False, broken=True)
+    # ---- sea stacks (closer, slender, eroded, some leaning), clustered off the headlands
+    for (x, y, r, h, lean) in [(6.2, 40, 0.7, 3.0, 0.08), (7.7, 46, 0.42, 2.0, -0.06), (8.9, 36, 0.26, 1.1, 0.14),
+                               (15.8, 48, 0.55, 2.6, 0.02), (16.9, 41, 0.3, 1.35, 0.1),
+                               (26.2, 36, 0.85, 3.4, -0.04), (28.0, 41, 0.45, 2.2, 0.07), (29.0, 34, 0.22, 0.9, 0.0),
+                               (34.0, 44, 0.5, 2.3, 0.05)]:
+        S.crag(bag, rnd, "rock", (x, y, zs - 0.3), r, r * 0.85, h, rough=0.24, lean=lean, jag=0.22, strata=0.14)
+    # natural sea arch: two eroded legs and a jagged lintel
+    S.crag(bag, rnd, "rock", (21.8, 46, zs - 0.3), 0.55, 0.5, 2.5, rough=0.24, jag=0.15)
+    S.crag(bag, rnd, "rock", (23.9, 46, zs - 0.3), 0.48, 0.5, 2.3, rough=0.24, jag=0.15)
     b = bag.begin("rock")
-    res = bmesh.ops.create_icosphere(b, subdivisions=3, radius=1.0)
+    res = bmesh.ops.create_icosphere(b, subdivisions=4, radius=1.0)
     for v in res["verts"]:
         d = v.co.copy()
-        n = noise.fractal(d * 1.7 + Vector((4, 4, 4)), 0.6, 2.0, 4)
-        v.co = Vector((22.9 + d.x * 1.35 * (1 + 0.15 * n), 44 + d.y * 0.5, zs + 2.35 + d.z * 0.35 * (1 + 0.3 * n)))
+        n = noise.fractal(d * 2.2 + Vector((4, 4, 4)), 0.6, 2.0, 5)
+        v.co = Vector((22.85 + d.x * 1.45 * (1 + 0.12 * n), 46 + d.y * 0.5, zs + 2.3 + d.z * 0.32 * (1 + 0.45 * n)))
     bag.end("rock", 0.3)
     # surf foam at stack feet (pale low blobs)
     bag.build(mats)
@@ -386,9 +385,9 @@ def build_far(o):
     sun(FILL_DIR, 0.35, hexcol("#5d6e7c"), angle=12, name="Fill")
     # lightning cell inside the rain on the right
     point((32.0, 60, 9.0), 900, COLD, radius=1.5, name="Lightning")
-    fog_volume("fog", -30, W + 30, 10, 90, zs - 0.3, 14, W, color="#97a7b0", dens=0.03, low=0.06, low_h=1.0,
-               z_water=zs, patch_scale=0.25, patch_amt=0.6, aniso=0.45, emission="#3b4a54", emission_strength=0.9,
-               dens_h=4.0)
+    fog_volume("fog", -30, W + 30, 10, 90, zs - 0.3, 14, W, color="#97a7b0", dens=0.024, low=0.09, low_h=0.7,
+               z_water=zs, patch_scale=0.22, patch_amt=0.8, aniso=0.45, emission="#3b4a54", emission_strength=0.9,
+               dens_h=3.0)
     S.rain_volume("fog_rain", -30, W + 30, 14, 60, zs, 12, W, slant=0.32, dens=0.06, streak_scale=7.0,
                   curtain_scale=0.09, curtain_amt=0.8, emission_strength=0.6)
     wrap_duplicates(W, margin=16.0)

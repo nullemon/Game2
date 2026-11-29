@@ -412,16 +412,24 @@ export class UI {
   drawPause(pal, sound, quality = 'auto') {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
-    this.text('Paused', 640, 200, { size: 60, font: 'display' });
-    this.button('Resume', 510, 270, 260, 52, 'resume', { primary: true, accent: pal.rim });
-    this.button('Back to lantern', 510, 334, 260, 48, 'retry');
-    this.button('Restart level', 510, 394, 260, 48, 'restart');
-    this.button('Level select', 510, 454, 260, 48, 'levels');
+    // the jelly dozing on a root swing (Blender illustration) on the left, buttons on the right
+    const art = this.A.get('ui_pause_art');
+    const bx = art ? 700 : 510;
+    if (art) {
+      const pool = this.A.get('ui_glow_pool');
+      if (pool) { ctx.globalAlpha = 0.35; ctx.drawImage(pool, 60, 250, 640, 300); ctx.globalAlpha = 1; }
+      ctx.drawImage(art, 20, 120, 900, 500);
+    }
+    this.text('Paused', bx + 130, 190, { size: 60, font: 'display' });
+    this.button('Resume', bx, 260, 260, 52, 'resume', { primary: true, accent: pal.rim });
+    this.button('Back to lantern', bx, 324, 260, 48, 'retry');
+    this.button('Restart level', bx, 384, 260, 48, 'restart');
+    this.button('Level select', bx, 444, 260, 48, 'levels');
     const vol = sound.muted ? 'off' : sound.volume > 0.8 ? 'loud' : sound.volume > 0.5 ? 'medium' : 'quiet';
-    this.button(`Sound: ${vol}`, 400, 524, 230, 42, 'volume');
+    this.button(`Sound: ${vol}`, bx - 40, 514, 166, 44, 'volume');
     const qn = { auto: 'auto', 2: 'high', 1: 'medium', 0: 'low' }[quality];
-    this.button(`Quality: ${qn}`, 650, 524, 230, 42, 'quality');
-    this.text('Esc resume     R back to lantern     M mute', 640, 610, { size: 18, alpha: 0.5 });
+    this.button(`Quality: ${qn}`, bx + 134, 514, 166, 44, 'quality');
+    this.text('Esc resume     R back to lantern     M mute', bx + 130, 600, { size: 18, alpha: 0.5 });
   }
 
   drawResult(t, level, res, best, isLast) {

@@ -19,6 +19,7 @@ const args = process.argv.slice(2);
 const lvIdx = +args[0] - 1;
 const runs = +(args[1] && !args[1].startsWith('--') ? args[1] : 10);
 const asJson = args.includes('--json');
+const DEBUG_DEATH = args.includes('--deaths');
 const TRACE = args.includes('--trace') ? args[args.indexOf('--trace') + 1].split(',').map(Number) : null;
 let seed = +(args[args.indexOf('--seed') + 1] || 1) || 1;
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -69,6 +70,8 @@ function plan(g, grid, x0, y0, rad) {
   const back = [];
   const hz = [];
   for (const w of g.wheels) if (w.x > x0 - 100 && w.x < x0 + H * CELL + 100) hz.push([w.x, w.y, w.r + rad + 18]);
+  for (const rk of g.rocks || []) if (!rk.body.plugin.spent) hz.push([rk.body.position.x, rk.body.position.y + 40, rk.r + rad + 30]);
+  for (const rf of g.rockfalls || []) if (rf.warn > 0 && rf.next != null) hz.push([rf.next, 300, rad + 60]);
   // flytraps: bait them (approach while open), wait out the snap, slip past while they cool
   for (const t of g.traps) {
     if (t.mx < x0 - 100 || t.mx > x0 + H * CELL + 100) continue;
@@ -167,7 +170,13 @@ function runOnce(L, runSeed) {
   const g = new Game(L, hooks);
   const deaths = [];
   const kill0 = g.kill.bind(g);
-  g.kill = (m, cause) => { if (m.alive) deaths.push({ x: Math.round(m.body.position.x), cause }); return kill0(m, cause); };
+  g.kill = (m, cause) => {
+    if (m.alive) {
+      deaths.push({ x: Math.round(m.body.position.x), cause });
+      if (DEBUG_DEATH) { const { x, y } = m.body.position; const w = g.wheels.map((w) => [Math.round(Math.hypot(w.x - x, w.y - y)), Math.round(w.x), Math.round(w.y)]).sort((a, b) => a[0] - b[0])[0]; console.log('death', cause, Math.round(x), Math.round(y), 'r', m.r.toFixed(0), 'nearest wheel', w); }
+    }
+    return kill0(m, cause);
+  };
   const st = {};
   let steps = 0, retries = 0;
   const maxSteps = 60 * 60 * 6;
