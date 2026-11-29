@@ -1,0 +1,18 @@
+{
+ "_comment": "v8 new-character reference voices. speaker = Indic Parler-TTS named English speaker; semis = pitch shift applied when the reference clips are assembled (as v2 did for YOU +2 / ALKA -1). Sentences are disjoint from every v8 line so a Dia prompt never contains its own line.",
+ "COUSIN": {"speaker": "Tarun", "semis": 2.5,
+   "desc": "Tarun speaks with a young, energetic, playful voice and an Indian English accent, sounding cheeky and excited. Tarun speaks quickly, with expressive, animated delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
+   "sentences": ["Bro, you won't believe what happened at school today.", "The teacher caught me sleeping in class, again!", "Okay, okay, I'm ready. Just give me two minutes, bro.", "Trust me, this is going to be the best holiday ever."]},
+ "SISTER": {"speaker": "Sneha", "semis": 1.5,
+   "desc": "Sneha speaks with a young, clear, bright female voice and an Indian English accent, sounding sensible and slightly annoyed. Sneha speaks at a moderate pace, with expressive delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
+   "sentences": ["I told you already, it's in the blue bag.", "Why do you never listen to me?", "That is not even funny. Tell him to stop it, please.", "I'm not scared of anything, I just want to sleep."]},
+ "COUSIN2": {"speaker": "Kabir", "semis": 0.0,
+   "desc": "Kabir speaks with a relaxed, low, calm male voice and an Indian English accent, sounding laid-back and friendly. Kabir speaks slightly slowly, with natural, easy delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
+   "sentences": ["Yeah, it's fine, it's fine. Just chill for a bit.", "We've got the whole night, nobody's in a hurry.", "My exams are done, so now I just sleep and play all day.", "Honestly, this place is nice once you get used to it."]},
+ "ALKA_LIVE": {"speaker": "Nisha", "semis": 0.0,
+   "desc": "Nisha speaks with a warm, friendly, middle-aged female voice and an Indian English accent, sounding cheerful and caring. Nisha speaks at a moderate pace, with expressive, affectionate delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
+   "sentences": ["Arre, look how tall you've grown, beta!", "Come, sit, I'll make hot chai for everyone.", "Did you eat anything on the way? Wash your hands first.", "Food is almost ready, just five more minutes."]},
+ "NARRATOR": {"speaker": "Jatin", "semis": 0.5,
+   "desc": "Jatin speaks with a calm, low, reflective male voice and an Indian English accent, sounding thoughtful and a little sad, as if remembering something from long ago. Jatin speaks slowly, with gentle, intimate delivery. The recording is of very high quality: very clear audio, very close up, with almost no background noise.",
+   "sentences": ["It was a long time ago now, but I still remember it clearly.", "Some memories fade with time. That one never did.", "I have told this story many times since then.", "And every time, I stop at the same moment."]}
+}
