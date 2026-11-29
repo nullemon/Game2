@@ -1,0 +1,201 @@
+# v8: the game follows the real story
+
+The source is *The Room I Never Should Have Entered*, a real-life account by **Om Sakalkar**, plus *Chapter 1* (the evening at the aunt's house). Both are the team's private material, for this game only: do not publish them outside the game and repo.
+
+Credits line on the title card and end card: **"Based on a real-life experience by Om Sakalkar."**
+
+## Decisions (answered by the user)
+- **Follow the story from arriving home.** The journey is kept short; from the arrival on, the game follows the account beat by beat.
+- **The ghost is visible and MUCH scarier.** The user said the current game isn't scary enough. The quiet beats from the account (touch, siblings that won't wake, empty house, whisper) are the build-up. She is really there, and seen:
+  - **Evening:** 1–2 sharp glimpses only (the dark section of the hallway, the photo).
+  - **Midnight:** she roams and hunts.
+    - Frequent encounters: peeks, standing in torchlight, crawling across the ceiling or the far end of the hall, behind-you face, reflections in the black TV screen and window.
+    - The torch flickers out when she is close.
+    - Hunts (close your eyes, 3 lives).
+  - **The Room:** a full encounter. The whisper comes closer, then she is right there in the torchlight, then the **chase**, where she is seen, fast and close, with a real lunge if you're slow.
+  - **Scarier presentation:**
+    - darker, with only the torch;
+    - stronger audio stingers;
+    - unpredictable timing;
+    - fake-outs that turn real;
+    - face close-ups;
+    - her limbs moving wrong (the crawl).
+- **Aunt Alka: just what the story says.** She welcomes everyone warmly ("Come in already!"), shows them where to keep things, cooks dinner, and at the end looks at you like she doesn't understand. **No aunt mystery and no letters.** The v7 Alka-trace props (chai, rocker, shawl, chappals, phone) stay as ordinary set dressing; at midnight the rocker and phone can be used by the ghost's encounters.
+
+## Cast
+| Character | Description | Voice |
+|---|---|---|
+| YOU (Om) | 16, male, the player | Existing YOU voice. The narrator lines below use YOU, slightly older and reflective, "years later" |
+| DAD | Existing | Existing |
+| MOM | The existing Mum model and voice, renamed MOM in subtitles | Existing |
+| COUSIN (Cousin 1) | 16, male, the joker, inseparable from YOU | New voice |
+| SISTER | About 14–18, sensible ("Ghosts don't exist") | New voice |
+| AUNT ALKA | About 45–55, warm, normal, caring ("Come in already!") | Make the existing ALKA voice warmer and younger for the living aunt |
+| COUSIN 2 | About 21, Alka's son, relaxed, owns the lighter | New voice |
+| HER (bhootni / Watcher) | Never named. Existing Watcher | Whispers, breath |
+
+## Chapters
+Each chapter opens with a short narrator card: the account's own words, voiced by the narrator, with subtitles.
+
+### 0. The Journey (May 2016, 11 AM → 8:30 PM)
+The existing car ride, now with the whole family in the car: Dad driving, Mom, and Cousin and Sister in the back with YOU.
+
+- **Banter:**
+  - snacks and singing;
+  - a short **shayari** exchange (Cousin recites a silly one, Sister groans);
+  - Dad: "Sure, we'll come to meet you, sis," as a flashback line at the start.
+- **Time skip:** dusk becomes night, then the card "8:30 PM".
+- **Scares:** none, or one tiny one: a pale shape in the rear window (outside encounter).
+
+### 1. Arrival
+- The house is isolated: fields, trees, nothing for a kilometre. **Every light in the house is off.**
+- **Dad gets out and calls toward the house:**
+  - "Alka, open the gate. We're here already!" Nothing.
+  - He calls again. Nothing.
+- **Cousin and Sister:**
+  - Cousin: "Bro, this looks exactly like that haunted house from the horror movie we watched yesterday."
+  - Sister: "Stop being silly. This is real life. Ghosts don't exist."
+- **Gameplay:**
+  - The player can walk to the gate.
+  - Optional: the post box key puzzle stays as "Dad: Check the post box, she keeps a spare."
+  - The crow scare stays.
+  - **Subtle beat:** look at the upstairs window and something pale is there for a moment.
+- **The door opens on its own.** Aunt Alka steps out: "Come in already!" She says it so casually that the dread lifts. The gate unlocks, and the porch light flickers on.
+- **Entering:** the audio dips, a low pressure tone plays and the heartbeat is barely there. Narrator: "There was nothing visibly wrong… It was simply a feeling that the atmosphere inside the house was different. Heavy. Uncomfortable."
+
+### 2. The Evening (Chapter 1 of the account)
+The house is lit and warm, with the power on. Chores are simple, friendly puzzles. All of them are required, in any order, and the objective list shows them.
+
+1. **Luggage.** Carry 3 bags from the porch to the guest bedroom: pick up, walk, drop on the bed.
+2. **The family photograph** on the living-room shelf: family members standing outside the house.
+   - Examine it.
+   - Subtle: one face in the back row is turned away and blurred.
+   - Look at it again later at midnight and that figure is closer to the camera.
+3. **Help Cousin find something in the storage area.** He has lost his phone charger. Search 4–5 boxes and shelves. Each one makes a sound and holds a funny old item, and the last one has the charger.
+4. **Set the dining table.** Place 4 plates, 4 spoons and 4 glasses on marked spots. Alka is cooking in the kitchen.
+
+**Exploring:**
+- Cousin checks the TV and talks about games for tomorrow.
+- The **long hallway** has a section that is darker than the rest, where little light reaches. The player notices it, and a very rare glimpse (a peek) is possible there.
+- Alka's traces from v7:
+  - her chai steaming;
+  - her rocking chair;
+  - wet chappals by the door, though it hasn't rained yet. Nice.
+
+### 3. Dinner
+- Cousin, Sister and YOU sit and eat first. A short seated scene, where the player just looks around.
+- **Lines:**
+  - everyone talks about the tiring road trip;
+  - Cousin jokes about the haunted-house comment again;
+  - Sister: "Stop talking nonsense."
+  - everyone laughs.
+- The player can "eat" by tapping the plate.
+- **End:** clear your plate (carry it to the kitchen sink). Then: "Let's go to Cousin 2's room."
+
+### 4. Cousin 2's Room (the power cut)
+- Cousin 2 is relaxing on his bed.
+- **Talk mini-game.** Pick topics: Games / Cars / Smartphones / Movies. Each plays a short 2–3 line exchange, including the Cousin vs Cousin 2 argument about which car is better.
+- **The storm builds:** wind gets stronger and rain hits the windows, with the real foley.
+- **The power cut:** after 3 topics, *Click.* The power goes out. Total darkness: the screen goes black for 1.5 s.
+- **The lighter:** Cousin 2's flame lights his face, a real-time point light with flicker.
+  - Cousin 2: "Oh no. It's raining heavily now. I'm not sure they'll restore the power tonight."
+  - Cousin: "Guys, this is the perfect atmosphere for horror stories."
+  - Cousin 2: "Alright then. Who wants to start?"
+- **Horror-story round.** 3 short turns:
+  1. Cousin tells a ridiculous story and everyone laughs.
+  2. The player picks one of 3 story openings to tell; each has a short voiced line.
+  3. Cousin 2 tells a genuinely creepy one.
+- **Prank jump-scares:**
+  - Someone suddenly makes a strange sound: a friend's prank, not the ghost.
+  - Then one sound **no one in the room made**: a single knock from the hallway. Everyone laughs it off.
+- **Falling asleep:** everyone gets tired. YOU listen to the rain while the screen blinks slowly; the player taps to "keep eyes open" twice, then sleep wins. Fade out.
+- Narrator: "I don't even remember when I fell asleep."
+
+### 5. Around Midnight
+- **Wake.** You wake in the dark with rain outside. The house has the **power off**: baked lights-off lighting with moonlight and lightning flashes. The player has the **phone torch**, a 2016 smartphone.
+- **The touch:**
+  - Something touches your face, very lightly: a screen-edge shiver, a soft cloth/breath sound and vibration.
+  - The prompt is "Ignore it": hold to close your eyes and go back to sleep.
+  - A few minutes pass (fade), and it happens again. Now you open your eyes.
+- **The siblings won't wake:**
+  - Cousin and Sister are asleep and don't move.
+  - Check the window: closed. No wind.
+  - Try to wake Cousin ("Hey…"), shake him, then try Sister. No response; they are sleeping unusually deeply.
+- **The empty house.** You are in the hallway, and the search is free roam:
+  - Call "Mom?" No answer.
+  - Living room: empty.
+  - Another room: empty.
+  - Kitchen: empty.
+  - Find parents, Aunt and Cousin 2: **nobody**. An objective checklist ticks off each room as empty: Living room, Bedroom, Kitchen, Cousin 2's room, Rooftop.
+  - **The rooftop:** stairs lead up to a terrace in heavy rain, with a water tank and clothes lines. It is **empty**. The player must check it; this matters for the ending.
+- **The roaming bhootni is active from here:**
+  - footsteps, whispers, the rocking chair rocking, the landline ringing with only breath on the line;
+  - rare glimpses;
+  - **Hunts** (close your eyes, 3 lives).
+  - The family photo is examinable again (the figure has moved).
+- **The room.** There is one room you haven't checked, at the far end of the hallway, past the dark section.
+  - Narrator: "I don't know why, but I suddenly felt like I shouldn't go there."
+  - **The hallway seems longer:** walking it stretches it (a subtle looping/stretching trick), and the rain gets louder.
+
+### 6. The Room
+- **The door.** It is slightly open. Push it: *Creeeeak.*
+- **Inside:**
+  - Completely dark; the torch flickers and dims.
+  - A sudden **drop in temperature**: frost vignette and visible breath.
+  - A strong gust of cold air rushes across your face: wind foley and camera sway.
+- **Frozen:**
+  - Input locks for a few seconds.
+  - The door moves slightly behind you.
+  - A **whisper**, unintelligible. Listen: nothing. It comes again, **closer**, as if someone is standing in the room with you. You can't see anyone.
+  - The heartbeat rises.
+- **Behind you:** the player can take one step backward, and a faint movement sounds behind them.
+- **RUN:**
+  - A chase out of the room and down the stretched hallway.
+  - She is never fully seen: a crouched shape in the torchlight at the end, or nothing at all.
+  - The player screams at the end: a YOU scream line.
+
+### 7. The Explanation (ending)
+- **Everyone arrives.** The scream wakes everyone, and within seconds parents, Aunt, Cousin 2 and the rest come running, with lanterns and phone torches.
+- **The room is checked:** nobody there; nothing disturbed. Aunt Alka looks at you like she doesn't understand.
+- **The rooftop:**
+  - Dad: "Where did you think we were?"
+  - YOU: "I was looking everywhere for you."
+  - Dad: "We were on the rooftop. All of us. The whole time."
+  - YOU: "But I checked the rooftop."
+  - Nobody answers immediately.
+- **The aftermath montage:** dawn and narrator lines:
+  - "They told me I was probably half-asleep…"
+  - "Maybe the wind had touched my face. Maybe the whisper was just the rain…"
+  - "I remember the whisper. And I remember being absolutely certain that I wasn't alone."
+- **End card,** with the narrator:
+  - "If everyone was really on the rooftop… then who was inside that room with me?"
+  - "I still don't know if I was afraid of entering that room… or if something inside that room was waiting for me to enter."
+- **Game over** (3 hunts lost): "She found you." The player retries from the Midnight checkpoint.
+
+## World additions
+- **Living room:** the old foyer, with TV, family photo shelf, rocking chair and jhoola.
+- **Dining area and kitchen:** steel containers, plates, glasses, utensils, grocery shelves, a stove, and a sink.
+- **Storage area:** boxes and shelves, off the kitchen or hallway.
+- **Long hallway:** connects everything and has one dark section.
+- **Rooms off the hallway:**
+  - guest bedroom (two beds or mattresses on the floor, the window, luggage spots);
+  - Cousin 2's room (bed, posters, desk, window);
+  - the parents' room.
+- **The room:** the old back room, at the very end of the hall.
+- **Stairs to the rooftop terrace:** water tank, parapet, clothes lines, and rain.
+- **Two lighting states for the interior:** **power ON** (evening) and **power OFF** (midnight; moon, lightning, torch).
+
+## Kept from v6/v7
+- **Systems:**
+  - 3D audio;
+  - the roaming director, with per-chapter enable tables;
+  - the encounter types;
+  - room bounds and line of sight;
+  - 3 lives and grace;
+  - the eye button;
+  - all foley;
+  - LIGHT/HD tiers;
+  - zone streaming;
+  - pause handling;
+  - subtitles and the voice queue.
+- **Removed as story beats:** the radio tuning puzzle, the 1938 lock and the mirror reveal. Their props can stay as set dressing, and the radio can become the lullaby source at midnight.
