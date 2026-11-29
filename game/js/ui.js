@@ -9,6 +9,8 @@ import { ORB_COLORS, SPR } from './assets.js';
 import { drawText, measure } from './glyphtext.js';
 
 const TAU = Math.PI * 2;
+// touch-first device (phone, tablet, the Android app): hide desktop-only affordances
+const IS_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || /; wv\)/.test(navigator.userAgent); } catch (e) { return false; } })();
 const TEXT = '#efeee9';   // neutral pale
 export const INK = '#000000';  // black silhouette lettering
 const GOLD = '#ffffff';    // (no gold in the silhouette direction)
@@ -254,7 +256,8 @@ export class UI {
     this.ctx.globalAlpha = 1;
     this.text('Tap to start', 640, 548, { size: 30, font: 'display', alpha: (0.88 + 0.12 * Math.sin(t * 2.4)) * a, shadow: false });
     this.iconButton('mute', this.right - 44, 44, 20, 'mute', muted);
-    this.iconButton('fullscreen', this.right - 96, 44, 20, 'fullscreen', fs);
+    // phones/app are already fullscreen: only offer the toggle on a desktop browser
+    if (!IS_TOUCH) this.iconButton('fullscreen', this.right - 96, 44, 20, 'fullscreen', fs);
   }
 
   /** A found secret / cheat: a little label card at the bottom of the screen. */
@@ -305,7 +308,7 @@ export class UI {
     });
     this.button('Back', this.left + 36, 30, 120, 44, 'title');
     this.iconButton('mute', this.right - 44, 52, 20, 'mute', muted);
-    this.text(N > 3 ? `Press 1 to ${N}, or tap a level` : 'Press 1, 2 or 3, or tap a level', 640, 600, { size: 19, alpha: 0.55 });
+    this.text('Tap a level to play', 640, 600, { size: 19, alpha: 0.55 });
     // little cheat box opener: a hand-drawn key
     const kx = this.right - 46, ky = 662;
     const kbg = this.A.get('ui_icon_bg'), kic = this.A.get('ui_icon_key');
@@ -429,7 +432,6 @@ export class UI {
     this.button(`Sound: ${vol}`, bx - 40, 514, 166, 44, 'volume');
     const qn = { auto: 'auto', 2: 'high', 1: 'medium', 0: 'low' }[quality];
     this.button(`Quality: ${qn}`, bx + 134, 514, 166, 44, 'quality');
-    this.text('Esc resume     R back to lantern     M mute', bx + 130, 600, { size: 18, alpha: 0.5 });
   }
 
   drawResult(t, level, res, best, isLast) {

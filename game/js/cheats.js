@@ -14,7 +14,7 @@ export const CHEATS = {
   slowdream:  { name: 'Slow Dream', line: 'Half-speed game', gameplay: true },
   colossus:   { name: 'Colossus', line: 'Your flock stays big', gameplay: true },
   pebble:     { name: 'Pebble', line: 'Your flock stays tiny', gameplay: true },
-  wayfinder:  { name: 'Wayfinder', line: 'Press N or tap under the top-right buttons to skip ahead', gameplay: true },
+  wayfinder:  { name: 'Wayfinder', line: 'Tap just below the top-right buttons to skip ahead', gameplay: true },
   pixels:     { name: 'Pixels', line: 'Retro pixel mode', gameplay: false },
   golden:     { name: 'Golden', line: 'Golden jelly skin', gameplay: false },
   mossmap:    { name: 'Moss Map', line: 'Secrets glow where they hide', gameplay: false },
