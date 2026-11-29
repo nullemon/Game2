@@ -1,6 +1,6 @@
 // Fully synthesized WebAudio: evolving pad, wind bed and soft one-shots.
 
-import { Music } from './music.js';
+import { Music, MUSIC_TRACKS } from './music.js';
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clampPan = (p) => Math.max(-0.9, Math.min(0.9, p || 0));
@@ -306,6 +306,8 @@ export class Sound {
   }
 
   setTrack(key) {
+    // new levels borrow a related track until they get their own
+    if (!MUSIC_TRACKS.includes(key)) key = { deep: 'mire', storm: 'amber' }[key] || 'title';
     if (this.track === key) return;
     this.track = key;
     if (this.score) this.score.play(key);
@@ -467,6 +469,23 @@ export class Sound {
     const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
     this.tone(out, now, 380, 900, 0.1, 0.05);
     this.noiseHit(now, 700, 300, 0.25, 0.03, 0.8, 'lowpass', out);
+  }
+
+  /** Storm gust: a rising, then falling rush of air (k = strength 0..1). */
+  gust(k = 1) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, v = 0.05 + 0.07 * Math.min(1, k);
+    this.noiseHit(now, 220, 900, 0.7, v, 0.7, 'bandpass', this.panned(-0.3));
+    this.noiseHit(now + 0.55, 900, 260, 1.1, v * 0.8, 0.6, 'bandpass', this.panned(0.3));
+  }
+
+  /** Distant thunder: a soft crack, then a long low roll panned toward the bolt. */
+  thunder(sx = 640) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, out = this.panned(this.pan(sx));
+    this.noiseHit(now + 0.05, 2600, 700, 0.25, 0.05, 0.8, 'bandpass', out);
+    this.noiseHit(now + 0.2, 220, 60, 2.6, 0.12, 0.7, 'lowpass', out);
+    this.tone(out, now + 0.25, 44, 32, 2.2, 0.05, 'sine', 0.4);
   }
 
   rumble(sx = 640) {

@@ -9,7 +9,7 @@ import { Cheats, CHEATS } from './cheats.js';
 import { loadGlyphs, drawText } from './glyphtext.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
-import { Secrets, SECRETS, season as seasonOf } from './secrets.js';
+import { Secrets, SECRETS, GLADES_TOTAL, season as seasonOf } from './secrets.js';
 
 const SAVE_KEY = 'mosswing.v1';
 function loadSave() {
@@ -182,6 +182,8 @@ const hooks = {
   wake: () => sound.wake(),
   glimmer: (n) => sound.glimmer(n),
   plop: (sx) => sound.plop(sx),
+  gust: (k) => sound.gust(k),
+  thunder: (sx) => sound.thunder(sx),
   gameover: () => transition(() => { S.game.respawn(); }, 1.6),
   secret: (id) => discover(id),
   owl: () => { sound.hoot(); discover('owl'); },
@@ -189,8 +191,8 @@ const hooks = {
   glade: (lvl) => {
     if (!secrets.glade(lvl)) return;
     const n = secrets.gladeCount;
-    if (n >= 3) { discover('glades'); setTimeout(() => { S.toast = { text: 'Tap the jelly on the level screen to wear it', t: 0, label: 'Golden jelly unlocked' }; }, 3200); }
-    else discover(null, `Hidden glade ${n} of 3`);
+    if (n >= GLADES_TOTAL) { discover('glades'); setTimeout(() => { S.toast = { text: 'Tap the jelly on the level screen to wear it', t: 0, label: 'Golden jelly unlocked' }; }, 3200); }
+    else discover(null, `Hidden glade ${n} of ${GLADES_TOTAL}`);
   },
   complete: (res) => {
     if (cheats.gameplayActive) {
@@ -574,7 +576,7 @@ function updateSoundscape(g) {
   for (const v of g.vents) { const d = Math.hypot(v.x - cx, (v.mouthY + v.dir * v.h / 2) - cy), k = Math.max(0, 1 - d / 380); if (k > vv) { vv = k; vp = (v.x - g.camX - 640) / 640; } }
   sound.setLoops(wv * wv, wp, vv, vp);
   const mid = g.camX + VIEW_W / 2;
-  const tense = (g.level.tense || []).some(([a, b]) => mid > a - 200 && mid < b);
+  const tense = (g.level.tense || []).some(([a, b]) => mid > a - 200 && mid < b) || !!(g.wind && g.wind.warn);
   sound.setTension(tense ? 1 : 0);
 }
 

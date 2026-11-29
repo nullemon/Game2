@@ -259,7 +259,7 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
     bag.end(key, rnd.random())
     # gallery: a cantilevered ledge on the surviving half + broken railing
     tmin = min(top(2 * math.pi * k / 36) for k in range(36))
-    zg = tmin - 0.12 * s
+    zg = tmin - 0.12 * s - B.z          # relative to the base (everything below adds B)
     rg = r1 * 1.0 + 0.06 * s
     b = bag.begin(key)
     lathe(b, B + Vector((0, 0, zg)), [(rg * 0.95, -0.06 * s), (rg * 1.55, -0.02 * s), (rg * 1.6, 0.05 * s),
@@ -280,7 +280,7 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
                         zg + 0.42 * s - 0.12 * s * t * t)) for t in [i / 10 for i in range(11)]]
     tube(ib, rail, [0.01 * s] * len(rail), ring=4, bark=0.0, cap=False)
     # lantern cage remnants on the high side
-    cage_c = Vector((B.x, B.y, tmin))
+    cage_c = Vector((B.x, B.y, tmin - 0.02 * s))
     for k in range(8):
         if k in (2, 5):
             continue
@@ -306,9 +306,11 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
     # slit windows (dark recesses) spiralling up
     vb = bag.begin(void)
     for k in range(5):
-        z = B.z + 0.8 * s + k * 0.85 * s
+        z = 0.8 * s + k * 0.8 * s
+        if B.z + z > tmin - 0.4 * s:
+            break
         a = -math.pi / 2 + 0.25 * k + rnd.uniform(-0.1, 0.1)
-        t = (z - B.z) / H
+        t = z / H
         rr = r0 * (1 - (1 - r1 / r0) * t)
         c = B + Vector((math.cos(a) * rr * 1.005, math.sin(a) * rr * 1.005, z))
         box(vb, c, (0.09 * s, 0.05 * s, 0.32 * s), rot_z=a)
@@ -318,6 +320,61 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
     box(b, B + Vector((0.0, -r0 * 1.0, 0.45 * s)), (0.34 * s, 0.08 * s, 0.8 * s))
     bag.end(void, 0.5)
     return em
+
+
+def viaduct(bag, rnd, key, x0, x1, y, z_base, z_deck, bays=4, depth=0.75, broken=(), pier_w=0.55):
+    """Tall masonry viaduct: tapered piers, round arches with spandrel walls, a deck
+    with a parapet. `broken` = indices of collapsed bays (their arch, spandrels and
+    deck are gone; the neighbouring ends are left ragged)."""
+    span = (x1 - x0) / bays
+    b = bag.begin(key)
+    xs = [x0 + i * span for i in range(bays + 1)]
+    r = (span - pier_w) / 2
+    spring = z_deck - 0.55 - r
+    for i, xp in enumerate(xs):
+        left_gone = (i - 1) in broken
+        right_gone = i in broken
+        top = spring + (0.0 if not (left_gone and right_gone) else -rnd.uniform(1.0, 2.5))
+        # tapered pier with a plinth step and a little batter
+        for (zz0, zz1, w0, w1) in ((z_base, z_base + 1.0, pier_w * 1.5, pier_w * 1.4),
+                                   (z_base + 1.0, top, pier_w * 1.25, pier_w)):
+            pts = [(xp - w0 / 2, zz0), (xp + w0 / 2, zz0), (xp + w1 / 2, zz1), (xp - w1 / 2, zz1)]
+            K.prism(b, pts, y - depth / 2, y + depth / 2)
+    for i in range(bays):
+        if i in broken:
+            continue
+        xa, xb = xs[i] + pier_w / 2, xs[i + 1] - pier_w / 2
+        xc = (xa + xb) / 2
+        n = 10
+        arc = [(xc - r * math.cos(math.pi * k / (2 * n)), spring + r * math.sin(math.pi * k / (2 * n))) for k in range(n + 1)]
+        arcR = [(xc + r * math.cos(math.pi * k / (2 * n)), spring + r * math.sin(math.pi * k / (2 * n))) for k in range(n + 1)]
+        zt = z_deck
+        left = [(xa - pier_w / 2, spring), (xa, spring)] + arc[1:] + [(xc, zt), (xa - pier_w / 2, zt)]
+        right = [(xc, zt)] + list(reversed(arcR))[:-1] + [(xb, spring), (xb + pier_w / 2, spring), (xb + pier_w / 2, zt)]
+        K.prism(b, left, y - depth / 2, y + depth / 2)
+        K.prism(b, right, y - depth / 2, y + depth / 2)
+        # voussoir ring standing slightly proud of the face
+        for k in range(0, 2 * n, 2):
+            a0, a1 = math.pi - math.pi * k / (2 * n), math.pi - math.pi * (k + 1.6) / (2 * n)
+            p = [(xc + r * math.cos(a0), spring + r * math.sin(a0)), (xc + (r + 0.18) * math.cos(a0), spring + (r + 0.18) * math.sin(a0)),
+                 (xc + (r + 0.18) * math.cos(a1), spring + (r + 0.18) * math.sin(a1)), (xc + r * math.cos(a1), spring + r * math.sin(a1))]
+            K.prism(b, p, y - depth / 2 - 0.04, y + depth / 2 + 0.04)
+        # deck + parapet with a few missing coping stones
+        K.box(b, ((xs[i] + xs[i + 1]) / 2, y, z_deck + 0.08), (span + 0.02, depth * 1.15, 0.16))
+        for q in range(6):
+            if rnd.random() < 0.25:
+                continue
+            xq = xs[i] + span * (q + 0.5) / 6
+            K.box(b, (xq, y - depth * 0.45, z_deck + 0.35), (span / 6 * 0.92, 0.14, 0.38))
+    # ragged ends of the collapse: hanging stones and a broken stub of arch
+    for i in broken:
+        for xe, sg in ((xs[i] + pier_w / 2, 1), (xs[i + 1] - pier_w / 2, -1)):
+            for k in range(6):
+                vs = K.box(b, (xe + sg * rnd.uniform(0.0, 0.5), y + rnd.uniform(-0.2, 0.2),
+                               z_deck - rnd.uniform(0.0, 1.4)), (rnd.uniform(0.2, 0.4), depth * 0.8, rnd.uniform(0.18, 0.32)),
+                           rot_z=rnd.uniform(-0.2, 0.2))
+                K.jitter_verts(vs, 0.04, 3, xe + k)
+    bag.end(key, rnd.random())
 
 
 def broken_wall(bag, rnd, key, x0, x1, y, z, h, depth=0.35):

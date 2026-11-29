@@ -6,13 +6,15 @@ export const SECRETS = {
   retro: 'Retro cartridge',
   moon: 'The moon winked back',
   owl: 'The old owl',
-  glades: 'All three glades: golden jelly unlocked',
+  glades: 'All five glades: golden jelly unlocked',
   hat: 'The seedling in a hat',
   patience: 'A patient visitor',
   flock: 'Nobody left behind',
   seasons: 'A seasonal surprise',
 };
 export const SECRET_IDS = Object.keys(SECRETS);
+// one hidden glade per level; finding them all unlocks the golden jelly
+export const GLADES_TOTAL = 5;
 
 export class Secrets {
   constructor() {
@@ -42,7 +44,8 @@ export class Secrets {
     return true;
   }
   get gladeCount() { return Object.keys(this.data.glades).length; }
-  get goldUnlocked() { return this.gladeCount >= 3; }
+  // (players who earned it back when there were three glades keep it)
+  get goldUnlocked() { return this.gladeCount >= GLADES_TOTAL || !!this.data.found.glades; }
 
   set(k, v) { this.data[k] = v; this.save(); }
 }

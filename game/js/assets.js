@@ -10,7 +10,8 @@ const SPRITES = [
   'decor_fern', 'decor_mushroom', 'decor_vine', 'vent',
 ];
 // Optional sprites: no fallback here (the renderer draws procedural ones).
-const OPTIONAL = ['occluder_a', 'occluder_b', 'occluder_c', 'occluder_d', 'occluder_e', 'occluder_f', 'hang_a', 'hang_b', 'hang_c'];
+const OPTIONAL = ['occluder_a', 'occluder_b', 'occluder_c', 'occluder_d', 'occluder_e', 'occluder_f', 'hang_a', 'hang_b', 'hang_c',
+  ...['amber', 'mire', 'rose', 'deep', 'storm'].flatMap((k) => ['a', 'b', 'c'].map((c) => `decor_${k}_${c}`))];
 
 // Native sprite metrics (binding contract with the art).
 export const SPR = {

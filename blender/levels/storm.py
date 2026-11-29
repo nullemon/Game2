@@ -448,8 +448,8 @@ def build_mid(o):
     em = S.lighthouse(lb, random.Random(5), (LX, LY, gz(LX, LY) - 0.1), s=0.86)
     # ---- collapsed bridge over the great chasm (~75%)
     bb = Bag("mid_bridge")
-    A.aqueduct(bb, rnd, "stone2", 44.6, 53.6, 7.5, -7.5, 10.7, span=2.25, depth=0.7, tiers=1,
-               gaps=[(47.6, 50.2)])
+    S.viaduct(bb, rnd, "stone2", 44.4, 53.8, 7.5, -8.0, gz(44.0, 7.5) - 0.05, bays=4, depth=0.8, broken=(1, 2),
+              pier_w=0.6)
     # fallen blocks on the chasm lip
     for k in range(9):
         x = rnd.choice([44.0, 54.2]) + rnd.uniform(-0.6, 0.6)

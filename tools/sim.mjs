@@ -156,7 +156,9 @@ function decide(g, st) {
     if (t != null) st.target = t;
     st.nextPlan = g.time + 0.1; st.rad = rad;
   }
-  const target = st.target ?? cy;
+  let target = st.target ?? cy;
+  // gate in view: head for the portal (the camera stops at the end, so keep flying)
+  if (g.gate && g.gate.x - cx < 500 && g.gate.x > cx - 40) target = g.gate.portalY;
   // one flap lifts the flock ~50 px (less when shrunk); keep within a band around the target
   const rise = rad < 14 ? 36 : rad > 30 ? 40 : 50;
   const err = cy - target;

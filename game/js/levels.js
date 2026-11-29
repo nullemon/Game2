@@ -334,7 +334,7 @@ function lanternMire() {
       sleeper(1080, 248),
       trap(1450), trap(1800), trap(2150, { flip: true }), trap(2420), trap(2420, { flip: true }),
       ...glimmers(1550, 330, 1700, 330, 3, -30),
-      stone(3050, 230, 120, 300, { to: [3050, 450], period: 5.2, phase: 0.62 }), orb('clone', 3260, 470, { n: 3 }), crusher(3480, 0.45), crusher(3880, 0.58),
+      stone(3050, 230, 120, 300, { to: [3050, 450], period: 5.2, phase: 0.5 }), orb('clone', 3260, 470, { n: 3 }), crusher(3480, 0.45), crusher(3880, 0.58),
       log(4720, 306, 280, 34, { hinge: true }),
       orb('clone', 4900, 450, { n: 2 }),
       log(5080, 306, 280, 34, { hinge: true }),
@@ -345,7 +345,7 @@ function lanternMire() {
       trap(6250), wheel(6550, 300, 44, { path: [[6550, 220], [6550, 420]], speed: 105, spin: 2 }),
       sleeper(6350, 178),
       trap(6800), trap(6800, { flip: true }),
-      wheel(7050, 400, 48, { path: [[7050, 480], [7050, 210]], speed: 140, spin: -2 }),
+      wheel(7050, 400, 44, { path: [[7050, 450], [7050, 240]], speed: 100, spin: -2 }),
       orb('clone', 7520, 400, { n: 4 }),
       crusher(7900, 0.1), trap(8200), crusher(8520, 0.745),
       vent(9550, { h: 230 }),
@@ -359,7 +359,7 @@ function lanternMire() {
       { x: 2800, y: 330, t: 'Wait for the stones to lift' },
     ],
     gate: { x: 9960 },
-    stars: [1, 6, 11],
+    stars: [1, 4, 10],
   };
 }
 
@@ -443,9 +443,9 @@ function rosefall() {
       orb('shrink', 7700, 340),
       ...glimmers(7930, 350, 8110, 350, 3, 0),
       orb('clone', 8450, 360, { n: 8, big: true }),
-      stone(8850, 230, 120, 300, { to: [8850, 470], period: 5, phase: 0.6 }), wheel(9150, 400, 44, { path: [[9150, 230], [9150, 500]], speed: 110, spin: 2 }),
-      trap(9300, { scale: 0.8 }),
-      wheel(9480, 360, 36, { orbit: [9480, 360, 112], speed: -1.0, spin: -2.4 }),
+      wheel(9150, 255, 42, { spin: 2 }),
+      trap(9300, { scale: 0.75 }),
+      wheel(9500, 500, 40, { spin: -2.2 }),
       crusher(9750, 0.89),
       wheel(10000, 300, 44, { path: [[10000, 540], [10000, 180]], speed: 160, spin: -2 }),
       sleeper(10300, 478),
@@ -455,7 +455,7 @@ function rosefall() {
       { x: 3150, y: 250, t: 'Grab the slow orb for the thorns' },
     ],
     gate: { x: 10560 },
-    stars: [1, 8, 13],
+    stars: [1, 4, 11],
   };
 }
 
@@ -629,7 +629,7 @@ function stormreach() {
       { x: 2700, y: 260, t: 'Rocks fall where dust trickles' },
     ],
     gate: { x: 10360 },
-    stars: [1, 8, 14],
+    stars: [1, 4, 10],
   };
 }
 
