@@ -486,7 +486,64 @@ def synth_line_v2(r):
         a = librosa.resample(a, orig_sr=sr, target_sr=SR)
         a = dsp.pitch_shift(dsp.trim_silence(a, -40, keep=0.03), 6.0)[: int(1.6 * SR)]
         return G.fx_distant(dsp.fade(a, 0.01, 0.15))
+    if s == "alka_hum":  # the radio-lullaby hum, voice-converted to Alka: same melody, her voice
+        a = load_take("_x_hum_alka_vc")[: int(9.6 * SR)]
+        a = dsp.fade(a / (np.abs(a).max() + 1e-9), 0.6, 2.2)  # long tail-off so a loop/stop is soft
+        return fx_room(a)
+    if s == "watcher_hum":  # 3 s of the same hum, breathy and right at the ear
+        a = load_take("_x_hum_alka_vc")[int(5.0 * SR): int(8.1 * SR)]
+        a = dsp.whisperize(dsp.resample(a, 2 ** (1.0 / 12)), 0.55, seed=31)  # a semitone lower, breathier
+        st = G.fx_whisper(dsp.fade(a, 0.25, 0.6), path=((0, 0.85), (1, 0.7)))
+        return dsp.behind(dsp.to_mono(st), 0.75) * 0.4 + st * 0.6
+    if s == "watcher_laugh":  # Chatterbox-Turbo [laugh] in Alka's voice, slowed a touch and breathy
+        a = load_take("_x_laugh_tb0")
+        a = dsp.whisperize(dsp.resample(a, 2 ** (1.5 / 12)), 0.3, seed=33)
+        a = np.concatenate([a, S.ragged_breath(0.6, seed=34)[:, 0] * 0.25 * np.abs(a).max()])
+        st = G.fx_whisper(dsp.fade(a, 0.01, 0.3), path=((0, -0.6), (1, -0.3)))
+        return dsp.behind(dsp.to_mono(st), -0.5) * 0.4 + st * 0.6
     return G.synth_line(r)  # procedural v1 version
+
+
+def load_take(name):
+    import librosa
+    a, sr = sf.read(CACHE / "takes" / f"{name}.wav")
+    return librosa.resample(a, orig_sr=sr, target_sr=SR) if sr != SR else a
+
+
+def fx_letter(x):
+    """Alka reading her letters: warm, close-ish, a faint ghostly bloom (no distortion)."""
+    y = dsp.hp(x, 80, 2)
+    y = dsp.lp(y, 7500, 2)
+    y = dsp.chorus(y, voices=2, depth=0.0015, rate=0.2, base=0.009, mix_=0.12, seed=41, stereo=False)
+    y = dsp.reverb(y, G.ir("house"), wet=0.24)
+    return dsp.fade(G.trim_tail(y, -50), 0.01, 0.4)
+
+
+def fx_room(x):
+    """Behind a closed door, another room: muffled, roomy, mono."""
+    y = dsp.lp(x, 1500, 4)
+    y = dsp.hp(y, 140, 2)
+    y = dsp.reverb(y, G.ir("house"), wet=0.55, dry=0.6)
+    return dsp.fade(y, 0.05, 0.8)
+
+
+def fx_far_wrong(x, seed=0):
+    """Distant, upstairs, sweet - but slightly wrong: slow pitch wobble + a faint shadow an octave down."""
+    n = len(x)
+    t = np.arange(n) / SR
+    wob = 1.0 + 0.012 * np.sin(2 * np.pi * 0.9 * t) + 0.006 * np.sin(2 * np.pi * 2.3 * t + 1.0)
+    idx = np.clip(np.cumsum(wob) - wob[0], 0, n - 1)
+    y = np.interp(idx, np.arange(n), x)
+    shadow = dsp.resample(y, 2 ** (12 / 12))[:n]  # octave down (and slower), very quiet
+    y = y + dsp.pad(shadow, n) * 0.10
+    y = dsp.lp(y, 2600, 4)
+    y = dsp.hp(y, 160, 2)
+    y = dsp.reverb(y, G.ir("house"), wet=0.6, dry=0.55)
+    return dsp.fade(G.trim_tail(y, -48), 0.02, 0.6)
+
+
+V7_FX = {"letter": fx_letter, "room": fx_room, "far_wrong": fx_far_wrong}
+V7_LOUD = {"letter": -16.5, "room": -24.0, "far_wrong": -21.0}
 
 
 CHOICES = {}
@@ -510,13 +567,14 @@ def stage_post():
         if r["kind"] == "tts":
             c = CHOICES[lid]
             a, sr = sf.read(take_path(lid, c["take"]))
-            y = G.process_line(r, pre(lid, a, sr))
+            y = V7_FX[r["fx"]](pre(lid, a, sr)) if r["fx"] in V7_FX else G.process_line(r, pre(lid, a, sr))
         else:
             y = synth_line_v2(r)
         stereo = r["fx"] in G.STEREO_FX
-        target = G.LOUD[r["fx"]]
+        target = V7_LOUD.get(r["fx"]) or G.LOUD[r["fx"]]
         if r["kind"] == "procedural":
-            target = {"breath": -22.0, "pass": -21.0, "scream": -12.0, "hum": -19.0, "giggle": -23.0}[r["synth"]]
+            target = {"breath": -22.0, "pass": -21.0, "scream": -12.0, "hum": -19.0, "giggle": -23.0,
+                      "alka_hum": -24.0, "watcher_hum": -22.0, "watcher_laugh": -21.0}[r["synth"]]
         if lid == "name_whisper":
             target = -21.0
         y = dsp.normalize_lufs(y, target, peak_db=-1.0)
@@ -538,6 +596,24 @@ def export(y, path, stereo, kbps):
 
 
 # ============================================================== PREVIEW
+def stage_vc():
+    """alka_hum source: the Dia lullaby hum (_x_hum_dia0, Mum's prompt) voice-converted to Alka with
+    ChatterboxVC (MIT). Keeps the radio-hum melody (F0 contour corr 0.87) in her register (~170 Hz)."""
+    out = CACHE / "takes" / "_x_hum_alka_vc.wav"
+    if out.exists():
+        return
+    import torch
+    torch.set_num_threads(THREADS)
+    from chatterbox.vc import ChatterboxVC
+    vc = ChatterboxVC.from_pretrained("cpu")
+    a, sr = sf.read(take_path("_x_hum", "dia0"))
+    tmp = CACHE / "hum_src.wav"
+    sf.write(tmp, a[: int(10.5 * sr)].astype(np.float32), sr)
+    w = vc.generate(str(tmp), target_voice_path=str(VOICE["ALKA"])).squeeze().numpy()
+    sf.write(out, w, vc.sr)
+    print(f"[vc] {out.name} {len(w) / vc.sr:.1f}s", flush=True)
+
+
 def stage_preview():
     # SFX wavs come from the v1 cache (unchanged); voice from the v2 finals.
     (CACHE / "sfx").mkdir(parents=True, exist_ok=True)
@@ -568,6 +644,28 @@ def stage_reel():
     print(f"[reel] {REEL} {d:.1f}s", flush=True)
 
 
+REEL7 = ROOT / "blender" / "out" / "previews" / "voice_v7.mp3"
+REEL7_SEQ = ["letter_1", "you_chai", "you_shawl", "alka_hum", "alka_call_far", "you_who", "you_saw", "you_aunt",
+             "you_nothing", "letter_2", "watcher_hum_close", "you_behind", "watcher_laugh_soft", "you_letters",
+             "letter_3", "ending_letters"]
+
+
+def stage_reel7():
+    parts, t = [], 0.4
+    for lid in REEL7_SEQ:
+        f = CACHE / "final" / f"{lid}.wav"
+        if not f.exists():
+            continue
+        y, _ = sf.read(f)
+        parts.append((dsp.to_stereo(y), t, 1.0))
+        t += len(y) / SR + 0.7
+    y = dsp.mix(*parts)
+    y = y + dsp.to_stereo(dsp.lp(S.rain_bed(len(y), 79), 3000, 2) * dsp.db(-42))
+    y = dsp.normalize_lufs(dsp.fade(y, 0.3, 1.0), -16, -1)
+    d = export(y, REEL7, True, 128)
+    print(f"[reel7] {REEL7} {d:.1f}s", flush=True)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or ["refs", "tts", "score", "extras", "post", "preview"]
     only, shard = set(), (0, 1)
@@ -581,5 +679,5 @@ if __name__ == "__main__":
     for st in [a for a in args if not a.startswith("--")]:
         t = time.time()
         {"refs": stage_refs, "diarefs": stage_diarefs, "tts": lambda: stage_tts(only, shard), "score": lambda: stage_score(only),
-         "extras": stage_extras, "reel": stage_reel, "post": stage_post, "preview": stage_preview}[st]()
+         "extras": stage_extras, "vc": stage_vc, "reel": stage_reel, "reel7": stage_reel7, "post": stage_post, "preview": stage_preview}[st]()
         print(f"== {st} done in {time.time() - t:.0f}s", flush=True)
