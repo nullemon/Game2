@@ -107,29 +107,37 @@ export function sound(settings){
  /** play a named sound; o = {x,z} world point or {pan,behind,gain} */
  /* v7 foley: logical name → every recorded file whose id matches (variations); picked at random, never the same twice
     in a row, with a little pitch spread. Unknown/missing → the procedural sound below. */
+ /* exact ids from assets/audio/sfx (blender/vo/sfx_v7.md): logical name → [id or id prefix of numbered variants…, gain] */
  const FOLEY={
-  knock:[/knock/,/(wall|inside|answer|reply|two|2x|_2(\b|_)|double|bhoot|watcher)/],knock2:[/knock.*(two|2x|_2(\b|_)|double)|(two|double).*knock/,null],
-  knock_answer:[/knock.*(inside|answer|reply)|(answer|reply|inside).*knock/,/wall/],
-  step_road:[/(step|foot).*(road|asphalt|tarmac)/,/(dad|bare|bhoot|watcher|run)/],step_gravel:[/(step|foot).*gravel/,/(dad|bare|bhoot|watcher|run)/],
-  step_grass:[/(step|foot).*(grass|mud)/,/(dad|bare|bhoot|watcher|run)/],step_stone:[/(step|foot).*(stone|path|concrete)/,/(dad|bare|bhoot|watcher|run)/],
-  step_wood:[/(step|foot).*(wood|veranda|porch|plank)/,/(dad|bare|bhoot|watcher|run|above)/],step_tile:[/(step|foot).*(tile|floor|inside|indoor)/,/(dad|bare|bhoot|watcher|run|above)/],
-  dad_step:[/dad.*(step|foot)|(step|foot).*dad/,null],bare_step:[/(bare|bhoot|watcher).*(step|foot)|(step|foot).*(bare|bhoot)/,null],
-  car_door:[/car.*door/,null],engine:[/engine/,null],chain:[/chain/,/(padlock|unlock)/],unlock:[/padlock|unlock/,null],gate:[/gate.*(creak|open|swing)/,null],
-  postbox:[/post.?box|mailbox|letterbox|box.?lid/,null],key:[/key/,/keyboard/],photo:[/photo|frame/,null],radio_knob:[/knob/,null],radio_power:[/radio.*(power|switch|click|on)/,/static/],
-  page:[/page|paper|ledger|letter/,null],wheel:[/wheel/,null],handle:[/handle/,null],room:[/door.*(creak|open)|creak.*door/,/car/],creak:[/creak/,/(car|gate|rock)/],
-  cloth:[/cloth|sheet|fabric/,null],window:[/window/,null],thunder:[/thunder/,null],wind:[/wind|gust/,null],breath:[/breath/,null],
-  wallknock:[/wall.*knock|knock.*wall/,null],rocker:[/rock/,null],cup:[/cup|clink|chai/,null],landline:[/landline|telephone|old.*ring/,null],floorcreak:[/floor.*creak|creak.*floor|board/,null]};
+  knock:[['door_knock'],1],knock2:[['door_knock_hesitant'],1],knock_answer:[['door_knock_inside'],1],handle_front:[['door_handle_rattle'],.9],
+  step_road:[['step_road_'],.42],step_gravel:[['step_gravel_'],.42],step_grass:[['step_grass_mud_'],.45],step_stone:[['step_stone_'],.42],step_wood:[['step_wood_veranda_'],.45],
+  step_tile:[['step_tile_'],.38],step_floor:[['step_wood_floor_'],.42],dad_step:[['dad_step_'],.5],bare_step:[['bhootni_step_'],.6],breath:[['bhootni_breath'],.8],
+  wallknock:[['wall_knock','bhootni_knock_wall_'],.9],floorcreak:[['floor_creak_'],.75],creak:[['floor_creak_'],.75],cloth_rustle:[['cloth_rustle_'],.7],
+  car_door:[['car_door_close'],.9],car_door_open:[['car_door_open'],.9],engine:[['car_engine_stop'],.8],chain:[['chain_rattle'],.9],unlock:[['padlock_unlock'],.95],gate:[['gate_creak'],.9],
+  postbox:[['postbox_lid_open'],.9],postbox_close:[['postbox_lid_close'],.9],key:[['key_pickup'],.9],key_jingle:[['key_jingle'],.8],photo:[['photo_pickup'],.9],photo_down:[['photo_setdown'],.9],
+  radio_knob:[['radio_knob'],.6],radio_power:[['radio_power_on'],.9],radio_off:[['radio_power_off'],.9],page:[['ledger_page_'],.9],wheel:[['lock_wheel','lock_wheel_2','lock_wheel_3'],.9],
+  lockopen:[['lock_wheel_open'],1],lockrattle:[['lock_rattle'],1],handle:[['backroom_door_handle'],.9],room:[['backroom_door_creak'],.9],frontopen:[['door_creak'],.9],
+  cloth:[['mirror_cloth_pull'],1],window:[['window_rattle_'],.8],thunder:[['thunder_'],.8],wind:[['wind_gust_'],.7],rocker:[['rocking_chair_loop'],.6],cup:[['chai_cup_clink'],.8],
+  stir:[['chai_spoon_stir'],.7],steam:[['chai_steam_hiss'],.5],landline:[['landline_ring'],.9],ringinside:[['phone_ring_inside'],.9],rain_roof:[['car_rain_roof_loop'],.6],wipers:[['car_wiper_loop'],.5]};
  const fcache=new Map(),flast=new Map();let fsize=-1;
  function foley(name){const f=FOLEY[name];if(!f)return null;if(fsize!==samples.size){fcache.clear();fsize=samples.size;}
-  let list=fcache.get(name);if(!list){list=[];for(const [id,b] of samples)if(f[0].test(id)&&!(f[1]&&f[1].test(id)))list.push(b);fcache.set(name,list);}
+  let list=fcache.get(name);if(!list){list=[];for(const [id,b] of samples)for(const k of f[0])if(id===k||(k.endsWith('_')&&id.startsWith(k)&&/^\d+$/.test(id.slice(k.length))))list.push(b);fcache.set(name,list);}
   if(!list.length)return null;let i=Math.floor(Math.random()*list.length);if(list.length>1&&list[i]===flast.get(name))i=(i+1)%list.length;flast.set(name,list[i]);return list[i];}
  function hasFoley(name){return !!foley(name);}
+ /** a positional loop (rocking chair, chai steam, car rain/wipers): set(level,x,z) every frame, stop() to end; null if not recorded */
+ function loop(name){if(!a)return null;const b=foley(name);if(!b)return null;const src=a.createBufferSource();src.buffer=b;src.loop=true;src.loopStart=.03;src.loopEnd=Math.max(.06,b.duration-.03);
+  const g=a.createGain();g.gain.value=0;const pn=a.createStereoPanner?a.createStereoPanner():null,lp=cut('low',.6);lp.frequency.value=12000;src.connect(g).connect(lp);(pn?lp.connect(pn):lp).connect(tb2());src.start(0,Math.random()*b.duration*.8);
+  const base=FOLEY[name][1];let dead=false;
+  return {set(level,x,z){if(dead)return;const t=a.currentTime;let v=level*base,p=0,beh=0;if(x!==undefined){const r=rel(x,z);p=r.pan;beh=r.behind;v*=1/(1+Math.max(0,r.d-1)*.35);}
+    g.gain.setTargetAtTime(v,t,.12);if(pn)pn.pan.setTargetAtTime(p,t,.1);lp.frequency.setTargetAtTime(beh>.25?5200-3600*beh:12000,t,.1);},
+   stop(f=.3){if(dead)return;dead=true;const t=a.currentTime;g.gain.setTargetAtTime(0,t,f/3);try{src.stop(t+f+.1);}catch(e){}}};}
+ const tb2=()=>fx;
  function play(name,o){if(!a)return;
- {const fb=FOLEY[name]&&foley(name);if(fb){const src=a.createBufferSource();src.buffer=fb;src.playbackRate.value=(o&&o.rate)||(.93+Math.random()*.14);const g=a.createGain();g.gain.value=(o&&o.vol)??1;src.connect(g).connect(at(o,tb));src.start();return;}}
+ {const fb=FOLEY[name]&&foley(name);if(fb){const src=a.createBufferSource();src.buffer=fb;src.playbackRate.value=(o&&o.rate)||(.93+Math.random()*.14);const g=a.createGain();g.gain.value=((o&&o.vol)??1)*FOLEY[name][1];src.connect(g).connect(at(o,tb));src.start();return;}}
  if(sample(name,o))return;
  /* procedural stand-ins for the v7 foley names */
  const FALL={knock2:'knock',knock_answer:'knockin',step_road:'rainstep',step_gravel:'rainstep',step_grass:'rainstep',step_stone:'rainstep',step_wood:'step',step_tile:'step',dad_step:'dadstep',
-  bare_step:'barestep',car_door:'exit',engine:'exit',postbox:'lid',page:'note',handle:'lockopen',cloth:'window',window:'window',wind:'windgust',breath:'coldbreath',rocker:'rockcreak',cup:'cupclink',landline:'ringinside',floorcreak:'creak',radio_knob:'wheel',radio_power:'radio_off',photo:'photo'};
+  bare_step:'barestep',car_door:'exit',engine:'exit',postbox:'lid',page:'note',handle:'lockopen',cloth:'window',window:'window',wind:'windgust',breath:'coldbreath',rocker:'rockcreak',cup:'cupclink',landline:'ringinside',floorcreak:'creak',radio_knob:'wheel',radio_power:'radio_off',photo:'photo',step_floor:'step',cloth_rustle:'window',car_door_open:'exit',postbox_close:'lid',key_jingle:'key',photo_down:'photo',stir:'cupclink',handle_front:'lockrattle'};
  if(FALL[name]&&FALL[name]!==name){if(sample(FALL[name],o))return;name=FALL[name];}
  const out=o?at(o):tb;
  switch(name){
@@ -228,7 +236,7 @@ export function sound(settings){
   /* every scheduled one-shot (procedural pass-by, heartbeat thumps, recorded scare sfx) dies with the old transient bus */
   try{tb.gain.setTargetAtTime(0,t,.02);const old=tb;setTimeout(()=>{try{old.disconnect();}catch(e){}},120);}catch(e){}tb=a.createGain();tb.connect(fx);radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
   if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
- return {unlock,bed,play,volume,has,handle,hasFoley,suspend(){if(a&&a.state==='running')void a.suspend().catch(()=>{});},get tBus(){return tb;},radio,breath,heart,hush,at,rel,
+ return {unlock,bed,play,volume,has,handle,hasFoley,loop,suspend(){if(a&&a.state==='running')void a.suspend().catch(()=>{});},get tBus(){return tb;},radio,breath,heart,hush,at,rel,
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},

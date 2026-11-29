@@ -62,7 +62,7 @@ function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;eyesPointer=e
 function surface(next){
  const from=page;page=next;resetInput();
  if(from==='game'&&next!=='game'){/* pausing: every voice, loop and scheduled scare sound stops; subtitles go */
-  hushVoice();if(clockH){clockH.stop(.1);clockH=null;}if(ringH){ringH.stop(.1);ringH=null;}audio.hush();dialog=null;chatter.hidden=true;}
+  hushVoice();quietLoops();if(phoneH){phoneH.stop(.1);phoneH=null;if(s.a&&s.a.phone==='ringing'){s.a.phone='idle';s.a.phoneAt=s.age+2;}}if(clockH){clockH.stop(.1);clockH=null;}if(ringH){ringH.stop(.1);ringH=null;}audio.hush();dialog=null;chatter.hidden=true;}
  if(next==='game'&&from!=='game'&&s.w){audio.unlock();WATCH.resumed(s.w);}
  for(const view of ui.pages)view.hidden=view.dataset.trPage!==next;
  hud.hidden=next!=='game';
@@ -88,7 +88,7 @@ function begin(){
  world.reset();s=newRun();s.w=WATCH.newWatcher();s.d=DIR.newDirector();s.r=ROAM.newRoam();s.e=ENC.newEncounters();s.a=ALKA.newAlka();s.radio=newRadio(rand);s.lockDigits=[0,0,0,0];
  yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastScore=lastLives=-1;lastTarget=lastPhase=lastObj='';lastThunder=lastWipe=-1;intro=.39;dialog=null;chatter.hidden=true;cinema.style.opacity='1';curInput='';knownUse='';
  hushVoice();speakUntil=0;speaker='';timers=[];pullReady=0;winArmUntil=0;dadSeated=false;rideIx=0;overlay='';eyesStudio=null;eyelid=0;lidShown=-1;respawnFade=0;shakeUntil=shakeAmp=0;gutterUntil=0;heartLevel=0;ringNext=0;saidGate=waved=photoSeen=rideHum=false;lockCursor=0;
- hud.classList.remove('tr-scared');closeLetter();if(phoneH){phoneH.stop(.1);phoneH=null;}stepAcc=dadStep=0;windNext=0;roadT=-1;lettersShown=false;q('.tr-letters').hidden=true;q('.tr-end-hidden').hidden=true;
+ hud.classList.remove('tr-scared');closeLetter();quietLoops();if(phoneH){phoneH.stop(.1);phoneH=null;}stepAcc=dadStep=0;windNext=0;roadT=-1;lettersShown=false;q('.tr-letters').hidden=true;q('.tr-end-hidden').hidden=true;
  syncAlkaSpots();if(clockH)clockH.stop(.2);if(ringH)ringH.stop(.2);clockH=ringH=null;
  for(const k in fxT)fxT[k]=-1;vo.stop();puzzles.show('');eyesBox.hidden=true;scare.hidden=true;vlog.length=0;
  /* the drive: Mum and Dad talk; the radio switches itself on; Dad switches it off. Timed from the real line lengths. */
@@ -119,15 +119,15 @@ function behind(dist=1.4){const a=Math.PI*(2/3+rand()/3)*(rand()<.5?-1:1),fx=-Ma
 function shake(amp,sec){if(!settings.jumpscares)return;shakeAmp=Math.max(shakeAmp,amp);shakeUntil=Math.max(shakeUntil,s.age+sec);}
 function event(e){if(!e)return;
  switch(e){
- case 'parked':{/* Mum and Dad finish their talk, then Dad: "We're here… come with me." (stepping out cuts it short) */
+ case 'parked':audio.play('engine',{pan:.2});{/* Mum and Dad finish their talk, then Dad: "We're here… come with me." (stepping out cuts it short) */
   const d=voice('car_mum_2');later(d+.3,()=>{if(s.phase!=='parked')return;const d2=voice('car_dad_2');later(d2+.4,()=>{if(s.phase==='parked')voice('park_dad');});});}break;
- case 'exit':hushVoice();vo.release(RIDE_IDS.slice(0,7));vo.prefetch(OUT_IDS);yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('car_door');later(.9,()=>audio.play('car_door',{x:2.2,z:13.2}));later(.5,()=>voice('you_exit'));later(1.6,()=>audio.play('thunder'));break;
+ case 'exit':hushVoice();vo.release(RIDE_IDS.slice(0,7));vo.prefetch(OUT_IDS);yaw=pitch=tyaw=tpitch=0;intro=.30;audio.play('car_door_open');later(.9,()=>audio.play('car_door',{x:1.4,z:13.6}));later(.5,()=>voice('you_exit'));later(1.6,()=>audio.play('thunder'));break;
  case 'gatelocked':audio.play('chain',{x:0,z:8.2});if(!saidGate){saidGate=true;voice('gate_dad',dadAt());}break;
  case 'gatelocked2':audio.play('chain',{x:0,z:8.2});say('You','Chained shut. The key must be in the post box.',2.6);break;
- case 'crow':saidGate=true;audio.play('postbox',{x:-1.4,z:8.5});audio.play('crow',{x:-1.4,z:8.4});fxT.crow=s.age;fxT.key=s.age+.12;shake(.035,.45);HAPTICS.heavy();s.keyReady=false;
+ case 'crow':saidGate=true;audio.play('postbox',{x:-1.4,z:8.5});later(.8,()=>audio.play('postbox_close',{x:-1.4,z:8.5}));audio.play('crow',{x:-1.4,z:8.4});fxT.crow=s.age;fxT.key=s.age+.12;shake(.035,.45);HAPTICS.heavy();s.keyReady=false;
   later(.5,()=>{s.keyReady=true;});later(1.0,()=>voice('you_crow'));winArmUntil=s.age+20;break;
  case 'key':audio.play('key');HAPTICS.tap();break;
- case 'gate':audio.play('unlock',{x:0,z:8.2});later(.35,()=>audio.play('chain',{x:0,z:8.2}));later(.65,()=>audio.play('gate',{x:0,z:8.1}));later(1.3,()=>{s.dad.mode='in';s.dad.seg=0;});break;
+ case 'gate':audio.play('key_jingle',{x:0,z:8.3,vol:.7});audio.play('unlock',{x:0,z:8.2});later(.35,()=>audio.play('chain',{x:0,z:8.2}));later(.65,()=>audio.play('gate',{x:0,z:8.1}));later(1.3,()=>{s.dad.mode='in';s.dad.seg=0;});break;
  case 'call':voice('call_dad',dadAt());ringNext=2.4;break;
  case 'noanswer':if(ringH){ringH.stop(.3);ringH=null;}voice('noanswer_dad',dadAt());break;
  case 'knock':vo.prefetch(IN_IDS);audio.play('knock',{x:0,z:.05});
@@ -139,7 +139,7 @@ function event(e){if(!e)return;
   later(d+2.8,()=>{if(s.slammed)return;const d2=voice('foyer_dad',dadAt());later(d2+.2,()=>{if(!s.slammed){s.dad.mode='out';s.dad.seg=0;}});});
   s.slamAfter=d+2.8+vo.length('foyer_dad')-.6;}break;
  case 'slam':vo.release(OUT_IDS);ROAM.goInside(s.r);audio.play('slam',{x:0,z:0});shake(.03,.5);HAPTICS.heavy();later(.75,()=>voice('slam_you'));later(3.6,()=>audio.play('above'));WATCH.arm(s,s.w,rand);s.d.last=s.age;break;
- case 'photo':audio.play(e);voice('photo_you');ENC.bump(s.e,.1);break;
+ case 'photo':audio.play(e);later(2.6,()=>audio.play('photo_down',{x:-1.1,z:-3.3}));voice('photo_you');ENC.bump(s.e,.1);break;
  case 'photo_again':audio.play('photo');say('You','Aunt Alka… and the child, wearing my clothes.',3);break;
  case 'photo_alt':audio.play('photo');say('You','The child is gone from the photo.',3);break;
  case 'sign':say('You','Karanj Wadi… established 1938.',3.2);break;
@@ -245,7 +245,8 @@ function directorEvent(e){
  }
 }
 /* ---------- v7: view test, roaming sounds, encounters, Alka ---------- */
-let reflectT=0,alkaSynced=false;const road={x:-3.3,z:0};
+let reflectT=0,alkaSynced=false,rockNext=0;const loops={rain:null,wipers:null,rocker:null,steam:null};
+function quietLoops(){for(const k in loops)if(loops[k]){loops[k].stop(.2);loops[k]=null;}}const road={x:-3.3,z:0};
 /** angle (rad) of a world point off the centre of your view, or -1 when it's outside the view or behind a wall */
 function see(x,y,z,los=true){
  const cam=world.camera,dx=x-s.x,dy=y-CONFIG.walk.eye,dz=z-s.z,d=Math.hypot(dx,dz)||1e-3,cp=Math.cos(pitch);
@@ -259,7 +260,7 @@ function see(x,y,z,los=true){
 let bsCache=null,bsAt=-1;function barriersNow(){if(bsAt!==s.age){bsAt=s.age;bsCache=barriersOf(s);}return bsCache;}
 const ectx={yaw:0,rand,overlay:false,speaking:false,hunting:false,jumpscares:true,see:(x,y,z)=>see(x,y,z,s.slammed)},actx={rand,speaking:false,overlay:false,see:(x,y,z)=>see(x,y,z,true)};
 /** player footsteps by surface */
-function surfaceAt(x,z){if(z<.2)return z<-7.62?'wood':'tile';if(z<2.7)return 'wood';if(z<8.13)return Math.abs(x)<1.1?'stone':'grass';if(z<12.6)return 'gravel';return 'road';}
+function surfaceAt(x,z){if(z<.2)return z<-7.62?'floor':'tile';if(z<2.7)return 'wood';if(z<8.13)return Math.abs(x)<1.1?'stone':'grass';if(z<12.6)return 'gravel';return 'road';}
 function roamEmit(kind,x,z,zone){
  if(zone==='up'){audio.play(kind==='step'?'stepabove':'creakabove',{x,z,falloff:.25});return;}
  if(zone==='out'&&s.slammed)return;
@@ -463,8 +464,15 @@ function update(dt){
  audio.listen(s.x,s.z,yaw);
  const mode=rev&&s.t>1.1?'quiet':s.phase==='ride'?'drive':s.phase==='parked'?'park':s.z<-.20?'inside':'out';
  if(mode!==lastAudio||mode==='drive'&&Math.floor(s.age*5)!==Math.floor((s.age-dt)*5)){audio.bed(mode,s.age);lastAudio=mode;}
- const th=Math.floor((s.age+4.28)/11.4);if(th&&th!==lastThunder&&s.phase!=='reveal'){lastThunder=th;audio.play('thunder');}
- if(ride){const wp=Math.floor(s.age/.655);if(wp!==lastWipe){lastWipe=wp;audio.play('wiper');}}
+ const th=Math.floor((s.age+4.28)/11.4);if(th&&th!==lastThunder&&s.phase!=='reveal'){lastThunder=th;audio.play('thunder',s.z<-.2?{behind:.9,gain:.7}:undefined);}
+ /* loops: rain on the car roof + wipers while in the car; the rocking chair and the steaming chai inside */
+ if(ride){if(!loops.rain)loops.rain=audio.loop('rain_roof');if(!loops.wipers)loops.wipers=audio.loop('wipers');if(loops.rain)loops.rain.set(1);
+  if(loops.wipers)loops.wipers.set(s.phase==='ride'?1:.0);else{const wp=Math.floor(s.age/.655);if(wp!==lastWipe){lastWipe=wp;audio.play('wiper');}}}
+ else{if(loops.rain){loops.rain.stop(.6);loops.rain=null;}if(loops.wipers){loops.wipers.stop(.3);loops.wipers=null;}}
+ if(s.slammed&&s.phase!=='reveal'&&s.phase!=='done'){const R=ALKA.SPOT.rocker,C=ALKA.SPOT.chai;if(!loops.rocker)loops.rocker=audio.loop('rocker');if(!loops.steam)loops.steam=audio.loop('steam');
+  if(loops.rocker)loops.rocker.set(s.a.rock,R[0],R[2]);else if(s.a.rock>.4&&s.age>rockNext){rockNext=s.age+1.7;audio.play('rockcreak',{x:R[0],z:R[2],gain:s.a.rock});}
+  if(loops.steam)loops.steam.set(Math.max(0,1-Math.hypot(s.x-C[0],s.z-C[2])/2.5),C[0],C[2]);}
+ else{for(const k of ['rocker','steam'])if(loops[k]){loops[k].stop(.5);loops[k]=null;}}
  /* warning cues: heartbeat, breathing from her side, guttering lanterns, a pulsing vignette */
  if(warnOn){const k=w.state==='warn'?Math.min(1,w.t/w.warnLen):1;audio.heart(w.state==='warn'?72+70*k:118,.55+.45*k);audio.breath(w.state==='warn'?.6+.4*k:.45,w.x,w.z,vo.buffer('watcher_breath'));}
  else if(heartLevel>0){heartLevel=Math.max(0,heartLevel-dt*.35);audio.heart(heartLevel>.05?60+50*heartLevel:0,heartLevel);audio.breath(0,w.x,w.z,null);}
@@ -525,7 +533,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
   radio:s.radio&&{p:s.radio.p,target:s.radio.target,hold:s.radio.hold,locked:s.radio.locked,clear:s.radio.clear,time:s.radio.time},overlay,
   presence:s.w&&{state:s.w.state,t:s.w.t,kind:s.w.kind,count:s.w.count,survived:s.w.survived,caught:s.w.caught,randomLeft:s.w.randomLeft,nextRandom:s.w.nextRandom,x:s.w.x,z:s.w.z},
   eyes:eyesClosed(),eyelid,speaking:speaking(),speaker,dad:{...s.dad},director:s.d&&{last:s.d.last,budget:s.d.budget,log:s.d.log.slice(),enabled:s.d.enabled},
-  enc:s.e&&{...ENC.stats(s.e),type:s.e.type,vis:s.e.vis,x:s.e.x,z:s.e.z,log:s.e.log.slice(-40),next:s.e.next},roam:s.r&&{x:s.r.x,z:s.r.z,zone:s.r.zone,node:s.r.node,steps:s.r.steps},
+  enc:s.e&&{...ENC.stats(s.e),type:s.e.type,vis:s.e.vis,x:s.e.x,z:s.e.z,log:s.e.log.slice(),next:s.e.next},roam:s.r&&{x:s.r.x,z:s.r.z,zone:s.r.zone,node:s.r.node,steps:s.r.steps},
   alka:s.a&&{shawl:s.a.shawl,rock:+s.a.rock.toFixed(2),phone:s.a.phone,letters:s.a.letters.slice(),frost:s.a.frostT},letterOpen,
     vo:{count:vo.count,loaded:vo.loaded,decoded:vo.decoded,started:vo.started,sfx:audio.samples},world:world?{hasWatcher:world.hasWatcher,hasProps:world.hasProps,anims:world.anims}:null,rideLen:s.rideLen}),
  step(seconds,codes=[]){if(loop.paused||page!=='game')return;for(const code of codes)keys.add(code);needsFrame=true;stepping=true;try{for(let i=0;i<Math.round(seconds*60)&&page==='game';i++)update(1/60);}finally{stepping=false;}keys.clear();},

@@ -94,11 +94,12 @@ function abort(e){e.type='';e.vis=false;return '';}
  * jumpscares}. emit(event,data) events: start/end/fake/hunt/behind/reflect/face/move/vanish.
  */
 export function update(s,e,dt,ctx,emit){
-  if(!e.enabled||['reveal','done','ride','parked'].includes(s.phase)){if(e.type&&e.type!=='hunt')end(s,e,emit,false);return;}
-  /* tension: time inside, more with a puzzle open */
-  if(s.slammed)bump(e,dt*(ctx.overlay?.012:.004));
+  if(['reveal','done','ride','parked'].includes(s.phase)){if(e.type&&e.type!=='hunt')end(s,e,emit,false);return;}
   if(e.type==='hunt'){if(!ctx.hunting)end(s,e,emit,false);return;}
   if(e.type){e.t+=dt;step(s,e,dt,ctx,emit);return;}
+  if(!e.enabled)return;
+  /* tension: time inside, more with a puzzle open */
+  if(s.slammed)bump(e,dt*(ctx.overlay?.012:.004));
   if(e.next<0){schedule(s,e,ctx);return;}
   if(s.age<e.next||ctx.hunting||ctx.speaking)return;
   schedule(s,e,ctx);

@@ -172,7 +172,8 @@ export function findTarget(s,yaw,reach,pitch=0){
     if(id==='sign'?pitch<.28:(id==='front'&&pitch>.4))continue;
     const r=id==='sign'?reach+2.2:reach;
     const a=id==='dad'?s.dad:targets[id], dx=a.x-s.x,dz=a.z-s.z,d=Math.hypot(dx,dz),dot=d<.001?1:(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d;
-    const quality=d-.92*dot-(id===g?.14:0);
+    /* what you aim at wins over what's merely nearer (several of Alka's things sit close to the puzzles) */
+    const quality=d*.5-2*dot-(id===g?.14:0);
     if(d<=r&&dot>(d<.75?-.62:.52)&&quality<value&&sight(s,a.x,a.z,id)){best=id;value=quality;}
   }
   return best;

@@ -24,47 +24,87 @@ Threat: **The Watcher**. Voices: **Indian English**.
 
 Optional examine targets stay: window ("Nobody is behind the wheel"). The car is now empty: Mum is gone too.
 
-## 2. The Watcher (lives)
+## 2. The Watcher (v7: she roams; lives only from a Hunt)
 
-- **Presence events:** scripted ones (radio, third wrong code, one random after the photo in the foyer or corridor), plus a random one every 45–80 s while inside after the front door slams (at most 4 per run). None during dialogue lock-in or the reveal.
-- **Warning (2.6 s), what the player senses:**
-  - lanterns flicker and dim;
-  - heartbeat thuds start;
-  - her wet, ragged breathing comes from one side (stereo);
-  - the screen vignette pulses;
-  - a soft pulsing **"CLOSE YOUR EYES"** icon (an eye glyph) appears and pulses above USE.
-- **Survive:** **hold** the eye button (or hold `C` / Space on desktop) before the warning ends, and keep holding for ~3.5 s.
-  - The screen goes black and you hear her walk past, whispering, with a cold breath at the close point.
-  - Let go early and she is still there: you have 0.5 s to close again.
-- **Caught:**
-  - **jumpscare:** a full-screen lunge of her face (model close-up), a scream sting and a camera shake;
-  - then the screen cuts to black, the "You're late." whisper plays, and you **lose a life**.
-- **Lives:** shown as **3 brass diya (oil lamp) icons** in the HUD next to the milestone ticks; a lost life snuffs one out.
-  - Losing a life respawns you at the last ◆ checkpoint with puzzle state kept.
-  - **0 lives = GAME OVER** screen: "She found you." Options: *Try again* (restart chapter) or *Main menu*.
-- **Visual:** a pale, too-thin woman in a grey-white wet saree with long black wet hair over her face. She stands in a doorway, at the end of the corridor, or behind the player during the warning. During close-eyes she walks past and is gone. Only visible during events.
+**She is always somewhere** (`game/src/roam.js`). Her position lives on a waypoint graph:
+- foyer, hall and back room;
+- upstairs (never walkable, only heard);
+- outside: the garden and the tree line by the gate.
 
-## 3. Scare director (unexpected but fair)
+She walks node to node at 0.55 m/s and pauses 4–12 s at each. Unless an encounter brings her in, she keeps to rooms you are not in.
+- Before the slam she is outside. When the front door slams she moves upstairs, and from then on she roams the inside and upstairs.
+- **Audible at her real spot (3D panned):** bare-foot steps (`bhootni_step_N`, one every 0.78 m); floorboard creaks and knocks inside the walls (`floor_creak_N`, `bhootni_knock_wall_N`) every 8–22 s while she is still.
+- When she is upstairs, each step comes through the ceiling (low-passed thump above her position).
+- The model is drawn, and its skeleton animated, only while an encounter shows her.
 
-The director is a small timeline that fires **unexpected sounds and micro-events**, not tied to the player's input:
+**Encounters** (`game/src/encounters.js`):
 
-- door creaks;
-- a knock from inside a wall;
-- the front door slam;
-- footsteps above;
-- a whisper of your name panned 120–180° behind you;
-- a child giggle;
-- the clock chiming 13 times;
-- a ceiling-dust puff;
-- the lantern guttering;
-- something running past the end of the corridor (a 0.3 s silhouette);
-- the photo change.
+| Type | What happens | Hurts? |
+|---|---|---|
+| Glimpse | She crosses a doorway or the end of the hall at 2.2 m/s, 13–55° off the centre of your view. Looking straight at her ends it. | No |
+| Look-away | She appears in your room, out of view, 2.6–5.5 m away. Once seen she stands still (`watcher_stand`). Look away for 0.6 s: 40 % she is gone, otherwise she is 40 % closer. The **3rd approach escalates to a Hunt** from where she stands. | Only via the escalated Hunt |
+| Behind you | Two bare steps and a breath ~1.25 m behind you. Turn: nothing; with Jumpscares on, 35 % her face for 2 frames plus a small sting. | No |
+| Reflection | Her figure appears in the window glass, the photo's glass or the radio's dial face, as if standing behind you. It is the real model rendered once to a texture. It lasts until you turn away or 6 s pass. | No |
+| Peek | Her head leans out from a doorframe (hall entrance, end of the hall, back-room door) for ~1.6 s, then pulls back. Holding your gaze on her pulls her back early. | No |
+| Hunt | The existing close-your-eyes presence, but she **walks in** during the 2.6 s warning: from her real spot if it is in your room with line of sight, otherwise from the doorway nearest to where she was. | **Yes: the 3 lives** |
+| Outside | A pale figure between the trees by the gate (from the gate until the knock, at most 2). In the drive: a figure at the roadside passing the car's side window, once. | No |
 
-**Rules:**
-- Cooldown of at least 12 s between scares.
-- Never during voiced dialogue.
-- Puzzle UIs raise the scare chance: the jumpscare budget is spent mostly **while solving puzzles** (radio, lock), as the client asked.
-- Every scare is skippable by accessibility: Settings gets a **"Jumpscares"** on/off toggle; off still plays the sounds but without full-screen flashes.
+**AI director:**
+- Tension runs 0–1. It rises 0.004/s inside, 0.012/s with a puzzle or a letter open, and +0.08–0.12 on puzzle progress. It drops 0.35 after an encounter, 0.6 after a Hunt and 0.08 after a fake-out.
+- The next beat fires at random within 25–70 s; the window shrinks as tension rises and is ×0.55 while a puzzle is open.
+- About **1 in 3 beats is a fake-out** with no ghost: creak, wall knock at her position, light flicker, the back-room door drifting, steps above, dust, giggle, name whisper, or the clock (once). Outside: wind gusts and a branch.
+- The same encounter type never comes twice in a row.
+- While a puzzle overlay is open only *behind you*, *hunt* and fake-outs fire (the card covers the view).
+- No encounter starts while someone is speaking.
+- YOU reactions follow ~45 % of encounters: `you_who`, `you_saw`, `you_aunt`, `you_behind`, `you_nothing`, plus `watcher_laugh_soft` after some look-aways.
+
+**Hunts:**
+- Scripted: once mid-radio (when the signal clears past 50 % or after 2.6 s of tuning; the radio cannot lock in before it) and on the third wrong code.
+- Director hunts: weight 0.4 + 3·tension², at least 45 s apart, at most 4, and none for 60 s after you are caught.
+
+**Unchanged from v6:**
+- Room bounds and line of sight; nothing inside walls or furniture.
+- She never passes closer than 0.9 m.
+- A 1.5 s grace after pause or backgrounding.
+- Events are cancelled when the reveal starts, and the mirror is blocked during one.
+- The Jumpscares setting (off: no lunge, no face frames or flashes; glimpses stay).
+- Warning cues: flicker, heartbeat, breathing, vignette, the eye button.
+- Caught: lunge, scream at 0.35 s, black, "You're late."; then a life lost and a respawn at the ◆ checkpoint.
+- 3 diya lives, and GAME OVER: "She found you."
+
+## 3. Aunt Alka: present, never seen (v7)
+
+**Traces** (`game/src/alka.js`; drawn by `props.js` from `alka_props.glb` nodes, with placeholders until it ships):
+- **Chai** on the photo console, steaming; a quiet `chai_steam_hiss` loop when you are near. Examine: `you_chai`.
+- **Shawl** on the chair. After the radio is tuned, the first time neither the chair nor the hall rail is in view, it moves to the rail. Examine: `you_shawl`.
+- **Rocking chair** in the foyer corner: it rocks with the `rocking_chair_loop` creak and settles within ~0.7 s while you look at it.
+- **Wet chappals** and a puddle inside the door (examine: subtitle).
+- **A shadow behind the frosted upstairs glass** every 7–12 s while you wait at the door (ring, knock).
+- **Humming** (`alka_hum`, sometimes `alka_call_far`) from a room you can't reach, every 70–110 s inside.
+- **The landline** rings 8–16 s after the ledger and keeps ringing up to 24 s (`landline_ring`). Answer it: nobody; 1.6 s of silence, then breathing at your ear, then `you_nothing`.
+
+**Letters:**
+- There are 3 pages: the first by the post box (it falls out with the key), the second on the radio table, the third on the hall floor by the back-room door.
+- Each opens an overlay (`assets/ui/letter_N.png`, or a paper card with the text) and Alka reads it (`letter_1..3`).
+- The HUD shows ✉ x/3 from the first letter on. The third letter is followed by `you_letters`.
+- **All 3 found:** the end card gets the hidden line `ending_letters`, voiced.
+
+**Foley** (`assets/audio/sfx`, ids per `blender/vo/sfx_v7.md`, random variant, never the same twice, ±6 % pitch):
+- **Front door:** 3 knocks, then the answering `door_knock_inside` from inside 1.7 s later, then "Three knocks…", then `door_alka`. The door opens with `door_creak`.
+- **Footsteps by surface:** road, gravel (yard outside the wall), stone (the gate→veranda path), wet grass, veranda wood, foyer/hall tile, back-room wood floor.
+- **Characters:** Dad's steps while he walks; his car door when he gets back in.
+- **Car:** door open/close on stepping out; engine stop when parked; `car_rain_roof_loop` and `car_wiper_loop` in the car.
+- **Puzzle and room objects:**
+  - gate: key jingle, padlock, chain, then the gate creak;
+  - post box: lid open and close;
+  - photo: pick up and set down;
+  - radio: power, then knob clicks while tuning;
+  - ledger: pages;
+  - lock: wheels, `lock_wheel_open`;
+  - back-room door: handle and creak;
+  - mirror: cloth pull.
+- **Weather:** window rattle; thunder variants (muffled indoors); wind gusts outside.
+- **Fallbacks:** every sound has a procedural fallback if its file is missing.
 
 ## 4. NPC animation contract (`characters_*.glb`, skinned)
 
