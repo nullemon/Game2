@@ -4,6 +4,29 @@ The source is *The Room I Never Should Have Entered*, a real-life account by **O
 
 Credits line on the title card and end card: **"Based on a real-life experience by Om Sakalkar."**
 
+## The account is the PREMISE, not a script (user, latest)
+The story revolves around Om's account, but the game is free to **add new scary elements and puzzles** on top of it. The account's beats are the spine: arrival, evening, dinner, power cut and stories, midnight touch, siblings won't wake, empty house, rooftop, the room, "we were on the rooftop".
+
+Between and around those beats, add original horror set-pieces and puzzles. The Midnight chapter especially should be a full horror level, not a short walk.
+
+### Midnight puzzles (ideas; the gameplay agent decides the final set)
+- **Fuse box:** the power is out. Find 3 fuses around the dark house (one is on the rooftop) to restore one circuit. The lights flicker on, and she's standing at the end of the hall, then everything blows again.
+- **Radio:** tune the old radio, reusing the v6 puzzle. Through the static, Mom's voice says "We're on the roof, beta, come up"; on the roof, nobody is there.
+- **Locked door to the room:** a lock (reuse the brass lock puzzle) whose code is pieced together from things seen earlier in the evening, such as the photo, the dinner-table count and the calendar.
+- **Waking the siblings:** try different things (splash water, the phone alarm). Each one fails in a creepier way.
+- **Hallway loop:** the hallway repeats. Notice what changes each loop (the photo, a door that's open or shut, her standing closer) to escape.
+- **Hide:** when she hunts, close your eyes (3 lives) or hide under the bed or in the cupboard, holding your breath (hold the button, but not too long).
+
+### More original scares
+- The family photo changes over the night.
+- Your sister's voice calls you from the kitchen while she's asleep beside you.
+- The phone shows a missed call from Mom… at 3:00 AM, with the ringtone coming from the room.
+- Wet footprints appear on the floor ahead of the torch.
+- The TV turns on to static and she's in the snow.
+- A child's laugh comes from the rooftop water tank.
+- Doors slam in sequence down the hallway.
+- She's under the bed you're hiding under.
+
 ## Decisions (answered by the user)
 - **Follow the story from arriving home.** The journey is kept short; from the arrival on, the game follows the account beat by beat.
 - **The ghost is visible and MUCH scarier.** The user said the current game isn't scary enough. The quiet beats from the account (touch, siblings that won't wake, empty house, whisper) are the build-up. She is really there, and seen:
@@ -198,4 +221,4 @@ The house is lit and warm, with the power on. Chores are simple, friendly puzzle
   - zone streaming;
   - pause handling;
   - subtitles and the voice queue.
-- **Removed as story beats:** the radio tuning puzzle, the 1938 lock and the mirror reveal. Their props can stay as set dressing, and the radio can become the lullaby source at midnight.
+- **Puzzles:** the radio, lock and post-box puzzles can be reused and re-themed in the new chapters, especially Midnight. The mirror reveal ending is replaced by the account's ending, but the covered mirror can stay as a scare.
