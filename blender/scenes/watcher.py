@@ -23,7 +23,9 @@ WALK_T = 2.4                 # s per creeping cycle (two steps)
 WALK_V = .36                 # m/s root speed for watcher_walk at 1x
 LUNGE_Z = .55                # m the root travels forward during watcher_lunge
 LUNGE_FACE_ELEV = .06        # rad: face direction during the lunge (0 = level, + = up)
-HAIR_PART, HAIR_BACK = .97, .62   # lunge hair sweep (aim = sideways part, -1 down, backward)
+HAIR_PART, HAIR_BACK = .97, .62
+GLIDE_V = 1.6                # m/s root speed for watcher_glimpse_walk
+TURN_V = .7 / 1.05           # m/s root speed during the 2 steps of watcher_turn_away (from 0.95 s, toward +Z)   # lunge hair sweep (aim = sideways part, -1 down, backward)
 SKIN = (.66, .66, .65)       # sRGB median skin tone: pale grey
 
 
@@ -601,8 +603,147 @@ def clips(ctx):
     def idle_hair(t, rig):
         return hang(0, .03, .05 * math.sin(2 * math.pi * t / TI))(t, rig)
 
+    def hair(part=0.0, back=0.0, sway=0.0, follow=0.0):
+        out = {}
+        for s_, sx in (('l', 1), ('r', -1)):
+            out['hair_' + s_] = dict(aim_mh=np.array([sx * part + sway, -1, -back]), follow=follow)
+        return out
+
+    def twitch_curls(a0, s, t, times, amt=1.0):
+        """fingers flick (curl in/out) around the given times"""
+        k = 0.0
+        for t0 in times:
+            k = max(k, A.keys(t, [(t0 - .06, 0), (t0, 1), (t0 + .14, .3), (t0 + .3, 0)]) if t0 - .06 <= t <= t0 + .3 else 0)
+        c = dict(a0.curls)
+        if k > 0:
+            for f, (a, b, d) in (('index', (.10, .18, .25)), ('middle', (.16, .24, .3)), ('ring', (.24, .3, .32))):
+                c[f] = A.curl_R(rig0, s, f, (a + .55 * k * amt, b + .7 * k * amt, d + .5 * k * amt))
+        return c
+
+    # ---------------- peek (3.0 s): hidden behind a doorframe edge on her LEFT, the left hand curls round
+    # the edge, she leans her head and shoulder out past it (head tilted far over), holds, snaps back
+    TP = 3.0
+    grip = A.ArmPose((2.1, .6, 2.4), nrm((.15, .55, 1)), nrm((-1, .1, -.1)), (.8, -.4, -.6), claw('l', .9))
+
+    def peek(rig, t):
+        k = A.keys(t, [(0, 0), (.35, 0), (1.15, 1), (2.15, 1), (2.45, .15), (2.6, 0), (3.0, 0)])
+        trem = .015 * math.sin(t * 37) * (1.2 < t < 2.2)
+        hips(rig, shift=(1.1 * k, -.12 * k, 0), roll=-.05 * k)
+        spine(rig, roll=-.42 * k, pitch=.04 * k, yaw=.10 * k, share=(.2, .35, .45))
+        look(rig, roll=-.45 * k + trem, yaw=-.30 * k + trem, pitch=-.42 * k + .05, neck_share=.5)
+        kh = A.keys(t, [(0, 0), (.15, 0), (.6, 1), (2.3, 1), (2.7, 0)])
+        A.apply_arm(rig, 'l', A.blend_arm(armL, grip, kh))
+        A.apply_arm(rig, 'r', A.ArmPose(armR.rel, armR.hd, armR.pn, armR.pole, twitch_curls(armR, 'r', t, (1.6,))))
+        st.legs(rig)
+
+    def peek_hair(t, rig):
+        k = A.keys(t, [(0, 0), (.35, 0), (1.15, 1), (2.15, 1), (2.6, 0)])
+        return hair(part=.3 * k, back=.55 * k, sway=.85 * k)
+
+    # ---------------- stand (6 s loop): dead still, a slow head tilt, fingers twitch
+    TS = 6.0
+
+    def stand(rig, t):
+        tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
+        jerk = A.keys(t, [(0, 0), (3.9, 0), (3.95, .08), (4.1, 0)], TS)
+        look(rig, roll=-tilt - jerk, pitch=-.32 * min(1, tilt / .3) + .03, yaw=.04 * tilt, neck_share=.45)
+        breathe(rig, t, 3.0, .25)
+        for s, a0, tw in (('l', armL, (2.2, 5.1)), ('r', armR, (.8, 3.3, 3.45))):
+            A.apply_arm(rig, s, A.ArmPose(a0.rel, a0.hd, a0.pn, a0.pole, twitch_curls(a0, s, t, tw)))
+        st.legs(rig)
+
+    def stand_hair(t, rig):
+        tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
+        return hair(part=.42 + .1 * tilt, back=.42, sway=-.3 * tilt)
+
+    # ---------------- turn away (2.0 s): turns her back (180 deg, two shuffling steps), then 2 steps away
+    TT_ = 2.0
+    TURN_STRIDE = 7.0            # dm per 2 steps
+    TURN_WT = 1.05               # s for those two steps
+    c0 = rig0.head['Root'].copy()
+
+    def turn(rig, t):
+        yaw = math.pi * A.keys(t, [(0, 0), (.12, 0), (.85, 1), (2.0, 1)])
+        yl = math.pi * A.keys(t, [(0, 0), (.45, 0), (.8, 1), (2.0, 1)])       # left foot follows
+        yr = math.pi * A.keys(t, [(0, 0), (.15, 0), (.5, 1), (2.0, 1)])       # right foot leads
+        rig.R['Root'] = rotm(Y, yaw) @ rig.R['Root']
+        rig.fk()
+        hips(rig, shift=(0, -.15 - .1 * A.keys(t, [(0, 0), (.3, 1), (.9, 1), (1.0, 0)]), 0), pitch=.06)
+        spine(rig, pitch=.10, yaw=-.15 * math.sin(math.pi * min(1, t / .85)))
+        look(rig, pitch=.15, roll=.12, yaw=.35 * math.sin(math.pi * min(1, t / .9)), neck_share=.5)
+        ank, fR, bR = {}, {}, {}
+        for s_, ya, t0 in (('l', yl, .45), ('r', yr, .15)):
+            Ry = rotm(Y, ya)
+            lift = .45 * math.sin(math.pi * min(1, max(0, (t - t0) / .35)))
+            ank[s_] = c0 + Ry @ (st.ank[s_] - c0) + np.array([0, lift, 0])
+            fR[s_] = Ry @ st.footR[s_]
+            bR[s_] = Ry @ st.ballR[s_]
+        w = A.keys(t, [(0, 0), (.85, 0), (1.0, 1), (2.0, 1)])
+        if w > 0:
+            p = max(0.0, (t - .95) / TURN_WT) % 1.0
+            wa, wf, wb = A.walk_feet(st, p, TURN_STRIDE, step_w=.75, lift=.4, heel_up=.3, toe_up=.1, stance=.62)
+            Rt = rotm(Y, math.pi)
+            for s_ in 'lr':
+                ank[s_] = ank[s_] * (1 - w) + (c0 + Rt @ (wa[s_] - c0)) * w
+                fR[s_] = A.slerp_m(fR[s_], Rt @ wf[s_], w)
+                bR[s_] = A.slerp_m(bR[s_], Rt @ wb[s_], w)
+        st.legs(rig, ank, fR, bR)
+        for s_, a0 in (('l', armL), ('r', armR)):
+            A.apply_arm(rig, s_, a0)
+
+    def turn_hair(t, rig):
+        return hair(sway=.0, back=.1)
+
+    # ---------------- glimpse walk (1.6 s loop = 2 cycles): fast, gliding, the upper body does not bob
+    GT = .8
+    GSTRIDE = GLIDE_V * GT * 10
+
+    def glide(rig, t):
+        p = (t / GT) % 1.0
+        hips(rig, shift=(0, -.55, -.1), pitch=.05)
+        spine(rig, pitch=.04, roll=.0)
+        rig.fk()
+        rig.set_world('head', rotm(X, .25) @ rotm(Z, .12) @ st.headR)
+        ank, fR, bR = A.walk_feet(st, p, GSTRIDE, step_w=.7, lift=.18, heel_up=.12, toe_up=.04, stance=.55)
+        ctx.setdefault('ik_err_g', []).append(st.legs(rig, ank, fR, bR))
+        for s_, a0 in (('l', armL), ('r', armR)):
+            A.apply_arm(rig, s_, A.ArmPose(rotm(X, .08) @ a0.rel, a0.hd, a0.pn, a0.pole, a0.curls))
+
+    def glide_hair(t, rig):
+        return hair(back=.35)
+
+    # ---------------- crouch (4.0 s loop): squatting in a corner, arms round the knees, rocking
+    TC = 4.0
+
+    def crouch(rig, t):
+        r = math.sin(2 * math.pi * t / (TC / 2))
+        hips(rig, shift=(0, -5.0, -1.3 + .25 * r), pitch=.12 + .06 * r)
+        spine(rig, pitch=.22 + .10 * r)
+        twitch = A.keys(t, [(0, 0), (2.9, 0), (2.96, 1), (3.15, 0)])
+        look(rig, pitch=-.15 + .08 * r, roll=-.35 - .15 * twitch, yaw=.1 * twitch, neck_share=.5)
+        ank, fR = dict(st.ank), dict(st.footR)
+        for s_, sx in (('l', 1), ('r', -1)):
+            ank[s_] = st.ank[s_] + np.array([sx * .25, 0, .9])
+        st.legs(rig, ank, fR)
+        rig.fk()
+        for s_, sx in (('l', 1), ('r', -1)):
+            kn = rig.gpos('calf_' + s_)
+            Rc = rig.grot('spine_03')
+            sh = rig.gpos('upperarm_' + s_)
+            wr = kn + np.array([-sx * .55, -.15, .9])
+            A.apply_arm(rig, s_, A.ArmPose(Rc.T @ (wr - sh), Rc.T @ nrm(np.array([-sx, -.3, .2])), Rc.T @ nrm(np.array([0, -.2, -1])),
+                                           Rc.T @ np.array([sx * 1.0, -.2, -.6]), twitch_curls(armL if s_ == 'l' else armR, s_, t, (1.4,) if s_ == 'r' else ())))
+
+    def crouch_hair(t, rig):
+        return hair(part=.3, back=.3)
+
     return [A.Clip('watcher_idle', TI, idle, extra=idle_hair), A.Clip('watcher_walk', WALK_T, walk, extra=walk_hair),
-            A.Clip('watcher_lunge', TL, lunge, loop=False, extra=lunge_hair)]
+            A.Clip('watcher_lunge', TL, lunge, loop=False, extra=lunge_hair),
+            A.Clip('watcher_peek', TP, peek, loop=False, extra=peek_hair),
+            A.Clip('watcher_stand', TS, stand, extra=stand_hair),
+            A.Clip('watcher_turn_away', TT_, turn, loop=False, extra=turn_hair),
+            A.Clip('watcher_glimpse_walk', 2 * GT, glide, extra=glide_hair),
+            A.Clip('watcher_crouch', TC, crouch, extra=crouch_hair)]
 
 
 # ------------------------------------------------------------------ previews
@@ -610,9 +751,23 @@ def clips(ctx):
 def previews(arm, tier):
     import bpy
     tag = '' if tier == 'hd' else '_light'
-    for clip, n in (('watcher_idle', 7), ('watcher_walk', 8), ('watcher_lunge', 8)):
+    for clip, n in (('watcher_idle', 7), ('watcher_walk', 8), ('watcher_lunge', 8), ('watcher_peek', 7), ('watcher_stand', 7),
+                    ('watcher_turn_away', 7), ('watcher_glimpse_walk', 7), ('watcher_crouch', 7)):
         A.clip_strip(os.path.join(PREV, f'anim_{clip}_front{tag}.png'), arm, clip, n, (.5, 1.45, -3.0), (0, .95, 0), res=(200, 340), samples=10, lens=32)
         A.clip_strip(os.path.join(PREV, f'anim_{clip}_side{tag}.png'), arm, clip, n, (-3.2, 1.2, -.6), (0, .9, -.3), res=(200, 340), samples=10, lens=30)
+    from PIL import Image
+    rows = [Image.open(os.path.join(PREV, f'anim_{c}_front{tag}.png')) for c in
+            ('watcher_peek', 'watcher_stand', 'watcher_turn_away', 'watcher_glimpse_walk', 'watcher_crouch')]
+    sheet = Image.new('RGB', (max(r.width for r in rows), sum(r.height for r in rows)))
+    y = 0
+    for r in rows:
+        sheet.paste(r, (0, y))
+        y += r.height
+    sheet.save(os.path.join(PREV, f'anim_watcher_v7_sheet{tag}.png'))
+    for c, f, e, l in (('watcher_peek', 48, (0, 1.6, -1.3), (-.15, 1.5, 0)), ('watcher_stand', 120, (0, 1.65, -1.1), (0, 1.55, 0)),
+                       ('watcher_crouch', 30, (.3, .8, -1.6), (0, .5, 0))):
+        A.play(arm, c, f)
+        mh.qa_render(os.path.join(PREV, f'anim_{c}_face{tag}.png'), e, l, lens=35, res=(360, 420), samples=16)
     # key poses: face close-ups (the jumpscare frame) and a full-body still in the baked light
     lunge_check(arm, os.path.join(PREV, f'anim_watcher_lunge_headcam{tag}.png'))
     lunge_check(arm, os.path.join(PREV, f'anim_watcher_lunge_headcam_wide{tag}.png'), dist=1.1)

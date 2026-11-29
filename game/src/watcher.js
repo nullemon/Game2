@@ -7,16 +7,16 @@
    inside the rooms, clear of walls/furniture, and never closer than 0.9 m to the player. No valid spot → retry in 3 s. */
 import { freeAt, barriers } from './rules.js';
 export const W={WARN:2.6,FIRST:.8,PASS:3.5,GRACE:.5,LUNGE:1.0,BLACK:1.8,FADE:.9,RANDOM_MIN:45,RANDOM_MAX:80,RANDOM_CAP:4,GAP:20,RETRY:3,RESUME:1.5,SIDE:.9};
-export function newWatcher(){return {state:'idle',t:0,kind:'',x:0,z:-6,yaw:0,ax:0,az:0,mx:0,mz:0,bx:0,bz:0,grace:0,hold:0,closedFor:0,randomLeft:W.RANDOM_CAP,nextRandom:-1,afterPhoto:-1,lastEnd:-99,retryAt:-1,forcedRadio:false,forcedLock:false,count:0,survived:0,caught:0,failed:0,warnLen:W.WARN,enabled:true};}
+export function newWatcher(){return {state:'idle',t:0,kind:'',x:0,z:-6,yaw:0,ax:0,az:0,mx:0,mz:0,bx:0,bz:0,grace:0,hold:0,closedFor:0,randomLeft:W.RANDOM_CAP,nextRandom:-1,afterPhoto:-1,lastEnd:-99,retryAt:-1,forcedRadio:false,forcedLock:false,autoRandom:false,ex:0,ez:0,walking:false,count:0,survived:0,caught:0,failed:0,warnLen:W.WARN,enabled:true};}
 /* rooms: [minX, maxX, minZ, maxZ] */
 export const ROOMS={foyer:[-5.3,5.3,-5.1,-.4],hall:[-1.25,1.25,-7.45,-5.5],back:[-2.25,2.25,-12.1,-7.9]};
-const MIN_D={foyer:2.0,hall:1.2,back:1.5};
+export const MIN_D={foyer:2.0,hall:1.2,back:1.5};
 /* named spots she likes: doorways, the end of the corridor, corners */
 const SPOTS={foyer:[[0,-4.7],[-.9,-.75],[4.4,-3.9],[-4.4,-3.9],[3.9,-1.2]],hall:[[0,-7.25],[0,-5.65]],back:[[0,-8.15],[1.75,-9.9],[-1.6,-9.4],[1.2,-11.0]]};
 export function zoneOf(z){return z<-7.62?'back':z<-5.35?'hall':'foyer';}
-const inRoom=(x,z,r=.15)=>{for(const k in ROOMS){const b=ROOMS[k];if(x>b[0]+r&&x<b[1]-r&&z>b[2]+r&&z<b[3]-r)return k;}return '';};
+export const inRoom=(x,z,r=.15)=>{for(const k in ROOMS){const b=ROOMS[k];if(x>b[0]+r&&x<b[1]-r&&z>b[2]+r&&z<b[3]-r)return k;}return '';};
 /** straight line a→b crosses no wall/furniture box and stays in the rooms (doorways between rooms are allowed) */
-function clear(bs,ax,az,bx,bz,skipEnd=0){
+export function clear(bs,ax,az,bx,bz,skipEnd=0){
   const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.1));
   for(let i=0;i<=n;i++){const f=i/n;if(d*(1-f)<skipEnd)break;const x=ax+(bx-ax)*f,z=az+(bz-az)*f;
     if(!inRoom(x,z,0)&&!(Math.abs(x)<.7&&((z<-5.0&&z>-5.6)||(z<-7.3&&z>-8.0))))return false;
@@ -26,7 +26,7 @@ function clear(bs,ax,az,bx,bz,skipEnd=0){
 const segFree=(s,bs,ax,az,bx,bz)=>{const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.12));for(let i=0;i<=n;i++){const f=i/n,x=ax+(bx-ax)*f,z=az+(bz-az)*f;if(!inRoom(x,z,.1)&&!(Math.abs(x)<.6&&((z<-5.0&&z>-5.6)||(z<-7.3&&z>-8.0))))return false;if(!freeAt(s,x,z,bs,.18))return false;}return true;};
 /** distance from point p to segment a→b */
 function segDist(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1e-6,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/l2));return Math.hypot(ax+dx*t-px,az+dz*t-pz);}
-function valid(s,bs,x,z,zone){
+export function valid(s,bs,x,z,zone){
   const b=ROOMS[zoneOf(z)];if(!(x>b[0]+.25&&x<b[1]-.25&&z>b[2]+.25&&z<b[3]-.25))return false;
   const d=Math.hypot(x-s.x,z-s.z);if(d<MIN_D[zone]||d>7.5)return false;
   return freeAt(s,x,z,bs,.3)&&clear(bs,x,z,s.x,s.z,.3);
@@ -62,8 +62,20 @@ function place(s,w,rand){
 /** can an event start now? (inside after the slam, not in a cutscene or a voiced line) */
 export function canStart(s,w,speaking){return w.enabled&&w.state==='idle'&&s.slammed&&!['reveal','done'].includes(s.phase)&&!speaking&&s.age-w.lastEnd>6&&s.age>=w.retryAt;}
 /** start an event; '' (and a retry in 3 s) when there is no valid place for her */
-export function start(s,w,kind,rand,first){
+/* doorways between rooms (and the front door from outside): where she walks in from when she isn't in your room */
+const DOORS={foyer:[[0,-5.25,'hall'],[0,-.55,'out']],hall:[[0,-5.6,'foyer'],[0,-7.5,'back']],back:[[0,-7.95,'hall']]};
+function entry(s,w,origin){
+  w.ex=w.ax;w.ez=w.az;if(!origin)return;
+  const zone=zoneOf(s.z),bs=barriers(s);
+  const ok=(x,z)=>clear(bs,x,z,w.ax,w.az,0)&&segDist(s.x,s.z,x,z,w.ax,w.az)>=W.SIDE;
+  if(origin.zone===zone&&inRoom(origin.x,origin.z,.2)&&ok(origin.x,origin.z)){w.ex=origin.x;w.ez=origin.z;return;}
+  /* the doorway of your room that is nearest to where she was */
+  let best=null,bd=1e9;for(const [x,z] of DOORS[zone]){const d=Math.hypot(x-origin.x,z-origin.z);if(d<bd&&ok(x,z)){bd=d;best=[x,z];}}
+  if(best){w.ex=best[0];w.ez=best[1];}
+}
+export function start(s,w,kind,rand,first,origin){
   if(!place(s,w,rand)){w.retryAt=s.age+W.RETRY;w.failed++;return '';}
+  entry(s,w,origin);w.x=w.ex;w.z=w.ez;
   w.state='warn';w.t=0;w.kind=kind;w.grace=0;w.hold=0;w.closedFor=0;w.count++;w.warnLen=W.WARN+(first?W.FIRST:0);
   if(kind==='random')w.randomLeft=Math.max(0,w.randomLeft-1);return 'warn';
 }
@@ -90,11 +102,15 @@ export function update(s,w,dt,eyes,ctx){
       if(!w.forcedLock&&s.lockWrong>=3&&!s.lockDone){const e=start(s,w,'lock',rand,first);if(e)w.forcedLock=true;return e;}
       if(s.age-w.lastEnd<W.GAP)return '';
       /* one random visit after the photo, in the foyer or the corridor */
+      if(!w.autoRandom)return '';
       if(w.afterPhoto>0&&s.age>=w.afterPhoto&&s.z>-7.6&&w.randomLeft>0){const e=start(s,w,'random',rand,first);if(e){w.afterPhoto=0;w.nextRandom=Math.max(w.nextRandom,s.age+W.RANDOM_MIN);}return e;}
       if(w.nextRandom>0&&s.age>=w.nextRandom&&w.randomLeft>0){const e=start(s,w,'random',rand,first);if(e)w.nextRandom=s.age+W.RANDOM_MIN+rand()*(W.RANDOM_MAX-W.RANDOM_MIN);return e;}
       return '';
     }
     case 'warn':
+      /* she walks in from where she really was to her spot during the warning */
+      {const k=Math.min(1,w.t/(w.warnLen*.85)),mv=Math.hypot(w.ax-w.ex,w.az-w.ez)>.05;w.x=w.ex+(w.ax-w.ex)*k;w.z=w.ez+(w.az-w.ez)*k;w.walking=mv&&k<1;
+       w.yaw=w.walking?Math.atan2(-(w.ax-w.ex),-(w.az-w.ez)):Math.atan2(-(s.x-w.x),-(s.z-w.z));}
       if(w.t<w.warnLen)return '';
       if(eyes){w.state='pass';w.t=0;w.closedFor=0;return 'pass';}
       w.grace+=dt;if(w.grace<W.GRACE)return '';

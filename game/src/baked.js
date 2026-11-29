@@ -25,7 +25,7 @@ else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
 /* optional scenes made by other pipelines (animated Watcher, story props): light up as soon as their manifest exists */
-await Promise.all(['watcher', 'props'].filter(n => !AVAILABLE.has(n)).map(async n => {
+await Promise.all(['watcher', 'props', 'alka_props'].filter(n => !AVAILABLE.has(n)).map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not made yet */ }
 }));
 

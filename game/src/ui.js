@@ -14,12 +14,12 @@ export function makeUI(root,images){
  </section>
  <section class="tr-hud" aria-label="First-person game" hidden>
   <div class="tr-vignette"></div><div class="tr-pulse"></div><div class="tr-black"></div><div class="tr-dust" hidden></div>
-  <div class="tr-top"><div class="tr-top-left"><div class="tr-clock">8:30 PM</div><div class="tr-obj"><div><b class="tr-lives" aria-label="Lives">${ico('diya').repeat(3)}</b><b class="tr-ticks"></b><span class="tr-objective"></span></div></div></div><button type="button" class="tr-round tr-pause-btn" aria-label="Pause" data-tr-action="pause">${ico('pause')}</button></div>
+  <div class="tr-top"><div class="tr-top-left"><div class="tr-clock">8:30 PM</div><div class="tr-obj"><div><b class="tr-lives" aria-label="Lives">${ico('diya').repeat(3)}</b><b class="tr-ticks"></b><span class="tr-objective"></span></div></div><div class="tr-letters" hidden aria-label="Letters found"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>0 / 3</span></div></div><button type="button" class="tr-round tr-pause-btn" aria-label="Pause" data-tr-action="pause">${ico('pause')}</button></div>
   <div class="tr-cross" aria-hidden="true"></div><div class="tr-way" hidden aria-hidden="true"><i></i><span></span></div>
   <div class="tr-ride-label" hidden><span>May 2016</span><b>Rural Maharashtra, India</b></div>
   <div class="tr-dialog" hidden role="status"><b></b><span></span></div>
   <div class="tr-hint" hidden><svg viewBox="0 0 46 22" aria-hidden="true"><path d="M2 11h42M8 5l-6 6 6 6m30-12 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span></span></div>
-  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div><div class="tr-eyelid" aria-hidden="true"></div><div class="tr-eyes" hidden><span class="tr-eyes-label">Close your eyes</span><button type="button" class="tr-round tr-eyes-btn" aria-label="Hold to close your eyes (C)">${ico('eye')}${ico('shut')}</button><span class="tr-eyes-sub">Hold</span></div><div class="tr-scare" aria-hidden="true" hidden><div class="tr-scare-face"></div></div>
+  <div class="tr-controls"><div class="tr-stick" hidden aria-label="Movement joystick"><i></i><i></i><i></i><i></i><b></b></div><div class="tr-usebox" hidden><span class="tr-use-tooltip" hidden></span><button type="button" class="tr-round tr-use" aria-label="Use" data-tr-action="use"><span class="tr-hand"></span></button><span class="tr-use-text">Use</span></div></div><div class="tr-eyelid" aria-hidden="true"></div><div class="tr-eyes" hidden><span class="tr-eyes-label">Close your eyes</span><button type="button" class="tr-round tr-eyes-btn" aria-label="Hold to close your eyes (C)">${ico('eye')}${ico('shut')}</button><span class="tr-eyes-sub">Hold</span></div><div class="tr-letter" hidden role="dialog" aria-label="Aunt Alka's letter"><div class="tr-letter-card"><img class="tr-letter-img" alt="" hidden><div class="tr-letter-paper"><b class="tr-letter-head"></b><p class="tr-letter-text"></p><i class="tr-letter-sign">— A.</i></div><button type="button" class="tr-pz-btn tr-pz-close tr-letter-close" data-tr-letter="close">Fold it away</button></div></div><div class="tr-scare" aria-hidden="true" hidden><div class="tr-scare-face"></div></div>
  </section>
  <section class="tr-page tr-pause" data-tr-page="pause" hidden aria-label="Paused">
   <div class="tr-pause-fog"></div><div class="tr-frame"></div><div class="tr-lamp"></div>
@@ -35,7 +35,7 @@ export function makeUI(root,images){
  </section>
  <section class="tr-page tr-end" data-tr-page="end" hidden aria-label="Chapter complete">
   <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Farmhouse · Chapter 1</div><h1>Chapter Complete</h1><div class="tr-rule"></div></header>
-  <div class="tr-end-body"><p class="tr-end-line">The face in the mirror was yours.<br>It smiled before you did.</p><output class="tr-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
+  <div class="tr-end-body"><p class="tr-end-line">The face in the mirror was yours.<br>It smiled before you did.</p><p class="tr-end-hidden" hidden></p><output class="tr-number">0 / 8</output><div class="tr-end-label">Chapter milestones</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
   <div class="tr-end-nav">${btn('start','Play Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">The door is still open.</p>
  </section>
  <section class="tr-page tr-end tr-over" data-tr-page="over" hidden aria-label="Game over">
@@ -128,4 +128,15 @@ const style=`
 .tr-hud.tr-presence .tr-dialog{right:max(25%,170px)}
 @media(orientation:portrait){.tr-hud.tr-presence .tr-dialog{right:150px;left:12px}}
 @media(orientation:landscape){.tr-hud.tr-pz .tr-dialog{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:26%;right:26%}}
+/* v7: Aunt Alka's letters */
+.tr-letters{margin:6px 0 0 4px;display:flex;align-items:center;gap:6px;width:fit-content;font-size:13px;letter-spacing:.12em;color:#e8cfa8;background:#111013c0;padding:3px 9px 4px 6px;border-left:1px solid #a06149;text-shadow:0 1px 2px #000}.tr-letters svg{width:16px;height:16px}.tr-letters.tr-new{animation:tr-snuff 1s ease-out}
+.tr-letter{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:12px;background:#020203c4;pointer-events:auto;animation:tr-enter .25s ease-out}
+.tr-letter-card{display:grid;gap:10px;justify-items:center;width:min(92vw,520px);max-height:100%}
+.tr-letter-img{max-width:100%;max-height:calc(100vh - 110px);object-fit:contain;box-shadow:0 10px 40px #000;transform:rotate(-1.2deg)}
+.tr-letter-paper{width:100%;padding:18px 22px 16px;background:linear-gradient(175deg,#d9c9a6,#c7b38c 60%,#b49c72);color:#2a1d12;box-shadow:0 10px 40px #000,inset 0 0 40px #6b4f2a55;transform:rotate(-1deg);border-radius:2px}
+.tr-letter-img:not([hidden])+.tr-letter-paper{display:none}
+.tr-letter-head{display:block;font:400 13px 'Barlow Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#5a4229;margin-bottom:6px}
+.tr-letter-text{margin:0;font:400 25px/1.2 'Caveat',cursive;color:#2b1c10}.tr-letter-sign{display:block;text-align:right;font:400 22px 'Caveat',cursive;color:#3b2717;margin-top:6px}
+.tr-end-hidden{margin-top:10px!important;font:400 20px/1.2 'Caveat',cursive;color:#e3a27a;letter-spacing:.03em}
+@media(orientation:landscape) and (max-height:620px){.tr-letter-text{font-size:22px}.tr-letter-paper{padding:12px 18px}.tr-end-hidden{font-size:17px}}
 `;

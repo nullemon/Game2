@@ -73,7 +73,7 @@ function smoothVertexLight(root){root.traverse(o=>{const g=o.geometry,c=g&&g.att
  for(let i=0;i<p.count;i++){const k=key(i);let a=acc.get(k);if(!a)acc.set(k,a=[0,0,0,0]);a[0]+=c.getX(i);a[1]+=c.getY(i);a[2]+=c.getZ(i);a[3]++;}
  for(let i=0;i<p.count;i++){const a=acc.get(key(i));c.setXYZ(i,a[0]/a[3],a[1]/a[3],a[2]/a[3]);}c.needsUpdate=true;});}
 /** per-frame story values main.js writes for the renderer (no allocations) */
-function api_fx(){return {dim:1,shake:0,amp:0,speaker:'',w:null,lunge3d:false,crowT:-1,keyT:-1,winT:-1,runT:-1,rattleT:-1,dustT:-1,runnerModel:false,doorRoomY:0};}
+function api_fx(){return {dim:1,shake:0,amp:0,speaker:'',w:null,lunge3d:false,crowT:-1,keyT:-1,winT:-1,runT:-1,rattleT:-1,dustT:-1,runnerModel:false,doorRoomY:0,enc:null,road:null,reflect:'',reflectT:0,reflTex:null,frostT:-1};}
 export function makeWorld(parent,cfg,tier='light'){
  setTier(tier);
  const r=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});r.domElement.className='tr-canvas';parent.append(r.domElement);
@@ -108,7 +108,7 @@ export function makeWorld(parent,cfg,tier='light'){
  /* Blender-baked scenery streams in by zone; anything not baked yet falls back to the procedural doodle. */
  const baked={};
  const uploads=[];
- const ZONES={road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad','props'],foyer:['interior_foyer','watcher'],back:['interior_back']};
+ const ZONES={road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad','props'],foyer:['interior_foyer','watcher','alka_props'],back:['interior_back']};
  const actors={},props=makeProps(scene,glow);
  const zones=makeZones(ZONES,
   (n,b)=>{baked[n]=b;console.info('[baked] loaded',n);
@@ -127,11 +127,12 @@ export function makeWorld(parent,cfg,tier='light'){
      /* indoor props live with the house interior (hidden with it); the rest stays with the yard */
      b.moved=[];for(const c of [...b.root.children]){c.getWorldPosition(wpos);if(wpos.z<-.5){insideGroup.attach(c);b.moved.push(c);}}
      props.attach(b);}
+   else if(n==='alka_props'){scene.add(b.root);b.root.updateMatrixWorld(true);b.moved=[];for(const c of [...b.root.children]){c.getWorldPosition(wpos);if(wpos.z<-.5){insideGroup.attach(c);b.moved.push(c);}}props.attachAlka(b);}
    else if(n==='car'){car.root.add(b.root);car.body.visible=false;car.wi.visible=false;}
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
-  (n,rb)=>{delete baked[n];if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='props'){props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
+  (n,rb)=>{delete baked[n];if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
    if(n==='exterior'){house.shell.visible=true;}
   });
  const hemi=new T.HemisphereLight(0xd1e2f7,0x7f756d,.77);scene.add(hemi);
@@ -194,7 +195,7 @@ export function makeWorld(parent,cfg,tier='light'){
   const bf=baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
   const bb=baked.interior_back;
   if(bb){const n=bb.nodes;inn.room.visible=inn.sheet.visible=inn.apparition.visible=false;
-   if(n.door_room)n.door_room.rotation.y=inn.room.rotation.y;
+   if(n.door_room)n.door_room.rotation.y=inn.room.rotation.y+(fx.doorT>=0&&fx.doorT<3&&s.roomOpen?Math.sin(fx.doorT/3*Math.PI)*.16:0);
    if(n.sheet){n.sheet.visible=rev<.7;n.sheet.position.y=rev>0?-rev*.55:0;n.sheet.position.z=-11.45+(rev>0?rev*.7:0);n.sheet.rotation.x=rev>0?-rev*.35:0;}
    if(n.apparition){n.apparition.visible=rev>1.06&&rev<3.9;n.apparition.position.x=rev>0?Math.sin(rev*77)*.009:0;}}
   /* the family in the car: Mum and Dad (driver) talk during the drive; after parking the car is empty */
@@ -221,7 +222,16 @@ export function makeWorld(parent,cfg,tier='light'){
    const show=!!w&&(w.state==='warn'||w.state==='pass'||(w.state==='caught'&&fx.lunge3d));
    /* the runner scare: her, side-on and fast, across the end of the corridor / the lit back-room doorway */
    const run=!show&&!!wr&&fx.runT>=0&&fx.runT<.5&&(!w||w.state==='idle');fx.runnerModel=!!wr;
-   const obj=wr||fig;if(wr)fig.visible=false;if(bw)bw.root.visible=show||run;else fig.visible=show;
+   /* the other encounters (glimpse, look-away, peek, outside, behind-you's two frames) and the roadside figure in the drive */
+   const en=fx.enc,encOn=!show&&!run&&!!en&&en.vis,road=!show&&!run&&!encOn&&!!fx.road;
+   const obj=wr||fig;if(wr)fig.visible=false;if(bw)bw.root.visible=show||run||encOn||road;else fig.visible=show||encOn||road;
+   if(encOn||road){const ex=encOn?en.x:fx.road.x,ez=encOn?en.z:fx.road.z,an=encOn?en.anim:'stand';obj.position.set(ex,encOn?en.y:0,ez);
+    if(an==='peek'&&!(aw&&aw.has('watcher_peek'))){obj.position.x+=en.lx*en.lean*.34;obj.position.z+=en.lz*en.lean*.34;}
+    const face=Math.atan2(-(camera.position.x-ex),-(camera.position.z-ez));
+    if(wr){obj.rotation.set(0,an==='glimpse'?en.yaw:face,0);if(aw){const clip={glimpse:'watcher_glimpse_walk',stand:'watcher_stand',peek:'watcher_peek',face:'watcher_lunge'}[an]||'watcher_idle';
+      if(!aw.play(clip,.15))aw.play(an==='glimpse'?'watcher_walk':'watcher_idle',.15);const wk=aw.actions.watcher_walk;if(wk&&an==='glimpse'&&!aw.has('watcher_glimpse_walk'))wk.timeScale=3.2;
+      talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);}}
+    else obj.rotation.set(0,Math.atan2(camera.position.x-ex,camera.position.z-ez),0);}
    if(run){const k=fx.runT/.5,rz=s.roomOpen?-8.7:-7.3,half=s.roomOpen?1.7:1.0;wr.position.set(-half+2*half*k,0,rz);wr.rotation.set(0,-Math.PI/2,0);
     if(aw){aw.play('watcher_walk',.05);const wk=aw.actions.watcher_walk;if(wk)wk.timeScale=3.2;talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);}}
    if(show){
@@ -229,13 +239,16 @@ export function makeWorld(parent,cfg,tier='light'){
      const t=Math.min(1,w.t/1),dist=1.5-1.2*t*t;camera.getWorldDirection(wdir);obj.position.copy(camera.position).addScaledVector(wdir,dist);obj.position.y-=1.58;obj.rotation.set(0,Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)+(wr?Math.PI:0),0);
      if(aw)aw.play('watcher_lunge',.08);}
     else{obj.position.set(w.x,0,w.z);
-     if(wr){obj.rotation.set(0,w.yaw,0);if(aw){aw.play(w.state==='pass'?'watcher_walk':'watcher_idle',.4);const wk=aw.actions.watcher_walk;if(wk)wk.timeScale=Math.min(2.6,Math.max(.6,(Math.hypot(w.mx-w.ax,w.mz-w.az)+Math.hypot(w.bx-w.mx,w.bz-w.mz))/3.5/.36));}}
+     if(wr){obj.rotation.set(0,w.yaw,0);if(aw){aw.play(w.state==='pass'||w.walking?'watcher_walk':'watcher_idle',.4);const wk=aw.actions.watcher_walk;if(wk)wk.timeScale=Math.min(2.6,Math.max(.6,(Math.hypot(w.mx-w.ax,w.mz-w.az)+Math.hypot(w.bx-w.mx,w.bz-w.mz))/3.5/.36));}}
      else{obj.rotation.set(0,Math.atan2(camera.position.x-w.x,camera.position.z-w.z),Math.sin(age*1.3)*.03);fig.position.y=w.state==='warn'?Math.sin(age*.8)*.01:0;}}
     if(aw){talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);}
     /* lunge: whatever the clip does with her root, put her FACE right in front of the lens (1.1 m → 0.28 m) */
     if(w.state==='caught'&&wr){const hd=aw&&aw.rigOf(wr).head;if(hd){const t=Math.min(1,w.t/1),d=Math.max(.45,1.15-3.5*t*t);/* face readable from .3 s, clearest .4–.45 s: arrive at .45 m then hold */wr.updateMatrixWorld(true);hd.getWorldPosition(wpos);
       camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,d);wgoal.y+=.03;wr.position.add(wgoal.sub(wpos));}}}
    if(!bw)props.figMat.opacity=1;}
+  /* her figure for glass reflections: rendered once from the real model (falls back to the painted stand-in) */
+  if(fx.reflect&&!reflRT&&baked.watcher)reflTexture();fx.reflTex=reflRT?reflRT.texture:null;
+  props.applyAlka(s,fx,camera,dt,age);
   fx.doorRoomY=baked.interior_back&&baked.interior_back.nodes.door_room?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
   /* ceiling dust: a burst of falling specks just in front of you (no allocations: one Points buffer) */
   if(fx.dustT>=0&&fx.dustT<2.2){if(!dust.visible){dust.visible=true;dust.position.set(s.x-Math.sin(yaw)*.9,0,s.z-Math.cos(yaw)*.9);}
@@ -252,6 +265,13 @@ export function makeWorld(parent,cfg,tier='light'){
  }
  function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;}
  const DUSTN=70,dustSeed=Array.from({length:DUSTN},(_,i)=>((i*0.6180339)%1)),dust=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(DUSTN*3),3)),new T.PointsMaterial({color:0xcfc2a8,size:.018,transparent:true,depthWrite:false,fog:true}));dust.frustumCulled=false;dust.visible=false;scene.add(dust);
+ let reflRT=null;
+ function reflTexture(){const bw=baked.watcher,aw=actors.watcher;if(!bw)return;try{
+  reflRT=new T.WebGLRenderTarget(128,256);const tmp=new T.Scene(),cam=new T.PerspectiveCamera(30,.5,.1,20),par=bw.root.parent,vis=bw.root.visible;
+  cam.position.set(0,1.0,-4.6);cam.lookAt(0,.98,0);tmp.add(bw.root);bw.root.visible=true;const wr=bw.nodes.watcher||bw.root,p0=wr.position.clone(),r0=wr.rotation.clone();wr.position.set(0,0,0);wr.rotation.set(0,0,0);
+  if(aw){aw.play('watcher_stand')||aw.play('watcher_idle');aw.update(.5,[[null,0],[null,0]]);}tmp.updateMatrixWorld(true);
+  const cc=r.getClearColor(new T.Color()),ca=r.getClearAlpha();r.setRenderTarget(reflRT);r.setClearColor(0,0);r.clear();r.render(tmp,cam);r.setRenderTarget(null);r.setClearColor(cc,ca);
+  wr.position.copy(p0);wr.rotation.copy(r0);par.add(bw.root);bw.root.visible=vis;}catch(e){console.warn('reflection texture',String(e));reflRT=null;}}
  const talk=[[null,0],[null,0]],wdir=new T.Vector3(),wpos=new T.Vector3(),wgoal=new T.Vector3();
  /** a face for the jumpscare fallback: the mirror apparition's painted image when the back room is loaded */
  function apparitionImage(){const b=baked.interior_back,a=b&&b.nodes.apparition;let img=null;if(a)a.traverse(o=>{if(!img&&o.isMesh&&o.material.map&&o.material.map.image)img=o.material.map.image;});return img;}
@@ -263,6 +283,6 @@ export function makeWorld(parent,cfg,tier='light'){
  setupTier();
  const vis=()=>{const o={};const v=x=>{if(!x)return null;for(let p=x;p;p=p.parent)if(!p.visible)return false;return true;};
   const bc=baked.characters_car,bd=baked.characters_dad,bw=baked.watcher,bp=baked.props;o.mum=bc?v(bc.nodes.mum):null;o.driver=bc?v(bc.nodes.driver):null;o.dad=bd?v(bd.nodes.dad):null;o.watcher=bw?v(bw.root):null;o.props=bp?bp.root.visible:null;o.lamps=car.lamps[0].visible;o.carAnims=actors.characters_car?Object.keys(actors.characters_car.actions).length:0;o.carPlaying=actors.characters_car?actors.characters_car.playing('mum'):'';return o;};
- const api={vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ const api={alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

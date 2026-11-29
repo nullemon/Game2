@@ -16,7 +16,15 @@ export const targets = {
   note:{x:-2.85,z:-4.23,label:'House ledger',action:'Read'},
   window:{x:3.05,z:-.32,label:'Window',action:'Look out'},
   sign:{x:0,z:.26,label:'House sign',action:'Read',high:true},
-  housephoto:{x:3.30,z:-5.245,label:'Old photo of the house',action:'Examine'}
+  housephoto:{x:3.30,z:-5.245,label:'Old photo of the house',action:'Examine'},
+  /* Aunt Alka's traces + letters (positions follow alka_props when it loads) */
+  chai:{x:-1.56,z:-3.2,label:'Cup of chai',action:'Look'},
+  shawl:{x:-4.5,z:-2.3,label:'Shawl',action:'Look'},
+  chappals:{x:.6,z:-.62,label:'Wet chappals',action:'Look'},
+  phone:{x:-3.4,z:-4.3,label:'Ringing telephone',action:'Answer'},
+  letter_1:{x:-1.7,z:8.95,label:'Folded letter',action:'Read'},
+  letter_2:{x:2.48,z:-3.12,label:'Letter',action:'Read'},
+  letter_3:{x:-.92,z:-7.12,label:'Letter',action:'Read'}
 };
 /** the tooltip verb can depend on the puzzle state */
 export function actionFor(s,id){
@@ -30,6 +38,8 @@ export const walls=[wall(-3.19,0,4.82,.33),wall(3.19,0,4.82,.33),wall(-5.58,-2.6
   wall(-5.17,2.39,.42,.28),wall(-2.63,2.39,.42,.28),wall(2.63,2.39,.42,.28),wall(5.17,2.39,.42,.28),wall(-3.9,2.42,2.14,.16),wall(3.9,2.42,2.14,.16),
   wall(-5.49,2.12,.40,.37),wall(-2.94,2.12,.40,.37),wall(2.95,2.12,.40,.37),wall(5.5,2.12,.40,.37),wall(-4.47,.77,1.34,.46),wall(4.47,.70,1.34,.60),
   wall(-4.3,5.4,.94,.92),wall(6.05,4.0,2.9,.14),wall(2.43,13.57,1.7,1.5),wall(2.87,14.95,1.8,1.5),wall(3.31,16.33,1.7,1.5)];
+/* Aunt Alka's rocking chair (foyer corner) */
+walls.push(wall(-4.35,-4.55,.62,.8));
 const gateWall=wall(0,8.12,2.14,.21), frontWall=wall(0,0,1.62,.22), roomWall=wall(0,-7.62,1.55,.28);
 const dadBox=[0,0,0,0];
 export const objectives={ride:'Watch the road', parked:'Step out of the car', gate:'Get through the iron gate', walk:'Follow Dad to the veranda', ring:'Wait for Aunt Alka to answer', knock:'Knock on the front door', waiting:'Listen at the door', foyer:'Go inside and find Aunt Alka', photo:'Look at the photograph', radio:'Tune the hissing radio', ledger:'Read the house ledger', lock:'Open the lock on the back-room door', mirror:'Look under the cloth', reveal:'', done:''};
@@ -124,13 +134,14 @@ export function move(s,dx,dz){
 export function available(s){
   switch(s.phase){
     case 'parked':return ['exit'];
-    case 'gate':return ['gate',s.key===0?'postbox':'',s.key===1&&s.keyReady?'key':''].filter(Boolean);
-    case 'walk':return s.dad.arrived?['dad','sign']:['sign'];
+    case 'gate':return ['gate',s.key===0?'postbox':'',s.key===1&&s.keyReady?'key':'',s.key>=1&&s.a&&!s.a.letters[0]?'letter_1':''].filter(Boolean);
+    case 'walk':return (s.dad.arrived?['dad','sign']:['sign']).concat(s.a&&!s.a.letters[0]?['letter_1']:[]);
     case 'knock':return ['front','sign'];
     case 'ring':case 'waiting':return ['sign'];
     case 'ride':case 'reveal':case 'done':return [];
   }
-  const list=['radio','note','window','photo','housephoto'];
+  const list=['radio','note','window','photo','housephoto','chai','shawl','chappals'];
+  if(s.a){if(!s.a.letters[0]&&s.key>=1)list.push('letter_1');if(!s.a.letters[1])list.push('letter_2');if(!s.a.letters[2])list.push('letter_3');if(s.a.phone==='ringing')list.push('phone');}
   if(s.slammed&&!s.roomOpen)list.push('room');
   if(s.phase==='mirror'&&!(s.w&&s.w.state!=='idle'))list.push('mirror');
   return list;
@@ -149,7 +160,8 @@ function sight(s,x,z,id){
   if(id==='photo'&&s.z<-3.3)return false;
   if(['photo','radio','note','window','housephoto'].includes(id)&&(s.z>.10||s.z<-5.3))return false;
   if(id==='sign'&&(s.z<.3||s.z>5))return false;
-  if((id==='postbox'||id==='key'||id==='gate')&&s.z<8.15)return false;
+  if((id==='postbox'||id==='key'||id==='gate'||id==='letter_1')&&s.z<8.15)return false;
+  if(['chai','chappals','phone','letter_2'].includes(id)&&(s.z>.10||s.z<-5.3))return false;
   return true;
 }
 export function findTarget(s,yaw,reach,pitch=0){

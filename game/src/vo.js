@@ -41,8 +41,25 @@ export const SCRIPT={
  watcher_scream:['WATCHER','(jumpscare scream, 1.2 s)'],
  child_giggle:['CHILD','(giggle, 1.5 s)'],
  gameover_alka:['ALKA','She found you.'],
+ /* v7 */
+ letter_1:['ALKA','Karanj Wadi. 1938. 1964. 1991. 2016. Every year I write to you, and every year it is the same hand.'],
+ letter_2:['ALKA','I keep her company, so she doesn\u2019t go looking.'],
+ letter_3:['ALKA','If you\u2019re reading this, I couldn\u2019t keep her waiting. Don\u2019t let her see you in the glass.'],
+ alka_hum:['ALKA','(humming the lullaby, far away)'],
+ alka_call_far:['ALKA','Beta\u2026?'],
+ you_who:['YOU','Who\u2019s there?'],
+ you_saw:['YOU','I saw her. I know I saw her.'],
+ you_aunt:['YOU','Aunt Alka\u2026?'],
+ you_nothing:['YOU','Nothing. There\u2019s nothing there.'],
+ you_chai:['YOU','It\u2019s still hot. Someone just poured this.'],
+ you_shawl:['YOU','Her shawl. It\u2019s still warm.'],
+ you_letters:['YOU','All in the same handwriting\u2026 every single year.'],
+ you_behind:['YOU','There\u2019s something behind me.'],
+ watcher_hum_close:['WATCHER','(humming, right beside you)'],
+ watcher_laugh_soft:['WATCHER','(a soft laugh)'],
+ ending_letters:['ALKA','Every year, one more letter. Next year, it will be in your hand.'],
 };
-const SOUND_ONLY_LEN={car_radio_hum:4.6,watcher_breath:4,watcher_pass:4,watcher_scream:1.2,child_giggle:1.5};
+const SOUND_ONLY_LEN={alka_hum:6,watcher_hum_close:3,watcher_laugh_soft:1.5,car_radio_hum:4.6,watcher_breath:4,watcher_pass:4,watcher_scream:1.2,child_giggle:1.5};
 export function makeVO(audio,{onLine}={}){
  let index=new Map(),ready=false;
  const raw=new Map(),bufs=new Map(),pending=new Map();

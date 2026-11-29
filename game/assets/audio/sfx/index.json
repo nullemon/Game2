@@ -7,14 +7,14 @@
  },
  "door_creak": {
   "file": "door_creak.mp3",
-  "duration": 3.0,
-  "stereo": true,
+  "duration": 4.62,
+  "stereo": false,
   "loop": false
  },
  "wall_knock": {
   "file": "wall_knock.mp3",
-  "duration": 2.796,
-  "stereo": true,
+  "duration": 1.508,
+  "stereo": false,
   "loop": false
  },
  "footsteps_above": {
@@ -37,8 +37,8 @@
  },
  "lock_rattle": {
   "file": "lock_rattle.mp3",
-  "duration": 1.739,
-  "stereo": true,
+  "duration": 1.215,
+  "stereo": false,
   "loop": false
  },
  "lock_click": {
@@ -61,14 +61,644 @@
  },
  "phone_ring_inside": {
   "file": "phone_ring_inside.mp3",
-  "duration": 10.69,
-  "stereo": true,
+  "duration": 9.317,
+  "stereo": false,
   "loop": false
  },
  "jumpscare_sting": {
   "file": "jumpscare_sting.mp3",
   "duration": 2.4,
   "stereo": true,
+  "loop": false
+ },
+ "door_knock": {
+  "file": "door_knock.mp3",
+  "duration": 0.776,
+  "stereo": false,
+  "loop": false
+ },
+ "door_knock_hesitant": {
+  "file": "door_knock_hesitant.mp3",
+  "duration": 0.811,
+  "stereo": false,
+  "loop": false
+ },
+ "door_knock_inside": {
+  "file": "door_knock_inside.mp3",
+  "duration": 2.76,
+  "stereo": false,
+  "loop": false
+ },
+ "door_handle_rattle": {
+  "file": "door_handle_rattle.mp3",
+  "duration": 0.546,
+  "stereo": false,
+  "loop": false
+ },
+ "step_road_1": {
+  "file": "step_road_1.mp3",
+  "duration": 0.099,
+  "stereo": false,
+  "loop": false
+ },
+ "step_road_2": {
+  "file": "step_road_2.mp3",
+  "duration": 0.108,
+  "stereo": false,
+  "loop": false
+ },
+ "step_road_3": {
+  "file": "step_road_3.mp3",
+  "duration": 0.1,
+  "stereo": false,
+  "loop": false
+ },
+ "step_road_4": {
+  "file": "step_road_4.mp3",
+  "duration": 0.11,
+  "stereo": false,
+  "loop": false
+ },
+ "step_road_5": {
+  "file": "step_road_5.mp3",
+  "duration": 0.114,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_1": {
+  "file": "step_gravel_1.mp3",
+  "duration": 0.462,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_2": {
+  "file": "step_gravel_2.mp3",
+  "duration": 0.312,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_3": {
+  "file": "step_gravel_3.mp3",
+  "duration": 0.462,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_4": {
+  "file": "step_gravel_4.mp3",
+  "duration": 0.447,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_5": {
+  "file": "step_gravel_5.mp3",
+  "duration": 0.462,
+  "stereo": false,
+  "loop": false
+ },
+ "step_gravel_6": {
+  "file": "step_gravel_6.mp3",
+  "duration": 0.462,
+  "stereo": false,
+  "loop": false
+ },
+ "step_grass_mud_1": {
+  "file": "step_grass_mud_1.mp3",
+  "duration": 0.394,
+  "stereo": false,
+  "loop": false
+ },
+ "step_grass_mud_2": {
+  "file": "step_grass_mud_2.mp3",
+  "duration": 0.265,
+  "stereo": false,
+  "loop": false
+ },
+ "step_grass_mud_3": {
+  "file": "step_grass_mud_3.mp3",
+  "duration": 0.255,
+  "stereo": false,
+  "loop": false
+ },
+ "step_grass_mud_4": {
+  "file": "step_grass_mud_4.mp3",
+  "duration": 0.351,
+  "stereo": false,
+  "loop": false
+ },
+ "step_grass_mud_5": {
+  "file": "step_grass_mud_5.mp3",
+  "duration": 0.383,
+  "stereo": false,
+  "loop": false
+ },
+ "step_stone_1": {
+  "file": "step_stone_1.mp3",
+  "duration": 0.3,
+  "stereo": false,
+  "loop": false
+ },
+ "step_stone_2": {
+  "file": "step_stone_2.mp3",
+  "duration": 0.252,
+  "stereo": false,
+  "loop": false
+ },
+ "step_stone_3": {
+  "file": "step_stone_3.mp3",
+  "duration": 0.3,
+  "stereo": false,
+  "loop": false
+ },
+ "step_stone_4": {
+  "file": "step_stone_4.mp3",
+  "duration": 0.3,
+  "stereo": false,
+  "loop": false
+ },
+ "step_stone_5": {
+  "file": "step_stone_5.mp3",
+  "duration": 0.3,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_veranda_1": {
+  "file": "step_wood_veranda_1.mp3",
+  "duration": 0.192,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_veranda_2": {
+  "file": "step_wood_veranda_2.mp3",
+  "duration": 0.187,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_veranda_3": {
+  "file": "step_wood_veranda_3.mp3",
+  "duration": 0.193,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_veranda_4": {
+  "file": "step_wood_veranda_4.mp3",
+  "duration": 0.184,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_veranda_5": {
+  "file": "step_wood_veranda_5.mp3",
+  "duration": 0.193,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_1": {
+  "file": "step_wood_floor_1.mp3",
+  "duration": 0.478,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_2": {
+  "file": "step_wood_floor_2.mp3",
+  "duration": 0.547,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_3": {
+  "file": "step_wood_floor_3.mp3",
+  "duration": 0.486,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_4": {
+  "file": "step_wood_floor_4.mp3",
+  "duration": 0.482,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_5": {
+  "file": "step_wood_floor_5.mp3",
+  "duration": 0.574,
+  "stereo": false,
+  "loop": false
+ },
+ "step_wood_floor_6": {
+  "file": "step_wood_floor_6.mp3",
+  "duration": 0.408,
+  "stereo": false,
+  "loop": false
+ },
+ "step_tile_1": {
+  "file": "step_tile_1.mp3",
+  "duration": 0.652,
+  "stereo": false,
+  "loop": false
+ },
+ "step_tile_2": {
+  "file": "step_tile_2.mp3",
+  "duration": 0.594,
+  "stereo": false,
+  "loop": false
+ },
+ "step_tile_3": {
+  "file": "step_tile_3.mp3",
+  "duration": 0.679,
+  "stereo": false,
+  "loop": false
+ },
+ "step_tile_4": {
+  "file": "step_tile_4.mp3",
+  "duration": 0.619,
+  "stereo": false,
+  "loop": false
+ },
+ "step_tile_5": {
+  "file": "step_tile_5.mp3",
+  "duration": 0.649,
+  "stereo": false,
+  "loop": false
+ },
+ "dad_step_1": {
+  "file": "dad_step_1.mp3",
+  "duration": 0.456,
+  "stereo": false,
+  "loop": false
+ },
+ "dad_step_2": {
+  "file": "dad_step_2.mp3",
+  "duration": 0.563,
+  "stereo": false,
+  "loop": false
+ },
+ "dad_step_3": {
+  "file": "dad_step_3.mp3",
+  "duration": 0.549,
+  "stereo": false,
+  "loop": false
+ },
+ "dad_step_4": {
+  "file": "dad_step_4.mp3",
+  "duration": 0.53,
+  "stereo": false,
+  "loop": false
+ },
+ "dad_step_5": {
+  "file": "dad_step_5.mp3",
+  "duration": 0.613,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_step_1": {
+  "file": "bhootni_step_1.mp3",
+  "duration": 0.513,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_step_2": {
+  "file": "bhootni_step_2.mp3",
+  "duration": 0.533,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_step_3": {
+  "file": "bhootni_step_3.mp3",
+  "duration": 0.546,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_step_4": {
+  "file": "bhootni_step_4.mp3",
+  "duration": 0.452,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_step_5": {
+  "file": "bhootni_step_5.mp3",
+  "duration": 0.551,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_breath": {
+  "file": "bhootni_breath.mp3",
+  "duration": 3.933,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_knock_wall_1": {
+  "file": "bhootni_knock_wall_1.mp3",
+  "duration": 1.188,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_knock_wall_2": {
+  "file": "bhootni_knock_wall_2.mp3",
+  "duration": 1.654,
+  "stereo": false,
+  "loop": false
+ },
+ "bhootni_knock_wall_3": {
+  "file": "bhootni_knock_wall_3.mp3",
+  "duration": 2.052,
+  "stereo": false,
+  "loop": false
+ },
+ "floor_creak_1": {
+  "file": "floor_creak_1.mp3",
+  "duration": 1.079,
+  "stereo": false,
+  "loop": false
+ },
+ "floor_creak_2": {
+  "file": "floor_creak_2.mp3",
+  "duration": 0.837,
+  "stereo": false,
+  "loop": false
+ },
+ "floor_creak_3": {
+  "file": "floor_creak_3.mp3",
+  "duration": 0.839,
+  "stereo": false,
+  "loop": false
+ },
+ "floor_creak_4": {
+  "file": "floor_creak_4.mp3",
+  "duration": 1.004,
+  "stereo": false,
+  "loop": false
+ },
+ "floor_creak_5": {
+  "file": "floor_creak_5.mp3",
+  "duration": 0.881,
+  "stereo": false,
+  "loop": false
+ },
+ "cloth_rustle_1": {
+  "file": "cloth_rustle_1.mp3",
+  "duration": 0.783,
+  "stereo": false,
+  "loop": false
+ },
+ "cloth_rustle_2": {
+  "file": "cloth_rustle_2.mp3",
+  "duration": 0.58,
+  "stereo": false,
+  "loop": false
+ },
+ "cloth_rustle_3": {
+  "file": "cloth_rustle_3.mp3",
+  "duration": 0.642,
+  "stereo": false,
+  "loop": false
+ },
+ "cloth_rustle_4": {
+  "file": "cloth_rustle_4.mp3",
+  "duration": 0.5,
+  "stereo": false,
+  "loop": false
+ },
+ "car_door_open": {
+  "file": "car_door_open.mp3",
+  "duration": 0.721,
+  "stereo": false,
+  "loop": false
+ },
+ "car_door_close": {
+  "file": "car_door_close.mp3",
+  "duration": 0.488,
+  "stereo": false,
+  "loop": false
+ },
+ "car_engine_stop": {
+  "file": "car_engine_stop.mp3",
+  "duration": 3.4,
+  "stereo": false,
+  "loop": false
+ },
+ "car_wiper_loop": {
+  "file": "car_wiper_loop.mp3",
+  "duration": 8.164,
+  "stereo": false,
+  "loop": true
+ },
+ "car_rain_roof_loop": {
+  "file": "car_rain_roof_loop.mp3",
+  "duration": 13.9,
+  "stereo": true,
+  "loop": true
+ },
+ "chain_rattle": {
+  "file": "chain_rattle.mp3",
+  "duration": 1.699,
+  "stereo": false,
+  "loop": false
+ },
+ "padlock_unlock": {
+  "file": "padlock_unlock.mp3",
+  "duration": 2.57,
+  "stereo": false,
+  "loop": false
+ },
+ "gate_creak": {
+  "file": "gate_creak.mp3",
+  "duration": 4.499,
+  "stereo": false,
+  "loop": false
+ },
+ "postbox_lid_open": {
+  "file": "postbox_lid_open.mp3",
+  "duration": 0.612,
+  "stereo": false,
+  "loop": false
+ },
+ "postbox_lid_close": {
+  "file": "postbox_lid_close.mp3",
+  "duration": 0.432,
+  "stereo": false,
+  "loop": false
+ },
+ "key_pickup": {
+  "file": "key_pickup.mp3",
+  "duration": 0.425,
+  "stereo": false,
+  "loop": false
+ },
+ "key_jingle": {
+  "file": "key_jingle.mp3",
+  "duration": 1.2,
+  "stereo": false,
+  "loop": false
+ },
+ "photo_pickup": {
+  "file": "photo_pickup.mp3",
+  "duration": 0.463,
+  "stereo": false,
+  "loop": false
+ },
+ "photo_setdown": {
+  "file": "photo_setdown.mp3",
+  "duration": 0.485,
+  "stereo": false,
+  "loop": false
+ },
+ "radio_knob": {
+  "file": "radio_knob.mp3",
+  "duration": 0.91,
+  "stereo": false,
+  "loop": false
+ },
+ "radio_power_on": {
+  "file": "radio_power_on.mp3",
+  "duration": 0.33,
+  "stereo": false,
+  "loop": false
+ },
+ "radio_power_off": {
+  "file": "radio_power_off.mp3",
+  "duration": 0.337,
+  "stereo": false,
+  "loop": false
+ },
+ "ledger_page_1": {
+  "file": "ledger_page_1.mp3",
+  "duration": 0.862,
+  "stereo": false,
+  "loop": false
+ },
+ "ledger_page_2": {
+  "file": "ledger_page_2.mp3",
+  "duration": 0.612,
+  "stereo": false,
+  "loop": false
+ },
+ "ledger_page_3": {
+  "file": "ledger_page_3.mp3",
+  "duration": 0.868,
+  "stereo": false,
+  "loop": false
+ },
+ "ledger_page_4": {
+  "file": "ledger_page_4.mp3",
+  "duration": 0.419,
+  "stereo": false,
+  "loop": false
+ },
+ "lock_wheel": {
+  "file": "lock_wheel.mp3",
+  "duration": 0.327,
+  "stereo": false,
+  "loop": false
+ },
+ "lock_wheel_2": {
+  "file": "lock_wheel_2.mp3",
+  "duration": 0.337,
+  "stereo": false,
+  "loop": false
+ },
+ "lock_wheel_3": {
+  "file": "lock_wheel_3.mp3",
+  "duration": 0.329,
+  "stereo": false,
+  "loop": false
+ },
+ "lock_wheel_open": {
+  "file": "lock_wheel_open.mp3",
+  "duration": 0.844,
+  "stereo": false,
+  "loop": false
+ },
+ "backroom_door_handle": {
+  "file": "backroom_door_handle.mp3",
+  "duration": 1.091,
+  "stereo": false,
+  "loop": false
+ },
+ "backroom_door_creak": {
+  "file": "backroom_door_creak.mp3",
+  "duration": 2.086,
+  "stereo": false,
+  "loop": false
+ },
+ "mirror_cloth_pull": {
+  "file": "mirror_cloth_pull.mp3",
+  "duration": 1.567,
+  "stereo": false,
+  "loop": false
+ },
+ "window_rattle_1": {
+  "file": "window_rattle_1.mp3",
+  "duration": 2.148,
+  "stereo": false,
+  "loop": false
+ },
+ "window_rattle_2": {
+  "file": "window_rattle_2.mp3",
+  "duration": 2.935,
+  "stereo": false,
+  "loop": false
+ },
+ "thunder_1": {
+  "file": "thunder_1.mp3",
+  "duration": 4.245,
+  "stereo": false,
+  "loop": false
+ },
+ "thunder_2": {
+  "file": "thunder_2.mp3",
+  "duration": 5.548,
+  "stereo": false,
+  "loop": false
+ },
+ "thunder_3": {
+  "file": "thunder_3.mp3",
+  "duration": 9.111,
+  "stereo": false,
+  "loop": false
+ },
+ "wind_gust_1": {
+  "file": "wind_gust_1.mp3",
+  "duration": 4.0,
+  "stereo": false,
+  "loop": false
+ },
+ "wind_gust_2": {
+  "file": "wind_gust_2.mp3",
+  "duration": 6.4,
+  "stereo": false,
+  "loop": false
+ },
+ "wind_gust_3": {
+  "file": "wind_gust_3.mp3",
+  "duration": 4.298,
+  "stereo": false,
+  "loop": false
+ },
+ "rocking_chair_loop": {
+  "file": "rocking_chair_loop.mp3",
+  "duration": 6.8,
+  "stereo": false,
+  "loop": true
+ },
+ "chai_cup_clink": {
+  "file": "chai_cup_clink.mp3",
+  "duration": 0.85,
+  "stereo": false,
+  "loop": false
+ },
+ "chai_spoon_stir": {
+  "file": "chai_spoon_stir.mp3",
+  "duration": 2.419,
+  "stereo": false,
+  "loop": false
+ },
+ "chai_steam_hiss": {
+  "file": "chai_steam_hiss.mp3",
+  "duration": 2.15,
+  "stereo": false,
+  "loop": true
+ },
+ "landline_ring": {
+  "file": "landline_ring.mp3",
+  "duration": 9.029,
+  "stereo": false,
   "loop": false
  }
 }

@@ -93,7 +93,8 @@ export function sound(settings){
  function sample(name,o,out=tb,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
  let last=null;
  /** play a recorded sound and get a handle to fade it out ({stop(fade)}), or null when only the procedural one exists */
- function handle(name,o){last=null;if(!a||!sample(name,o))return null;const h=last;return {stop(f=.3){try{const t=a.currentTime;h.g.gain.setTargetAtTime(0,t,f/3);h.src.stop(t+f+.05);}catch(e){}}};}
+ function handle(name,o){last=null;if(!a)return null;
+  const fb=FOLEY[name]&&foley(name);if(fb){const src=a.createBufferSource();src.buffer=fb;src.loop=!!(o&&o.loop);const g=a.createGain();src.connect(g).connect(at(o,tb));src.start();last={src,g};}else if(!sample(name,o))return null;const h=last;return {stop(f=.3){try{const t=a.currentTime;h.g.gain.setTargetAtTime(0,t,f/3);h.src.stop(t+f+.05);}catch(e){}}};}
  function hiss(d,v,f,from=0,to=f/2,kind='low',out=fx){if(!a||!noise)return;const at_=a.currentTime+from,g=a.createGain(),s=a.createBufferSource(),filter=cut(kind,kind==='band'?.87:.55);s.buffer=noise;s.loop=true;s.connect(filter).connect(g).connect(out);filter.frequency.setValueAtTime(f,at_);filter.frequency.exponentialRampToValueAtTime(Math.max(30,to),at_+d);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.19,d*.15));g.gain.exponentialRampToValueAtTime(.0001,at_+d);s.start(at_,Math.random()*2.2);s.stop(at_+d+.02);}
  function tone(f,end,d,v,delay=0,type='sine',out=fx){if(!a)return;const at_=a.currentTime+delay,g=a.createGain(),o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,at_);o.frequency.exponentialRampToValueAtTime(Math.max(17,end),at_+d);o.connect(g).connect(out);g.gain.setValueAtTime(.0001,at_);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),at_+Math.min(.14,d*.12));g.gain.exponentialRampToValueAtTime(.0001,at_+d);o.start(at_);o.stop(at_+d+.02);}
  /* a breathy whispered syllable: noise through two moving formants */
@@ -104,8 +105,32 @@ export function sound(settings){
  function bell(f,delay,v,out){for(const [m,k] of [[1,1],[2.4,.45],[3.01,.3],[4.53,.18],[.5,.5]])tone(f*m,f*m*.995,2.6/m+.4,v*k,delay,'sine',out);}
  function thump(delay,v,out=fx,f=62){tone(f,f*.6,.17,v,delay,'sine',out);hiss(.09,v*.35,300,delay,80,'low',out);}
  /** play a named sound; o = {x,z} world point or {pan,behind,gain} */
+ /* v7 foley: logical name → every recorded file whose id matches (variations); picked at random, never the same twice
+    in a row, with a little pitch spread. Unknown/missing → the procedural sound below. */
+ const FOLEY={
+  knock:[/knock/,/(wall|inside|answer|reply|two|2x|_2(\b|_)|double|bhoot|watcher)/],knock2:[/knock.*(two|2x|_2(\b|_)|double)|(two|double).*knock/,null],
+  knock_answer:[/knock.*(inside|answer|reply)|(answer|reply|inside).*knock/,/wall/],
+  step_road:[/(step|foot).*(road|asphalt|tarmac)/,/(dad|bare|bhoot|watcher|run)/],step_gravel:[/(step|foot).*gravel/,/(dad|bare|bhoot|watcher|run)/],
+  step_grass:[/(step|foot).*(grass|mud)/,/(dad|bare|bhoot|watcher|run)/],step_stone:[/(step|foot).*(stone|path|concrete)/,/(dad|bare|bhoot|watcher|run)/],
+  step_wood:[/(step|foot).*(wood|veranda|porch|plank)/,/(dad|bare|bhoot|watcher|run|above)/],step_tile:[/(step|foot).*(tile|floor|inside|indoor)/,/(dad|bare|bhoot|watcher|run|above)/],
+  dad_step:[/dad.*(step|foot)|(step|foot).*dad/,null],bare_step:[/(bare|bhoot|watcher).*(step|foot)|(step|foot).*(bare|bhoot)/,null],
+  car_door:[/car.*door/,null],engine:[/engine/,null],chain:[/chain/,/(padlock|unlock)/],unlock:[/padlock|unlock/,null],gate:[/gate.*(creak|open|swing)/,null],
+  postbox:[/post.?box|mailbox|letterbox|box.?lid/,null],key:[/key/,/keyboard/],photo:[/photo|frame/,null],radio_knob:[/knob/,null],radio_power:[/radio.*(power|switch|click|on)/,/static/],
+  page:[/page|paper|ledger|letter/,null],wheel:[/wheel/,null],handle:[/handle/,null],room:[/door.*(creak|open)|creak.*door/,/car/],creak:[/creak/,/(car|gate|rock)/],
+  cloth:[/cloth|sheet|fabric/,null],window:[/window/,null],thunder:[/thunder/,null],wind:[/wind|gust/,null],breath:[/breath/,null],
+  wallknock:[/wall.*knock|knock.*wall/,null],rocker:[/rock/,null],cup:[/cup|clink|chai/,null],landline:[/landline|telephone|old.*ring/,null],floorcreak:[/floor.*creak|creak.*floor|board/,null]};
+ const fcache=new Map(),flast=new Map();let fsize=-1;
+ function foley(name){const f=FOLEY[name];if(!f)return null;if(fsize!==samples.size){fcache.clear();fsize=samples.size;}
+  let list=fcache.get(name);if(!list){list=[];for(const [id,b] of samples)if(f[0].test(id)&&!(f[1]&&f[1].test(id)))list.push(b);fcache.set(name,list);}
+  if(!list.length)return null;let i=Math.floor(Math.random()*list.length);if(list.length>1&&list[i]===flast.get(name))i=(i+1)%list.length;flast.set(name,list[i]);return list[i];}
+ function hasFoley(name){return !!foley(name);}
  function play(name,o){if(!a)return;
+ {const fb=FOLEY[name]&&foley(name);if(fb){const src=a.createBufferSource();src.buffer=fb;src.playbackRate.value=(o&&o.rate)||(.93+Math.random()*.14);const g=a.createGain();g.gain.value=(o&&o.vol)??1;src.connect(g).connect(at(o,tb));src.start();return;}}
  if(sample(name,o))return;
+ /* procedural stand-ins for the v7 foley names */
+ const FALL={knock2:'knock',knock_answer:'knockin',step_road:'rainstep',step_gravel:'rainstep',step_grass:'rainstep',step_stone:'rainstep',step_wood:'step',step_tile:'step',dad_step:'dadstep',
+  bare_step:'barestep',car_door:'exit',engine:'exit',postbox:'lid',page:'note',handle:'lockopen',cloth:'window',window:'window',wind:'windgust',breath:'coldbreath',rocker:'rockcreak',cup:'cupclink',landline:'ringinside',floorcreak:'creak',radio_knob:'wheel',radio_power:'radio_off',photo:'photo'};
+ if(FALL[name]&&FALL[name]!==name){if(sample(FALL[name],o))return;name=FALL[name];}
  const out=o?at(o):tb;
  switch(name){
  case 'tap': tone(280,159,.071,.041);break;
@@ -167,6 +192,16 @@ export function sound(settings){
  case 'snuff': hiss(.5,.18,1200,0,300,'band',out);tone(180,90,.4,.05,0,'sine',out);break;
  case 'reveal': hiss(.68,.56,1450,0,260,'band');tone(71,38,1.56,.28,.24);tone(208,151,.79,.085,1.05,'triangle');tone(71,34,.39,.24,2.2);tone(70,37,.41,.30,2.66);hiss(1.3,.32,445,2.65,74);break;
  case 'end': tone(65,36,.81,.16);break;
+ case 'knockin': {const lp=cut('low',.7);lp.frequency.value=380;lp.connect(out);for(const t of [0,.31,.62])thump(t,.3,lp,110);break;}
+ case 'dadstep': hiss(.16,.16,900,0,200,'band',out);tone(100,50,.12,.08,0,'sine',out);break;
+ case 'barestep': hiss(.12,.1,700,0,250,'band',out);tone(80,45,.1,.06,0,'sine',out);break;
+ case 'lid': tone(900,700,.12,.08,0,'triangle',out);tone(260,180,.2,.12,.06,'square',out);hiss(.2,.12,2600,0,900,'band',out);break;
+ case 'windgust': hiss(2.6,.28,500,0,180,'band',amb);break;
+ case 'rockcreak': {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',8);o2.type='sawtooth';const t=a.currentTime;o2.frequency.setValueAtTime(95,t);o2.frequency.linearRampToValueAtTime(70,t+.5);bp.frequency.value=900;o2.connect(bp).connect(g).connect(out);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.14,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+.6);o2.start(t);o2.stop(t+.65);break;}
+ case 'stepabove': {const lp=cut('low',.7);lp.frequency.value=260;lp.connect(out);thump(0,.22,lp,68);break;}
+ case 'creakabove': {const lp=cut('low',.7);lp.frequency.value=700;lp.connect(out);play('creak',{pan:0,gain:.35});break;}
+ case 'heartbeat_one': thump(0,.18,tb,55);thump(.16,.12,tb,48);break;
+ case 'cupclink': tone(2900,2850,.25,.06,0,'sine',out);tone(4100,4000,.18,.03,0,'sine',out);break;
  case 'over': tone(55,27,2.2,.25);hiss(2.2,.2,500,0,60);break;
  }}
  /* ---------- loops (call every frame; only AudioParam ramps, no allocations) ---------- */
@@ -193,7 +228,7 @@ export function sound(settings){
   /* every scheduled one-shot (procedural pass-by, heartbeat thumps, recorded scare sfx) dies with the old transient bus */
   try{tb.gain.setTargetAtTime(0,t,.02);const old=tb;setTimeout(()=>{try{old.disconnect();}catch(e){}},120);}catch(e){}tb=a.createGain();tb.connect(fx);radioGain.gain.setTargetAtTime(0,t,.05);whistleGain.gain.setTargetAtTime(0,t,.05);breathGain.gain.setTargetAtTime(0,t,.05);bufGain.gain.setTargetAtTime(0,t,.05);heartRate=0;heartNext=0;
   if(breathSrc){try{breathSrc.stop();}catch(e){}breathSrc=null;breathBuf=null;}}
- return {unlock,bed,play,volume,has,handle,suspend(){if(a&&a.state==='running')void a.suspend().catch(()=>{});},get tBus(){return tb;},radio,breath,heart,hush,at,rel,
+ return {unlock,bed,play,volume,has,handle,hasFoley,suspend(){if(a&&a.state==='running')void a.suspend().catch(()=>{});},get tBus(){return tb;},radio,breath,heart,hush,at,rel,
   quiet(v){muted=v;volume();},
   listen(x,z,yaw){lx=x;lz=z;lyaw=yaw;},
   duck(v){if(v!==duck){duck=v;volume();}},
