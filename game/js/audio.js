@@ -419,19 +419,65 @@ export class Sound {
     setTimeout(() => this.bell(mtof(ch[0] + 31), 0.08, 2.5), 160);
   }
 
-  death() {
+  /** The fuzzballs' little voices: 'eep' (bumped) and 'strain' (squeezed between stones).
+   *  `voice` (≈0.86–1.2) gives every creature its own pitch, so a flock sounds like many. */
+  squeak(kind = 'eep', sx = 640, voice = 1) {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (now - (this.lastSqueak || 0) < 0.05) return;
+    this.lastSqueak = now;
+    const out = this.panned(this.pan(sx));
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    const form = ctx.createBiquadFilter(); form.type = 'peaking'; form.frequency.value = 2300; form.Q.value = 1.4; form.gain.value = 7;
+    const g = ctx.createGain();
+    const f0 = 980 * voice;
+    if (kind === 'strain') {
+      // a squeezed, wobbling "nnngh" that bends up
+      const lfo = ctx.createOscillator(), ld = ctx.createGain();
+      lfo.frequency.value = 17 + Math.random() * 5; ld.gain.value = 55 * voice;
+      lfo.connect(ld); ld.connect(o.frequency);
+      o.frequency.setValueAtTime(f0 * 1.25, now);
+      o.frequency.linearRampToValueAtTime(f0 * 1.55, now + 0.2);
+      this.env(g, now, 0.01, 0.09, 0.22);
+      lfo.start(now); lfo.stop(now + 0.3);
+    } else {
+      // a tiny surprised "eep!"
+      o.frequency.setValueAtTime(f0 * 0.95, now);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.6, now + 0.05);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.25, now + 0.13);
+      this.env(g, now, 0.004, 0.1, 0.13);
+    }
+    o.connect(form); form.connect(g); g.connect(out); g.connect(this.sfxVerb);
+    o.start(now); o.stop(now + 0.35);
+  }
+
+  death(voice = 1, sx = 640) {
     if (!this.ctx) return;
     if (this.score) this.score.duck(0.55, 1.8);
     const ctx = this.ctx, now = ctx.currentTime;
     if (now - this.lastPop < 0.06) return;
     this.lastPop = now;
+    const out = this.panned(this.pan(sx));
+    // a soft, sad little "awww…" falling away, with a gentle vibrato
+    const v = ctx.createOscillator(); v.type = 'triangle';
+    const lfo = ctx.createOscillator(), ld = ctx.createGain();
+    lfo.frequency.value = 7; ld.gain.value = 22 * voice; lfo.connect(ld); ld.connect(v.frequency);
+    const f0 = 1150 * voice;
+    v.frequency.setValueAtTime(f0, now);
+    v.frequency.exponentialRampToValueAtTime(f0 * 1.22, now + 0.07);
+    v.frequency.exponentialRampToValueAtTime(f0 * 0.5, now + 0.55);
+    const form = ctx.createBiquadFilter(); form.type = 'peaking'; form.frequency.value = 2000; form.Q.value = 1.2; form.gain.value = 6;
+    const vg = ctx.createGain(); this.env(vg, now, 0.01, 0.11, 0.55);
+    v.connect(form); form.connect(vg); vg.connect(out); vg.connect(this.sfxVerb);
+    v.start(now); v.stop(now + 0.7); lfo.start(now); lfo.stop(now + 0.7);
+    // then the soft fur puff
     const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(520 + Math.random() * 80, now);
-    o.frequency.exponentialRampToValueAtTime(110, now + 0.18);
-    const g = ctx.createGain(); this.env(g, now, 0.005, 0.22, 0.22);
-    o.connect(g); g.connect(this.sfx); g.connect(this.sfxVerb);
-    o.start(now); o.stop(now + 0.3);
-    this.noiseHit(now, 2400, 500, 0.25, 0.12, 0.7, 'lowpass');
+    o.frequency.setValueAtTime(420 + Math.random() * 60, now + 0.12);
+    o.frequency.exponentialRampToValueAtTime(110, now + 0.3);
+    const g = ctx.createGain(); this.env(g, now + 0.12, 0.005, 0.12, 0.2);
+    o.connect(g); g.connect(out); g.connect(this.sfxVerb);
+    o.start(now + 0.12); o.stop(now + 0.45);
+    this.noiseHit(now + 0.12, 2000, 400, 0.25, 0.08, 0.7, 'lowpass', out);
   }
 
   gate() {

@@ -170,7 +170,8 @@ function startLevel(i) {
 const hooks = {
   flap: (n) => sound.flap(n),
   pickup: (k) => sound.pickup(k),
-  death: () => sound.death(),
+  death: (cause, voice, sx) => sound.death(voice, sx),
+  squeak: (kind, sx, voice) => sound.squeak(kind, sx, voice),
   checkpoint: () => sound.checkpoint(),
   gate: () => sound.gate(),
   saved: () => {},

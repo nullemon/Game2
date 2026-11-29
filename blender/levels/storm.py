@@ -108,9 +108,10 @@ def mats_all():
         roof=stone_mat("roof", base="#363c40", dark="#111416", course=0.07, brick_w=0.12, moss_amt=0.2, mortar=0.08),
         bark=bark_mat("bark", base="#2b2927", dark="#0d0c0b", moss="#2f3a2b", moss_amt=0.35),
         needles=leaf_mat("needles", "#17211c", "#26332a", trans="#465c4b", trans_amt=0.22, rough=0.6, spec=0.3),
-        grass=leaf_mat("grass", "#383f33", "#566048", trans="#8d9773", trans_amt=0.35, rough=0.7, spec=0.35),
-        cloth=leaf_mat("cloth", "#2b2b2c", "#3d3c3c", trans="#7a7470", trans_amt=0.45, rough=0.85, spec=0.15),
-        cloth2=leaf_mat("cloth2", "#331b1b", "#452424", trans="#7c3b33", trans_amt=0.45, rough=0.85, spec=0.15),
+        grass=leaf_mat("grass", "#30362f", "#454d42", trans="#717a66", trans_amt=0.32, rough=0.7, spec=0.35),
+        cloth=leaf_mat("cloth", "#26282a", "#34363a", trans="#6d6c6a", trans_amt=0.4, rough=0.9, spec=0.1),
+        cloth2=leaf_mat("cloth2", "#241a1a", "#2f2222", trans="#5a3a36", trans_amt=0.35, rough=0.9, spec=0.1),
+        grass_dark=leaf_mat("grass_dark", "#1d211b", "#2b3127", trans="#4f5840", trans_amt=0.3, rough=0.7, spec=0.3),
         iron=matte_mat("iron", "#0b0b0c", rough=0.55),
         void=matte_mat("void", "#020203", rough=1.0),
         ember=glow_mat("ember", col="#ff9f66", strength=10, core="#ffd2a8"),
@@ -259,7 +260,7 @@ def build_sky(o):
     col, _ = layer(col, 1.6, 7.5, 12.2, 0.56, [(0.3, k0), (0.42, k1), (0.75, k1), (0.88, k0)],
                    "#121a21", "#3a4750", 1.4, 0.8, warp=0.55, shear=0.4)
     # ---- lightning glowing inside the deck (soft, no bolts): two cells
-    for (lx, lz, r, k) in ((0.2 * Wd, 0.72 * H, 1.5, 0.85), (0.9 * Wd, 0.58 * H, 1.0, 0.55)):
+    for (lx, lz, r, k) in ((0.2 * Wd, 0.72 * H, 2.2, 0.5), (0.9 * Wd, 0.58 * H, 1.5, 0.35)):
         ldx = nb.math("SUBTRACT", X, lx)
         ldz = nb.math("SUBTRACT", Z, lz)
         ld = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", ldx, ldx), nb.math("MULTIPLY", ldz, ldz)))
@@ -269,7 +270,7 @@ def build_sky(o):
         mn.inputs["Scale"].default_value = 1.1
         mn.inputs["Detail"].default_value = 6
         nb.l(pos.outputs[0], mn.inputs["Vector"])
-        mot = nb.math("POWER", mn.outputs["Fac"], 1.8)
+        mot = nb.math("POWER", mn.outputs["Fac"], 1.2)
         amt = nb.math("MULTIPLY", nb.math("MULTIPLY", nb.math("MULTIPLY", lg, deck), mot), k * 2.2)
         col = nb.mix_rgb(nb.math("MINIMUM", amt, 1.0), col, (0.42, 0.5, 0.66, 1.0), blend="ADD")
     # ---- rain: fine slanting streaks + broad curtains hanging from the deck
@@ -541,15 +542,15 @@ def build_near(o):
                     density=0.8)
     # ---- torn banners on poles
     cb = Bag("near_banners")
-    for (x, y, ph, L, ck) in [(14.0, 0.8, 4.6, 1.5, "cloth"), (35.0, 1.3, 3.8, 1.2, "cloth2"),
-                              (58.5, 0.9, 5.0, 1.7, "cloth"), (89.5, 1.1, 4.2, 1.3, "cloth")]:
-        S.banner(cb, rnd, (x, y, gz(x, y)), ph, cloth_key=ck, length=L, height=L * 0.42, tatter=0.5)
+    for (x, y, ph, L, ck) in [(14.0, 0.8, 6.2, 2.6, "cloth"), (35.0, 1.3, 5.4, 2.1, "cloth2"),
+                              (58.5, 0.9, 6.8, 2.9, "cloth"), (89.5, 1.1, 5.8, 2.3, "cloth")]:
+        S.banner(cb, rnd, (x, y, gz(x, y)), ph, cloth_key=ck, length=L, height=L * 0.4, tatter=0.5)
     # ---- grass along the bank, thick and combed
     gr = Bag("near_grass")
     for i in range(560):
         x = rnd.uniform(-1, W + 1)
         y = rnd.uniform(-0.6, 3.5)
-        S.grass_patch(gr, rnd, "grass", (x, y, gz(x, y) - 0.05), rnd.uniform(0.6, 1.4), rnd.randint(12, 26),
+        S.grass_patch(gr, rnd, "grass_dark", (x, y, gz(x, y) - 0.05), rnd.uniform(0.6, 1.4), rnd.randint(12, 26),
                       spread=0.4, wind=rnd.uniform(0.5, 0.8), seedheads=0.25)
     for bag in (rb, tb, cb, gr):
         bag.build(mats)

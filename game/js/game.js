@@ -368,7 +368,7 @@ export class Game {
     Body.setVelocity(body, { x: vx, y: vy });
     Composite.add(this.world, body);
     const m = {
-      body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8,
+      body, r, alive: true, crush: 0, squash: 0, flapT: 9, anim: Math.random() * 8, voice: 0.86 + Math.random() * 0.34,
       tilt: 0, born: this.time, seed: Math.random(), spinPhase: Math.random() * 8, spinRate: 5, lastHit: 0, inWater: false,
       sqD: 0, sqV: 0, sqA: Math.PI / 2, jig: 0, jigT: 0,
     };
@@ -386,6 +386,11 @@ export class Game {
     if (kick > Math.abs(m.sqD) * 0.8) m.sqA = ang;
     m.sqV += kick * 17;
     if (kick > 0.18) m.jig = Math.max(m.jig, (kick - 0.15) * 0.18);
+    // a tiny surprised "eep!" on a real bump (each fuzzball has its own voice pitch)
+    if (kick > 0.16 && this.time - (m.lastSqueak || -9) > 0.4) {
+      m.lastSqueak = this.time;
+      this.hook('squeak', 'eep', m.body.position.x - this.camX, m.voice || 1);
+    }
   }
 
   aliveCount() { let n = 0; for (const m of this.moss) if (m.alive) n++; return n; }
@@ -494,7 +499,7 @@ export class Game {
       this.parts.burst(x, y, { n: 6, kind: 'feather', color: pal.fog, speed: 90, life: 2.2, size: 7, grav: 60, drag: 0.95 });
       this.parts.add({ x, y, kind: 'ring', color: pal.rim, size: m.r, life: 0.5 });
     }
-    this.hook('death', cause);
+    this.hook('death', cause, m.voice || 1, x - this.camX);
     if (cause === 'crush') this.shake = Math.max(this.shake, 3);
     if (!this.completing && this.aliveCount() === 0) { this.slowmo = 0.4; this.pulse = 1; }
   }
@@ -730,8 +735,11 @@ export class Game {
     for (const m of this.moss) {
       if (!m.alive) continue;
       const { x, y } = m.body.position;
-      if (m._depth > m.r * 0.42) m.crush += m._depth > m.r * 0.8 ? 3 : 1;
-      else m.crush = Math.max(0, m.crush - 1);
+      if (m._depth > m.r * 0.42) {
+        m.crush += m._depth > m.r * 0.8 ? 3 : 1;
+        // squeezed between stones: a strained little squeak
+        if (this.time - (m.lastSqueak || -9) > 0.28) { m.lastSqueak = this.time; this.hook('squeak', 'strain', x - this.camX, m.voice || 1); }
+      } else m.crush = Math.max(0, m.crush - 1);
       if (m.crush > 7) { this.kill(m, 'crush'); continue; }
       if (m._rockHit) { m._rockHit = false; this.kill(m, 'rock'); continue; }
       if (camMoving && x + m.r < camL) { this.kill(m, 'left'); continue; }

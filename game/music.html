@@ -48,6 +48,8 @@ const TRACKS = [
   ['amber', 'Amber Hollow', 'D dorian, 78 bpm'],
   ['mire', 'Lantern Mire', 'A minor + lydian, 60 bpm'],
   ['rose', 'Rosefall', 'F major 7ths, 76 bpm'],
+  ['deep', 'Glowroot Deep', 'E phrygian, 60 bpm'],
+  ['storm', 'Stormreach', 'G minor to G major, 90 bpm'],
 ];
 let ctx = null, music = null, analyser = null, current = null;
 const $ = (id) => document.getElementById(id);
@@ -105,7 +107,7 @@ function draw() {
 
 // ---- offline rendering helpers (also used by automated tests)
 function intensityPlan(key, sec) {
-  if (key === 'amber' || key === 'mire') return [[0, 0], [sec / 2, 0.8]];
+  if (key === 'amber' || key === 'mire' || key === 'deep' || key === 'storm') return [[0, 0], [sec / 2, 0.8]];
   return [[0, 0]];
 }
 function toWav(buffer) {

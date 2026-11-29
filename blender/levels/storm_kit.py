@@ -76,7 +76,10 @@ def wind_pine(bag, rnd, base, h, bend=0.45, r0=None, needle_key="needles", wood_
     # whorls of branches
     whorls = int(9 * density + h * 1.2)
     for w in range(whorls):
-        t = 0.32 + 0.66 * (w / max(1, whorls - 1)) ** 0.9
+        if rnd.random() < 0.22:
+            continue                      # wind-killed gaps in the crown
+        t = 0.32 + 0.66 * (w / max(1, whorls - 1)) ** 0.9 + rnd.uniform(-0.025, 0.025)
+        t = max(0.2, min(0.99, t))
         idx = min(n, int(t * n))
         P = pts[idx]
         L0 = h * (0.34 * (1 - t) ** 0.8 + 0.07)
@@ -84,7 +87,7 @@ def wind_pine(bag, rnd, base, h, bend=0.45, r0=None, needle_key="needles", wood_
             a = rnd.uniform(-math.pi, math.pi)
             d = Vector((math.cos(a), math.sin(a) * 0.5, -0.05 + rnd.uniform(-0.1, 0.12)))
             lee = d.x > 0
-            L = L0 * (rnd.uniform(0.8, 1.25) if lee else rnd.uniform(0.15, 0.4))
+            L = L0 * (rnd.uniform(0.55, 1.4) if lee else rnd.uniform(0.1, 0.4))
             d = (d + WIND * bend * 0.9 + Vector((0, 0, -0.05))).normalized()
             q = P.copy()
             bp, br = [q.copy()], [r0 * 0.25 * (1 - t) + 0.008]
@@ -99,23 +102,31 @@ def wind_pine(bag, rnd, base, h, bend=0.45, r0=None, needle_key="needles", wood_
             # needle pad: flat-ish cluster along the outer half of the branch
             nb_ = bag.bm(needle_key)
             bag.begin(needle_key)
+            # needle sprays: many small cards (size independent of tree size) so big
+            # trees get finer, not blobbier, foliage
+            nsz = 0.09 * (h / 3.0) ** 0.3
             for s in range(2, len(bp)):
-                c = bp[s]
-                for m in range(int(6 * density) + 2):
-                    off = Vector((rnd.gauss(0, L * 0.12), rnd.gauss(0, 0.06), rnd.gauss(0, L * 0.05) + 0.02))
-                    nrm = (Vector((0, -1, 0.25)) + rand_dir(rnd) * 0.35).normalized()
-                    up = (d + Vector((0, 0, 0.3)) + rand_dir(rnd) * 0.3).normalized()
-                    card(nb_, c + off, nrm, up, L * rnd.uniform(0.14, 0.24), K.LANCE, aspect=2.8)
+                c = bp[s - 1].lerp(bp[s], 0.5)
+                cnt = int((L / 5) * 26 * density / nsz * 0.09 * 2.6) + 5
+                for m in range(cnt):
+                    f = rnd.random()
+                    q = bp[s - 1].lerp(bp[s], f)
+                    sp_ = nsz * (1.0 + 2.2 * f)            # sprays fan out toward the branch tip
+                    off = Vector((rnd.gauss(0, sp_ * 0.8), rnd.gauss(0, sp_ * 0.6), rnd.gauss(0, sp_ * 0.55) + nsz * 0.3))
+                    nrm = (Vector((0, -1, 0.25)) + rand_dir(rnd) * 0.45).normalized()
+                    up = (d + Vector((0, 0, 0.45)) + rand_dir(rnd) * 0.4).normalized()
+                    card(nb_, q + off, nrm, up, nsz * rnd.uniform(0.7, 1.4), K.LANCE, aspect=2.2)
             bag.end(needle_key, rnd.random())
     # crown tuft swept downwind
     top = pts[-1]
     nb_ = bag.bm(needle_key)
     bag.begin(needle_key)
-    for m in range(int(30 * density)):
-        off = Vector((rnd.uniform(-0.05, 0.4) * h * 0.25, rnd.gauss(0, 0.05), rnd.uniform(-0.15, 0.05) * h * 0.2))
+    nsz = 0.09 * (h / 3.0) ** 0.3
+    for m in range(int(30 * density * (h / 3.0) ** 0.6)):
+        off = Vector((rnd.uniform(-0.05, 0.4) * h * 0.2, rnd.gauss(0, 0.05), rnd.uniform(-0.15, 0.05) * h * 0.15))
         nrm = (Vector((0, -1, 0.2)) + rand_dir(rnd) * 0.4).normalized()
-        card(nb_, top + off, nrm, (WIND + Vector((0, 0, 0.6))).normalized(), h * rnd.uniform(0.03, 0.06), K.LANCE,
-             aspect=2.6)
+        card(nb_, top + off, nrm, (WIND + Vector((0, 0, 0.6))).normalized(), nsz * rnd.uniform(0.8, 1.5), K.LANCE,
+             aspect=2.4)
     bag.end(needle_key, rnd.random())
     return pts
 
@@ -153,31 +164,32 @@ def banner(bag, rnd, pole_base, pole_h, cloth_key="cloth", wood_key="bark", leng
          [0.02, 0.016], ring=5, bark=0.05)
     bag.end(wood_key, rnd.random())
     b = bag.begin(cloth_key)
-    nx, nz = 22, 9
+    nx, nz = 48, 18
     ph = rnd.uniform(0, 6)
     off = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
-    grid = {}
+    verts = {}
+    keep = {}
     for i in range(nx + 1):
         u = i / nx
-        # ragged free edge: each column ends at a noisy height loss
         for j in range(nz + 1):
             v = j / nz
             x = u * length
-            torn = tatter * (0.5 + 0.5 * noise.noise(Vector((v * 3.0, 0.3, 0)) + off))
-            y = 0.18 * math.sin(u * 7.5 + ph + v * 1.2) * u + 0.05 * math.sin(u * 15 + v * 4 + ph) * u
-            z = -v * height - u * u * 0.18 + 0.06 * math.sin(u * 6 + ph) * u
-            grid[(i, j)] = (top + Vector((x + 0.03, y, z - 0.04)), u, v, torn)
-    verts = {}
-    for (i, j), (p, u, v, torn) in grid.items():
-        verts[(i, j)] = b.verts.new(p)
+            # travelling folds: bigger toward the free end, slight vertical ripple
+            y = (0.22 * math.sin(u * 6.5 + ph + v * 1.4) + 0.07 * math.sin(u * 17 + v * 5 + ph)) * u
+            z = -v * height * (1 - 0.55 * u) - u * u * 0.22 + 0.08 * math.sin(u * 5 + ph + v) * u
+            verts[(i, j)] = b.verts.new(top + Vector((x + 0.03, y, z - 0.04)))
+            # torn contour: the free end is eaten back along a smooth noisy curve
+            edge = 1 - tatter * (0.35 + 0.65 * (0.5 + 0.5 * noise.fractal(Vector((v * 2.2, 0.3, ph)) + off, 0.6, 2.0, 3)))
+            # long ragged strips: some rows survive further out
+            strip = 0.18 * tatter * max(0.0, math.sin(v * 9 + ph * 2))
+            keep[(i, j)] = u <= edge + strip
     for i in range(nx):
         for j in range(nz):
-            p, u, v, torn = grid[(i, j)]
-            # tear: drop faces beyond the torn edge, plus a few holes
-            if u > 1 - torn and noise.noise(Vector((u * 9, v * 9, ph))) > -0.15:
+            if not (keep[(i, j)] and keep[(i + 1, j)] and keep[(i, j + 1)] and keep[(i + 1, j + 1)]):
                 continue
-            if noise.noise(Vector((u * 6 + 11, v * 6, ph))) > 0.62:
-                continue
+            u, v = i / nx, j / nz
+            if noise.noise(Vector((u * 5 + 11, v * 5, ph))) > 0.55 and u > 0.25:
+                continue                    # a few holes worn through
             b.faces.new((verts[(i, j)], verts[(i + 1, j)], verts[(i + 1, j + 1)], verts[(i, j + 1)]))
     bag.end(cloth_key, rnd.random())
 
@@ -359,21 +371,25 @@ def viaduct(bag, rnd, key, x0, x1, y, z_base, z_deck, bays=4, depth=0.75, broken
             p = [(xc + r * math.cos(a0), spring + r * math.sin(a0)), (xc + (r + 0.18) * math.cos(a0), spring + (r + 0.18) * math.sin(a0)),
                  (xc + (r + 0.18) * math.cos(a1), spring + (r + 0.18) * math.sin(a1)), (xc + r * math.cos(a1), spring + r * math.sin(a1))]
             K.prism(b, p, y - depth / 2 - 0.04, y + depth / 2 + 0.04)
-        # deck + parapet with a few missing coping stones
+        # deck + a low continuous parapet, broken down in places
         K.box(b, ((xs[i] + xs[i + 1]) / 2, y, z_deck + 0.08), (span + 0.02, depth * 1.15, 0.16))
-        for q in range(6):
-            if rnd.random() < 0.25:
-                continue
-            xq = xs[i] + span * (q + 0.5) / 6
-            K.box(b, (xq, y - depth * 0.45, z_deck + 0.35), (span / 6 * 0.92, 0.14, 0.38))
-    # ragged ends of the collapse: hanging stones and a broken stub of arch
+        segs_ = 9
+        for q in range(segs_):
+            hq = 0.22 + 0.1 * noise.noise(Vector((xs[i] * 0.3 + q * 0.25, y, 1.7)))
+            xq = xs[i] + span * (q + 0.5) / segs_
+            K.box(b, (xq, y - depth * 0.45, z_deck + 0.16 + hq / 2), (span / segs_ * 1.01, 0.16, hq))
+    # ragged ends of the collapse: stones still clinging to the surviving deck ends
+    # (only where a broken bay meets a standing one), stepping down like torn masonry
     for i in broken:
-        for xe, sg in ((xs[i] + pier_w / 2, 1), (xs[i + 1] - pier_w / 2, -1)):
-            for k in range(6):
-                vs = K.box(b, (xe + sg * rnd.uniform(0.0, 0.5), y + rnd.uniform(-0.2, 0.2),
-                               z_deck - rnd.uniform(0.0, 1.4)), (rnd.uniform(0.2, 0.4), depth * 0.8, rnd.uniform(0.18, 0.32)),
-                           rot_z=rnd.uniform(-0.2, 0.2))
-                K.jitter_verts(vs, 0.04, 3, xe + k)
+        for (j, xe, sg) in ((i - 1, xs[i], 1), (i + 1, xs[i + 1], -1)):
+            if j < 0 or j >= bays or j in broken:
+                continue
+            for k in range(4):
+                w_ = rnd.uniform(0.2, 0.45)
+                vs = K.box(b, (xe + sg * rnd.uniform(0.1, 0.45), y + rnd.uniform(-0.15, 0.15),
+                               z_deck - rnd.uniform(0.05, 0.6)), (w_, depth * 0.85, rnd.uniform(0.15, 0.3)),
+                           rot_z=rnd.uniform(-0.25, 0.25))
+                K.jitter_verts(vs, 0.05, 3, xe + k)
     bag.end(key, rnd.random())
 
 

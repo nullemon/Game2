@@ -30,6 +30,7 @@ const SCALES = {
   aeolian: [0, 2, 3, 5, 7, 8, 10],
   dorian: [0, 2, 3, 5, 7, 9, 10],
   major: [0, 2, 4, 5, 7, 9, 11],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
 };
 
 // "0:1.5 5:.5 #4:1 r:2 | ..." -> bars of { beat, deg, alt, dur } (deg null = rest)
@@ -220,6 +221,98 @@ const TRACKS = {
       bass: [[0, 'r', 1], [0.5, 'o', 0.5], [1, 'r', 0.7], [1.5, 'o', 0.5], [2, '5', 0.8], [2.5, 'o', 0.5], [3, 'r', 0.7], [3.5, '5', 0.5]],
       hat: [0.1, 0.55, 0.2, 0.85, 0.1, 0.55, 0.2, 0.85],
       arp: { div: 2, seq: [0, 2, 1, 3, 2, 4, 3, 5], oct: 0, vel: 0.6, dur: 0.5, inst: 'iarp' },
+    },
+  },
+  // E phrygian, 60 bpm, a glowing cavern: sub pad, water-drop plucks, glassy bell lead, a lift to E major.
+  deep: {
+    bpm: 60, meter: 4, scale: 'phrygian', leadRoot: 76, seed: 71, dly: 0.75, fb: 0.52, rev: 1.5,
+    inst: {
+      bell: { level: 0.4, lp: 3400, dec: 1.5, rev: 0.85, dly: 0.45 },
+      arp: { wave: 'p12', dec: 0.06, a: 0.002, level: 0.3, lp: 3600, pan: 0, spread: 0.7, rev: 0.75, dly: 0.55, chirp: 0.82 },
+      pad: { det: 11, lp: 700, level: 0.46, a: 3 },
+      bass: { level: 0.36, lp: 500 },
+      box: { level: 0.4, rev: 0.8 },
+    },
+    chords: {
+      Em11: [40, [50, 55, 57, 59]], Fmaj7: [41, [52, 57, 60, 64]], Cmaj9: [36, [55, 59, 62, 64]], Dadd9: [38, [54, 57, 62, 64]],
+      Am9: [45, [55, 59, 60, 64]], Gmaj7: [43, [54, 59, 62, 66]], Eadd9: [40, [54, 56, 59, 64]],
+    },
+    phrases: {
+      A: 'r:2 0:1.5 5:.5 | 4:3 r:1 | 2:1.5 1:.5 2:2 | r:4 | r:1 0:1 5:1 4:1 | 2:2 #1:2 | 0:3 r:1 | r:4',
+      A2: 'r:2 0:1.5 5:.5 | 4:2 7:2 | 6:1.5 5:.5 4:2 | r:4 | r:1 7:1 9:1 7:1 | 7:2 #8:2 | 7:3 r:1 | r:4',
+      B: '4:2 5:1 6:1 | #1:3 r:1 | 2:1.5 4:.5 6:2 | 4:4 | 3:2 2:1 0:1 | #1:2 4:2 | #2:4 | r:4',
+    },
+    arps: {
+      drip: { div: 4, seq: [8, null, null, null, null, null, 11, null, null, 9, null, null, null, null, null, null], oct: 0, vel: 0.6, dur: 0.25 },
+      drip2: { div: 4, seq: [null, null, 10, null, null, null, null, 8, null, null, null, null, 11, null, 9, null], oct: 0, vel: 0.55, dur: 0.25 },
+    },
+    bass: { hold: [[0, 4, 'r', 0.9]], swell: [[0, 3, 'r', 0.9], [3, 1, '5', 0.35]] },
+    sections: [
+      { bars: 4, chords: 'Em11 Em11 Fmaj7 Fmaj7', arp: 'drip', arpThin: 0.3, bass: 'hold', bassFrom: 2, pad: 0.85 },
+      { bars: 8, chords: 'Em11 Em11 Fmaj7 Fmaj7 Cmaj9 Dadd9 Em11 Em11', lead: ['A', 'A2'], leadInst: 'bell', arp: 'drip', bass: 'hold' },
+      { bars: 4, chords: 'Em11 Fmaj7 Am9 Em11', bass: 'hold', pad: 0.9, arp: 'drip2', arpThin: 0.5, sparkle: 0.4 },
+      { bars: 8, chords: 'Cmaj9 Dadd9 Gmaj7 Cmaj9 Am9 Dadd9 Eadd9 Eadd9', lead: ['B'], leadInst: 'bell', dbl: 'box', arp: 'drip2', bass: 'swell' },
+      { bars: 8, chords: 'Em11 Em11 Fmaj7 Fmaj7 Cmaj9 Dadd9 Em11 Em11', lead: ['A2', 'A'], leadInst: 'echo', arp: 'drip', bass: 'swell', echoes: 0.3 },
+      { bars: 4, chords: 'Fmaj7 Cmaj9 Dadd9 Eadd9', bass: 'hold', pad: 0.9, bells: 0.35, arp: 'drip', arpThin: 0.5 },
+      { bars: 8, chords: 'Cmaj9 Dadd9 Gmaj7 Cmaj9 Am9 Dadd9 Eadd9 Eadd9', lead: ['B'], leadInst: 'bell', arp: 'drip', bass: 'swell' },
+      { bars: 4, chords: 'Em11 Em11 Fmaj7 Em11', bass: 'hold', pad: 0.8, arp: 'drip2', arpThin: 0.4, sparkle: 0.3 },
+    ],
+    int: {
+      bass: [[0, 'r', 1], [0.5, 'r', 0.4], [1, 'r', 0.7], [1.5, 'r', 0.4], [2, 'r', 0.9], [2.5, 'r', 0.4], [3, '5', 0.7], [3.5, 'r', 0.45]],
+      hat: [0, 0.35, 0, 0.7, 0, 0.35, 0, 0.7],
+      arp: { div: 4, seq: [4, 6, 8, 6, 5, 7, 9, 7, 4, 6, 8, 6, 3, 5, 7, 5], oct: 12, vel: 0.42, dur: 0.25 },
+    },
+  },
+
+  // G minor, 90 bpm, the storm finale: urgent pulse bass, building arps, brave B-section lead, G major lift.
+  storm: {
+    bpm: 90, meter: 4, scale: 'aeolian', leadRoot: 67, seed: 89, dly: 0.75, fb: 0.34, rev: 0.9,
+    inst: {
+      lead: { level: 0.5, lp: 2400, vib: 10 },
+      bass: { level: 0.34, a: 0.008, s: 0.55, d: 0.25, r: 0.06, lp: 900 },
+      arp: { wave: 'p25', level: 0.24, dec: 0.13, lp: 2400, spread: 0.45 },
+      pad: { level: 0.38, lp: 1100 },
+      ibass: { level: 1.1, dec: 0.2, lp: 300 },
+    },
+    chords: {
+      Gm9: [43, [53, 57, 58, 62]], Ebmaj7: [39, [55, 58, 62, 67]], Bbadd9: [46, [53, 58, 60, 62]], Fsus: [41, [53, 58, 60, 65]],
+      F: [41, [53, 57, 60, 65]], Cm9: [36, [55, 58, 62, 63]], D7sus: [38, [55, 57, 60, 62]], D: [38, [54, 57, 62, 66]],
+      Gadd9: [43, [57, 59, 62, 67]], Cadd9: [36, [55, 60, 62, 64]], Em7: [40, [55, 59, 62, 64]], Dmaj: [38, [54, 57, 62, 64]],
+    },
+    phrases: {
+      A: '0:1 5:1 4:.5 2:.5 1:1 | r:1 -1:.5 0:.5 1:1 2:1 | 4:1.5 2:.5 1:1 0:1 | 3:3 r:1 | 0:1 5:1 4:.5 2:.5 1:1 | r:1 2:.5 4:.5 7:1 6:1 | 5:1.5 4:.5 2:1 3:1 | 1:3 r:1',
+      A2: '0:1 5:1 4:.5 2:.5 1:1 | r:1 -1:.5 0:.5 1:1 2:1 | 4:1.5 2:.5 1:1 0:1 | 3:3 r:1 | 7:1 12:1 11:.5 9:.5 8:1 | r:1 9:.5 11:.5 12:1 11:1 | 12:1.5 11:.5 9:1 10:1 | 8:3 r:1',
+      B: '4:1.5 5:.5 6:2 | 7:3 4:1 | 5:1.5 6:.5 8:2 | 7:4 | 4:1.5 5:.5 6:2 | 7:2 9:2 | 8:1.5 7:.5 5:1 4:1 | #6:4',
+      B2: '4:1.5 5:.5 6:2 | 7:3 9:1 | 10:1.5 9:.5 8:2 | 7:4 | 11:1.5 10:.5 9:2 | 7:2 9:2 | 10:1 9:1 8:1 7:1 | #6:4',
+      L: '0:1 5:1 4:1 2:1 | 1:3 r:1 | 2:1.5 4:.5 7:2 | 6:2 5:1 4:1 | 7:1 12:1 11:1 9:1 | 8:3 4:1 | 5:1.5 6:.5 8:2 | 7:4',
+      coda: '0:1 5:1 4:1 2:1 | 1:4 | r:4 | 0:4',
+    },
+    arps: {
+      a8: { div: 2, seq: [0, 2, 4, 2, 1, 3, 5, 3], oct: 12, vel: 0.5, dur: 0.5 },
+      a16: { div: 4, seq: [0, 2, 4, 6, 4, 2, 1, 3, 5, 7, 5, 3, 2, 4, 6, 8], oct: 12, vel: 0.5, dur: 0.25 },
+      rise: { div: 4, seq: [0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7, 8, 9, 10, 11], oct: 12, vel: 0.45, dur: 0.25 },
+    },
+    bass: {
+      hold: [[0, 4, 'r', 0.8]],
+      drive: [[0, 0.5, 'r', 1], [0.5, 0.5, 'r', 0.55], [1, 0.5, 'o', 0.7], [1.5, 0.5, 'r', 0.55], [2, 0.5, 'r', 0.9], [2.5, 0.5, 'r', 0.55], [3, 0.5, 'o', 0.7], [3.5, 0.5, '5', 0.6]],
+      push: [[0, 1.5, 'r', 1], [1.5, 0.5, 'r', 0.6], [2, 1, '5', 0.75], [3, 0.5, 'o', 0.6], [3.5, 0.5, 'r', 0.6]],
+    },
+    sections: [
+      { bars: 4, chords: 'Gm9 Ebmaj7 Gm9 Ebmaj7', arp: 'a8', bass: 'drive', bassFrom: 2, pad: 0.8 },
+      { bars: 8, chords: 'Gm9 Ebmaj7 Bbadd9 Fsus Gm9 Ebmaj7 Cm9 D7sus', lead: ['A', 'A2'], arp: 'a8', bass: 'drive' },
+      { bars: 8, chords: 'Gm9 Ebmaj7 Bbadd9 Fsus Gm9 Ebmaj7 Cm9 D7sus', lead: ['A2', 'A'], arp: 'a16', bass: 'drive', hats: 0.45 },
+      { bars: 8, chords: 'Ebmaj7 Bbadd9 F Gm9 Ebmaj7 Bbadd9 Cm9 D', lead: ['B', 'B2'], dbl: 'box', arp: 'a16', bass: 'push', hats: 0.5 },
+      { bars: 4, chords: 'Gm9 Ebmaj7 Cm9 D7sus', pad: 0.9, arp: 'a8', arpThin: 0.45, sparkle: 0.4 },
+      { bars: 8, chords: 'Gm9 Ebmaj7 Bbadd9 Fsus Gm9 Ebmaj7 Cm9 D7sus', lead: ['A', 'A2'], leadInst: 'echo', arp: 'a16', bass: 'drive', hats: 0.35 },
+      { bars: 8, chords: 'Ebmaj7 Bbadd9 F Gm9 Ebmaj7 Bbadd9 Cm9 D', lead: ['B2', 'B'], dbl: 'box', arp: 'rise', bass: 'push', hats: 0.55 },
+      { bars: 8, chords: 'Gadd9 Cadd9 Em7 Dmaj Gadd9 Cadd9 Dmaj Gadd9', scale: 'major', lead: ['L'], dbl: 'box', arp: 'a16', bass: 'push', hats: 0.4, noDrop: true },
+      { bars: 4, chords: 'Gadd9 Cadd9 Gadd9 Gadd9', scale: 'major', lead: ['coda'], leadInst: 'box', arp: 'a8', bass: 'hold', pad: 0.85, noDrop: true },
+    ],
+    int: { // heartbeat: lub-dub twice a bar
+      bass: [[0, 'r', 1], [0.33, 'r', 0.6], [2, 'r', 1], [2.33, 'r', 0.6]],
+      bassOct: -12,
+      hat: [0.2, 0.6, 0.25, 0.9, 0.2, 0.6, 0.25, 0.9],
+      arp: { div: 4, seq: [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 6, 4, 3, 5, 7, 5], oct: 24, vel: 0.4, dur: 0.25 },
     },
   },
 };
@@ -615,7 +708,7 @@ class Song {
       const jit = (o && o.tight) ? 0 : (R() - 0.5) * 0.012;
       this.queue.push({ t: t0 + beat * spb + jit, inst, midi, dur: durBeats * spb, vel: vel * (0.9 + R() * 0.2), o });
     };
-    const scale = SCALES[def.scale];
+    const scale = SCALES[sec.scale || def.scale];
     const deg = (d, alt = 0, root = def.leadRoot) => root + scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + alt;
     const pool = [...voicing, ...voicing.map((n) => n + 12), ...voicing.map((n) => n + 24)];
 
@@ -753,6 +846,7 @@ class Song {
         g.gain.setTargetAtTime(0, t + c.a, dec);
         stopAt = t + c.a + dec * 8;
         const o = osc(c.wave, f0, (Math.random() - 0.5) * 6); o.connect(g); o.start(t); o.stop(stopAt);
+        if (c.chirp) { o.frequency.setValueAtTime(f0 * c.chirp, t); o.frequency.setTargetAtTime(f0, t, 0.012); } // water-drop blip
         break;
       }
       case 'box': { // triangle body + glassy tine partial
