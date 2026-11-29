@@ -258,7 +258,8 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
           segs=28, rfun=lambda a, z: 1 + 0.03 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, z * 4 + ph))))
     bag.end(key, rnd.random())
     # gallery: a cantilevered ledge on the surviving half + broken railing
-    zg = B.z + H - 0.95 * s
+    tmin = min(top(2 * math.pi * k / 36) for k in range(36))
+    zg = tmin - 0.12 * s
     rg = r1 * 1.0 + 0.06 * s
     b = bag.begin(key)
     lathe(b, B + Vector((0, 0, zg)), [(rg * 0.95, -0.06 * s), (rg * 1.55, -0.02 * s), (rg * 1.6, 0.05 * s),
@@ -275,12 +276,11 @@ def lighthouse(bag, rnd, base, s=1.0, key="stone", iron="iron", glow="ember", vo
         tilt = Vector((rnd.uniform(-0.1, 0.25), 0, 1)).normalized()
         tube(ib, [p, p + tilt * hgt], [0.012 * s, 0.01 * s], ring=4, bark=0.0)
     # rail
-    rail = [B + Vector((math.cos(ph + 0.7 + 1.6 * t) * rg * 1.5, math.sin(ph + 0.7 + 1.6 * t) * rg * 1.5,
-                        zg + 0.45 * s + 0.03 * math.sin(t * 9))) for t in [i / 10 for i in range(11)]]
+    rail = [B + Vector((math.cos(ph + 0.9 + 1.4 * t) * rg * 1.5, math.sin(ph + 0.9 + 1.4 * t) * rg * 1.5,
+                        zg + 0.42 * s - 0.12 * s * t * t)) for t in [i / 10 for i in range(11)]]
     tube(ib, rail, [0.01 * s] * len(rail), ring=4, bark=0.0, cap=False)
     # lantern cage remnants on the high side
-    cz = top(ph + 2.2)
-    cage_c = Vector((B.x, B.y, cz))
+    cage_c = Vector((B.x, B.y, tmin))
     for k in range(8):
         if k in (2, 5):
             continue

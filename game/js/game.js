@@ -922,7 +922,7 @@ export class Game {
       if (!on) continue;
       rf.t += DT;
       if (rf.next == null) rf.next = rf.x - rf.w / 2 + Math.random() * rf.w;
-      const lead = 0.7;
+      const lead = 1.0;
       rf.warn = Math.max(0, 1 - (rf.every - rf.t) / lead);
       if (rf.warn > 0 && Math.random() < 0.4) {
         const cy = yAt(L.ceiling, rf.next);

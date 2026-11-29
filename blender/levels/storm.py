@@ -81,8 +81,12 @@ def heightfield(bag, key, x0, x1, y0, y1, nx, ny, fn):
 
 def smooth_gap(x, a, b, w, W=None):
     """1 inside the interval (a, b), 0 outside, soft edges of width w (wraps if W)."""
+    def sig(v):
+        v = max(-60.0, min(60.0, v))
+        return 1 / (1 + math.exp(-v))
+
     def g(xx):
-        return 1 / (1 + math.exp(-(xx - a) / w)) * 1 / (1 + math.exp((xx - b) / w))
+        return sig((xx - a) / w) * sig((b - xx) / w)
     if W is None:
         return g(x)
     return max(g(x), g(x - W), g(x + W))
@@ -355,10 +359,11 @@ def build_far(o):
     bag = Bag("far")
     zs = 0.0
     # ---- distant headlands: big cliff masses at staggered depths, with gaps of open sea
-    for (x, y, rx, ry, h, lean, jag) in [(2.5, 74, 4.4, 2.6, 3.6, 0.0, 0.14), (9.6, 82, 3.0, 2.0, 2.4, 0.05, 0.2),
-                                         (19.8, 66, 3.6, 2.8, 4.4, -0.03, 0.12), (24.6, 72, 2.2, 1.8, 3.0, 0.0, 0.2),
-                                         (31.5, 78, 4.8, 3.0, 3.1, 0.02, 0.16), (37.6, 64, 2.0, 1.6, 2.4, 0.0, 0.25)]:
-        S.crag(bag, rnd, "far_rock", (x, y, zs - 0.2), rx, ry, h, rough=0.16, lean=lean, jag=jag, strata=0.1)
+    for (x, y, rx, ry, h, lean, jag) in [(2.5, 74, 4.4, 2.6, 3.6, 0.0, 0.05), (9.6, 86, 3.0, 2.0, 2.6, 0.05, 0.07),
+                                         (19.8, 66, 3.6, 2.8, 4.4, -0.03, 0.04), (24.6, 76, 2.2, 1.8, 3.0, 0.0, 0.07),
+                                         (31.5, 84, 4.8, 3.0, 3.3, 0.02, 0.05), (37.6, 64, 2.0, 1.6, 2.4, 0.0, 0.08)]:
+        S.crag(bag, rnd, "far_rock", (x, y, zs - 0.2), rx, ry, h, rough=0.15, lean=lean, jag=jag, strata=0.1,
+               top_round=0.06)
     A.round_tower(bag, rnd, "far_stone", (20.6, 66, zs + 4.2), 0.26, 1.2, roof=False, broken=True)
     A.round_tower(bag, rnd, "far_stone", (1.6, 74, zs + 3.4), 0.2, 0.75, roof=False, broken=True)
     # ---- sea stacks (closer, slender, eroded, some leaning), clustered off the headlands
@@ -379,15 +384,15 @@ def build_far(o):
     bag.end("rock", 0.3)
     # surf foam at stack feet (pale low blobs)
     bag.build(mats)
-    water_plane("water", -30, W + 30, -10, 82, zs, period=W, base="#060a0c", rough=0.22, ripple=0.25)
+    water_plane("water", -30, W + 30, -10, 95, zs, period=W, base="#070b0d", rough=0.12, ripple=0.08)
     key = sun(KEY_DIR, 3.2, hexcol(PALE), angle=4.0, name="Key")
     key.visible_volume_scatter = False
     sun(FILL_DIR, 0.35, hexcol("#5d6e7c"), angle=12, name="Fill")
     # lightning cell inside the rain on the right
     point((32.0, 60, 9.0), 900, COLD, radius=1.5, name="Lightning")
-    fog_volume("fog", -30, W + 30, 10, 90, zs - 0.3, 14, W, color="#97a7b0", dens=0.024, low=0.09, low_h=0.7,
-               z_water=zs, patch_scale=0.22, patch_amt=0.8, aniso=0.45, emission="#3b4a54", emission_strength=0.9,
-               dens_h=3.0)
+    fog_volume("fog", -30, W + 30, 10, 90, zs - 0.3, 14, W, color="#97a7b0", dens=0.03, low=0.1, low_h=0.8,
+               z_water=zs, patch_scale=0.22, patch_amt=0.7, aniso=0.45, emission="#4a5a64", emission_strength=1.1,
+               dens_h=3.5)
     S.rain_volume("fog_rain", -30, W + 30, 14, 60, zs, 12, W, slant=0.32, dens=0.06, streak_scale=7.0,
                   curtain_scale=0.09, curtain_amt=0.8, emission_strength=0.6)
     wrap_duplicates(W, margin=16.0)
@@ -397,18 +402,20 @@ def build_far(o):
 def mid_ground(W):
     prof = periodic_profile(W, [(2, 0.35), (3, 0.25), (5, 0.18), (9, 0.1), (17, 0.05), (31, 0.025)], 14)
     # chasms (sea-cut gullies) where the far layer shows through; promontory under the lighthouse
-    chasms = [(12.6, 14.6, 0.35), (32.4, 35.8, 0.4), (45.0, 53.0, 0.45), (61.5, 63.0, 0.3)]
+    chasms = [(12.6, 14.6, 0.16), (32.4, 35.8, 0.2), (45.0, 53.0, 0.22), (61.5, 63.0, 0.15)]
 
     def gz(x, y):
-        h = 1.55 + prof(x) * 0.8 + 0.22 * pnoise(x, y, W, 0.8, 0.5)
-        h += 1.05 * math.exp(-((x - 28.6) / 3.0) ** 2)           # the lighthouse headland rises
+        h = 3.1 + prof(x) * 0.7 + 0.2 * pnoise(x, y, W, 0.8, 0.5)
+        h += 0.6 * math.exp(-((x - 28.6) / 3.0) ** 2)            # the lighthouse headland rises
+        g = 0.0
         for (a, b, w) in chasms:
-            h -= 7.5 * smooth_gap(x, a, b, w, W)
+            g = max(g, smooth_gap(x, a, b, w, W))
+        h -= 11.0 * g
         # back edge: cliff falls away to the sea behind
-        h -= 7.0 * max(0.0, (y - 11.0) / 2.0) ** 1.6
-        # rugged cliff faces: noise grows where the slope is steep (approximate with depth of the drop)
-        if h < 1.0:
-            h += 0.45 * pnoise(x, y, W, 1.6, 2.0)
+        h -= 10.0 * max(0.0, (y - 11.0) / 2.0) ** 1.6
+        # rugged faces wherever the ground is falling away (chasm walls, back edge)
+        wall = min(1.0, 4 * g * (1 - g) + max(0.0, (y - 10.6) / 2.5))
+        h += wall * (0.9 * pnoise(x, y, W, 1.3, 2.0) + 0.5 * pnoise(x, y, W, 3.1, 5.0))
         return h
     return gz
 
@@ -423,17 +430,26 @@ def build_mid(o):
     rnd = random.Random(47)
     gz = mid_ground(W)
     gb = Bag("mid_ground")
-    heightfield(gb, "rock", -30, W + 30, -1.0, 13.5, 1400, 22, gz)
+    heightfield(gb, "rock", -30, W + 30, -1.0, 13.5, 2200, 26, gz)
+    cb = Bag("mid_cliffs")
+    for (a, b_) in [(12.6, 14.6), (32.4, 35.8), (45.0, 53.0), (61.5, 63.0)]:
+        for xe, sg in ((a, 1), (b_, -1)):
+            for k in range(3):
+                yy = 2.0 + k * 3.4 + rnd.uniform(-0.5, 0.5)
+                top_z = gz(xe - sg * 0.6, yy) - 0.15
+                S.crag(cb, rnd, "rock", (xe + sg * rnd.uniform(0.05, 0.35), yy, -6.0), rnd.uniform(0.55, 0.9),
+                       rnd.uniform(0.9, 1.4), top_z + 6.0, rough=0.26, jag=0.05, strata=0.16, top_round=0.08)
     for ob in gb.build(mats).values():
         ob["no_wrap"] = True
+    cb.build(mats)
     # ---- the lighthouse (focal landmark, ~45%)
     lb = Bag("mid_light")
     LX, LY = 28.6, 6.2
-    em = S.lighthouse(lb, random.Random(5), (LX, LY, gz(LX, LY) - 0.1), s=0.92)
+    em = S.lighthouse(lb, random.Random(5), (LX, LY, gz(LX, LY) - 0.1), s=0.86)
     # ---- collapsed bridge over the great chasm (~75%)
     bb = Bag("mid_bridge")
-    A.aqueduct(bb, rnd, "stone2", 44.2, 54.0, 7.5, -5.0, 6.7, span=1.95, depth=0.55, tiers=2,
-               gaps=[(47.4, 50.6), (51.0, 51.6)])
+    A.aqueduct(bb, rnd, "stone2", 44.6, 53.6, 7.5, -7.5, 10.7, span=2.25, depth=0.7, tiers=1,
+               gaps=[(47.6, 50.2)])
     # fallen blocks on the chasm lip
     for k in range(9):
         x = rnd.choice([44.0, 54.2]) + rnd.uniform(-0.6, 0.6)

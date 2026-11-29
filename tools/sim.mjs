@@ -88,6 +88,8 @@ function plan(g, grid, x0, y0, rad) {
     return { x: b.position.x, hw, hh, yAt: (t) => y0 + (s.b[1] - s.a[1]) * g.stoneE(s, t) };
   });
   const vx = Math.max(60, g.camV || 100);
+  // loose props (crates, boulders, logs) are solid-ish: plan around them unless pushing is needed
+  const props = g.props.filter((p) => p.kind !== 'stone' && p.body && p.body.position.x > x0 - 150 && p.body.position.x < x0 + H * CELL + 150).map((p) => p.body.bounds);
   const orbs = g.orbs.filter((o) => !o.taken && o.x > x0 && o.x < x0 + H * CELL);
   const glim = g.glimmers.filter((o) => o.x > x0 && o.x < x0 + H * CELL);
   const water = (g.water || []).filter((w) => w.x1 > x0 && w.x0 < x0 + H * CELL);
@@ -109,6 +111,7 @@ function plan(g, grid, x0, y0, rad) {
         for (const dt of [-0.35, 0, 0.35, 0.7]) { const by = b.yAt(tArr + dt); if (y > by - b.hh - rad - 24 && y < by + b.hh + rad + 24) { hit = true; break; } }
         if (hit) cc += 600;
       }
+      for (const bb of props) if (x > bb.min.x - rad && x < bb.max.x + rad && y > bb.min.y - rad && y < bb.max.y + rad) cc += 140;
       for (const o of orbs) if (Math.abs(o.x - x) < 20 && Math.abs(o.y - y) < 30) cc -= o.kind === 'clone' ? 80 : 500;
       for (const o of glim) if (Math.abs(o.x - x) < 15 && Math.abs(o.y - y) < 20) cc -= 8;
       for (const w of water) if (x > w.x0 && x < w.x1 && y > w.y - rad - 30) cc += 60;

@@ -260,8 +260,11 @@ function amberHollow() {
       wheel(3710, 455, 46, { spin: 1.6 }),
       sleeper(3080, 492),
       orb('clone', 4380, 450, { n: 3 }),
-      crate(4680, 555, 90), crate(4920, 560, 80), crate(4925, 488, 62),
-      crate(5100, 562, 76),
+      // crate tunnel: a loose crate to nudge, then a stack that seals the tunnel until
+      // the flock topples it, then a half-height pile to shove over
+      crate(4700, 560, 80),
+      crate(4920, 560, 80), crate(4922, 480, 80), crate(4924, 401, 76),
+      crate(5160, 560, 80), crate(5164, 482, 74),
       orb('grow', 5620, 400),
       boulder(6165, 495, 105),
       wheel(7050, 370, 42, { path: [[7050, 300], [7050, 440]], speed: 70, spin: 2 }),
@@ -269,8 +272,8 @@ function amberHollow() {
       ...glimmers(7700, 402, 7900, 402, 3, 0),
       orb('clone', 8380, 380, { n: 4 }),
       sleeper(8830, 278),
-      wheel(8720, 470, 50, { spin: -1.5 }),
-      wheel(9080, 250, 50, { spin: 1.3 }),
+      wheel(8720, 500, 46, { spin: -1.5 }),
+      wheel(9080, 225, 44, { spin: 1.3 }),
       vent(8600, { h: 300 }),
     ],
     decor: [{ k: 'vine', x: 2000, h: 200, top: true }, { k: 'vine', x: 7150, h: 180, top: true }],
@@ -331,7 +334,7 @@ function lanternMire() {
       sleeper(1080, 248),
       trap(1450), trap(1800), trap(2150, { flip: true }), trap(2420), trap(2420, { flip: true }),
       ...glimmers(1550, 330, 1700, 330, 3, -30),
-      crusher(3050, 0.39), orb('clone', 3260, 470, { n: 3 }), crusher(3480, 0.45), crusher(3880, 0.58),
+      stone(3050, 230, 120, 300, { to: [3050, 450], period: 5.2, phase: 0.62 }), orb('clone', 3260, 470, { n: 3 }), crusher(3480, 0.45), crusher(3880, 0.58),
       log(4720, 306, 280, 34, { hinge: true }),
       orb('clone', 4900, 450, { n: 2 }),
       log(5080, 306, 280, 34, { hinge: true }),
@@ -339,15 +342,15 @@ function lanternMire() {
       vent(5870, { h: 280 }),
       orb('clone', 6050, 470, { n: 3 }),
       ...glimmers(6000, 300, 6250, 260, 4, -30),
-      trap(6250), wheel(6550, 300, 46, { path: [[6550, 190], [6550, 450]], speed: 150, spin: 2 }),
+      trap(6250), wheel(6550, 300, 44, { path: [[6550, 220], [6550, 420]], speed: 105, spin: 2 }),
       sleeper(6350, 178),
       trap(6800), trap(6800, { flip: true }),
       wheel(7050, 400, 48, { path: [[7050, 480], [7050, 210]], speed: 140, spin: -2 }),
       orb('clone', 7520, 400, { n: 4 }),
-      crusher(7900, 0.1), trap(8200), trap(8200, { flip: true }), crusher(8520, 0.745),
-      vent(9550, { h: 300 }),
+      crusher(7900, 0.1), trap(8200), crusher(8520, 0.745),
+      vent(9550, { h: 230 }),
       log(9150, 306, 280, 34, { hinge: true }),
-      wheel(9800, 300, 44, { spin: 1.2 }),
+      wheel(9800, 240, 40, { spin: 1.2 }),
       vent(7560, { ceil: true, h: 200, power: 0.7 }),
     ],
     decor: [{ k: 'vine', x: 1600, h: 220, top: true }, { k: 'vine', x: 5900, h: 160, top: true }],
@@ -414,7 +417,7 @@ function rosefall() {
       sleeper(900, 395),
       orb('clone', 1650, 445, { n: 2 }),
       ...glimmers(1160, 410, 1520, 410, 4, 20),
-      wheel(1980, 300, 46, { path: [[1980, 190], [1980, 520]], speed: 150, spin: 2 }),
+      wheel(1980, 300, 44, { path: [[1980, 210], [1980, 500]], speed: 110, spin: 2 }),
       wheel(2350, 380, 48, { path: [[2230, 380], [2500, 380]], speed: 110, spin: -2 }),
       wheel(2750, 190, 40, { orbit: [2750, 360, 175], speed: 1.15, spin: 2.4 }),
       sleeper(2750, 306, { hat: true }),
@@ -440,9 +443,9 @@ function rosefall() {
       orb('shrink', 7700, 340),
       ...glimmers(7930, 350, 8110, 350, 3, 0),
       orb('clone', 8450, 360, { n: 8, big: true }),
-      crusher(8850, 0), wheel(9150, 400, 46, { path: [[9150, 200], [9150, 540]], speed: 170, spin: 2 }),
+      stone(8850, 230, 120, 300, { to: [8850, 470], period: 5, phase: 0.6 }), wheel(9150, 400, 44, { path: [[9150, 230], [9150, 500]], speed: 110, spin: 2 }),
       trap(9300, { scale: 0.8 }),
-      wheel(9480, 360, 38, { orbit: [9480, 360, 140], speed: -1.4, spin: -2.4 }),
+      wheel(9480, 360, 36, { orbit: [9480, 360, 112], speed: -1.0, spin: -2.4 }),
       crusher(9750, 0.89),
       wheel(10000, 300, 44, { path: [[10000, 540], [10000, 180]], speed: 160, spin: -2 }),
       sleeper(10300, 478),
@@ -472,7 +475,7 @@ function glowrootDeep() {
     [6400, 595], [6800, 590], [7050, 520], [7250, 470], [7550, 470], [7800, 590], [8300, 600], [8800, 590],
     [9300, 600], [9700, 585], [10200, 580],
   ], 'floor', 71, { jagAmp: 26 });
-  const crusher = (x, phase) => stone(x, 220, 110, 280, { to: [x, 440], period: 4.2, phase });
+  const crusher = (x, phase) => stone(x, 220, 110, 280, { to: [x, 440], period: 4.8, phase });
   return {
     id: 4, key: 'deep', name: 'Glowroot Deep', length: 10200, shafts: 0.3,
     palette: {
@@ -513,7 +516,7 @@ function glowrootDeep() {
       orb('clone', 3350, 340, { n: 2 }), sleeper(3350, 380),
       // hidden thorns: only seen when your glow (or a cap) reaches them
       light(3900, { top: true }),
-      wheel(4050, 300, 42, { spin: 1.2 }),
+      wheel(4050, 262, 40, { spin: 1.2 }),
       wheel(4350, 460, 44, { path: [[4350, 360], [4350, 520]], speed: 80, spin: -1.6 }),
       light(4650), ...glimmers(4420, 300, 4700, 300, 4, -20),
       wheel(4900, 260, 42, { spin: -1.3 }),
@@ -521,7 +524,7 @@ function glowrootDeep() {
       light(5150, { top: true }),
       orb('clone', 5650, 400, { n: 3 }),
       // crushers (their runes glow, so they read in the dark)
-      crusher(6000, 0.2), crusher(6450, 0.55),
+      crusher(6000, 0.55), crusher(6450, 0.82),
       light(6250), light(6700, { top: true }),
       orb('shrink', 7350, 400),
       ...glimmers(7650, 351, 7820, 351, 3, 0),
@@ -558,7 +561,7 @@ function stormreach() {
     [4500, 610], [5100, 590], [5600, 600], [6000, 590], [6400, 600], [6700, 600], [7100, 600], [7350, 640],
     [7600, 700], [7900, 700], [8100, 620], [8600, 595], [9200, 600], [9800, 590], [10600, 585],
   ], 'floor', 91, { jagAmp: 30 });
-  const crusher = (x, phase) => stone(x, 200, 110, 300, { to: [x, 420], period: 3.9, phase });
+  const crusher = (x, phase) => stone(x, 200, 110, 300, { to: [x, 420], period: 4.6, phase });
   return {
     id: 5, key: 'storm', name: 'Stormreach', length: 10600, shafts: 0.2,
     palette: {
@@ -573,10 +576,10 @@ function stormreach() {
     storm: { lightning: true, every: 5.5 },
     // gust zones (camera-centre range): x/y = push direction & strength, every = cycle, warn = rain-lean lead
     wind: [
-      { x0: 600, x1: 2400, every: 4.4, dur: 1.5, x: -0.6, y: 0, warn: 1.1 },
+      { x0: 600, x1: 2400, every: 4.6, dur: 1.2, x: -0.38, y: 0, warn: 1.3 },
       { x0: 2400, x1: 4200, every: 3.8, dur: 1.3, x: -0.25, y: 0.5, warn: 1 },
-      { x0: 6200, x1: 8300, every: 4.0, dur: 1.2, x: 0, y: -0.5, warn: 1 },
-      { x0: 8300, x1: 10300, every: 3.4, dur: 1.2, x: -0.55, y: 0.2, warn: 0.9 },
+      { x0: 6200, x1: 8300, every: 4.4, dur: 1.1, x: 0, y: -0.36, warn: 1.1 },
+      { x0: 8300, x1: 10300, every: 3.8, dur: 1.1, x: -0.42, y: 0.18, warn: 1.1 },
     ],
     floor, ceiling,
     rocks: [
@@ -597,7 +600,7 @@ function stormreach() {
       orb('clone', 900, 380, { n: 3 }),
       ...glimmers(1300, 330, 1600, 300, 4, -30),
       sleeper(1700, 300),
-      rockfall(2800, { every: 1.8 }), rockfall(3500, { every: 1.6, delay: 0.8 }),
+      rockfall(2800, { every: 2.5 }), rockfall(3500, { every: 2.3, delay: 1 }),
       orb('clone', 3100, 420, { n: 2 }),
       wheel(3750, 330, 40, { spin: 1.4 }),
       // lightning-lit stretch: thorns you see best in the flashes
@@ -613,11 +616,11 @@ function stormreach() {
       boulder(7700, 560, 90),
       sleeper(8200, 560),
       orb('clone', 8450, 380, { n: 4 }),
-      rockfall(8800, { every: 1.5 }),
+      rockfall(8800, { every: 2.2 }),
       wheel(9100, 450, 42, { spin: -1.6 }),
       trap(9350, { isle: 400, scale: 0.7 }),
       wheel(9700, 280, 40, { orbit: [9700, 330, 120], speed: 1.2, spin: 2 }),
-      rockfall(9950, { every: 1.4, delay: 0.5 }),
+      rockfall(9950, { every: 2.1, delay: 0.7 }),
       sleeper(9500, 395),
     ],
     decor: [{ k: 'vine', x: 1900, h: 160, top: true }, { k: 'vine', x: 8000, h: 150, top: true }],
