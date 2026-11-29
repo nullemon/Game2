@@ -1,0 +1,196 @@
+// Headless playtest bot for Mosswing: runs the real game simulation (game.js +
+// Matter) in Node, steers the flock with a simple look-ahead "decent player"
+// policy, and records deaths by position.
+//
+//   node tools/sim.mjs <level 1-5> [runs=10] [--seed n] [--json]
+//
+// Output: completion rate, retries, saved, stars and a death heatmap per 500 px.
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+globalThis.window = globalThis;
+globalThis.Matter = require('../game/lib/matter.min.js');
+
+const { LEVELS } = await import('../game/js/levels.js');
+const { Game } = await import('../game/js/game.js');
+const { yAt } = await import('../game/js/geom.js');
+const M = globalThis.Matter;
+
+const args = process.argv.slice(2);
+const lvIdx = +args[0] - 1;
+const runs = +(args[1] && !args[1].startsWith('--') ? args[1] : 10);
+const asJson = args.includes('--json');
+const TRACE = args.includes('--trace') ? args[args.indexOf('--trace') + 1].split(',').map(Number) : null;
+let seed = +(args[args.indexOf('--seed') + 1] || 1) || 1;
+const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+Math.random = rand; // deterministic per run seed
+
+// ---------------------------------------------------------------- planner
+// Static occupancy grid of the level (terrain only), 10 px cells, built once.
+const CELL = 10, ROWS = 72;
+function buildGrid(g) {
+  const L = g.level, cols = Math.ceil(L.length / CELL) + 2;
+  const occ = new Uint8Array(cols * ROWS);
+  for (let c = 0; c < cols; c++) {
+    const x = c * CELL + CELL / 2;
+    for (let r = 0; r < ROWS; r++) {
+      const y = r * CELL + CELL / 2;
+      if (M.Query.point(g.staticBodies, { x, y }).length) occ[c * ROWS + r] = 1;
+    }
+  }
+  // distance (in cells) to the nearest blocked cell, chessboard metric, capped at 8
+  const dist = new Uint8Array(cols * ROWS).fill(8);
+  for (let c = 0; c < cols; c++) for (let r = 0; r < ROWS; r++) {
+    if (occ[c * ROWS + r]) { dist[c * ROWS + r] = 0; continue; }
+    let d = 8;
+    for (let k = 1; k < 8 && d === 8; k++) {
+      for (let dc = -k; dc <= k && d === 8; dc++) for (const dr of [-k, k]) {
+        const cc = c + dc, rr = r + dr;
+        if (rr < 0 || rr >= ROWS || (cc >= 0 && cc < cols && occ[cc * ROWS + rr])) d = k;
+      }
+      for (let dr = -k + 1; dr <= k - 1 && d === 8; dr++) for (const dc of [-k, k]) {
+        const cc = c + dc, rr = r + dr;
+        if (cc >= 0 && cc < cols && occ[cc * ROWS + rr]) d = k;
+      }
+    }
+    dist[c * ROWS + r] = d;
+  }
+  return { cols, occ, dist };
+}
+
+function plan(g, grid, x0, y0, rad) {
+  const H = 52;                      // columns ahead (520 px)
+  const c0 = Math.max(0, Math.floor(x0 / CELL));
+  let need = Math.ceil((rad + 4) / CELL);
+  const needSmall = Math.ceil((22 * 0.46 + 3) / CELL);
+  const INF = 1e9;
+  let cost = new Float64Array(ROWS).fill(INF);
+  const r0 = Math.max(0, Math.min(ROWS - 1, Math.floor(y0 / CELL)));
+  cost[r0] = 0;
+  const back = [];
+  const hz = [];
+  for (const w of g.wheels) if (w.x > x0 - 100 && w.x < x0 + H * CELL + 100) hz.push([w.x, w.y, w.r + rad + 18]);
+  // flytraps: bait them (approach while open), wait out the snap, slip past while they cool
+  for (const t of g.traps) {
+    if (t.mx < x0 - 100 || t.mx > x0 + H * CELL + 100) continue;
+    if (t.state === 'cool') continue;
+    hz.push([t.mx, t.my, t.kr + rad + (t.state === 'open' ? 4 : 26)]);
+  }
+  // size changes ahead: plan with the radius we'll have after the orb
+  const shrinkOrb = g.orbs.find((o) => !o.taken && o.kind === 'shrink' && o.x > x0 && o.x < x0 + 700);
+  const stones = g.stones.map((s) => s.b || s.body).filter((b) => b && b.bounds);
+  const orbs = g.orbs.filter((o) => !o.taken && o.x > x0 && o.x < x0 + H * CELL);
+  const glim = g.glimmers.filter((o) => o.x > x0 && o.x < x0 + H * CELL);
+  const water = (g.water || []).filter((w) => w.x1 > x0 && w.x0 < x0 + H * CELL);
+  for (let k = 1; k <= H; k++) {
+    const c = c0 + k, x = c * CELL + CELL / 2;
+    const nc = new Float64Array(ROWS).fill(INF), bk = new Int8Array(ROWS);
+    const colCost = new Float64Array(ROWS);
+    for (let r = 0; r < ROWS; r++) {
+      const d = c < grid.cols ? grid.dist[c * ROWS + r] : 8;
+      const nd = shrinkOrb && x > shrinkOrb.x ? needSmall : need;
+      if (d < nd) { colCost[r] = INF; continue; }
+      const y = r * CELL + CELL / 2;
+      let cc = (8 - d) * 1.2;
+      for (const [hx, hy, hr] of hz) { const dd = Math.hypot(hx - x, hy - y); if (dd < hr + 30) cc += dd < hr ? 400 : (hr + 30 - dd) * 3; }
+      for (const b of stones) if (x > b.bounds.min.x - rad - 20 && x < b.bounds.max.x + rad + 20 && y > b.bounds.min.y - rad - 40 && y < b.bounds.max.y + rad + 40) cc += 300;
+      for (const o of orbs) if (Math.abs(o.x - x) < 20 && Math.abs(o.y - y) < 30) cc -= o.kind === 'clone' ? 80 : 500;
+      for (const o of glim) if (Math.abs(o.x - x) < 15 && Math.abs(o.y - y) < 20) cc -= 8;
+      for (const w of water) if (x > w.x0 && x < w.x1 && y > w.y - rad - 30) cc += 60;
+      colCost[r] = cc;
+    }
+    for (let r = 0; r < ROWS; r++) {
+      if (colCost[r] >= INF) continue;
+      let bestv = INF, bestd = 0;
+      for (let dr = -2; dr <= 2; dr++) {
+        const pr = r - dr;
+        if (pr < 0 || pr >= ROWS) continue;
+        const v = cost[pr] + Math.abs(dr) * 0.6;
+        if (v < bestv) { bestv = v; bestd = dr; }
+      }
+      if (bestv < INF) { nc[r] = bestv + colCost[r]; bk[r] = bestd; }
+    }
+    back.push(bk); cost = nc;
+  }
+  // best end row, then walk back to the row at ~70 px ahead
+  let er = -1, ev = INF;
+  for (let r = 0; r < ROWS; r++) if (cost[r] < ev) { ev = cost[r]; er = r; }
+  if (er < 0) return null;
+  const rows = new Array(H);
+  let r = er;
+  for (let k = H - 1; k >= 0; k--) { rows[k] = r; r -= back[k][r]; }
+  const at = Math.min(H - 1, 6);
+  return rows[at] * CELL + CELL / 2;
+}
+
+function decide(g, st) {
+  const al = g.moss.filter((m) => m.alive);
+  if (!al.length) return { pressed: false, holding: false };
+  let cx = 0, cy = 0, vy = 0;
+  for (const m of al) { cx += m.body.position.x; cy += m.body.position.y; vy += m.body.velocity.y; }
+  cx /= al.length; cy /= al.length; vy /= al.length;
+  const rad = al[0].r;
+  if (!st.grid) st.grid = buildGrid(g);
+  if (st.lastT != null && g.time < st.lastT) { st.lastFlap = -1; st.nextPlan = 0; } // respawn resets the clock
+  st.lastT = g.time;
+  if (!st.nextPlan || g.time >= st.nextPlan || Math.abs(rad - (st.rad || rad)) > 4) {
+    const t = plan(g, st.grid, cx, cy, rad);
+    if (t != null) st.target = t;
+    st.nextPlan = g.time + 0.1; st.rad = rad;
+  }
+  const target = st.target ?? cy;
+  const err = cy - target;
+  // predict 8 steps ahead under gravity to avoid overshooting
+  const pred = cy + vy * 8 + 0.5 * 0.55 * 64 * 0.6;
+  const want = (pred - target > 8 && vy > -3.5) || (vy > 6 && err > -60);
+  let pressed = false;
+  if (want && g.time - (st.lastFlap || 0) > 0.12) { pressed = true; st.lastFlap = g.time; }
+  return { pressed, holding: false };
+}
+
+function runOnce(L, runSeed) {
+  seed = runSeed;
+  let completed = null, overs = 0;
+  const hooks = { complete: (res) => { completed = res; }, gameover: () => { overs++; } };
+  const g = new Game(L, hooks);
+  const deaths = [];
+  const kill0 = g.kill.bind(g);
+  g.kill = (m, cause) => { if (m.alive) deaths.push({ x: Math.round(m.body.position.x), cause }); return kill0(m, cause); };
+  const st = {};
+  let steps = 0, retries = 0;
+  const maxSteps = 60 * 60 * 6;
+  while (!completed && steps < maxSteps) {
+    g.snapshot && g.snapshot();
+    g.step(decide(g, st));
+    steps++;
+    if (TRACE && steps % 30 === 0) {
+      const al = g.moss.filter((m) => m.alive);
+      const cx = al.length ? al.reduce((a, m) => a + m.body.position.x, 0) / al.length : 0;
+      if (cx > TRACE[0] && cx < TRACE[1]) {
+        const cy = al.reduce((a, m) => a + m.body.position.y, 0) / al.length;
+        const pr = g.props.map((p) => `${p.kind}@${Math.round(p.body.position.x)},${Math.round(p.body.position.y)}`).filter((t) => { const x = +t.split('@')[1].split(',')[0]; return x > TRACE[0] - 400 && x < TRACE[1] + 400; }).join(' ');
+        console.log(`t=${g.time.toFixed(1)} cam=${Math.round(g.camX)} n=${al.length} c=${Math.round(cx)},${Math.round(cy)} r=${al[0].r.toFixed(0)} tgt=${Math.round(st.target)} fx=${JSON.stringify(g.fx)} ${pr}`);
+      }
+    }
+    if (overs > retries) { retries = overs; if (retries > 25) break; g.respawn(); }
+  }
+  return { completed: !!completed, saved: completed ? completed.saved : 0, stars: completed ? completed.stars : 0, max: completed ? completed.max : 0, retries, deaths, time: steps / 60 };
+}
+
+const L = LEVELS[lvIdx];
+const results = [];
+for (let i = 0; i < runs; i++) results.push(runOnce(L, 1000 + i * 7919));
+const bins = {};
+for (const r of results) for (const d of r.deaths) { const b = Math.floor(d.x / 500) * 500; bins[b] = bins[b] || { n: 0, causes: {} }; bins[b].n++; bins[b].causes[d.cause] = (bins[b].causes[d.cause] || 0) + 1; }
+const summary = {
+  level: L.name, runs, completed: results.filter((r) => r.completed).length,
+  avgRetries: +(results.reduce((a, r) => a + r.retries, 0) / runs).toFixed(2),
+  saved: results.map((r) => r.saved), stars: results.map((r) => r.stars), possible: L.entities.reduce((a, e) => a + (e.type === 'orb' && e.kind === 'clone' ? (e.n ?? 3) : e.type === 'sleeper' ? 1 : 0), 1),
+  avgTime: +(results.reduce((a, r) => a + r.time, 0) / runs).toFixed(1),
+  heat: Object.keys(bins).map(Number).sort((a, b) => a - b).map((b) => ({ x: b, n: bins[b].n, causes: bins[b].causes })),
+};
+if (asJson) console.log(JSON.stringify(summary));
+else {
+  console.log(`${summary.level}: completed ${summary.completed}/${runs}, avg retries ${summary.avgRetries}, avg time ${summary.avgTime}s, possible ${summary.possible}`);
+  console.log(`  saved ${summary.saved.join(' ')}   stars ${summary.stars.join(' ')}`);
+  for (const h of summary.heat) console.log(`  x ${String(h.x).padStart(5)}  ${'#'.repeat(Math.min(60, h.n))} ${h.n}  ${JSON.stringify(h.causes)}`);
+}
