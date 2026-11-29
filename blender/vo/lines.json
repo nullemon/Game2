@@ -407,5 +407,175 @@
   "text": "",
   "direction": "granular whisper source",
   "fx": "none"
+ },
+ {
+  "id": "letter_1",
+  "speaker": "ALKA",
+  "text": "Dear ones. Another year, another letter you will never answer. The house is quiet. She is not.",
+  "direction": "letter read aloud, warm but tired",
+  "fx": "letter",
+  "kind": "tts",
+  "emotion": "warm but tired, gently sad",
+  "pace": "slow",
+  "tts_text": "Dear ones. Another year, another letter you will never answer. The house is quiet. She is not."
+ },
+ {
+  "id": "letter_2",
+  "speaker": "ALKA",
+  "text": "I keep her company, so she doesn't go looking. She likes the radio. She likes the children's songs.",
+  "direction": "letter read aloud, warm but tired",
+  "fx": "letter",
+  "kind": "tts",
+  "emotion": "warm but tired",
+  "pace": "slow",
+  "tts_text": "I keep her company, so she doesn't go looking. She likes the radio. She likes the children's songs."
+ },
+ {
+  "id": "letter_3",
+  "speaker": "ALKA",
+  "text": "If you're reading this, I couldn't keep her waiting. Don't let her see you in the glass.",
+  "direction": "letter read aloud, warm but tired, a warning",
+  "fx": "letter",
+  "kind": "tts",
+  "emotion": "warm but tired, afraid underneath",
+  "pace": "slow",
+  "tts_text": "If you're reading this, I couldn't keep her waiting. Don't let her see you in the glass."
+ },
+ {
+  "id": "alka_call_far",
+  "speaker": "ALKA",
+  "text": "Beta? Is that you?",
+  "direction": "distant from upstairs, sweet (maybe not her)",
+  "fx": "far_wrong",
+  "kind": "tts",
+  "emotion": "sweet, calling",
+  "pace": "slow",
+  "tts_text": "Beta? Is that you?"
+ },
+ {
+  "id": "you_who",
+  "speaker": "YOU",
+  "text": "Who's there?",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Who's there?"
+ },
+ {
+  "id": "you_saw",
+  "speaker": "YOU",
+  "text": "Did something just… move?",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Did something just move?"
+ },
+ {
+  "id": "you_aunt",
+  "speaker": "YOU",
+  "text": "Aunt Alka?",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Aunt Alka?"
+ },
+ {
+  "id": "you_nothing",
+  "speaker": "YOU",
+  "text": "…Nothing. There's nothing there.",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Nothing. There's nothing there."
+ },
+ {
+  "id": "you_chai",
+  "speaker": "YOU",
+  "text": "Still warm. Someone was just here.",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Still warm Someone was just here."
+ },
+ {
+  "id": "you_shawl",
+  "speaker": "YOU",
+  "text": "Wasn't that on the chair?",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Wasn't that on the chair?"
+ },
+ {
+  "id": "you_letters",
+  "speaker": "YOU",
+  "text": "Her handwriting. All of them… the same hand.",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Her handwriting. All of them the same hand."
+ },
+ {
+  "id": "you_behind",
+  "speaker": "YOU",
+  "text": "Don't turn around. Don't turn around.",
+  "direction": "whispered, breathy reaction",
+  "fx": "in",
+  "kind": "tts",
+  "emotion": "hushed, nervous whisper",
+  "pace": "moderate",
+  "tts_text": "Don't turn around. Don't turn around."
+ },
+ {
+  "id": "ending_letters",
+  "speaker": "ALKA",
+  "text": "You read them all. Then you know why I stayed.",
+  "direction": "end card, hidden line",
+  "fx": "ghost",
+  "kind": "tts",
+  "emotion": "quiet, tired, knowing",
+  "pace": "slow",
+  "tts_text": "You read them all. Then you know why I stayed."
+ },
+ {
+  "id": "alka_hum",
+  "speaker": "ALKA",
+  "text": "(humming the radio lullaby from another room, 8–10 s)",
+  "direction": "from a room you can't reach",
+  "fx": "room",
+  "kind": "procedural",
+  "synth": "alka_hum"
+ },
+ {
+  "id": "watcher_hum_close",
+  "speaker": "WATCHER",
+  "text": "(very close breathy hum, 3 s)",
+  "direction": "right at your ear",
+  "fx": "whisper",
+  "kind": "procedural",
+  "synth": "watcher_hum"
+ },
+ {
+  "id": "watcher_laugh_soft",
+  "speaker": "WATCHER",
+  "text": "(soft broken female laugh, 2 s)",
+  "direction": "close",
+  "fx": "whisper",
+  "kind": "procedural",
+  "synth": "watcher_laugh"
  }
 ]

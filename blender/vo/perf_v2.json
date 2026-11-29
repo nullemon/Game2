@@ -207,5 +207,92 @@
   "cfg": 0.3,
   "whisper": 0.3,
   "dia": "She found you."
+ },
+ "letter_1": {
+  "say": "Dear ones... Another year, another letter you will never answer. The house is quiet. She is not.",
+  "exag": 0.4,
+  "cfg": 0.35,
+  "dia": "(sighs) Dear ones. Another year, another letter you will never answer. The house is quiet. She is not."
+ },
+ "letter_2": {
+  "say": "I keep her company, so she doesn't go looking. She likes the radio... She likes the children's songs.",
+  "exag": 0.4,
+  "cfg": 0.35,
+  "dia": "I keep her company, so she doesn't go looking. She likes the radio. She likes the children's songs."
+ },
+ "letter_3": {
+  "say": "If you're reading this... I couldn't keep her waiting. Don't let her see you in the glass.",
+  "exag": 0.45,
+  "cfg": 0.35,
+  "dia": "If you're reading this, I couldn't keep her waiting. (sighs) Don't let her see you in the glass."
+ },
+ "alka_call_far": {
+  "say": "Beta? ... Is that you?",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Beta? Is that you?"
+ },
+ "you_who": {
+  "say": "Who's there?",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Who's there?",
+  "whisper": 0.35
+ },
+ "you_saw": {
+  "say": "Did something just... move?",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Did something just... move?",
+  "whisper": 0.35
+ },
+ "you_aunt": {
+  "say": "Aunt Alka?",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Aunt Alka?",
+  "whisper": 0.3
+ },
+ "you_nothing": {
+  "say": "Nothing. There's nothing there.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "(exhales) Nothing. There's nothing there.",
+  "whisper": 0.3
+ },
+ "you_chai": {
+  "say": "Still warm... Someone was just here.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Still warm. Someone was just here.",
+  "whisper": 0.3
+ },
+ "you_shawl": {
+  "say": "Wasn't that on the chair?",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Wasn't that on the chair?",
+  "whisper": 0.3
+ },
+ "you_letters": {
+  "say": "Her handwriting. All of them... the same hand.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "Her handwriting. All of them... the same hand.",
+  "whisper": 0.3
+ },
+ "you_behind": {
+  "say": "Don't turn around. Don't turn around.",
+  "exag": 0.5,
+  "cfg": 0.4,
+  "dia": "(inhales) Don't turn around. Don't turn around.",
+  "whisper": 0.4
+ },
+ "ending_letters": {
+  "say": "You read them all... Then you know why I stayed.",
+  "exag": 0.35,
+  "cfg": 0.3,
+  "dia": "You read them all. Then you know why I stayed.",
+  "whisper": 0.15
  }
 }
