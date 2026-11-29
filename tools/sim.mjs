@@ -187,6 +187,7 @@ function runOnce(L, runSeed) {
     g.snapshot && g.snapshot();
     g.step(decide(g, st));
     steps++;
+    if (process.env.FREEZE) { const al2 = g.moss.filter((q) => q.alive); const mv = al2.reduce((a, q) => Math.max(a, Math.abs(q.body.velocity.x)), 0); st.fz = mv === 0 ? (st.fz || 0) + 1 : 0; if (st.fz === 30) { console.log('FREEZE at step', steps, 't', g.time.toFixed(2), 'cam', Math.round(g.camX), 'alive', al2.length, 'completing', g.completing, 'engine t', g.engine.timing.timestamp.toFixed(0), 'timeScale', g.engine.timing.timeScale, 'bodies', Matter.Composite.allBodies(g.world).length); } }
     if (TRACE && steps % 30 === 0) {
       const al = g.moss.filter((m) => m.alive);
       const cx = al.length ? al.reduce((a, m) => a + m.body.position.x, 0) / al.length : 0;
@@ -198,6 +199,9 @@ function runOnce(L, runSeed) {
     }
     if (overs > retries) { retries = overs; if (retries > 25) break; g.respawn(); }
   }
+  if (!completed && process.env.DUMP) { const m = g.moss.find((mm) => mm.alive); const mm2 = g.moss.filter((q) => q.alive).map((q) => ({ x: Math.round(q.body.position.x), y: Math.round(q.body.position.y), vx: +q.body.velocity.x.toFixed(2), inWorld: Matter.Composite.get(g.world, q.body.id, 'body') != null, isStatic: q.body.isStatic, keys: Object.keys(q).filter((k) => !['body'].includes(k)).slice(0, 30) }));
+ console.log('MOSS', JSON.stringify(mm2.slice(0, 3)));
+ console.log('DUMP', JSON.stringify({ cam: g.camX, camV: g.camV, completing: g.completing, v: m && m.body.velocity, pos: m && m.body.position, wind: g.wind, n: g.aliveCount(), sleeping: m && m.body.isSleeping, stuck: m && m.crush })); }
   const al = g.moss.filter((m) => m.alive);
   const endX = al.length ? Math.round(al[0].body.position.x) : -1;
   return { endX, completed: !!completed, saved: completed ? completed.saved : 0, stars: completed ? completed.stars : 0, max: completed ? completed.max : 0, retries, deaths, time: steps / 60 };
@@ -205,19 +209,20 @@ function runOnce(L, runSeed) {
 
 const L = LEVELS[lvIdx];
 const results = [];
-for (let i = 0; i < runs; i++) results.push(runOnce(L, 1000 + i * 7919));
+const ONLY = args.includes('--run') ? +args[args.indexOf('--run') + 1] : null;
+for (let i = 0; i < runs; i++) if (ONLY == null || ONLY === i) results.push(runOnce(L, 1000 + i * 7919));
 const bins = {};
 for (const r of results) for (const d of r.deaths) { const b = Math.floor(d.x / 500) * 500; bins[b] = bins[b] || { n: 0, causes: {} }; bins[b].n++; bins[b].causes[d.cause] = (bins[b].causes[d.cause] || 0) + 1; }
 const summary = {
-  level: L.name, runs, completed: results.filter((r) => r.completed).length,
-  avgRetries: +(results.reduce((a, r) => a + r.retries, 0) / runs).toFixed(2),
+  level: L.name, runs: results.length, completed: results.filter((r) => r.completed).length,
+  avgRetries: +(results.reduce((a, r) => a + r.retries, 0) / results.length).toFixed(2),
   saved: results.map((r) => r.saved), stars: results.map((r) => r.stars), possible: L.entities.reduce((a, e) => a + (e.type === 'orb' && e.kind === 'clone' ? (e.n ?? 3) : e.type === 'sleeper' ? 1 : 0), 1),
-  avgTime: +(results.reduce((a, r) => a + r.time, 0) / runs).toFixed(1),
+  avgTime: +(results.reduce((a, r) => a + r.time, 0) / results.length).toFixed(1),
   heat: Object.keys(bins).map(Number).sort((a, b) => a - b).map((b) => ({ x: b, n: bins[b].n, causes: bins[b].causes })),
 };
 if (asJson) console.log(JSON.stringify(summary));
 else {
-  console.log(`${summary.level}: completed ${summary.completed}/${runs}, avg retries ${summary.avgRetries}, avg time ${summary.avgTime}s, possible ${summary.possible}`);
+  console.log(`${summary.level}: completed ${summary.completed}/${results.length}, avg retries ${summary.avgRetries}, avg time ${summary.avgTime}s, possible ${summary.possible}`);
   console.log(`  saved ${summary.saved.join(' ')}   stars ${summary.stars.join(' ')}   end x ${results.map((r) => r.completed ? 'done' : r.endX).join(' ')}`);
   for (const h of summary.heat) console.log(`  x ${String(h.x).padStart(5)}  ${'#'.repeat(Math.min(60, h.n))} ${h.n}  ${JSON.stringify(h.causes)}`);
 }
