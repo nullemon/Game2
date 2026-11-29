@@ -1,7 +1,7 @@
 // Asset loader. Every image is optional: a missing file is replaced by a
 // procedural canvas of the same native size, so sprite metrics stay valid.
 
-const LEVEL_KEYS = ['amber', 'mire', 'rose'];
+export const LEVEL_KEYS = ['amber', 'mire', 'rose', 'deep', 'storm'];
 const SPRITES = [
   'grass_strip', 'thornwheel', 'boulder', 'crate', 'log', 'stone',
   'flytrap_open', 'flytrap_shut', 'gate', 'lantern',
@@ -76,6 +76,45 @@ function blurLayer(img, radius, wrap) {
   return c;
 }
 
+// Wide panoramas are cut into tiles no wider than this: many phone GPUs cannot
+// hold a single 6800-px-wide texture, and smaller tiles upload/evict gracefully.
+const TILE_W = 2048;
+
+/** Scale a wrapping layer to view height, depth-blur it, and cut it into tiles.
+ *  Returns { tiled: true, width, height, tiles: [{ c, x, w }] }. */
+function blurLayerTiled(img, radius) {
+  const k = VIEW_H_PX / img.height;
+  const W = Math.round(img.width * k), H = VIEW_H_PX;
+  const pad = Math.ceil(radius * 3) + 2;
+  const tiles = [];
+  for (let x0 = 0; x0 < W; x0 += TILE_W) {
+    const w = Math.min(TILE_W, W - x0);
+    const tmp = document.createElement('canvas');
+    tmp.width = w + pad * 2; tmp.height = H;
+    const t = tmp.getContext('2d');
+    // the strip wraps, so neighbours across the seam come from the other end
+    for (const off of [-W, 0, W]) t.drawImage(img, -x0 + pad + off, 0, W, H);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = H;
+    const g = c.getContext('2d');
+    if (radius > 0.05 && canvasFilterWorks()) { g.filter = `blur(${radius}px)`; g.drawImage(tmp, -pad, 0); g.filter = 'none'; }
+    else g.drawImage(tmp, -pad, 0);
+    tiles.push({ c, x: x0, w });
+  }
+  return { tiled: true, __dof: true, width: W, height: H, tiles };
+}
+
+/** Draw a (possibly tiled) layer into the rect (dx, dy, dw, dh). */
+export function drawLayer(ctx, layer, dx, dy, dw, dh) {
+  if (!layer.tiled) { ctx.drawImage(layer, dx, dy, dw, dh); return; }
+  const s = dw / layer.width;
+  for (const t of layer.tiles) {
+    const x = dx + t.x * s, w = t.w * s;
+    if (x + w < -2 || x > 1900) continue; // view is at most 1840 logical px wide
+    ctx.drawImage(t.c, x, dy, w + 0.6, dh);
+  }
+}
+
 function loadImage(src) {
   return new Promise((resolve) => {
     const img = new Image();
@@ -111,10 +150,10 @@ export class Assets {
     this.palettes = palettes;
     const jobs = [];
     const add = (key, path) => jobs.push([key, path]);
-    for (const k of LEVEL_KEYS) {
-      for (const l of ['sky', 'far', 'mid', 'near']) add(`bg_${k}_${l}`, [`assets/bg/${k}_${l}.webp`, `assets/bg/${k}_${l}.png`]);
-      add(`fg_${k}`, [`assets/fg/${k}_front.webp`, `assets/fg/${k}_front.png`]);
-    }
+    // Backgrounds are NOT loaded here: each level's panorama is loaded on demand
+    // (ensureLevel) and released when another level is entered. Only small card
+    // thumbnails for the level list are loaded up front.
+    for (const k of LEVEL_KEYS) add(`card_${k}`, [`assets/ui/card_${k}.webp`, `assets/bg/${k}_sky.webp`]);
     add('rock', 'assets/tex/rock.png');
     for (let i = 0; i < 8; i++) add(`hero_${i}`, `assets/sprites/hero_${i}.png`);
     for (const s of SPRITES) add(s, `assets/sprites/${s}.png`);
@@ -133,35 +172,44 @@ export class Assets {
       if (onProgress) onProgress(done / jobs.length);
     }));
     this.makeFallbacks();
-    this.applyDepthOfField();
   }
 
-  // Depth of field: the further a backdrop layer is, the softer it gets, so the
-  // crisp gameplay plane pops. Layers are pre-blurred once at load into canvases
-  // already scaled to the 720px view height (cheaper to draw every frame too).
-  applyDepthOfField() {
-    const DOF = { sky: 3.2, far: 2.4, mid: 1.3, near: 0.6 }; // blur radius in view pixels
-    for (const k of LEVEL_KEYS) {
-      for (const [l, r] of Object.entries(DOF)) {
-        const key = `bg_${k}_${l}`;
-        const im = this.img[key];
-        if (im && !im.__dof) this.img[key] = blurLayer(im, r, l !== 'sky');
-      }
+  /** Load, depth-blur and tile one level's backdrop; keeps at most `keep` levels resident. */
+  async ensureLevel(k, keep = ['amber']) {
+    this.levelsLoaded = this.levelsLoaded || new Map();
+    const t = performance.now();
+    if (!this.levelsLoaded.has(k)) {
+      const p = (async () => {
+        const L = ['sky', 'far', 'mid', 'near'];
+        const ims = await Promise.all(L.map(async (l) => (await loadImage(`assets/bg/${k}_${l}.webp`)) || loadImage(`assets/bg/${k}_${l}.png`)));
+        const fg = (await loadImage(`assets/fg/${k}_front.webp`)) || (await loadImage(`assets/fg/${k}_front.png`));
+        const pal = this.palettes[k] || {};
+        const DOF = { sky: 3.2, far: 2.4, mid: 1.3, near: 0.6 }; // blur radius in view pixels
+        L.forEach((l, i) => {
+          let im = ims[i];
+          if (!im) im = l === 'sky' ? fbSky(pal) : fbHills(pal, i - 1, k.length * 31 + (i - 1) * 7);
+          this.img[`bg_${k}_${l}`] = l === 'sky' ? blurLayer(im, DOF.sky, false) : blurLayerTiled(im, DOF[l]);
+        });
+        this.img[`fg_${k}`] = fg || fbFront(k.length * 13);
+      })();
+      this.levelsLoaded.set(k, p);
     }
+    await this.levelsLoaded.get(k);
+    // release other levels' panoramas (decoded backdrops are the biggest memory cost)
+    for (const other of [...this.levelsLoaded.keys()]) {
+      if (other === k || keep.includes(other)) continue;
+      for (const l of ['sky', 'far', 'mid', 'near']) delete this.img[`bg_${other}_${l}`];
+      delete this.img[`fg_${other}`];
+      this.levelsLoaded.delete(other);
+    }
+    return performance.now() - t;
   }
 
   get(key) { return this.img[key]; }
 
   makeFallbacks() {
     const I = this.img;
-    for (const k of LEVEL_KEYS) {
-      const pal = this.palettes[k] || {};
-      if (!I[`bg_${k}_sky`]) I[`bg_${k}_sky`] = fbSky(pal);
-      ['far', 'mid', 'near'].forEach((l, i) => {
-        if (!I[`bg_${k}_${l}`]) I[`bg_${k}_${l}`] = fbHills(pal, i, k.length * 31 + i * 7);
-      });
-      if (!I[`fg_${k}`]) I[`fg_${k}`] = fbFront(k.length * 13);
-    }
+    for (const k of LEVEL_KEYS) if (!I[`card_${k}`]) I[`card_${k}`] = fbSky(this.palettes[k] || {});
     if (!I.rock) I.rock = fbRock();
     for (let i = 0; i < 8; i++) if (!I[`hero_${i}`]) I[`hero_${i}`] = fbHero(i);
     const fb = {

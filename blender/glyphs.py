@@ -29,6 +29,9 @@ STYLES = {
     "ink": dict(base="#070707", dark="#020202", rim="#f4f2ec", metal=0.0, rough=0.5, key=300, back=5200, bump=0.08),
     # neutral pale letters for black UI shapes (no cream / gold)
     "pale": dict(base="#eeede8", dark="#a9a8a3", rim="#ffffff", metal=0.0, rough=0.75, key=2300, back=900, bump=0.18),
+    # small-size legibility: same letterform and grid, clean crisp edges (no chipping), a touch brighter
+    "pale_small": dict(base="#f6f5f1", dark="#c4c3be", rim="#ffffff", metal=0.0, rough=0.8, key=2600, back=700, bump=0.0,
+                       clean=True, extrude=0.03, bevel=0.005),
 }
 
 
@@ -132,8 +135,8 @@ def render_style(name):
         cu.body = ch
         cu.font = font
         cu.size = 1.0
-        cu.extrude = 0.04
-        cu.bevel_depth = 0.007
+        cu.extrude = cfg.get("extrude", 0.04)
+        cu.bevel_depth = cfg.get("bevel", 0.007)
         cu.bevel_resolution = 3
         cu.align_x = "LEFT"
         ob = bpy.data.objects.new(f"g{i}", cu)
@@ -147,6 +150,9 @@ def render_style(name):
         # tiny hand-set wobble so repeated letters don't look stamped
         ob.rotation_euler.y = math.radians(((i * 37) % 7 - 3) * 0.5)
         cu.materials.append(mat)
+        if cfg.get("clean"):
+            ob.rotation_euler.y = 0.0     # small text: no hand-set wobble either
+            continue
         # chipped, hand-carved edges: convert to mesh, voxel remesh + fine noise displacement
         bpy.context.view_layer.objects.active = ob
         for o in bpy.context.scene.objects:

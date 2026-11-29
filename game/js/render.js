@@ -9,7 +9,7 @@
 // The gameplay plane is a near-black silhouette; contrast comes from a luminous backdrop.
 
 import { drawText } from './glyphtext.js';
-import { SPR, ORB_COLORS, rng } from './assets.js';
+import { SPR, ORB_COLORS, rng, drawLayer } from './assets.js';
 import { VIEW_W, VIEW_H, SCALES } from './game.js';
 import { yAt, signedArea, clamp } from './geom.js';
 
@@ -179,6 +179,10 @@ export class Renderer {
 
   drawGlow(x, y, radius, color, alpha) {
     if (alpha <= 0.002) return;
+    // additive glows are the biggest fill cost after the backdrop: tighten them as quality drops
+    // (the radius falls off quadratically, so -25% radius ≈ -44% pixels, compensated with alpha)
+    const q = this.quality;
+    if (q < 2) { radius *= q === 1 ? 0.75 : 0.55; alpha *= q === 1 ? 1.25 : 1.5; if (q === 0 && alpha < 0.06) return; }
     const ctx = this.ctx;
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(this.glow(color), x - radius, y - radius, radius * 2, radius * 2);
@@ -521,7 +525,7 @@ export class Renderer {
       const dy = amp * (Math.sin(time * 0.33) * 3 + Math.sin(time * 0.71 + 1.3) * 1.2);
       const sk = amp * Math.sin(time * 0.27 + 0.6) * 0.006;
       if (amp) { ctx.save(); ctx.transform(1, 0, sk, 1, -sk * VIEW_H, dy); }
-      for (; x < VIEW_W; x += tw) ctx.drawImage(img, x, amp ? -4 : 0, tw + 0.5, VIEW_H + (amp ? 8 : 0));
+      for (; x < VIEW_W; x += tw) drawLayer(ctx, img, x, amp ? -4 : 0, tw + 0.5, VIEW_H + (amp ? 8 : 0));
       if (amp) ctx.restore();
       if (l !== 'far' && this.quality > 0) this.drawCloudPatches(camX * PARALLAX[l], time, l === 'mid' ? 0 : 1, ls.fog);
       if (l === 'mid' && pal.lights) this.drawLights(camX * PARALLAX.mid, time, pal, 0.6);

@@ -73,6 +73,7 @@ function resize() {
   view.dpr = dpr;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   if (renderer) renderer.setPixelScale(view.scale * dpr);
+  ui.textBoost = Math.max(1, Math.min(1.45, 0.72 / view.scale));
 }
 window.addEventListener('resize', resize);
 try { screen.orientation && screen.orientation.addEventListener('change', () => setTimeout(resize, 60)); } catch (e) { /* ignore */ }
@@ -146,8 +147,13 @@ function toggleRetro() {
 }
 
 function transition(cb, speed = 2.6) {
-  if (S.fadeDir > 0) return;
+  if (S.fadeDir > 0 || S.fadeHold) return;
   S.fadeDir = speed; S.fadeCb = cb;
+}
+
+// Enter a level: its backdrop loads (and others are released) behind the fade.
+function enterLevel(i) {
+  return assets.ensureLevel(LEVELS[i].key).then(() => startLevel(i));
 }
 
 function startLevel(i) {
@@ -230,8 +236,8 @@ function doAction(a) {
   if (a === 'restart') { transition(() => { S.game.restartLevel(); S.state = 'play'; S.result = null; }); return; }
   if (a === 'levels') { transition(() => { S.state = 'select'; S.game = null; sound.setMusic(LEVELS[0].music); sound.setTrack('title'); sound.setAmbience(LEVELS[0].key); }); return; }
   if (a === 'title') { transition(() => { S.state = 'title'; S.t = 0; S.game = null; sound.setMusic(LEVELS[0].music); sound.setTrack('title'); sound.setAmbience(LEVELS[0].key); }); return; }
-  if (a === 'next') { transition(() => startLevel(Math.min(LEVELS.length - 1, S.levelIdx + 1))); return; }
-  if (a.startsWith('level:')) { const i = +a.split(':')[1]; transition(() => startLevel(i)); }
+  if (a === 'next') { transition(() => enterLevel(Math.min(LEVELS.length - 1, S.levelIdx + 1))); return; }
+  if (a.startsWith('level:')) { const i = +a.split(':')[1]; transition(() => enterLevel(i)); }
 }
 
 function handleInput() {
@@ -288,7 +294,7 @@ function handleInput() {
       if (k('ArrowLeft')) S.sel = (S.sel + LEVELS.length - 1) % LEVELS.length;
       if (k('ArrowRight')) S.sel = (S.sel + 1) % LEVELS.length;
       if (k('Enter') || k('Space')) doAction(`level:${S.sel}`);
-      for (let i = 0; i < LEVELS.length; i++) if (k(`Digit${i + 1}`)) doAction(`level:${i}`);
+      for (let i = 0; i < Math.min(9, LEVELS.length); i++) if (k(`Digit${i + 1}`)) doAction(`level:${i}`);
       if (k('Escape')) doAction('title');
       break;
     case 'play':
@@ -371,7 +377,14 @@ function frame(now) {
   // fade
   if (S.fadeDir > 0) {
     S.fade += dt * S.fadeDir;
-    if (S.fade >= 1) { S.fade = 1; S.fadeDir = -S.fadeDir; const cb = S.fadeCb; S.fadeCb = null; if (cb) cb(); }
+    if (S.fade >= 1) {
+      S.fade = 1;
+      const cb = S.fadeCb, dir = S.fadeDir; S.fadeCb = null;
+      const r = cb ? cb() : null;
+      // an async callback (loading a level) holds the screen dark until it's done
+      if (r && typeof r.then === 'function') { S.fadeDir = 0; S.fadeHold = true; r.finally(() => { S.fadeHold = false; S.fadeDir = -dir; }); }
+      else S.fadeDir = -dir;
+    }
   } else if (S.fadeDir < 0) {
     S.fade += dt * S.fadeDir;
     if (S.fade <= 0) { S.fade = 0; S.fadeDir = 0; }
@@ -578,7 +591,7 @@ window.__mw = { sound, cheats, fold, view,
   get S() { return S; },
   levels: LEVELS,
   get renderer() { return renderer; },
-  start(n) { startLevel(n - 1); },
+  start(n) { return enterLevel(n - 1); },
   teleport(x, y) {
     const g = S.game; if (!g) return;
     const m = g.moss.find((mm) => mm.alive); if (!m) return;
@@ -617,7 +630,8 @@ window.__mw = { sound, cheats, fold, view,
   if (params.get('q')) renderer.quality = +params.get('q');
   sound.setMusic(LEVELS[0].music);
   sound.setTrack('title');
-  if (START_LEVEL >= 1 && START_LEVEL <= LEVELS.length) startLevel(START_LEVEL - 1);
+  await assets.ensureLevel('amber');
+  if (START_LEVEL >= 1 && START_LEVEL <= LEVELS.length) await enterLevel(START_LEVEL - 1);
   else { S.state = 'title'; S.t = 0; }
   if (assets.missing.length) console.info(`[mosswing] ${assets.missing.length} assets missing, using procedural fallbacks`);
 })();

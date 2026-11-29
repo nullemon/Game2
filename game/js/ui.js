@@ -32,6 +32,7 @@ export class UI {
     // Laid out in a centred 1280-wide frame; main.js translates by ox on wider screens.
     this.ox = 0;
     this.oy = 0; // vertical offset applied while drawing (HUD lifted into a top band)
+    this.textBoost = 1; // set by main.js from the screen's physical scale
   }
 
   get left() { return -this.ox; }
@@ -56,7 +57,9 @@ export class UI {
   /** All text is spelled from Blender-rendered letters (glyphtext.js): neutral pale
    *  letters by default, black silhouette letters (`color: INK`) over bright scenery. */
   text(str, x, y, { size = 24, alpha = 1, color = TEXT, align = 'center', font = 'body' } = {}) {
-    drawText(this.ctx, str, x, y, { size: font === 'display' ? size * 0.92 : size * 0.8, style: color === INK ? 'ink' : 'pale', align, alpha });
+    // small labels grow on physically small screens (phones, fold cover screen)
+    const boost = size < 26 ? this.textBoost : 1;
+    drawText(this.ctx, str, x, y, { size: (font === 'display' ? size * 0.92 : size * 0.8) * boost, style: color === INK ? 'ink' : 'pale', align, alpha });
   }
 
   /** Draw a Blender-rendered 9-slice frame (src inset `si` px) into a rect with screen inset `di`. */
@@ -271,38 +274,38 @@ export class UI {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(this.left, 0, VIEW_W, VIEW_H);
     this.text('Choose a level', 640, 108, { size: 44, font: 'display', alpha: 0.95 });
-    const cw = 330, ch = 380, gap = 40;
-    const x0 = 640 - (cw * 3 + gap * 2) / 2;
+    // cards shrink to fit however many levels there are (3 → 330 wide, 5 → ~220 wide)
+    const N = levels.length, gap = N > 3 ? 22 : 40;
+    const cw = Math.min(330, (1200 - gap * (N - 1)) / N), ch = N > 3 ? 340 : 380, ks = cw / 330;
+    const x0 = 640 - (cw * N + gap * (N - 1)) / 2;
     levels.forEach((L, i) => {
       const x = x0 + i * (cw + gap), y = 178;
       const hov = this.isHover(x, y, cw, ch) || sel === i;
       // preview window into the level
       ctx.save();
       ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 16); ctx.clip();
-      const sky = assets.get(`bg_${L.key}_sky`);
-      const k = Math.max(cw / sky.width, ch / sky.height) * (hov ? 1.05 : 1);
-      ctx.globalAlpha = hov ? 1 : 0.8;
-      ctx.drawImage(sky, x + cw / 2 - (sky.width * k) / 2, y + ch / 2 - (sky.height * k) / 2, sky.width * k, sky.height * k);
-      for (const l of ['far', 'mid', 'near']) {
-        const im = assets.get(`bg_${L.key}_${l}`), kk = (ch * 1.25) / im.height;
-        ctx.drawImage(im, 0, 0, cw / kk, im.height, x, y - ch * 0.2, cw, ch * 1.25);
-      }
+      // pre-composed thumbnail of the level (assets/ui/card_<key>.webp)
+      const card = assets.get(`card_${L.key}`);
+      const k = Math.max(cw / card.width, ch / card.height) * (hov ? 1.05 : 1);
+      ctx.globalAlpha = hov ? 1 : 0.85;
+      ctx.drawImage(card, x + cw / 2 - (card.width * k) / 2, y + ch / 2 - (card.height * k) / 2, card.width * k, card.height * k);
       const g = ctx.createLinearGradient(0, y + ch * 0.4, 0, y + ch);
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.92)');
       ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x, y, cw, ch);
       ctx.restore();
       if (!this.nine(hov ? 'card_frame_hi' : 'card_frame', x - 22, y - 22, cw + 44, ch + 44, 72, 52))
         this.inkRect(x, y, cw, ch, 16, i * 13 + 5, { stroke: hov ? L.palette.rim : TEXT, alpha: hov ? 0.85 : 0.35, width: hov ? 2.2 : 1.6 });
-      this.text(`Level ${i + 1}`, x + cw / 2, y + 236, { size: 20, color: L.palette.rim, alpha: 0.9 });
-      this.text(L.name, x + cw / 2, y + 274, { size: 36, font: 'display' });
+      const fy = (v) => y + ch - (380 - v);   // keep the text block anchored to the card bottom
+      this.text(`Level ${i + 1}`, x + cw / 2, fy(236), { size: 20, alpha: 0.9 });
+      this.text(L.name, x + cw / 2, fy(274), { size: Math.min(36, 30 * ks + 6), font: 'display' });
       const best = save.levels[L.id];
-      for (let s = 0; s < 3; s++) this.star(x + cw / 2 - 32 + s * 32, y + 318, 11, best && best.stars > s, L.palette.rim);
-      this.text(best ? `Best: ${best.saved} saved in ${fmtTime(best.time)}` : 'Not played yet', x + cw / 2, y + 352, { size: 19, alpha: 0.75 });
+      for (let s = 0; s < 3; s++) this.star(x + cw / 2 - 32 + s * 32, fy(318), 12, best && best.stars > s, L.palette.rim);
+      this.text(best ? (N > 3 ? `${best.saved} saved, ${fmtTime(best.time)}` : `Best: ${best.saved} saved in ${fmtTime(best.time)}`) : 'Not played yet', x + cw / 2, fy(352), { size: 19, alpha: 0.75 });
       this.buttons.push({ x, y, w: cw, h: ch, action: `level:${i}` });
     });
     this.button('Back', this.left + 36, 30, 120, 44, 'title');
     this.iconButton('mute', this.right - 44, 52, 20, 'mute', muted);
-    this.text('Press 1, 2 or 3, or tap a level', 640, 600, { size: 19, alpha: 0.55 });
+    this.text(N > 3 ? `Press 1 to ${N}, or tap a level` : 'Press 1, 2 or 3, or tap a level', 640, 600, { size: 19, alpha: 0.55 });
     // little cheat box opener: a hand-drawn key
     const kx = this.right - 46, ky = 662;
     const kbg = this.A.get('ui_icon_bg'), kic = this.A.get('ui_icon_key');
