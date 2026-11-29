@@ -101,7 +101,7 @@ function plan(g, grid, x0, y0, rad) {
       if (d < nd) { colCost[r] = INF; continue; }
       const y = r * CELL + CELL / 2;
       let cc = (8 - d) * 1.2;
-      for (const [hx, hy, hr] of hz) { const dd = Math.hypot(hx - x, hy - y); if (dd < hr + 30) cc += dd < hr ? 400 : (hr + 30 - dd) * 3; }
+      for (const [hx, hy, hr] of hz) { const dd = Math.hypot(hx - x, hy - y); if (dd < hr + 70) cc += dd < hr ? 500 : (hr + 70 - dd) * 2.2; }
       for (const b of stones) {
         if (x < b.x - b.hw - rad - 20 || x > b.x + b.hw + rad + 20) continue;
         const tArr = g.time + Math.max(0, (x - x0) / vx);
@@ -154,12 +154,12 @@ function decide(g, st) {
     st.nextPlan = g.time + 0.1; st.rad = rad;
   }
   const target = st.target ?? cy;
+  // one flap lifts the flock ~50 px (less when shrunk); keep within a band around the target
+  const rise = rad < 14 ? 36 : rad > 30 ? 40 : 50;
   const err = cy - target;
-  // predict 8 steps ahead under gravity to avoid overshooting
-  const pred = cy + vy * 8 + 0.5 * 0.55 * 64 * 0.6;
-  const want = (pred - target > 8 && vy > -3.5) || (vy > 6 && err > -60);
+  const want = (err > rise * 0.5 && vy > -1.2) || (vy > 3 && err > -rise * 0.2) || (err > rise * 1.4 && vy > -3);
   let pressed = false;
-  if (want && g.time - (st.lastFlap || 0) > 0.12) { pressed = true; st.lastFlap = g.time; }
+  if (want && g.time - (st.lastFlap || 0) > 0.14) { pressed = true; st.lastFlap = g.time; }
   return { pressed, holding: false };
 }
 
