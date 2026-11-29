@@ -39,10 +39,11 @@ function edge(keys, side, seed, { step = 20, amp = 1, jagEvery = 230, jagAmp = 2
   // straight spans
   const straight = [];
   for (let i = 0; i < keys.length - 1; i++) if (keys[i][2] === 's' && keys[i + 1][2] === 's') straight.push([keys[i][0], keys[i + 1][0]]);
+  const inStraight = (x) => straight.some(([a, b]) => x >= a && x <= b);
   const env = (x) => {
     let d = Infinity;
-    for (const [a, b] of straight) { if (x >= a && x <= b) return 0.1; d = Math.min(d, Math.abs(x - a), Math.abs(x - b)); }
-    return Math.max(0.1, Math.min(1, d / 70));
+    for (const [a, b] of straight) { if (x >= a && x <= b) return 0; d = Math.min(d, Math.abs(x - a), Math.abs(x - b)); }
+    return Math.max(0, Math.min(1, d / 90));
   };
   const base = (x) => {
     let i = 0;
@@ -64,12 +65,18 @@ function edge(keys, side, seed, { step = 20, amp = 1, jagEvery = 230, jagAmp = 2
   for (let x = x0; x <= x1; x += step * (0.7 + r() * 0.6)) xs.add(Math.round(x));
   for (const k of keys) xs.add(k[0]);
   for (const j of jags) { xs.add(Math.round(j.x + j.skew * j.w * 0.5)); xs.add(Math.round(j.x - j.w / 2)); xs.add(Math.round(j.x + j.w / 2)); }
-  for (const [a, b] of straight) { xs.add(a); xs.add(b); }
+  for (const [a, b] of straight) { xs.add(a); xs.add(b); for (let x = a; x <= b; x += 9) xs.add(Math.round(x)); }
   const pts = [];
   for (const x of [...xs].sort((a, b) => a - b)) {
     if (x < x0 || x > x1) continue;
     const e = env(x);
     let y = base(x);
+    // calm-but-organic spans (and their shoulders): lumps/roots bulge away from the corridor only
+    const calm = 1 - e;
+    if (calm > 0) {
+      const lump = Math.abs(n1(x / 120) * 16 + n2(x / 47) * 7 + n3(x / 19) * 3) + Math.abs(n4(x / 300)) * 10;
+      y -= sgn * lump * calm;
+    }
     if (e > 0) {
       const n = n1(x / 260) * 26 + n2(x / 95) * 11 + n3(x / 33) * 4 + Math.abs(n4(x / 160)) * 10 * -sgn;
       y += n * e * amp;
@@ -137,15 +144,36 @@ function chunk(cx, top, w, depth, seed) {
   return pts;
 }
 
-// Rock wall block with rough vertical sides but straight horizontal faces
-// (used for precise slits).
-function wall(x0, x1, y0, y1, seed) {
-  const n = vnoise(seed + 90);
-  const pts = [[x0, y0], [x1, y0]];
-  for (let y = y0 + 20; y < y1; y += 18) pts.push([Math.round(x1 + n(y / 30) * 10 + 4), y]);
-  pts.push([x1, y1], [x0, y1]);
-  for (let y = y1 - 20; y > y0; y -= 18) pts.push([Math.round(x0 + n(y / 30 + 7) * 10 - 4), y]);
-  return pts;
+// Organic rock tongue for precise slits: a hanging (gap below) or standing (gap above)
+// mass that tapers toward the gap like a stalactite/stalagmite, with big lumpy outer
+// sides. The gap face keeps its exact y (it only bulges away from the gap).
+function wall(x0, x1, y0, y1, seed, gapSide = y0 < 0 ? 'bottom' : 'top') {
+  const n = vnoise(seed + 90), n2 = vnoise(seed + 91);
+  const W = x1 - x0, cx = (x0 + x1) / 2;
+  const hang = gapSide === 'bottom';
+  const yRoot = hang ? y0 : y1, yGap = hang ? y1 : y0;
+  const L = Math.abs(yGap - yRoot);
+  const halfAt = (t) => (W / 2) * (1.35 - 0.62 * t ** 1.25);    // t: 0 at the root, 1 at the gap
+  const side = (t, k) => n(t * 5 + k) * 34 + n2(t * 15 + k) * 10;
+  const left = [], right = [];
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18, y = yRoot + (yGap - yRoot) * t * 0.92;
+    left.push([Math.round(cx - halfAt(t) + side(t, 1)), Math.round(y)]);
+    right.push([Math.round(cx + halfAt(t) + side(t, 5)), Math.round(y)]);
+  }
+  // rounded gap face (exact y at the slit, bulging back into the rock toward the corners)
+  const tip = [];
+  const hw = halfAt(1);
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14, x = cx + hw + (cx - hw - (cx + hw)) * u;
+    const edgeK = Math.min(u, 1 - u);                       // 0 at the corners, 0.5 in the middle
+    const back = Math.max(0, 0.22 - edgeK) / 0.22;          // round off the corners only
+    const dy = back * back * L * 0.08 + (edgeK > 0.2 ? Math.abs(n(u * 9 + 3)) * 3 : 0);
+    tip.push([Math.round(x), Math.round(hang ? yGap - dy : yGap + dy)]);
+  }
+  const pts = hang ? [...left.slice().reverse(), ...right.slice(0, 0)] : [];
+  if (hang) return [[left[0][0] - 20, yRoot - 30], [right[0][0] + 20, yRoot - 30], ...right, ...tip, ...left.slice().reverse()];
+  return [...left, ...tip.slice().reverse(), ...right.slice().reverse(), [right[0][0] + 20, yRoot + 30], [left[0][0] - 20, yRoot + 30]].reverse();
 }
 
 const bare = (poly) => { poly.bare = true; return poly; };

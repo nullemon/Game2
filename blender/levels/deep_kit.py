@@ -165,27 +165,40 @@ def _jitter(bm, verts, amp, freq, seed):
         v.co += Vector(noise.noise_vector(v.co * freq + off)) * amp
 
 
-def column(bag, rnd, key, x, y, z0, z1, r, waist=0.45, flare=1.6, bend=0.25, ring=16):
-    """Dripstone column: stalactite and stalagmite fused; flared at floor and roof,
-    pinched waist, fluted, wandering axis."""
-    b = bag.begin(key)
-    n = 26
-    pts, rr = [], []
-    ph = rnd.uniform(0, 6.28)
+def column(bag, rnd, key, x, y, z0, z1, r, waist=0.45, flare=1.6, bend=0.25, ring=18, strands=None):
+    """Dripstone column: stalactite and stalagmite fused. Built from 2-4 intertwined
+    strands (curtains of flowstone), flared at floor and roof, pinched waist,
+    ridged by flowstone rings, heavily noise-displaced."""
+    strands = strands or rnd.randint(2, 4)
+    ph0 = rnd.uniform(0, 6.28)
     wz = rnd.uniform(0.35, 0.65)            # where the waist sits
-    for i in range(n + 1):
-        t = i / n
-        z = z0 + (z1 - z0) * t
-        xo = math.sin(t * 2.6 + ph) * bend * r + noise.noise(Vector((t * 3, ph, 0))) * r * 0.3
-        pts.append(Vector((x + xo, y, z)))
-        d = abs(t - wz) / max(wz, 1 - wz)
-        prof = waist + (1 - waist) * d ** 1.6 + flare * (math.exp(-t * 9) + math.exp(-(1 - t) * 7))
-        rr.append(r * prof * (1 + 0.12 * noise.noise(Vector((t * 7, ph, 1)))))
-    nv = len(b.verts)
-    K.tube(b, pts, rr, ring=ring, bark=0.16, cap=False, seed=ph, lobes=5, lobe_amp=0.25, lobe_decay=0.0)
-    b.verts.ensure_lookup_table()
-    _jitter(b, b.verts[nv:], r * 0.18, 1.3 / max(r, 0.1), ph)
-    bag.end(key, rnd.random())
+    for sidx in range(strands):
+        b = bag.begin(key)
+        n = 34
+        pts, rr = [], []
+        ph = ph0 + sidx * 2.1
+        main = sidx == 0
+        rs = r * (1.0 if main else rnd.uniform(0.35, 0.6))
+        ox = 0 if main else rnd.uniform(-0.7, 0.7) * r
+        oy = 0 if main else rnd.uniform(-0.5, 0.5) * r
+        for i in range(n + 1):
+            t = i / n
+            z = z0 + (z1 - z0) * t
+            sway = math.sin(t * 2.6 + ph) * bend * r + noise.noise(Vector((t * 3, ph, 0))) * r * 0.35
+            # side strands spiral round the main trunk and merge near floor and roof
+            merge = math.sin(math.pi * t) ** 0.7
+            sx = ox * merge + (0 if main else math.cos(t * 4 + ph) * r * 0.3 * merge)
+            pts.append(Vector((x + sway + sx, y + oy * merge, z)))
+            d = abs(t - wz) / max(wz, 1 - wz)
+            prof = waist + (1 - waist) * d ** 1.6 + flare * (math.exp(-t * 7) + math.exp(-(1 - t) * 6))
+            ridge = 1 + 0.16 * noise.noise(Vector((t * 18, ph, 2))) + 0.08 * math.sin(t * 60 + ph)
+            rr.append(rs * prof * ridge)
+        nv = len(b.verts)
+        K.tube(b, pts, rr, ring=ring, bark=0.22, cap=False, seed=ph, lobes=7, lobe_amp=0.35, lobe_decay=0.0)
+        b.verts.ensure_lookup_table()
+        _jitter(b, b.verts[nv:], rs * 0.32, 1.1 / max(rs, 0.1), ph)
+        _jitter(b, b.verts[nv:], rs * 0.08, 5.0 / max(rs, 0.1), ph + 3)
+        bag.end(key, rnd.random())
 
 
 def stalactite(bag, rnd, key, x, y, z_top, L, r, ring=10, up=False):

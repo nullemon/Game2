@@ -35,11 +35,11 @@ STYLES = {
 }
 
 
-def metrics():
+def metrics(src="glyphs_pale.png", dst="glyphs.json"):
     """Spacing metrics measured from the rendered Blender letters themselves (the 3D
     glyphs' proportions differ from the TTF's, so font-file metrics don't fit)."""
     from PIL import Image
-    rgba = Image.open(os.path.join(OUT, "glyphs_pale.png")).convert("RGBA")
+    rgba = Image.open(os.path.join(OUT, src)).convert("RGBA")
     # the lit stone only: opaque AND not the dark baked shadow
     lum = rgba.convert("L").point(lambda v: 255 if v > 45 else 0)
     alpha = rgba.split()[3].point(lambda v: 255 if v > 200 else 0)
@@ -81,7 +81,7 @@ def metrics():
         origin[d][0] = round(origin[d][0] - extra * E, 1)
     kern = {"Te": -0.06, "To": -0.06, "Ta": -0.06, "Ty": -0.04, "Yo": -0.05, "Ve": -0.04, "Wo": -0.03, "LT": -0.05, "AV": -0.05, "AW": -0.03, "r.": -0.04, "y.": -0.04}
     data = dict(chars=CHARS, cols=COLS, ppu=PPU, cellW=CELL_W, cellH=CELL_H, em=round(E, 2), origin=origin, adv=adv, kern=kern)
-    with open(os.path.join(OUT, "glyphs.json"), "w") as fh:
+    with open(os.path.join(OUT, dst), "w") as fh:
         json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)
     print("metrics: em", round(E, 1), "px")
 
@@ -194,7 +194,9 @@ def render_style(name):
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    if "--metrics" in args:
+    if "--metrics-small" in args:
+        metrics("glyphs_pale_small.png", "glyphs_small.json")   # same schema as glyphs.json
+    elif "--metrics" in args:
         metrics()
     else:
         for st in [a for a in args if a in STYLES] or list(STYLES):

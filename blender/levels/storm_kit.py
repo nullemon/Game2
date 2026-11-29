@@ -333,8 +333,8 @@ def rain_volume(name, x0, x1, y0, y1, z0, z1, W, slant=0.32, dens=0.05, streak_s
     nb.l(tc.outputs["Object"], sep.inputs[0])
     X, Y, Z = sep.outputs[0], sep.outputs[1], sep.outputs[2]
     R = W / (2 * math.pi)
-    # coordinate along the rain: u = x - slant*z (rain falls toward +x as it descends)
-    u = nb.math("SUBTRACT", X, nb.math("MULTIPLY", Z, slant))
+    # coordinate along the rain: u = x + slant*z (rain falls toward +x as it descends)
+    u = nb.math("ADD", X, nb.math("MULTIPLY", Z, slant))
     th = nb.math("MULTIPLY", u, 2 * math.pi / W)
     cx = nb.math("MULTIPLY", nb.math("COSINE", th), R)
     cy = nb.math("MULTIPLY", nb.math("SINE", th), R)

@@ -312,6 +312,8 @@ export class Game {
             angle: Math.PI / 2, collisionFilter: { category: CAT_PROP, mask: CAT_MOSS | CAT_PROP },
           });
           Composite.add(this.world, [b, Constraint.create({ pointA: { x: e.x, y: e.y }, bodyB: b, pointB: { x: 0, y: -e.w / 2 }, stiffness: 1, length: 0 })]);
+          // lower free end of the gate (local +x half-length rotated by the body's angle; hangs at angle π/2)
+          b.plugin.hinge = { tipOf: (bb) => ({ x: bb.position.x + Math.cos(bb.angle) * e.w / 2, y: bb.position.y + Math.sin(bb.angle) * e.w / 2 }) };
           this.props.push({ kind: 'log', body: b, w: e.w, h: e.h, pin: { x: e.x, y: e.y } });
           break;
         }
@@ -682,7 +684,15 @@ export class Game {
       const m = (A.plugin && A.plugin.moss) || (B.plugin && B.plugin.moss);
       if (!m || !m.alive) continue;
       const o = m.body === A ? B : A;
-      if (o.isStatic || (o.label !== 'crate' && o.label !== 'boulder')) continue;
+      if (o.isStatic) continue;
+      if (o.label === 'log' && o.plugin && o.plugin.hinge) {
+        // hanging gate: a push anywhere swings it open (force at the free lower end)
+        const tip = o.plugin.hinge.tipOf(o);
+        if (tip.x < m.body.position.x - 4) continue;
+        Body.applyForce(o, tip, { x: m.body.mass * 0.00055, y: 0 });
+        continue;
+      }
+      if (o.label !== 'crate' && o.label !== 'boulder') continue;
       if (o.position.x < m.body.position.x + m.r * 0.3) continue;
       Body.applyForce(o, o.position, { x: m.body.mass * 0.00042, y: 0 });
     }

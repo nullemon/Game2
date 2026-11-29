@@ -145,16 +145,16 @@ def build_sky(o):
     X, Z = sep.outputs[0], sep.outputs[2]
     t = nb.math("DIVIDE", Z, H)
     grad = nb.ramp(t, [(0.0, hexcol("#2c363c")), (0.11, hexcol("#56636a")), (0.135, hexcol("#7f8d93")),
-                       (0.2, hexcol("#5e6c74")), (0.42, hexcol("#2f3a43")), (0.72, hexcol("#161d25")),
-                       (1.0, hexcol("#080c11"))])
+                       (0.2, hexcol("#56646c")), (0.4, hexcol("#26313a")), (0.7, hexcol("#10161d")),
+                       (1.0, hexcol("#05080c"))])
     dx = nb.math("SUBTRACT", X, bx)
     dz = nb.math("SUBTRACT", Z, bz)
     # elliptical break glow (wide, shallow), plus a tight pale core
-    e = nb.math("ADD", nb.math("POWER", nb.math("DIVIDE", dx, 5.2), 2.0), nb.math("POWER", nb.math("DIVIDE", dz, 0.85), 2.0))
-    glow = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("MULTIPLY", e, 2.2)))
-    core = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("MULTIPLY", e, 18.0)))
-    col = nb.mix_rgb(nb.math("MULTIPLY", glow, 0.55), grad, hexcol("#9fb0b6"), blend="ADD")
-    col = nb.mix_rgb(nb.math("MULTIPLY", core, 0.8), col, hexcol(PALE), blend="ADD")
+    e = nb.math("ADD", nb.math("POWER", nb.math("DIVIDE", dx, 6.5), 2.0), nb.math("POWER", nb.math("DIVIDE", dz, 1.1), 2.0))
+    glow = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("MULTIPLY", e, 1.6)))
+    core = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("MULTIPLY", e, 9.0)))
+    col = nb.mix_rgb(nb.math("MULTIPLY", glow, 0.75), grad, hexcol("#a7b7bd"), blend="ADD")
+    col = nb.mix_rgb(nb.math("MULTIPLY", core, 1.0), col, hexcol(PALE), blend="ADD")
     # wide soft proximity to the break (how strongly cloud edges catch its light)
     d = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", dx, dx), nb.math("MULTIPLY", nb.math("MULTIPLY", dz, 2.0),
                                                                                     nb.math("MULTIPLY", dz, 2.0))))
@@ -232,7 +232,7 @@ def build_sky(o):
         edge = nb.math("POWER", nb.math("SUBTRACT", 1.0, thick.outputs[0]), 2.4)
         facing = nb.math("MULTIPLY", nb.math("SUBTRACT", D, D2), 9.0, clamp=True)
         lit = nb.math("MULTIPLY", nb.math("ADD", nb.math("MULTIPLY", edge, 0.75), nb.math("MULTIPLY", facing, 0.8)),
-                      nb.math("ADD", 0.04, nb.math("POWER", prox, 1.6)))
+                      nb.math("ADD", 0.015, nb.math("POWER", prox, 2.6)))
         lit = nb.math("MULTIPLY", lit, rim_gain)
         bcol = nb.mix_rgb(nb.math("MULTIPLY", prox, 0.9), hexcol(body), hexcol(body_hi))
         ccol = nb.mix_rgb(nb.math("MINIMUM", lit, 1.0), bcol, hexcol("#c9d5da"))
@@ -249,17 +249,17 @@ def build_sky(o):
     col, _ = layer(col, 1.25, 5.0, 3.3, 0.5, [(0.12, k0), (0.17, k1), (0.3, k1), (0.38, k0)],
                    "#1a2229", "#3b4850", 0.55, 0.95, shear=0.0, open_break=0.06)
     # the main storm deck: heavy, sheared downwind, opening only a little over the break
-    col, deck = layer(col, 0.34, 3.2, 7.9, 0.42, [(0.24, k0), (0.36, k1), (1.0, k1)],
-                      "#0e141a", "#2b3741", 1.35, 1.0, warp=1.0, shear=0.22, open_break=0.16)
+    col, deck = layer(col, 0.34, 3.2, 7.9, 0.38, [(0.24, k0), (0.36, k1), (1.0, k1)],
+                      "#080c10", "#222c34", 1.25, 1.0, warp=1.0, shear=0.22, open_break=0.2)
     # torn mid-level wisps racing across (silver edged)
     col, _ = layer(col, 1.6, 7.5, 12.2, 0.56, [(0.3, k0), (0.42, k1), (0.75, k1), (0.88, k0)],
-                   "#18212a", "#4a5862", 2.0, 0.85, warp=0.55, shear=0.4)
+                   "#121a21", "#3a4750", 1.4, 0.8, warp=0.55, shear=0.4)
     # ---- lightning glowing inside the deck (soft, no bolts): two cells
-    for (lx, lz, r, k) in ((0.2 * Wd, 0.7 * H, 2.4, 0.85), (0.88 * Wd, 0.6 * H, 1.6, 0.55)):
+    for (lx, lz, r, k) in ((0.2 * Wd, 0.72 * H, 1.5, 0.85), (0.9 * Wd, 0.58 * H, 1.0, 0.55)):
         ldx = nb.math("SUBTRACT", X, lx)
         ldz = nb.math("SUBTRACT", Z, lz)
         ld = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", ldx, ldx), nb.math("MULTIPLY", ldz, ldz)))
-        lg = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("POWER", nb.math("DIVIDE", ld, r), 2.0)))
+        lg = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("POWER", nb.math("DIVIDE", ld, r), 3.0)))
         # brightest where the cloud is thick (light diffusing inside it), with turbulent mottling
         mn = nb.n("ShaderNodeTexNoise")
         mn.inputs["Scale"].default_value = 1.1
@@ -270,18 +270,18 @@ def build_sky(o):
         col = nb.mix_rgb(nb.math("MINIMUM", amt, 1.0), col, (0.42, 0.5, 0.66, 1.0), blend="ADD")
     # ---- rain: fine slanting streaks + broad curtains hanging from the deck
     slant = 0.32
-    u = nb.math("SUBTRACT", X, nb.math("MULTIPLY", Z, slant))
+    u = nb.math("ADD", X, nb.math("MULTIPLY", Z, slant))
     rv = nb.n("ShaderNodeCombineXYZ")
-    nb.l(nb.math("MULTIPLY", u, 9.0), rv.inputs[0])
-    nb.l(nb.math("MULTIPLY", Z, 0.25), rv.inputs[1])
+    nb.l(nb.math("MULTIPLY", u, 16.0), rv.inputs[0])
+    nb.l(nb.math("MULTIPLY", Z, 0.9), rv.inputs[1])
     rn = nb.n("ShaderNodeTexNoise")
     rn.inputs["Scale"].default_value = 1.0
     rn.inputs["Detail"].default_value = 2
     nb.l(rv.outputs[0], rn.inputs["Vector"])
     streak = nb.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
     nb.l(rn.outputs["Fac"], streak.inputs["Value"])
-    streak.inputs["From Min"].default_value = 0.58
-    streak.inputs["From Max"].default_value = 0.74
+    streak.inputs["From Min"].default_value = 0.64
+    streak.inputs["From Max"].default_value = 0.78
     cv = nb.n("ShaderNodeCombineXYZ")
     nb.l(nb.math("MULTIPLY", u, 0.35), cv.inputs[0])
     nb.l(nb.math("MULTIPLY", Z, 0.02), cv.inputs[1])
@@ -298,22 +298,22 @@ def build_sky(o):
     nb.l(cband, cbs.inputs[0])
     cmask = nb.math("MULTIPLY", curtain.outputs[0], cbs.outputs[0])
     # curtains veil (grey, slightly lighter where they cross the break) + streak sparkle
-    veil = nb.mix_rgb(nb.math("MULTIPLY", prox, 1.2), hexcol("#36424a"), hexcol("#8e9ea4"))
-    col = nb.mix_rgb(nb.math("MULTIPLY", cmask, 0.42), col, veil)
-    col = nb.mix_rgb(nb.math("MULTIPLY", nb.math("MULTIPLY", streak.outputs[0], nb.math("ADD", 0.25, cmask)), 0.1), col,
+    veil = nb.mix_rgb(nb.math("MULTIPLY", prox, 1.2), hexcol("#252e35"), hexcol("#8e9ea4"))
+    col = nb.mix_rgb(nb.math("MULTIPLY", cmask, 0.55), col, veil)
+    col = nb.mix_rgb(nb.math("MULTIPLY", nb.math("MULTIPLY", streak.outputs[0], nb.math("ADD", 0.1, cmask)), 0.06), col,
                      hexcol("#c8d4d9"), blend="ADD")
     # ---- sea below the horizon: dark, with the break's light laid on it in a broken path
     sea_t = nb.math("DIVIDE", Z, hz)
     sea = nb.ramp(sea_t, [(0.0, hexcol("#0c1216")), (0.85, hexcol("#25313a")), (1.0, hexcol("#3d4b53"))])
     wv = nb.n("ShaderNodeCombineXYZ")
-    nb.l(nb.math("MULTIPLY", X, 0.6), wv.inputs[0])
-    nb.l(nb.math("DIVIDE", 1.0, nb.math("ADD", nb.math("SUBTRACT", hz, Z), 0.15)), wv.inputs[1])
+    nb.l(nb.math("MULTIPLY", X, 0.12), wv.inputs[0])
+    nb.l(nb.math("MULTIPLY", nb.math("DIVIDE", 1.0, nb.math("ADD", nb.math("SUBTRACT", hz, Z), 0.25)), 1.6), wv.inputs[1])
     wn = nb.n("ShaderNodeTexNoise")
     wn.inputs["Scale"].default_value = 3.0
     wn.inputs["Detail"].default_value = 4
     nb.l(wv.outputs[0], wn.inputs["Vector"])
     path = nb.math("DIVIDE", 1.0, nb.math("ADD", 1.0, nb.math("POWER", nb.math("DIVIDE", dx, 2.2), 2.0)))
-    glint = nb.math("MULTIPLY", nb.math("MULTIPLY", path, nb.math("POWER", wn.outputs["Fac"], 4.0)), 3.2)
+    glint = nb.math("MULTIPLY", nb.math("MULTIPLY", path, nb.math("POWER", wn.outputs["Fac"], 5.0)), 4.0)
     sea = nb.mix_rgb(nb.math("MINIMUM", glint, 1.0), sea, hexcol("#aab9be"), blend="ADD")
     below = nb.math("LESS_THAN", Z, hz)
     col = nb.mix_rgb(below, col, sea)

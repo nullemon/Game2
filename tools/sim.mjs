@@ -77,7 +77,14 @@ function plan(g, grid, x0, y0, rad) {
   }
   // size changes ahead: plan with the radius we'll have after the orb
   const shrinkOrb = g.orbs.find((o) => !o.taken && o.kind === 'shrink' && o.x > x0 && o.x < x0 + 700);
-  const stones = g.stones.map((s) => s.b || s.body).filter((b) => b && b.bounds);
+  // stones/crushers: predict where each will be when we reach its column (deterministic motion)
+  const stones = g.stones.filter((s) => s.body && s.body.position.x > x0 - 150 && s.body.position.x < x0 + H * CELL + 150).map((s) => {
+    const b = s.body, hw = (b.bounds.max.x - b.bounds.min.x) / 2, hh = (b.bounds.max.y - b.bounds.min.y) / 2;
+    if (!s.b) return { x: b.position.x, hw, hh, yAt: () => b.position.y };
+    const e0 = g.stoneE(s, g.time), y0 = b.position.y - (s.b[1] - s.a[1]) * e0;
+    return { x: b.position.x, hw, hh, yAt: (t) => y0 + (s.b[1] - s.a[1]) * g.stoneE(s, t) };
+  });
+  const vx = Math.max(60, g.camV || 100);
   const orbs = g.orbs.filter((o) => !o.taken && o.x > x0 && o.x < x0 + H * CELL);
   const glim = g.glimmers.filter((o) => o.x > x0 && o.x < x0 + H * CELL);
   const water = (g.water || []).filter((w) => w.x1 > x0 && w.x0 < x0 + H * CELL);
@@ -92,7 +99,13 @@ function plan(g, grid, x0, y0, rad) {
       const y = r * CELL + CELL / 2;
       let cc = (8 - d) * 1.2;
       for (const [hx, hy, hr] of hz) { const dd = Math.hypot(hx - x, hy - y); if (dd < hr + 30) cc += dd < hr ? 400 : (hr + 30 - dd) * 3; }
-      for (const b of stones) if (x > b.bounds.min.x - rad - 20 && x < b.bounds.max.x + rad + 20 && y > b.bounds.min.y - rad - 40 && y < b.bounds.max.y + rad + 40) cc += 300;
+      for (const b of stones) {
+        if (x < b.x - b.hw - rad - 20 || x > b.x + b.hw + rad + 20) continue;
+        const tArr = g.time + Math.max(0, (x - x0) / vx);
+        let hit = false;
+        for (const dt of [-0.35, 0, 0.35, 0.7]) { const by = b.yAt(tArr + dt); if (y > by - b.hh - rad - 24 && y < by + b.hh + rad + 24) { hit = true; break; } }
+        if (hit) cc += 600;
+      }
       for (const o of orbs) if (Math.abs(o.x - x) < 20 && Math.abs(o.y - y) < 30) cc -= o.kind === 'clone' ? 80 : 500;
       for (const o of glim) if (Math.abs(o.x - x) < 15 && Math.abs(o.y - y) < 20) cc -= 8;
       for (const w of water) if (x > w.x0 && x < w.x1 && y > w.y - rad - 30) cc += 60;
@@ -173,7 +186,9 @@ function runOnce(L, runSeed) {
     }
     if (overs > retries) { retries = overs; if (retries > 25) break; g.respawn(); }
   }
-  return { completed: !!completed, saved: completed ? completed.saved : 0, stars: completed ? completed.stars : 0, max: completed ? completed.max : 0, retries, deaths, time: steps / 60 };
+  const al = g.moss.filter((m) => m.alive);
+  const endX = al.length ? Math.round(al[0].body.position.x) : -1;
+  return { endX, completed: !!completed, saved: completed ? completed.saved : 0, stars: completed ? completed.stars : 0, max: completed ? completed.max : 0, retries, deaths, time: steps / 60 };
 }
 
 const L = LEVELS[lvIdx];
@@ -191,6 +206,6 @@ const summary = {
 if (asJson) console.log(JSON.stringify(summary));
 else {
   console.log(`${summary.level}: completed ${summary.completed}/${runs}, avg retries ${summary.avgRetries}, avg time ${summary.avgTime}s, possible ${summary.possible}`);
-  console.log(`  saved ${summary.saved.join(' ')}   stars ${summary.stars.join(' ')}`);
+  console.log(`  saved ${summary.saved.join(' ')}   stars ${summary.stars.join(' ')}   end x ${results.map((r) => r.completed ? 'done' : r.endX).join(' ')}`);
   for (const h of summary.heat) console.log(`  x ${String(h.x).padStart(5)}  ${'#'.repeat(Math.min(60, h.n))} ${h.n}  ${JSON.stringify(h.causes)}`);
 }

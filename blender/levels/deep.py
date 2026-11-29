@@ -118,7 +118,9 @@ def build_sky(o):
     # far cavern wall, deep in haze, with faint vein glow
     wall(bag, "rock_far", -6, Wd + 6, 46, -3, 16, 160, 90, Wd * 2, depth=3.0, scale=0.22, seed=2)
     # distant colossal columns fading in the haze, irregularly spaced
-    for (x, y, r) in [(1.6, 36, 0.9), (5.8, 40, 0.6), (8.4, 33, 1.3), (14.6, 38, 0.8), (17.8, 34, 1.0), (11.6, 42, 0.5)]:
+    # near plane: dark silhouettes in front of the glowing haze; far plane: dissolving in it
+    for (x, y, r) in [(2.0, 24, 1.0), (15.8, 26, 1.3),
+                      (5.4, 44, 0.6), (13.6, 48, 0.7), (11.2, 40, 0.45), (15.4, 38, 0.5)]:
         D.column(bag, rnd, "rock_far", x, y, -2.0, 15, r, waist=rnd.uniform(0.3, 0.6), bend=0.3)
     # hanging dripstones from the roof region
     for i in range(26):
@@ -127,11 +129,12 @@ def build_sky(o):
                      rnd.uniform(0.15, 0.5))
     bag.build(mats)
     # the crack: a ragged slot of pale daylight high on the left-centre; shafts fall through haze
-    D.crack_gobo("roof", -10, Wd + 10, 0, 60, 13.0, [(7.2, 30, 1.3, 3.2), (12.4, 38, 0.6, 1.8)], res=0.2)
-    env(Wd, fog_y=(0, 60), dens=0.035, low=0.02, emission_strength=0.9, day=1.4, shaft=14.0, fill=0.2, top=13)
-    # a faint distant glow on the cavern floor (mushroom meadows far away)
-    for (x, y) in [(3.0, 34), (10.5, 38), (16.0, 35)]:
-        point((x, y, 0.4), 60, hexcol(D.GLOW), radius=0.8)
+    D.crack_gobo("roof", -10, Wd + 10, 0, 60, 13.0, [(7.2, 30, 1.6, 4.0), (12.6, 38, 0.8, 2.4), (3.0, 40, 0.5, 1.6)], res=0.2)
+    env(Wd, fog_y=(30, 62), dens=0.05, low=0.04, emission_strength=1.5, day=6.0, shaft=170.0, fill=0.35, top=13,
+        fog_color="#9db8b8")
+    # distant glow on the cavern floor (mushroom meadows far away) lights the haze from below
+    for (x, y, pw) in [(3.0, 34, 260), (10.5, 38, 320), (16.0, 35, 240), (7.0, 42, 200)]:
+        point((x, y, 0.6), pw, hexcol(D.GLOW), radius=1.2)
 
 
 # ============================================================================ FAR
@@ -195,10 +198,10 @@ def build_mid(o):
     rb = Bag("mid_roots")
     mb = Bag("mid_shrooms")
     lights = []
-    zf = 0.9
+    zf = 1.8      # floor sits at ~36% of the frame: above the game's black ground band
     rid = periodic(W, [(2, 0.18), (3, 0.12), (7, 0.08), (13, 0.04)], 8)
     fb = Bag("mid_floor")
-    _hf(fb, "rock", -30, W + 30, 8, 34, 400, 18, lambda x, y: zf - 0.35 + rid(x) + 0.35 * pnoise(x, y, W, 0.5))
+    _hf(fb, "rock", -30, W + 30, 6, 30, 400, 18, lambda x, y: zf - 0.35 + rid(x) + 0.35 * pnoise(x, y, W, 0.5))
 
     # ---------------- landmark (~40%): the root breach. The forest's roots pour through a
     # hole in the cavern roof (above frame), knot into a tangle, and shed a falling veil
@@ -207,22 +210,22 @@ def build_mid(o):
     for i in range(46):
         a = rnd.uniform(-1, 1)
         sx = BX + a * 3.2
-        top = Vector((sx, BY + rnd.uniform(-1.5, 1.5), 13.5))
-        mid_ = Vector((BX + a * 1.4 + rnd.gauss(0, 0.4), BY + rnd.uniform(-1, 1), rnd.uniform(6.0, 8.5)))
+        top = Vector((sx, BY + rnd.uniform(-1.5, 1.5), 10.5))
+        mid_ = Vector((BX + a * 1.4 + rnd.gauss(0, 0.4), BY + rnd.uniform(-1, 1), rnd.uniform(4.8, 6.4)))
         r = rnd.uniform(0.05, 0.2) * (1.4 if abs(a) < 0.4 else 1.0)
         D.root(rb, rnd, "root_glow" if rnd.random() < 0.35 else "root", top, mid_, r, sag=0.1, wander=0.25, rootlets=2)
         if rnd.random() < 0.5:   # some keep going down toward the pool
-            end = mid_ + Vector((rnd.gauss(0, 0.7), rnd.uniform(-0.5, 0.5), -rnd.uniform(1.5, 4.5)))
+            end = mid_ + Vector((rnd.gauss(0, 0.7), rnd.uniform(-0.5, 0.5), -rnd.uniform(0.8, 2.4)))
             D.root(rb, rnd, "root", mid_, end, r * 0.5, sag=0.1, wander=0.4, rootlets=1)
     # the knot where they tangle
     for k in range(5):
-        D.rock_blob(rb, rnd, "root", (BX + rnd.gauss(0, 0.6), BY + rnd.uniform(-0.4, 0.4), rnd.uniform(6.6, 7.8)),
+        D.rock_blob(rb, rnd, "root", (BX + rnd.gauss(0, 0.6), BY + rnd.uniform(-0.4, 0.4), rnd.uniform(5.2, 6.0)),
                     rnd.uniform(0.4, 0.8), 0.5, rnd.uniform(0.3, 0.55), rough=0.5)
     # spore veil + its light
-    D.spores(mb, rnd, "spore", 340, BX - 1.4, BX + 1.4, BY - 1.0, BY + 1.0, zf, 7.0, r=0.018)
-    D.spores(mb, rnd, "spore", 120, BX - 3.5, BX + 3.5, BY - 3.0, BY + 2.0, zf, 9.0, r=0.014)
-    D.emissive_volume_column("sporefall", BX, BY, zf, 7.4, 1.1, strength=0.9, dens=0.25)
-    lights += [((BX, BY - 1.2, 3.5), 140.0, D.GLOW), ((BX, BY - 1.2, 1.2), 80.0, D.GLOW)]
+    D.spores(mb, rnd, "spore", 340, BX - 1.3, BX + 1.3, BY - 1.0, BY + 1.0, zf, 5.2, r=0.018)
+    D.spores(mb, rnd, "spore", 140, BX - 3.5, BX + 3.5, BY - 3.0, BY + 2.0, zf, 7.5, r=0.014)
+    D.emissive_volume_column("sporefall", BX, BY, zf, 5.4, 1.0, strength=1.0, dens=0.25)
+    lights += [((BX, BY - 1.2, 3.8), 150.0, D.GLOW), ((BX, BY - 1.2, zf + 0.4), 90.0, D.GLOW)]
     # pool under the veil and rocks around it
     for (dx, dy, s) in [(-3.4, -1.0, 1.0), (3.0, -0.6, 0.8), (-1.8, 1.8, 0.6), (4.2, 2.0, 0.7)]:
         D.rock_blob(bag, rnd, "rock", (BX + dx, BY + dy, zf), 0.9 * s, 0.7 * s, 0.5 * s)
@@ -230,19 +233,25 @@ def build_mid(o):
     # ---------------- second moment (~75%): a natural stone bridge over a glowing pool
     AX, AY = 48.0, 17.0
     b = bag.begin("rock")
-    pts = [Vector((AX - 4.2 + 8.4 * t, AY, 2.0 + 5.2 * math.sin(math.pi * t) ** 0.8)) for t in [i / 30 for i in range(31)]]
-    rr = [0.55 + 0.9 * (1 - math.sin(math.pi * i / 30)) ** 3 for i in range(31)]
-    K.tube(b, pts, rr, ring=16, bark=0.22, cap=False, seed=3.0)
+    arch = lambda t: Vector((AX - 4.4 + 8.8 * t, AY + 0.3 * math.sin(t * 5), zf + 0.2 + 4.0 * math.sin(math.pi * t) ** 0.75))
+    pts = [arch(i / 40) for i in range(41)]
+    rr = [0.42 + 0.95 * (1 - math.sin(math.pi * i / 40)) ** 2.5 for i in range(41)]
+    nv = len(b.verts)
+    K.tube(b, pts, rr, ring=18, bark=0.25, cap=False, seed=3.0, lobes=5, lobe_amp=0.3, lobe_decay=0.0)
+    b.verts.ensure_lookup_table()
+    D._jitter(b, b.verts[nv:], 0.22, 1.2, 4.0)
     bag.end("rock", 0.3)
-    for (x, s) in [(AX - 4.6, 1.5), (AX + 4.6, 1.3)]:
-        D.column(bag, rnd, "rock", x, AY, zf - 1.0, 3.2, s * 0.9, waist=0.7, flare=0.9, bend=0.1)
+    for i in range(16):           # dripstones hanging from the bridge's belly
+        t = rnd.uniform(0.18, 0.82)
+        p = arch(t)
+        D.stalactite(bag, rnd, "rock", p.x, p.y - 0.1, p.z - 0.3, rnd.uniform(0.2, 1.0), rnd.uniform(0.06, 0.16))
     for i in range(14):
         t = rnd.uniform(0.15, 0.85)
-        p = Vector((AX - 4.2 + 8.4 * t, AY - 0.2, 2.0 + 5.2 * math.sin(math.pi * t) ** 0.8 - 0.5))
+        p = arch(t) - Vector((0, 0.2, 0.4))
         D.root(rb, rnd, "root", p, p + Vector((rnd.gauss(0, 0.3), 0, -rnd.uniform(0.8, 3.2))), rnd.uniform(0.02, 0.06),
                sag=0.05, wander=0.2, rootlets=1)
-    D.shroom_cluster(mb, rnd, AX - 1.2, AY - 1.5, zf, s=1.1, n=7, violet=0.4, lights=lights, light_power=20)
-    D.shroom_cluster(mb, rnd, AX + 2.0, AY - 2.4, zf, s=0.8, n=5, violet=0.3, lights=lights, light_power=14)
+    D.shroom_cluster(mb, rnd, AX - 1.2, AY - 1.5, zf, s=1.3, n=12, violet=0.5, lights=lights, light_power=30)
+    D.shroom_cluster(mb, rnd, AX + 2.2, AY - 2.6, zf, s=0.7, n=6, violet=0.3, lights=lights, light_power=14)
 
     # ---------------- columns, clustered and varied
     for (x, y, r) in [(5.0, 24, 1.3), (8.2, 28, 0.8), (14.0, 22, 0.7), (34.6, 26, 1.6), (38.2, 30, 0.6),
@@ -259,9 +268,11 @@ def build_mid(o):
         x = rnd.uniform(0, W)
         D.stalactite(bag, rnd, "rock", x, rnd.uniform(12, 30), zf - 0.3, rnd.uniform(0.3, 1.6), rnd.uniform(0.08, 0.32), up=True)
     # mushroom groves, irregular
-    for (x, y, s, n) in [(3.0, 14, 1.0, 8), (10.5, 18, 0.7, 5), (17.5, 12, 1.2, 9), (31.0, 15, 0.8, 6),
-                         (40.5, 19, 0.6, 4), (55.0, 13, 1.1, 8), (61.5, 17, 0.7, 5)]:
-        D.shroom_cluster(mb, rnd, x, y, zf, s=s, n=n, violet=0.25, lights=lights, light_power=16)
+    # groves: a few rich hero groves, small scattered ones between, some deeper (smaller, dimmer)
+    for (x, y, s, n) in [(3.4, 13, 1.5, 14), (6.0, 15.5, 0.6, 4), (17.0, 12, 1.1, 9), (19.2, 24, 0.5, 5),
+                         (31.5, 14, 0.8, 6), (40.0, 26, 0.45, 6), (55.6, 12, 1.6, 15), (58.4, 16, 0.6, 5),
+                         (11.4, 27, 0.4, 5), (36.2, 11, 0.5, 3)]:
+        D.shroom_cluster(mb, rnd, x, y, zf, s=s, n=n, violet=0.3, lights=lights, light_power=18 * s)
     D.spores(mb, rnd, "spore", 160, 0, W, 8, 30, zf, 9, r=0.014)
     D.spores(mb, rnd, "spore_v", 40, 0, W, 8, 30, zf, 7, r=0.012)
     for bg in (bag, rb, mb):
@@ -269,10 +280,11 @@ def build_mid(o):
     for ob in fb.build(mats).values():
         ob["no_wrap"] = True
     light_list(lights)
-    water_plane("water", -30, W + 30, 4, 34, zf - 0.05, period=W, base="#010203", rough=0.03, ripple=0.05)
+    water_plane("water", -30, W + 30, 2, 30, zf - 0.05, period=W, fade=(20.0, 29.0), base="#010203", rough=0.03, ripple=0.05)
     D.crack_gobo("roof", -20, W + 20, 0, 60, 14.5, [(BX + 1.0, BY + 1.0, 2.4, 3.0), (9.0, 26, 0.7, 2.0),
                                                      (44.0, 24, 0.9, 2.2), (58.0, 27, 0.6, 1.6)], res=0.25, W=W)
-    env(W, fog_y=(-2, 40), dens=0.022, low=0.1, emission_strength=0.5, z_floor=zf, day=1.5, shaft=12.0, fill=0.25, top=14)
+    env(W, fog_y=(-2, 40), dens=0.026, low=0.1, emission_strength=1.0, z_floor=zf, day=4.0, shaft=110.0, fill=0.35, top=14,
+        fog_color="#9db8b8")
     wrap_duplicates(W, margin=16.0)
 
 
