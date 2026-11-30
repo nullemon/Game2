@@ -184,11 +184,8 @@ export function makeHouse(scene,camera,glow){
     const tOn=fx.torch,showPhone=tOn>0||fx.phoneOut;hand.visible=showPhone;beam.visible=tOn>0;beam.material.opacity=.03*tOn;
     if(fpHand){phone.visible=false;const r=fpHand.root;r.visible=showPhone;
       if(!r.userData.fit){r.userData.fit=1;r.userData.p0=r.position.clone();r.scale.multiplyScalar(.6);
-        /* we see the BACK of the phone: no lit screen, just the dark case and the LED */
-        for(const n of ['fp_phone_glow'])if(fpHand.nodes[n])fpHand.nodes[n].visible=false;
-        r.traverse(o=>{if(!o.isMesh)return;const m=o.material,ph=/phone/i.test(o.name+(m.name||''))&&!/hand/i.test(o.name),k=ph?.12:.32;
-          /* the hand is lit by the LED's spill, not by the house's darkness: a fixed dim cold level */
-          if(m.userData.dyn)m.userData.dyn.uNoOff.value=1;m.color.multiplyScalar(k).multiply(_cool);if(m.userData.base)m.userData.base.color.multiplyScalar(k).multiply(_cool);});}
+        /* we see the BACK of the phone: hide a lit SCREEN (a big glow plane), keep a small LED glow; no game-side darkening of the hand */
+        const g=fpHand.nodes.fp_phone_glow;if(g){const bb=new T.Box3().setFromObject(g),sz=bb.getSize(new T.Vector3());if(Math.max(sz.x,sz.y,sz.z)>.03)g.visible=false;}}
       r.position.copy(r.userData.p0).add(swayV.set(.035+Math.sin(age*1.3)*.004,.012+Math.sin(age*2.1)*.004,0));
       const L=fpHand.bones.led||fpHand.nodes.led;if(L){if(ledDot.parent!==L)L.add(ledDot);ledDot.visible=showPhone&&tOn>0;}}
     else phone.visible=true;

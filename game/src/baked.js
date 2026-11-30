@@ -45,7 +45,7 @@ export const DYN = {
 const NODYN = /[?&]nodyn/.test(location.search);
 export function dynify(m, alb = 1, pw = false, self = false) {
   if (m.userData.dyn || NODYN) return m;
-  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 }, uNoOff: { value: 0 } };
+  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 }, uNoOff: { value: 0 }, uKey: { value: 0 } };
   m.userData.dyn = u;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -54,7 +54,7 @@ export function dynify(m, alb = 1, pw = false, self = false) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDynW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDynW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
+varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff, uKey; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
       .replace('#include <opaque_fragment>', `{
   /* the power only matters inside the house (main shell + rear extension, under the ceiling) */
   float inH = min(1.0, step(abs(vDynW.x), 5.65) * step(vDynW.z, -.1) * step(-12.9, vDynW.z) + step(abs(vDynW.x), 3.25) * step(vDynW.z, -12.9) * step(-23.1, vDynW.z)) * step(vDynW.y, 3.05);
@@ -74,6 +74,8 @@ varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGai
   float cone = (core * .8 + pen * .2) * uTorch.w / (1.0 + td * td * .32);
   vec3 p0 = vDynW - uPt0.xyz; float l0 = uPt0.w / (1.0 + dot(p0, p0) * 2.4);
   vec3 p1 = vDynW - uPt1.xyz; float l1 = uPt1.w / (1.0 + dot(p1, p1) * 1.1);
+  /* a cold key light for her face close-ups (watcher only, set per material) */
+  base = mix(base, alb * vec3(.78, .84, .95) * uKey, step(.01, uKey));
   outgoingLight = base + alb * (cone * vec3(.93, .97, 1.0) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
 }
 #include <opaque_fragment>`);

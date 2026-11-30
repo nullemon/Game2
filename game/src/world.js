@@ -288,7 +288,7 @@ export function makeWorld(parent,cfg,tier='light'){
       camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,d);wgoal.y+=.03;wr.position.add(wgoal.sub(wpos));}}}
    if(!bw)props.figMat.opacity=1;
    /* her face close-ups (face, lunge) are always readable: the darkness doesn't swallow her when she's right at the lens */
-   if(bw&&bw.mats){const close=(show&&w.state==='caught')||(src&&(src.anim==='face'||src.anim==='lunge'));for(const m of bw.mats)if(m.userData.dyn)m.userData.dyn.uNoOff.value=close?1:0;}}
+   if(bw&&bw.mats){const close=(show&&w.state==='caught')||(src&&(src.anim==='face'||src.anim==='lunge'));for(const m of bw.mats)if(m.userData.dyn){m.userData.dyn.uNoOff.value=close?1:0;m.userData.dyn.uKey.value=close?1.15:0;}}}
   /* reflections in the black TV screen / the guest window (props.js does the photo glass) */
   for(const [k,m] of Object.entries(reflQ)){m.visible=fx.reflect===k;if(m.visible){m.material.opacity=Math.min(.55,(fx.reflectT||0)*1.4);if(fx.reflTex&&m.material.map!==fx.reflTex){m.material.map=fx.reflTex;m.material.needsUpdate=true;}}}
   /* her figure for glass reflections: rendered once from the real model (falls back to the painted stand-in) */
