@@ -19,7 +19,62 @@ GAME = os.path.join(ROOT, 'game')
 import fnmatch, re
 # files the game never requests at runtime (measured over a full playthrough) - keep the APK lean
 KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker|cinzel)')
-EXCLUDE = ['packs/physics-3d/*', 'pixelfork/physics-3d.js', 'packs/sfx/*/files/packs/*', 'packs/sfx/*/files/casual.json', 'assets/screenshot_*']
+EXCLUDE = ['packs/physics-3d/*', 'pixelfork/physics-3d.js', 'packs/sfx/*/files/packs/*', 'packs/sfx/*/files/casual.json', 'assets/screenshot_*',
+           # v7-only scenes, letters, obsolete VO/SFX: never requested by the v8 game (measured over full playthroughs)
+           'assets/baked/interior_foyer*',
+           'assets/baked/interior_back*',
+           'assets/ui/letter_*.png',
+           'assets/audio/vo/alka_call_far.mp3',
+           'assets/audio/vo/alka_hum.mp3',
+           'assets/audio/vo/call_dad.mp3',
+           'assets/audio/vo/car_dad_1.mp3',
+           'assets/audio/vo/car_dad_2.mp3',
+           'assets/audio/vo/car_dad_3.mp3',
+           'assets/audio/vo/car_mum_2.mp3',
+           'assets/audio/vo/child_giggle.mp3',
+           'assets/audio/vo/door_alka.mp3',
+           'assets/audio/vo/ending_letters.mp3',
+           'assets/audio/vo/foyer_dad.mp3',
+           'assets/audio/vo/gameover_alka.mp3',
+           'assets/audio/vo/gate_dad.mp3',
+           'assets/audio/vo/gate_open_dad.mp3',
+           'assets/audio/vo/knock_you.mp3',
+           'assets/audio/vo/late_behind.mp3',
+           'assets/audio/vo/ledger_you.mp3',
+           'assets/audio/vo/letter_1.mp3',
+           'assets/audio/vo/letter_2.mp3',
+           'assets/audio/vo/letter_3.mp3',
+           'assets/audio/vo/lock_open_you.mp3',
+           'assets/audio/vo/lock_wrong.mp3',
+           'assets/audio/vo/mum_call.mp3',
+           'assets/audio/vo/name_whisper.mp3',
+           'assets/audio/vo/noanswer_dad.mp3',
+           'assets/audio/vo/note_alka.mp3',
+           'assets/audio/vo/park_dad.mp3',
+           'assets/audio/vo/photo_you.mp3',
+           'assets/audio/vo/radio_static_dad.mp3',
+           'assets/audio/vo/radio_whisper.mp3',
+           'assets/audio/vo/room_you.mp3',
+           'assets/audio/vo/slam_you.mp3',
+           'assets/audio/vo/window_you.mp3',
+           'assets/audio/vo/you_chai.mp3',
+           'assets/audio/vo/you_exit.mp3',
+           'assets/audio/vo/you_letters.mp3',
+           'assets/audio/vo/you_ring_inside.mp3',
+           'assets/audio/sfx/clock_13.mp3',
+           'assets/audio/sfx/lock_click.mp3',
+           'assets/audio/sfx/phone_ring_inside.mp3',
+           'assets/audio/sfx/door_knock.mp3',
+           'assets/audio/sfx/door_knock_hesitant.mp3',
+           'assets/audio/sfx/door_handle_rattle.mp3',
+           'assets/audio/sfx/dad_step_1.mp3',
+           'assets/audio/sfx/dad_step_2.mp3',
+           'assets/audio/sfx/dad_step_3.mp3',
+           'assets/audio/sfx/dad_step_4.mp3',
+           'assets/audio/sfx/dad_step_5.mp3',
+           'assets/audio/sfx/mirror_cloth_pull.mp3',
+           'assets/audio/sfx/chai_spoon_stir.mp3',
+           'assets/audio/sfx/chai_steam_hiss.mp3']
 def excluded(rel):
     if any(fnmatch.fnmatch(rel, pat) for pat in EXCLUDE):
         return True
@@ -67,7 +122,8 @@ def main():
     baked = os.path.join(GAME, 'assets', 'baked')
     if os.path.isdir(baked):
         names = sorted(f[:-5] for f in os.listdir(baked) if f.endswith('.json') and f != 'index.json'
-                       and os.path.exists(os.path.join(baked, f[:-5] + '.glb')))
+                       and os.path.exists(os.path.join(baked, f[:-5] + '.glb'))
+                       and not excluded('assets/baked/' + f[:-5] + '.glb'))
         with open(os.path.join(baked, 'index.json'), 'w') as f:
             json.dump(names, f)
         print('baked scenes:', names)
