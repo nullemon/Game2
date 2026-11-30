@@ -38,14 +38,14 @@ await Promise.all(['watcher', 'props', 'alka_props', ...V8_SCENES].filter(n => !
    converted material: darken (unless the scene ships its own OFF lighting), then add a torch cone from the camera and two
    warm point lights (lighter / lanterns), lit by the surface's own colour. One shader for every scene: cheap on phones. */
 export const DYN = {
-  uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 },
+  uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 }, uOffGain: { value: .35 },
   uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .93) },
   uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) }
 };
 const NODYN = /[?&]nodyn/.test(location.search);
 export function dynify(m, alb = 1, pw = false, self = false) {
   if (m.userData.dyn || NODYN) return m;
-  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 } };
+  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 }, uNoOff: { value: 0 } };
   m.userData.dyn = u;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -54,22 +54,27 @@ export function dynify(m, alb = 1, pw = false, self = false) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDynW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDynW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
+varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
       .replace('#include <opaque_fragment>', `{
   /* the power only matters inside the house (main shell + rear extension, under the ceiling) */
   float inH = min(1.0, step(abs(vDynW.x), 5.65) * step(vDynW.z, -.1) * step(-12.9, vDynW.z) + step(abs(vDynW.x), 3.25) * step(vDynW.z, -12.9) * step(-23.1, vDynW.z)) * step(vDynW.y, 3.05);
-  float dk = uPw > .5 ? uPow : mix(1.0, mix(mix(uAmb + uFlashD, 1.0, uPow), 1.0, uSelf), inH);
+  float dk = uPw > .5 ? uPow : mix(1.0, mix(mix(uAmb, 1.0, uPow), 1.0, uSelf), inH);
   vec3 alb = clamp(diffuseColor.rgb * uAlb, 0.0, 1.0);
+  /* power off inside: whatever light the surface has (OFF bake = moon through windows) becomes faint, desaturated, cold */
+  float offK = (1.0 - uPow) * inH * (1.0 - uPw) * (1.0 - uNoOff);
+  vec3 base = outgoingLight * dk;
+  float lum = dot(base, vec3(.3, .59, .11));
+  base = mix(base, vec3(lum) * vec3(.5, .62, .95) * uOffGain, offK);
+  /* lightning still reveals the whole room for a moment */
+  base += alb * uFlashD * vec3(.72, .8, 1.0) * offK;
+  /* the phone LED: cool white, ~25-30 deg core falling to ~45 deg, real distance falloff */
   vec3 tv = vDynW - uTorch.xyz; float td = max(length(tv), .05);
-  /* a real torch: bright core, wide soft penumbra, dim spill around it, gentle distance falloff */
   float cs = dot(tv / td, uTorchDir.xyz);
-  float core = smoothstep(uTorchDir.w, 1.0, cs), pen = smoothstep(uTorchDir.w - .22, uTorchDir.w + .04, cs);
-  float cone = (core * core * .55 + pen * .38 + .045) * uTorch.w / (1.0 + td * td * .16);
-  /* faint moonlight ambient inside the dark house so the room's shape reads outside the beam */
-  cone += (1.0 - uPow) * inH * (1.0 - uSelf) * .05;
+  float core = smoothstep(.924, .968, cs), pen = smoothstep(.86, .935, cs);
+  float cone = (core * .8 + pen * .2) * uTorch.w / (1.0 + td * td * .32);
   vec3 p0 = vDynW - uPt0.xyz; float l0 = uPt0.w / (1.0 + dot(p0, p0) * 2.4);
   vec3 p1 = vDynW - uPt1.xyz; float l1 = uPt1.w / (1.0 + dot(p1, p1) * 1.1);
-  outgoingLight = outgoingLight * dk + alb * (cone * vec3(.92, .9, .84) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
+  outgoingLight = base + alb * (cone * vec3(.93, .97, 1.0) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
 }
 #include <opaque_fragment>`);
   };

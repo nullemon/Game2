@@ -207,6 +207,8 @@ NUMS = {"4": "four", "10": "ten", "11": "eleven", "5": "five", "3": "three", "2"
 
 def nwords(s):
     import re
+    s = re.sub(r"\b(buy|bye|by|bai)[ ,]*(a|ya|yeah)\b", "bhaiya", s, flags=re.I)  # whisper-base.en on Hinglish words
+    s = re.sub(r"\b(beda|bada|beida|beeta|baita|beta)\b", "beta", s, flags=re.I)
     s = s.replace("…", " ").replace("%", " percent").replace("-", " ")
     s = re.sub(r"(\d+)[.:](\d+)", r"\1 \2", s)
     s = re.sub(r"\bMay 2016\b", "May twenty sixteen", s)
@@ -400,7 +402,7 @@ def process(r, a):
     if p == "radio":
         if r.get("wrong_cadence"):
             a = wrong_cadence(a)
-        return G.fx_radio(a, seed, static=0.14, drop_rate=0.7, drive_amt=1.6), -18.0
+        return G.fx_radio(a, seed, static=0.08, drop_rate=0.6, drive_amt=1.6), -18.0
     if p == "far_wrong":
         return V2.fx_far_wrong(a, seed), -21.0
     raise ValueError(p)
@@ -435,7 +437,8 @@ def nv_child_tank():
 
 
 def nv_you_breath():
-    a = dsp.whisperize(norm(a), 0.75, seed=5)[: int(4.5 * SR)]
+    a = dsp.trim_silence(best_of("room_you_breath", [NV_PICK.get("room_you_breath", "tb0")]), -45, keep=0.05)
+    a = dsp.whisperize(norm(a), 0.35, seed=5)[: int(4.5 * SR)]
     return fx_whisper_you(dsp.fade(a, 0.05, 0.5)), -24.0, False
 
 
@@ -462,6 +465,8 @@ def ghost_whisper_bed(seed, dur):
             if g.uniform() < 0.75:
                 gr = gr[::-1]
             out.append(gr * np.hanning(len(gr)) ** 0.5)
+            if g.uniform() < 0.45:  # breath gaps between "words"
+                out.append(np.zeros(int(g.uniform(0.06, 0.22) * SR)))
             i += gl
     order = g.permutation(len(out))
     y = np.concatenate([out[k] for k in order])[: int(dur * SR)]
@@ -482,8 +487,9 @@ def nv_g_whisper(close):
 
 
 def nv_g_laugh():
-    a = norm(dsp.trim_silence(ld(take_path("g_laugh_src", "tb0")) if take_path("g_laugh_src", "tb0").exists()
-                              else ld(V2C / "takes" / "_x_laugh_tb0.wav"), -40, keep=0.03))
+    src = V2C / "takes" / "_x_laugh_tb0.wav"  # the v7 Turbo [laugh]; the v8 tb take has a tonal artefact
+    a = norm(dsp.trim_silence(ld(src) if src.exists() else ld(take_path("g_laugh_src", "tb0")), -40, keep=0.03))
+    a = dsp.lp(a, 7000, 4)
     a = dsp.whisperize(dsp.resample(a, 2 ** (2.0 / 12)), 0.55, seed=41)[: int(2.6 * SR)]
     st = G.fx_whisper(dsp.fade(a, 0.01, 0.4), path=((0, 0.3), (1, 0.6)))
     return dsp.behind(dsp.to_mono(st), 0.5) * 0.35 + st * 0.65, -20.0, True
@@ -546,9 +552,14 @@ def stage_post(only=None):
                 print(f"[post] {lid}: no take", flush=True)
                 continue
             y, target = process(r, pre(r, ld(take_path(lid, c["take"]))))
+            y = dsp.fade(G.trim_tail(y, -44), 0.0, 0.12)  # no long dead reverb tails on dialogue
             stereo = False
         else:
-            y, target, stereo = NV_FN[lid]()
+            try:
+                y, target, stereo = NV_FN[lid]()
+            except FileNotFoundError as e:
+                print(f"[post] {lid}: source take missing ({e})", flush=True)
+                continue
         y = dsp.normalize_lufs(y, target, peak_db=-1.0)
         sf.write(CACHE / "final" / f"{lid}.wav", y.astype(np.float32), SR)
         dur = V2.export(y, G.VO_OUT / f"{lid}.mp3", stereo, 128 if stereo else 96)

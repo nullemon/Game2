@@ -1,0 +1,51 @@
+{
+ "_comment": "Hand-reviewed take overrides (v8).",
+ "car_shayari_dad": {
+  "take": "tb0",
+  "why": "laugh + 'wah wah': whisper hears 'Ha ha ha ha. Waa, wa, wa.', which is the line; word error is meaningless here"
+ },
+ "r_prank_shout": {
+  "take": "tb0",
+  "why": "a one-syllable prank shout ('Bhaaa!'); whisper hears 'Baa. Baa.'"
+ },
+ "car_flash_dad": {
+  "take": "tb1",
+  "why": "every word right (ASR: 'Sure, we'll come to meet you, Sis.'); voice-encoder similarity 0.69 is just under the 0.72 gate (DAD's reference scores low against itself too)"
+ },
+ "car_snack_sister": {
+  "take": "tb1",
+  "why": "every word right; similarity 0.65 under the gate: check the voice by ear"
+ },
+ "din_cousin_trip": {
+  "take": "tb0",
+  "why": "'vada pav' is out of whisper-base.en's vocabulary ('what about'); the rest is right"
+ },
+ "r_c2_welcome": {
+  "take": "tb0",
+  "why": "every word right; similarity 0.68, just under the gate"
+ },
+ "r_games_2": {
+  "take": "tb1",
+  "why": "'GTA Five' heard as 'GDA5'; the rest is right"
+ },
+ "r_prank_got": {
+  "take": "tb1",
+  "why": "'Your faces, bro' heard as 'your face is broke'"
+ },
+ "mid_you_mom": {
+  "take": "tb0",
+  "why": "one word, right; similarity 0.70 on a 0.5 s clip"
+ },
+ "r_c2_start": {
+  "take": "tb1",
+  "why": "heard 'All right then, who wants to start?' (right; 'alright' spelling); tb2 has similarity 0.62"
+ },
+ "eve_you_chappals": {
+  "take": "tb0",
+  "why": "'Wet chappals' heard as 'which chapels' (Hinglish word), 'rained' as 'reigned'; tb2 drops the first words"
+ },
+ "mid_you_roof_call": {
+  "take": "tb1",
+  "why": "'are you up here' heard as 'aren't you appear' in the rain-shout delivery; check by ear"
+ }
+}

@@ -255,8 +255,9 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   comes back on her face), TV static with her in the snow (closer each time you look away), Hunts.
 * Fake-outs: creaks, wall knocks, whisper, giggle, wet footprints ahead of the torch, doors slamming in sequence, the rocker,
   breath, ceiling scratching, three knocks from the room, Sister's voice.
-* Darkness: at power-off every surface inside the house is darkened by the shader; the torch cone, lightning and the lighter light
-  them. She is only visible in the torch beam or a flash.
+* Darkness: at power-off every surface inside the house becomes faint, desaturated, cold moonlight (uOffGain 0.35, ~3–6 % outside
+  the beam). The phone LED is a cool-white beam (bright core ~28°, falling off to ~45°, real distance falloff); lightning still reveals
+  the whole room. She is only visible in the beam or a flash, except her face close-ups, which are always readable.
 * Fairness: only Hunts and the chase lunge cost lives; both are telegraphed (eye button / RUN, steps, breath, heartbeat).
   Jumpscares OFF: no face close-ups/lunges/shakes (torch-out shows her standing 3 m away, the under-bed scare is softer).
 

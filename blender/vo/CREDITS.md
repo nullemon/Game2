@@ -43,6 +43,24 @@ official, ungated Hugging Face repos, and every licence allows commercial use:
 Auditioned, not used: Veena native voices for DAD/YOU. All 11 Veena speakers are female (median F0
 200–270 Hz), so they could not voice those characters.
 
+## Speech synthesis, v8 (`generate_v8.py`, script `lines_v8.json`)
+
+Same models, licences and checks as v2; nothing new was downloaded.
+
+- **New reference voices** (`refs/{cousin,sister,cousin2,alka_live,narrator}.wav` plus Dia prompts `refs/dia_<voice>_{A,B}.wav`) were made with
+  **Indic Parler-TTS** (Apache-2.0, `naklitechie/indic-parler-tts` mirror; see v1 below) named Indian-English speakers by
+  `mkrefs_v8.py` (`refs_v8.json`): COUSIN = Tarun +1 st, SISTER = Sneha +1.5 st, COUSIN 2 = Kabir, living AUNT ALKA = Nisha
+  (the old ALKA speaker, without the -1 st shift or the ghost chain, and with a warm description), NARRATOR = Jatin +0.5 st
+  (YOU is Jatin +2 st, so the narrator is the same man, older). Each reference sentence was whisper-checked (`refs/v8src/picked.json`).
+- **Performers:** **Chatterbox-Turbo** (MIT) performed a take of every line, because during the v8 run the shared CPU made
+  Dia about 150-300x slower than real time. **Dia-1.6B** (Apache-2.0) performed the key lines of the account (`DIA_PRIORITY` in
+  `generate_v8.py`), and a Dia take is used whenever it passes the checks. Laughs use Turbo `[laugh]` in each character's voice.
+- **Ghost sounds** (`g_*`): the whisper is a Dia take (old ALKA ghost prompt, Marathi-like nonsense) cut into syllables,
+  mostly reversed, shuffled and whisperised (`dsp.whisperize`). `g_laugh` is the v7 Turbo laugh, reprocessed. `g_hiss` is procedural.
+  `g_scream_lunge` layers a new Dia "(screams)" take, the v2 scream takes, `watcher_scream.mp3` and the procedural scream.
+- The water-tank laugh (`mid_child_tank`) is a laugh in the SISTER voice, pitched up 4 semitones and put through a steel-tank
+  chain (low-pass, resonances, comb, short metallic reverb).
+
 ## Speech synthesis, v1 (superseded; backed up outside the repo)
 
 - **Model:** Indic Parler-TTS (`ai4bharat/indic-parler-tts`) by AI4Bharat (IIT Madras) and Hugging Face.

@@ -109,7 +109,7 @@ export function makeHouse(scene,camera,glow){
   let fpAt=-99;
   function footprints(x,z,dx,dz,age,from=1.2){const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;for(let i=0;i<fps.length;i++){const d=from+i*.34,side=(i%2?1:-1)*.1,m=fps[i];m.position.set(x+dx*d-dz*side,.006,z+dz*d+dx*side);m.rotation.z=Math.atan2(-dx,-dz)+Math.PI;m.visible=true;}fpAt=age;}
   /* the torch: phone in the right hand, a faint beam; the lighter flame; breath puff */
-  const hand=new T.Group();camera.add(hand);hand.position.set(.2,-.26,-.42);
+  const hand=new T.Group();camera.add(hand);hand.position.set(.24,-.31,-.42);hand.scale.setScalar(.7);
   const phone=mk(BOXG,new T.MeshBasicMaterial({color:0x0d0e10}),0,0,0,.07,.012,.14,hand);phone.rotation.x=-.5;
   const led=new T.Mesh(new T.CircleGeometry(.006,8),new T.MeshBasicMaterial({color:0xfff6e0}));led.position.set(.02,.01,-.06);phone.add(led);led.rotation.x=-Math.PI/2;
   const beamTex=tex(32,128,(c,w,h)=>{const g=c.createLinearGradient(0,h,0,0);g.addColorStop(0,'rgba(255,248,230,.55)');g.addColorStop(1,'rgba(255,248,230,0)');c.fillStyle=g;c.fillRect(0,0,w,h);const e=c.createLinearGradient(0,0,w,0);e.addColorStop(0,'rgba(0,0,0,1)');e.addColorStop(.5,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(0,0,0,1)');c.globalCompositeOperation='destination-out';c.fillStyle=e;c.fillRect(0,0,w,h);});
@@ -120,7 +120,8 @@ export function makeHouse(scene,camera,glow){
   const puffTex=tex(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);g.addColorStop(0,'rgba(230,236,240,.5)');g.addColorStop(1,'rgba(230,236,240,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const puff=new T.Sprite(new T.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:0}));camera.add(puff);puff.position.set(0,-.12,-.5);
   const lantern=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xffb060,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));lantern.scale.set(.4,.4,1);lantern.visible=false;root.add(lantern);
-  let fpHand=null;const ledPos=new T.Vector3();
+  const _cool=new T.Color(.85,.9,1);let fpHand=null;const ledPos=new T.Vector3(),swayV=new T.Vector3();
+  const ledDot=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xeef4ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));ledDot.scale.set(.025,.025,1);
   function setHand(b){fpHand=b;}
   /* baked v8 scenes take over: their nodes drive the doors/photo/TV/fuses, placeholders hide */
   const live={};let bakedStack=null;const fans=[],hinged={};
@@ -181,9 +182,18 @@ export function makeHouse(scene,camera,glow){
     tdir.lerp(fwd,Math.min(1,dt*7)).normalize();tdir.x+=Math.sin(age*1.7)*.012+Math.sin(age*5.3)*.004;tdir.y+=Math.sin(age*1.3+1)*.01;tdir.normalize();
     const flick=.93+.05*Math.sin(age*37)*Math.sin(age*11.3)-(Math.sin(age*.9)>.985?.35:0);
     const tOn=fx.torch,showPhone=tOn>0||fx.phoneOut;hand.visible=showPhone;beam.visible=tOn>0;beam.material.opacity=.03*tOn;
-    if(fpHand){phone.visible=false;fpHand.root.visible=showPhone;}else phone.visible=true;
-    const led=fpHand&&fpHand.nodes.led;if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*1.15*flick);}
-    else DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*1.15*flick);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.93);
+    if(fpHand){phone.visible=false;const r=fpHand.root;r.visible=showPhone;
+      if(!r.userData.fit){r.userData.fit=1;r.userData.p0=r.position.clone();r.scale.multiplyScalar(.6);
+        /* we see the BACK of the phone: no lit screen, just the dark case and the LED */
+        for(const n of ['fp_phone_glow'])if(fpHand.nodes[n])fpHand.nodes[n].visible=false;
+        r.traverse(o=>{if(!o.isMesh)return;const m=o.material,ph=/phone/i.test(o.name+(m.name||''))&&!/hand/i.test(o.name),k=ph?.12:.32;
+          /* the hand is lit by the LED's spill, not by the house's darkness: a fixed dim cold level */
+          if(m.userData.dyn)m.userData.dyn.uNoOff.value=1;m.color.multiplyScalar(k).multiply(_cool);if(m.userData.base)m.userData.base.color.multiplyScalar(k).multiply(_cool);});}
+      r.position.copy(r.userData.p0).add(swayV.set(.035+Math.sin(age*1.3)*.004,.012+Math.sin(age*2.1)*.004,0));
+      const L=fpHand.bones.led||fpHand.nodes.led;if(L){if(ledDot.parent!==L)L.add(ledDot);ledDot.visible=showPhone&&tOn>0;}}
+    else phone.visible=true;
+    const led=fpHand&&(fpHand.bones.led||fpHand.nodes.led);if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*2.2*flick);}
+    else DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*2.2*flick);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.93);
     /* lighter / lanterns */
     if(fx.lighter){flame.visible=true;flame.position.copy(fx.lighter);const fl=1+.18*Math.sin(age*23)*Math.sin(age*7.7)+.08*Math.sin(age*51);flame.scale.set(.045*fl,.085*fl,1);
       DYN.uPt0.value.set(fx.lighter.x,fx.lighter.y+.05,fx.lighter.z,.75*fl);}else{flame.visible=false;DYN.uPt0.value.w=0;}
@@ -194,5 +204,5 @@ export function makeHouse(scene,camera,glow){
   /** slam the hallway doors one after another (returns their positions, far → near, for the sounds) */
   function slamDoors(px,pz){const list=Object.entries(doors).map(([k,d])=>{const p=d.node?d.node.getWorldPosition(new T.Vector3()):d.g.position;return [k,p.x,p.z,Math.hypot(p.x-px,p.z-pz)];}).sort((a,b)=>b[3]-a[3]);return list;}
   function shut(name,v){if(doors[name])doors[name].want=v?0:1;}
-  return {root,apply,attach,release,setHand,footprints,slamDoors,shut,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
+  return {get fp(){return fpHand;},root,apply,attach,release,setHand,footprints,slamDoors,shut,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
 }

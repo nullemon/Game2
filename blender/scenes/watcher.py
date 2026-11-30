@@ -169,6 +169,11 @@ def watcher_skin_texture(h, rig, size):
         # v8 restyle: the nightgown's high neck + long sleeves (to the wrist) painted on the skin, above the gown tube
         bm = gown_top_mask(h, rig, Ph, size)
         bc = gown_cloth(size, wet, n2)
+        # read as cloth, not skin: creases across the sleeves/chest, darker seams at the collar and cuffs
+        cre = .5 + .5 * np.sin(Ph[..., 1] * 9.0 + 3.0 * mh.noise2((size, size), size / 10, seed=81, octaves=2) + Ph[..., 0] * 2.0)
+        bc = bc * (.80 + .2 * cre)[..., None]
+        edge = mh.smoothstep(.45, .1, np.abs(bm - .5) * 6) * (bm > .03)
+        bc = bc * (1 - .5 * edge)[..., None]
         lin = lin * (1 - bm[..., None]) + bc * bm[..., None]
     else:
         bm = mh.blouse_mask(h, rig, Ph)
@@ -188,6 +193,47 @@ def gown_cloth(size, wet, n2, seed=71):
     cr = np.asarray(Image.fromarray(cr).resize((size, size), Image.BICUBIC))
     out = base * (.92 + .1 * wet)[..., None] * (1 - .12 * mh.smoothstep(.5, .75, cr))[..., None]
     return out * np.array([.97, .985, 1.0])          # faintly blue-grey
+
+
+def build_sleeve(h, rig, s, nseg=16, nring=12):
+    """long loose sleeve (rest space) from the shoulder to just past the wrist, flaring at the cuff; weights from the
+    nearest arm vertices"""
+    ids = h.group_verts('body')
+    v, W = h.co[ids], rig.W[ids]
+    aw = mh.arm_weight(rig, W, s)
+    sel = aw > .5
+    av, aW = v[sel], W[sel]
+    S, E, Wr = rig.head['upperarm_' + s], rig.head['lowerarm_' + s], rig.head['hand_' + s]
+    path = [S + (E - S) * t for t in np.linspace(.05, 1, nring // 2)] + [E + (Wr - E) * t for t in np.linspace(.15, 1.12, nring - nring // 2)]
+    vs, uvs, fuv, fs = [], [], [], []
+    for j, c in enumerate(path):
+        d = nrm((E - S) if j < nring // 2 else (Wr - E))
+        a1 = nrm(np.cross(d, [0, 0, 1.]))
+        a2 = np.cross(d, a1)
+        rel = av - c
+        along = rel @ d
+        near = np.abs(along) < .35
+        rad = np.percentile(np.linalg.norm(rel[near] - np.outer(along[near], d), axis=1), 92) if near.sum() > 8 else .45
+        t = j / (len(path) - 1)
+        rad = rad + .12 + .2 * mh.smoothstep(.45, 1.0, t)
+        for i in range(nseg):
+            a = 2 * math.pi * i / nseg
+            vs.append(c + (a1 * math.cos(a) + a2 * math.sin(a)) * rad * (1 + .05 * math.sin(a * 5 + j)))
+    vs = np.array(vs)
+    for j in range(len(path) - 1):
+        for i in range(nseg):
+            a, b = j * nseg + i, j * nseg + (i + 1) % nseg
+            fs.append([a, a + nseg, b + nseg, b])
+            idx = []
+            for jj, ii in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1)):
+                uvs.append((ii / nseg, .5 + .45 * (1 - jj / (len(path) - 1))))
+                idx.append(len(uvs) - 1)
+            fuv.append(idx)
+    Ws = mh.nearest_weights(rig, av, aW, vs)
+    a = mh.Asset(vs, fs, fuv, np.array(uvs), np.zeros((len(vs), 3), np.int64), np.zeros((len(vs), 3)), name='sleeve_' + s)
+    a.W = Ws
+    a.canon = vs.copy()
+    return a
 
 
 def gown_top_mask(h, rig, Ph, size):
@@ -378,6 +424,16 @@ def build_body(tier):
         sash = F.build_tube(h, rig, P.y_sash + .2, P.y_sash - .2, nseg=P.nseg, nring=2, flare=(.13, 0), push=.12, uv_rep=4)
         sash.vt = np.stack([sash.vt[:, 0], P.v_sash + (sash.vt[:, 1] - .5) * .04], 1)
         P.add('sash', sash, sar)
+        # bodice with a high neck (tube top -> mid-neck) and long loose sleeves: real cloth over the painted gown
+        y_col = rig.head['neck_01'][1] + .45
+        bod = F.build_tube(h, rig, y_col, y_w - .25 - .1, nseg=P.nseg, nring=6 if tier == 'hd' else 4, flare=(.0, .02), push=.07, uv_rep=4)
+        v0 = min(.97, P.v_sash + .05)
+        bod.vt = np.stack([bod.vt[:, 0], v0 + bod.vt[:, 1] * (.995 - v0)], 1)
+        P.add('bodice', bod, sar)
+        for s_ in ('l', 'r'):
+            sl = build_sleeve(h, rig, s_, nseg=16 if tier == 'hd' else 10, nring=12 if tier == 'hd' else 7)
+            sl.vt = np.stack([sl.vt[:, 0], v0 + (sl.vt[:, 1] - .5) / .45 * (.995 - v0)], 1)
+            P.add('sleeve_' + s_, sl, sar)
     # long wet black hair down the back
     hair = mh.fit('data/hair/long01/long01.mhclo', h)
     if T['dec']:
@@ -482,7 +538,7 @@ def build_front_hair(P, tier, full, surf):
         R = full[roots]
         for i in range(n):
             a_i = -(1.2 - .15 * li) + 2 * (1.2 - .15 * li) * i / (n - 1)
-            if WET and abs(a_i) < .40:
+            if WET and abs(a_i) < .55:
                 continue
             p0 = R[i]
             nb = R[min(i + 1, n - 1)] - R[max(i - 1, 0)]
@@ -527,8 +583,9 @@ def build(tier):
     bind = A.snapshot(rig)
     pos = P.posed()
     surf = mh.fix_skirt(P, pos)
-    if 'sash' in pos:
-        pos['sash'] = surf.push(pos['sash'], .2)
+    for k_, d_ in (('sash', .2), ('bodice', .09), ('sleeve_l', .1), ('sleeve_r', .1)):
+        if k_ in pos:
+            pos[k_] = surf.push(pos[k_], d_)
     h = P.h
     full = rig.skin(h.co, rig.W)
     ymin = pos['body'][:, 1].min()
@@ -556,7 +613,7 @@ def build(tier):
         a = p.asset
         g = mh.to_game(pos[p.name], off=off)
         o = mh.make_mesh(f'watcher_{p.name}', g, a.faces, a.fuv, a.vt, p.mat)
-        if p.name in ('clothes', 'sash'):
+        if p.name in ('clothes', 'sash', 'bodice', 'sleeve_l', 'sleeve_r'):
             mh._recalc(o)
         A.set_weights(o, A.pad_W(a.W, nb), names)
         objs.append(o)
@@ -738,7 +795,7 @@ def clips(ctx):
             out['hair_' + s_] = dict(aim_mh=np.array([sx * part, -1, -back]), follow=0.0)
         return out
 
-    HP, HS = (.72, -.05) if WET else (0, 0)            # v8: parted (face visible), heavier over her right side
+    HP, HS = (.5, -.04) if WET else (0, 0)            # v8: parted (face visible), heavier over her right side
 
     def walk_hair(t, rig):
         p = (warp(t) / WALK_T) % 1.0
@@ -798,7 +855,7 @@ def clips(ctx):
 
     def stand_hair(t, rig):
         tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
-        return hair(part=(.72 if WET else .42) + .1 * tilt, back=.42, sway=-.3 * tilt + (HS if WET else 0))
+        return hair(part=(.5 if WET else .42) + .1 * tilt, back=.42, sway=-.3 * tilt + (HS if WET else 0))
 
     # ---------------- turn away (2.0 s): turns her back (180 deg, two shuffling steps), then 2 steps away
     TT_ = 2.0
@@ -1074,7 +1131,7 @@ def v8_clips(ctx):
         st.legs(rig)
 
     def face_close_hair(t, rig):
-        return hair(part=.85, back=.6, sway=.06)
+        return hair(part=1.0, back=.7, sway=.06)
 
     # ---------------------------------------------------------- reach (2.6 s one-shot): an arm reaching out of the dark to you
     reach_pose = A.ArmPose((-.2, 1.2, 6.4), nrm((0, -.05, 1)), nrm((-.1, -1, -.1)), (-.9, -.7, -.3), splay('r', 1.0))
@@ -1424,7 +1481,7 @@ def restyle_previews(arm, tier):
             ('full', 'watcher_stand', 100, (.15, 1.45, -3.4), (0, 1.15, 0), 30, 0),
             ('idle', 'watcher_idle', 80, (.5, 1.5, -2.2), (0, 1.35, 0), 32, 0),
             ('face_torch', 'watcher_face_close', 96, None, None, 34, 20),
-            ('lunge_torch', 'watcher_lunge', 24, (0, 1.62, -1.25), (0, 1.55, -.4), 34, 30)):
+            ('lunge_torch', 'watcher_lunge', 18, (0, 1.62, -1.75), (0, 1.5, -.4), 34, 30)):
         if eye is None:
             A.play(arm, clip, f)
             h = head_world(arm)

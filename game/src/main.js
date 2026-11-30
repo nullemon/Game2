@@ -108,7 +108,7 @@ function start(ch=0){
  try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='This phone can\'t run WebGL 2 graphics. Updating "Android System WebView" in the Play Store may help.';console.warn(String(e));return;}
  if(loading)return;loading=true;
  const btns=[...ui.el.querySelectorAll('[data-tr-action=start],[data-tr-action=retry],[data-tr-action=chapter]')],labels=btns.map(b=>b.innerHTML);for(const b of btns){b.textContent='Loading…';b.disabled=true;}
- const zones=ch===0?['road','yard','cast']:ch===1?['road','yard','living','cast']:['yard','living','dining','hall','room','cast',...(ch>=5?['roof']:[])];
+ const zones=ch===0?['road','yard','cast']:ch===1?['road','yard','living','cast']:['yard','living','dining','hall','room','cast','fp',...(ch>=5?['roof']:[])];
  Promise.all([world.preload(zones),vo.ready(ch===0?['car_flash_dad','car_snack_mom','car_sing_cousin']:[],3000)]).then(()=>{loading=false;btns.forEach((b,i)=>{b.innerHTML=labels[i];b.disabled=false;});if(['menu','end','over','chapters'].includes(page))begin(ch);});
 }
 function begin(ch){
@@ -701,7 +701,8 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  pause(){if(page==='game')surface('pause');},resume(){if(page==='pause')surface('game');},lives(n){s.lives=n;livesHud();},
  _pose(x,z,lvl=0){s.x=x;s.z=z;s.lvl=lvl;s.y=lvl?3.3:0;},_set(o){Object.assign(s,o);},F:()=>({...F,her:!!F.her}),
  seed(n){rand=seeded(n);},voice(id){return voice(id);},dialog(){return chatter.hidden?'':chatter.textContent;},
- draws(){return world.drawStats();},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
+ draws(){return world.drawStats();},
+ fpBox(){const h=world.house.fp;if(!h)return null;const bx=new T.Box3().setFromObject(h.root),cam=world.camera,inv=cam.matrixWorldInverse,a=bx.min.clone().applyMatrix4(inv),b=bx.max.clone().applyMatrix4(inv);return {vis:h.root.visible,scale:h.root.scale.x,pos:h.root.position.toArray().map(v=>+v.toFixed(3)),min:a.toArray().map(v=>+v.toFixed(3)),max:b.toArray().map(v=>+v.toFixed(3)),parent:h.root.parent&&h.root.parent.type};},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
  fx(){const o={...world.fx};o.w=o.w&&o.w.state;o.enc=o.enc&&o.enc.type;o.her=o.her&&o.her.anim;o.lighter=!!o.lighter;o.lantern=!!o.lantern;return o;},
  jumpscares(v){settings.jumpscares=!!v;},unlockAudio(){audio.unlock();},targets:()=>targets
 }});

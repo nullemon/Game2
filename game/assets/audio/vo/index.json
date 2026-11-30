@@ -355,5 +355,915 @@
   "text": "",
   "duration": 2.755,
   "stereo": true
+ },
+ "n_ch0": {
+  "file": "n_ch0.mp3",
+  "speaker": "NARRATOR",
+  "text": "May 2016. We left home at eleven in the morning. My parents, my sister, my cousin and me, all in one car, on our way to my aunt's house.",
+  "duration": 11.275,
+  "stereo": false
+ },
+ "car_flash_dad": {
+  "file": "car_flash_dad.mp3",
+  "speaker": "DAD",
+  "text": "Sure, we'll come to meet you, sis.",
+  "duration": 2.765,
+  "stereo": false
+ },
+ "car_snack_cousin": {
+  "file": "car_snack_cousin.mp3",
+  "speaker": "COUSIN",
+  "text": "Who finished the chips? Bro, there were two packets!",
+  "duration": 2.711,
+  "stereo": false
+ },
+ "car_snack_sister": {
+  "file": "car_snack_sister.mp3",
+  "speaker": "SISTER",
+  "text": "You finished them. Both. I watched you.",
+  "duration": 2.729,
+  "stereo": false
+ },
+ "car_snack_mom": {
+  "file": "car_snack_mom.mp3",
+  "speaker": "MOM",
+  "text": "There are bananas in the bag. Eat something proper, all of you.",
+  "duration": 3.697,
+  "stereo": false
+ },
+ "car_sing_cousin": {
+  "file": "car_sing_cousin.mp3",
+  "speaker": "COUSIN",
+  "text": "Okay, antakshari! Last letter was 'na'. Sister, your turn. Go, go, go!",
+  "duration": 5.153,
+  "stereo": false
+ },
+ "car_sing_sister": {
+  "file": "car_sing_sister.mp3",
+  "speaker": "SISTER",
+  "text": "Fine. But if you sing again, I'm getting out of the car.",
+  "duration": 3.309,
+  "stereo": false
+ },
+ "car_shayari_cousin": {
+  "file": "car_shayari_cousin.mp3",
+  "speaker": "COUSIN",
+  "text": "Arz kiya hai… the road is long, the night is near… my sister's face is the scariest thing here!",
+  "duration": 6.967,
+  "stereo": false
+ },
+ "car_shayari_dad": {
+  "file": "car_shayari_dad.mp3",
+  "speaker": "DAD",
+  "text": "Wah, wah! Wah, wah!",
+  "duration": 3.119,
+  "stereo": false
+ },
+ "car_shayari_sister": {
+  "file": "car_shayari_sister.mp3",
+  "speaker": "SISTER",
+  "text": "Ugh. Please. Never again.",
+  "duration": 2.809,
+  "stereo": false
+ },
+ "car_dad_late": {
+  "file": "car_dad_late.mp3",
+  "speaker": "DAD",
+  "text": "Almost there. Another half an hour, that's all.",
+  "duration": 3.062,
+  "stereo": false
+ },
+ "n_ch1": {
+  "file": "n_ch1.mp3",
+  "speaker": "NARRATOR",
+  "text": "We reached my aunt's house at around eight thirty at night. It stood alone, with fields and trees all around, and nothing else for almost a kilometre.",
+  "duration": 10.718,
+  "stereo": false
+ },
+ "arr_dad_call1": {
+  "file": "arr_dad_call1.mp3",
+  "speaker": "DAD",
+  "text": "Alka, open the gate. We're here already!",
+  "duration": 3.725,
+  "stereo": false
+ },
+ "arr_dad_call2": {
+  "file": "arr_dad_call2.mp3",
+  "speaker": "DAD",
+  "text": "Alka! Alka? Open the gate!",
+  "duration": 3.037,
+  "stereo": false
+ },
+ "arr_cousin_joke": {
+  "file": "arr_cousin_joke.mp3",
+  "speaker": "COUSIN",
+  "text": "Bro, this looks exactly like that haunted house from the horror movie we watched yesterday.",
+  "duration": 5.497,
+  "stereo": false
+ },
+ "arr_sister_reply": {
+  "file": "arr_sister_reply.mp3",
+  "speaker": "SISTER",
+  "text": "Stop being silly. This is real life. Ghosts don't exist.",
+  "duration": 4.489,
+  "stereo": false
+ },
+ "arr_dad_postbox": {
+  "file": "arr_dad_postbox.mp3",
+  "speaker": "DAD",
+  "text": "Check the post box, she keeps a spare.",
+  "duration": 3.271,
+  "stereo": false
+ },
+ "arr_you_window": {
+  "file": "arr_you_window.mp3",
+  "speaker": "YOU",
+  "text": "Was someone… up there?",
+  "duration": 2.474,
+  "stereo": false
+ },
+ "arr_alka_come": {
+  "file": "arr_alka_come.mp3",
+  "speaker": "ALKA",
+  "text": "Come in already!",
+  "duration": 1.89,
+  "stereo": false
+ },
+ "arr_alka_welcome": {
+  "file": "arr_alka_welcome.mp3",
+  "speaker": "ALKA",
+  "text": "Arre, look at you all! Come, come, before the rain starts.",
+  "duration": 4.699,
+  "stereo": false
+ },
+ "n_enter": {
+  "file": "n_enter.mp3",
+  "speaker": "NARRATOR",
+  "text": "There was nothing visibly wrong… It was simply a feeling that the atmosphere inside the house was different. Heavy. Uncomfortable.",
+  "duration": 10.034,
+  "stereo": false
+ },
+ "n_ch2": {
+  "file": "n_ch2.mp3",
+  "speaker": "NARRATOR",
+  "text": "Inside, everything seemed normal. The lights were on, the kitchen smelled of dinner, and my aunt had a job for everyone.",
+  "duration": 8.292,
+  "stereo": false
+ },
+ "eve_alka_bags": {
+  "file": "eve_alka_bags.mp3",
+  "speaker": "ALKA",
+  "text": "Keep the bags in the guest room, beta. The one on the left, na.",
+  "duration": 4.598,
+  "stereo": false
+ },
+ "eve_alka_table": {
+  "file": "eve_alka_table.mp3",
+  "speaker": "ALKA",
+  "text": "Beta, set the table, please. Four plates, four spoons, four glasses. Chalo, quickly!",
+  "duration": 6.975,
+  "stereo": false
+ },
+ "eve_alka_storage": {
+  "file": "eve_alka_storage.mp3",
+  "speaker": "ALKA",
+  "text": "Charger? Check the storage room. Everything in this house ends up there.",
+  "duration": 4.634,
+  "stereo": false
+ },
+ "eve_alka_cooking": {
+  "file": "eve_alka_cooking.mp3",
+  "speaker": "ALKA",
+  "text": "Dinner in ten minutes! Bas, almost ready.",
+  "duration": 3.573,
+  "stereo": false
+ },
+ "eve_alka_photo": {
+  "file": "eve_alka_photo.mp3",
+  "speaker": "ALKA",
+  "text": "That photo? That's the whole family, outside this house. So many years ago.",
+  "duration": 5.536,
+  "stereo": false
+ },
+ "eve_mom_help": {
+  "file": "eve_mom_help.mp3",
+  "speaker": "MOM",
+  "text": "Help your aunt, beta. Don't just stand there.",
+  "duration": 2.861,
+  "stereo": false
+ },
+ "eve_cousin_tv": {
+  "file": "eve_cousin_tv.mp3",
+  "speaker": "COUSIN",
+  "text": "Bro, the TV works! Tomorrow we're playing games all day. Full day, no breaks.",
+  "duration": 5.82,
+  "stereo": false
+ },
+ "eve_cousin_tv2": {
+  "file": "eve_cousin_tv2.mp3",
+  "speaker": "COUSIN",
+  "text": "Bhaiya better have the PlayStation set up. I'm not losing to you again.",
+  "duration": 4.512,
+  "stereo": false
+ },
+ "eve_cousin_charger": {
+  "file": "eve_cousin_charger.mp3",
+  "speaker": "COUSIN",
+  "text": "Bro, I lost my charger. My phone's on four percent. Help me find it, please!",
+  "duration": 5.616,
+  "stereo": false
+ },
+ "eve_cousin_box1": {
+  "file": "eve_cousin_box1.mp3",
+  "speaker": "COUSIN",
+  "text": "A cassette? Who even uses these?",
+  "duration": 2.684,
+  "stereo": false
+ },
+ "eve_cousin_box2": {
+  "file": "eve_cousin_box2.mp3",
+  "speaker": "COUSIN",
+  "text": "Old newspapers… nineteen ninety-eight. Bro, this is history.",
+  "duration": 4.084,
+  "stereo": false
+ },
+ "eve_cousin_box3": {
+  "file": "eve_cousin_box3.mp3",
+  "speaker": "COUSIN",
+  "text": "Not here either. Who packs a cricket bat with the spoons?",
+  "duration": 3.277,
+  "stereo": false
+ },
+ "eve_cousin_box4": {
+  "file": "eve_cousin_box4.mp3",
+  "speaker": "COUSIN",
+  "text": "Why is there a doll in here? Okay, no. Put it back.",
+  "duration": 4.808,
+  "stereo": false
+ },
+ "eve_cousin_found": {
+  "file": "eve_cousin_found.mp3",
+  "speaker": "COUSIN",
+  "text": "Yes! Found it! My phone lives!",
+  "duration": 3.106,
+  "stereo": false
+ },
+ "eve_you_photo": {
+  "file": "eve_you_photo.mp3",
+  "speaker": "YOU",
+  "text": "Who's that at the back? I can't see the face.",
+  "duration": 3.173,
+  "stereo": false
+ },
+ "eve_you_dark": {
+  "file": "eve_you_dark.mp3",
+  "speaker": "YOU",
+  "text": "Why is this part of the hallway so dark?",
+  "duration": 2.751,
+  "stereo": false
+ },
+ "eve_you_chappals": {
+  "file": "eve_you_chappals.mp3",
+  "speaker": "YOU",
+  "text": "Wet chappals… but it hasn't even rained yet.",
+  "duration": 3.592,
+  "stereo": false
+ },
+ "n_ch3": {
+  "file": "n_ch3.mp3",
+  "speaker": "NARRATOR",
+  "text": "We were tired from the journey, so the three of us sat down to eat first.",
+  "duration": 4.426,
+  "stereo": false
+ },
+ "din_alka_serve": {
+  "file": "din_alka_serve.mp3",
+  "speaker": "ALKA",
+  "text": "Eat properly, all of you. There's more dal and rotis, okay? Don't be shy.",
+  "duration": 5.976,
+  "stereo": false
+ },
+ "din_sister_trip": {
+  "file": "din_sister_trip.mp3",
+  "speaker": "SISTER",
+  "text": "Nine hours in the car. My back is completely broken.",
+  "duration": 4.326,
+  "stereo": false
+ },
+ "din_cousin_trip": {
+  "file": "din_cousin_trip.mp3",
+  "speaker": "COUSIN",
+  "text": "And Uncle refused to stop for vada pav. Twice!",
+  "duration": 3.097,
+  "stereo": false
+ },
+ "din_you_trip": {
+  "file": "din_you_trip.mp3",
+  "speaker": "YOU",
+  "text": "That last road just never ended.",
+  "duration": 2.785,
+  "stereo": false
+ },
+ "din_cousin_joke": {
+  "file": "din_cousin_joke.mp3",
+  "speaker": "COUSIN",
+  "text": "But seriously, guys, this house… same as the movie. Any minute now, the lights go off, and then…",
+  "duration": 6.66,
+  "stereo": false
+ },
+ "din_sister_nonsense": {
+  "file": "din_sister_nonsense.mp3",
+  "speaker": "SISTER",
+  "text": "Stop talking nonsense.",
+  "duration": 2.708,
+  "stereo": false
+ },
+ "din_laugh": {
+  "file": "din_laugh.mp3",
+  "speaker": "COUSIN",
+  "text": "",
+  "duration": 4.175,
+  "stereo": true
+ },
+ "din_alka_plate": {
+  "file": "din_alka_plate.mp3",
+  "speaker": "ALKA",
+  "text": "Done? Put your plates in the sink, beta. Shabash.",
+  "duration": 4.058,
+  "stereo": false
+ },
+ "din_cousin_go": {
+  "file": "din_cousin_go.mp3",
+  "speaker": "COUSIN",
+  "text": "Let's go to Bhaiya's room.",
+  "duration": 1.715,
+  "stereo": false
+ },
+ "n_ch4": {
+  "file": "n_ch4.mp3",
+  "speaker": "NARRATOR",
+  "text": "After dinner, we went to my older cousin's room. Outside, the wind was getting stronger.",
+  "duration": 5.806,
+  "stereo": false
+ },
+ "r_c2_welcome": {
+  "file": "r_c2_welcome.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Come in, come in. Sit anywhere. Just don't touch my speakers.",
+  "duration": 4.561,
+  "stereo": false
+ },
+ "r_games_1": {
+  "file": "r_games_1.mp3",
+  "speaker": "COUSIN",
+  "text": "Bhaiya, what are you playing these days?",
+  "duration": 2.151,
+  "stereo": false
+ },
+ "r_games_2": {
+  "file": "r_games_2.mp3",
+  "speaker": "COUSIN 2",
+  "text": "GTA Five. Finished it twice.",
+  "duration": 2.643,
+  "stereo": false
+ },
+ "r_games_3": {
+  "file": "r_games_3.mp3",
+  "speaker": "COUSIN",
+  "text": "Twice? Teach me the cheat codes!",
+  "duration": 2.242,
+  "stereo": false
+ },
+ "r_cars_1": {
+  "file": "r_cars_1.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Best car in India? Easy. Fortuner. End of discussion.",
+  "duration": 4.018,
+  "stereo": false
+ },
+ "r_cars_2": {
+  "file": "r_cars_2.mp3",
+  "speaker": "COUSIN",
+  "text": "Fortuner? Bro, a Thar will beat it anywhere. Mountains, mud, anything!",
+  "duration": 5.078,
+  "stereo": false
+ },
+ "r_cars_3": {
+  "file": "r_cars_3.mp3",
+  "speaker": "COUSIN 2",
+  "text": "A Thar on the highway? You'll fly off the road, bro.",
+  "duration": 3.571,
+  "stereo": false
+ },
+ "r_phones_1": {
+  "file": "r_phones_1.mp3",
+  "speaker": "COUSIN",
+  "text": "Is that a new phone? How much battery does it get?",
+  "duration": 2.949,
+  "stereo": false
+ },
+ "r_phones_2": {
+  "file": "r_phones_2.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Two full days. Unlike yours.",
+  "duration": 2.096,
+  "stereo": false
+ },
+ "r_phones_3": {
+  "file": "r_phones_3.mp3",
+  "speaker": "SISTER",
+  "text": "Four percent, remember?",
+  "duration": 1.788,
+  "stereo": false
+ },
+ "r_movies_1": {
+  "file": "r_movies_1.mp3",
+  "speaker": "SISTER",
+  "text": "Seen any good movies lately?",
+  "duration": 2.009,
+  "stereo": false
+ },
+ "r_movies_2": {
+  "file": "r_movies_2.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Only horror. The old ones are the best. The really scary ones.",
+  "duration": 4.363,
+  "stereo": false
+ },
+ "r_movies_3": {
+  "file": "r_movies_3.mp3",
+  "speaker": "COUSIN",
+  "text": "See? Even Bhaiya agrees. Horror is life.",
+  "duration": 2.993,
+  "stereo": false
+ },
+ "r_c2_power": {
+  "file": "r_c2_power.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Oh no. It's raining heavily now. I'm not sure they'll restore the power tonight.",
+  "duration": 5.263,
+  "stereo": false
+ },
+ "r_cousin_perfect": {
+  "file": "r_cousin_perfect.mp3",
+  "speaker": "COUSIN",
+  "text": "Guys, this is the perfect atmosphere for horror stories.",
+  "duration": 3.305,
+  "stereo": false
+ },
+ "r_c2_start": {
+  "file": "r_c2_start.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Alright then. Who wants to start?",
+  "duration": 2.594,
+  "stereo": false
+ },
+ "r_cousin_story": {
+  "file": "r_cousin_story.mp3",
+  "speaker": "COUSIN",
+  "text": "Okay, listen. There was a ghost on our school bus. Every morning she sat in the last seat, and stole everybody's tiffin. Nobody ever saw her. But the parathas… were always gone!",
+  "duration": 10.664,
+  "stereo": false
+ },
+ "r_laugh": {
+  "file": "r_laugh.mp3",
+  "speaker": "COUSIN 2",
+  "text": "",
+  "duration": 3.265,
+  "stereo": true
+ },
+ "r_you_story_a": {
+  "file": "r_you_story_a.mp3",
+  "speaker": "YOU",
+  "text": "My grandfather used to tell this one. About a well behind his village, where you could hear someone counting at night.",
+  "duration": 7.502,
+  "stereo": false
+ },
+ "r_you_story_b": {
+  "file": "r_you_story_b.mp3",
+  "speaker": "YOU",
+  "text": "There's this highway where trucks stop in the middle of the night. The drivers say a woman waves them down… and then she's gone.",
+  "duration": 7.784,
+  "stereo": false
+ },
+ "r_you_story_c": {
+  "file": "r_you_story_c.mp3",
+  "speaker": "YOU",
+  "text": "A boy wakes up in the middle of the night… and his whole family is gone.",
+  "duration": 4.304,
+  "stereo": false
+ },
+ "r_c2_story": {
+  "file": "r_c2_story.mp3",
+  "speaker": "COUSIN 2",
+  "text": "When I was small, there was a woman near these fields. People said she walked at night, calling children by their names. If you answered… you were never the same again. And on nights like this… she still calls.",
+  "duration": 14.314,
+  "stereo": false
+ },
+ "r_prank_shout": {
+  "file": "r_prank_shout.mp3",
+  "speaker": "COUSIN",
+  "text": "Bhaaa!",
+  "duration": 1.419,
+  "stereo": false
+ },
+ "r_prank_got": {
+  "file": "r_prank_got.mp3",
+  "speaker": "COUSIN",
+  "text": "Got you! Your faces, bro!",
+  "duration": 2.848,
+  "stereo": false
+ },
+ "r_prank_sister": {
+  "file": "r_prank_sister.mp3",
+  "speaker": "SISTER",
+  "text": "Idiot! You scared me!",
+  "duration": 1.969,
+  "stereo": false
+ },
+ "r_knock_c2": {
+  "file": "r_knock_c2.mp3",
+  "speaker": "COUSIN 2",
+  "text": "Relax. Old house. It does that.",
+  "duration": 2.872,
+  "stereo": false
+ },
+ "r_sister_sleep": {
+  "file": "r_sister_sleep.mp3",
+  "speaker": "SISTER",
+  "text": "I'm going to sleep. Wake me up when the power's back.",
+  "duration": 2.893,
+  "stereo": false
+ },
+ "n_sleep": {
+  "file": "n_sleep.mp3",
+  "speaker": "NARRATOR",
+  "text": "I don't even remember when I fell asleep.",
+  "duration": 2.804,
+  "stereo": false
+ },
+ "n_ch5": {
+  "file": "n_ch5.mp3",
+  "speaker": "NARRATOR",
+  "text": "It was around midnight when I woke up. The rain hadn't stopped. And something had touched my face.",
+  "duration": 6.864,
+  "stereo": false
+ },
+ "mid_you_hey": {
+  "file": "mid_you_hey.mp3",
+  "speaker": "YOU",
+  "text": "Hey… hey, wake up.",
+  "duration": 2.484,
+  "stereo": false
+ },
+ "mid_you_getup": {
+  "file": "mid_you_getup.mp3",
+  "speaker": "YOU",
+  "text": "Come on… get up.",
+  "duration": 2.031,
+  "stereo": false
+ },
+ "mid_you_wakeup": {
+  "file": "mid_you_wakeup.mp3",
+  "speaker": "YOU",
+  "text": "Wake up! Please…",
+  "duration": 1.9,
+  "stereo": false
+ },
+ "mid_you_heygetup": {
+  "file": "mid_you_heygetup.mp3",
+  "speaker": "YOU",
+  "text": "Hey, get up! Please…",
+  "duration": 2.058,
+  "stereo": false
+ },
+ "mid_you_window": {
+  "file": "mid_you_window.mp3",
+  "speaker": "YOU",
+  "text": "The window's closed. There's no wind.",
+  "duration": 2.86,
+  "stereo": false
+ },
+ "mid_you_mom": {
+  "file": "mid_you_mom.mp3",
+  "speaker": "YOU",
+  "text": "Mom?",
+  "duration": 0.99,
+  "stereo": false
+ },
+ "mid_you_momdad": {
+  "file": "mid_you_momdad.mp3",
+  "speaker": "YOU",
+  "text": "Mom? Dad?",
+  "duration": 1.716,
+  "stereo": false
+ },
+ "mid_you_nobody": {
+  "file": "mid_you_nobody.mp3",
+  "speaker": "YOU",
+  "text": "Nobody…",
+  "duration": 1.003,
+  "stereo": false
+ },
+ "mid_you_empty": {
+  "file": "mid_you_empty.mp3",
+  "speaker": "YOU",
+  "text": "Empty. This one's empty too.",
+  "duration": 2.627,
+  "stereo": false
+ },
+ "mid_you_kitchen": {
+  "file": "mid_you_kitchen.mp3",
+  "speaker": "YOU",
+  "text": "Not in the kitchen either.",
+  "duration": 1.977,
+  "stereo": false
+ },
+ "mid_you_c2room": {
+  "file": "mid_you_c2room.mp3",
+  "speaker": "YOU",
+  "text": "Bhaiya? He's gone too.",
+  "duration": 2.405,
+  "stereo": false
+ },
+ "mid_you_where": {
+  "file": "mid_you_where.mp3",
+  "speaker": "YOU",
+  "text": "Where is everyone?",
+  "duration": 1.239,
+  "stereo": false
+ },
+ "mid_you_roof_call": {
+  "file": "mid_you_roof_call.mp3",
+  "speaker": "YOU",
+  "text": "Mom? Dad? Are you up here?",
+  "duration": 3.183,
+  "stereo": false
+ },
+ "mid_you_roof_empty": {
+  "file": "mid_you_roof_empty.mp3",
+  "speaker": "YOU",
+  "text": "Nobody… just the rain.",
+  "duration": 2.853,
+  "stereo": false
+ },
+ "mid_you_photo": {
+  "file": "mid_you_photo.mp3",
+  "speaker": "YOU",
+  "text": "It's closer. That one… it's closer.",
+  "duration": 3.243,
+  "stereo": false
+ },
+ "mid_you_fuse": {
+  "file": "mid_you_fuse.mp3",
+  "speaker": "YOU",
+  "text": "A fuse…",
+  "duration": 1.045,
+  "stereo": false
+ },
+ "mid_you_comeon": {
+  "file": "mid_you_comeon.mp3",
+  "speaker": "YOU",
+  "text": "Come on, come on…",
+  "duration": 1.507,
+  "stereo": false
+ },
+ "mid_you_notsister": {
+  "file": "mid_you_notsister.mp3",
+  "speaker": "YOU",
+  "text": "That's not her. She's asleep right here.",
+  "duration": 3.525,
+  "stereo": false
+ },
+ "mid_you_3am": {
+  "file": "mid_you_3am.mp3",
+  "speaker": "YOU",
+  "text": "Three in the morning?",
+  "duration": 1.756,
+  "stereo": false
+ },
+ "mid_you_photo2": {
+  "file": "mid_you_photo2.mp3",
+  "speaker": "YOU",
+  "text": "The photo… it's different.",
+  "duration": 2.481,
+  "stereo": false
+ },
+ "mid_you_hide": {
+  "file": "mid_you_hide.mp3",
+  "speaker": "YOU",
+  "text": "Hide. Hide.",
+  "duration": 1.536,
+  "stereo": false
+ },
+ "mid_you_nobreathe": {
+  "file": "mid_you_nobreathe.mp3",
+  "speaker": "YOU",
+  "text": "Don't breathe.",
+  "duration": 1.207,
+  "stereo": false
+ },
+ "mid_you_footprints": {
+  "file": "mid_you_footprints.mp3",
+  "speaker": "YOU",
+  "text": "These footprints… they're wet.",
+  "duration": 2.524,
+  "stereo": false
+ },
+ "mid_mom_radio": {
+  "file": "mid_mom_radio.mp3",
+  "speaker": "MOM",
+  "text": "Beta? We're on the roof… come up.",
+  "duration": 2.424,
+  "stereo": false
+ },
+ "mid_sister_kitchen": {
+  "file": "mid_sister_kitchen.mp3",
+  "speaker": "SISTER",
+  "text": "Bhaiya? Come to the kitchen…",
+  "duration": 2.229,
+  "stereo": false
+ },
+ "mid_sister_awake": {
+  "file": "mid_sister_awake.mp3",
+  "speaker": "SISTER",
+  "text": "Bhaiya… why are you awake?",
+  "duration": 2.452,
+  "stereo": false
+ },
+ "mid_child_tank": {
+  "file": "mid_child_tank.mp3",
+  "speaker": "CHILD",
+  "text": "",
+  "duration": 2.445,
+  "stereo": false
+ },
+ "n_room_feel": {
+  "file": "n_room_feel.mp3",
+  "speaker": "NARRATOR",
+  "text": "I don't know why, but I suddenly felt like I shouldn't go there.",
+  "duration": 4.846,
+  "stereo": false
+ },
+ "n_ch6": {
+  "file": "n_ch6.mp3",
+  "speaker": "NARRATOR",
+  "text": "At the far end of the hallway, there was one room I hadn't checked. Its door was slightly open.",
+  "duration": 6.182,
+  "stereo": false
+ },
+ "room_you_breath": {
+  "file": "room_you_breath.mp3",
+  "speaker": "YOU",
+  "text": "",
+  "duration": 3.424,
+  "stereo": false
+ },
+ "room_you_whimper": {
+  "file": "room_you_whimper.mp3",
+  "speaker": "YOU",
+  "text": "No… no, no, no…",
+  "duration": 1.822,
+  "stereo": false
+ },
+ "room_you_help": {
+  "file": "room_you_help.mp3",
+  "speaker": "YOU",
+  "text": "Mom! Dad! Help!",
+  "duration": 2.439,
+  "stereo": false
+ },
+ "g_whisper_1": {
+  "file": "g_whisper_1.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 5.42,
+  "stereo": true
+ },
+ "g_whisper_2": {
+  "file": "g_whisper_2.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 4.64,
+  "stereo": true
+ },
+ "g_laugh": {
+  "file": "g_laugh.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 2.953,
+  "stereo": true
+ },
+ "g_hiss": {
+  "file": "g_hiss.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 2.25,
+  "stereo": true
+ },
+ "g_scream_lunge": {
+  "file": "g_scream_lunge.mp3",
+  "speaker": "WATCHER",
+  "text": "",
+  "duration": 2.1,
+  "stereo": true
+ },
+ "n_ch7": {
+  "file": "n_ch7.mp3",
+  "speaker": "NARRATOR",
+  "text": "My scream woke the whole house. Within seconds, everyone came running.",
+  "duration": 4.419,
+  "stereo": false
+ },
+ "end_mom_what": {
+  "file": "end_mom_what.mp3",
+  "speaker": "MOM",
+  "text": "Beta! What happened? Why are you screaming?",
+  "duration": 3.041,
+  "stereo": false
+ },
+ "end_c2_nobody": {
+  "file": "end_c2_nobody.mp3",
+  "speaker": "COUSIN 2",
+  "text": "There's nobody in here. Look. Nothing.",
+  "duration": 2.979,
+  "stereo": false
+ },
+ "end_alka_beta": {
+  "file": "end_alka_beta.mp3",
+  "speaker": "ALKA",
+  "text": "Beta… what happened? Are you alright?",
+  "duration": 3.468,
+  "stereo": false
+ },
+ "end_dad_where": {
+  "file": "end_dad_where.mp3",
+  "speaker": "DAD",
+  "text": "Where did you think we were?",
+  "duration": 1.806,
+  "stereo": false
+ },
+ "end_you_looking": {
+  "file": "end_you_looking.mp3",
+  "speaker": "YOU",
+  "text": "I was looking everywhere for you.",
+  "duration": 2.239,
+  "stereo": false
+ },
+ "end_dad_roof": {
+  "file": "end_dad_roof.mp3",
+  "speaker": "DAD",
+  "text": "We were on the rooftop. All of us. The whole time.",
+  "duration": 3.873,
+  "stereo": false
+ },
+ "end_you_checked": {
+  "file": "end_you_checked.mp3",
+  "speaker": "YOU",
+  "text": "But I checked the rooftop.",
+  "duration": 2.12,
+  "stereo": false
+ },
+ "n_after_1": {
+  "file": "n_after_1.mp3",
+  "speaker": "NARRATOR",
+  "text": "They told me I was probably half-asleep…",
+  "duration": 3.332,
+  "stereo": false
+ },
+ "n_after_2": {
+  "file": "n_after_2.mp3",
+  "speaker": "NARRATOR",
+  "text": "Maybe the wind had touched my face. Maybe the whisper was just the rain…",
+  "duration": 4.915,
+  "stereo": false
+ },
+ "n_after_3": {
+  "file": "n_after_3.mp3",
+  "speaker": "NARRATOR",
+  "text": "I remember the whisper. And I remember being absolutely certain that I wasn't alone.",
+  "duration": 5.239,
+  "stereo": false
+ },
+ "n_end_1": {
+  "file": "n_end_1.mp3",
+  "speaker": "NARRATOR",
+  "text": "If everyone was really on the rooftop… then who was inside that room with me?",
+  "duration": 5.625,
+  "stereo": false
+ },
+ "n_end_2": {
+  "file": "n_end_2.mp3",
+  "speaker": "NARRATOR",
+  "text": "I still don't know if I was afraid of entering that room… or if something inside that room was waiting for me to enter.",
+  "duration": 8.086,
+  "stereo": false
+ },
+ "n_gameover": {
+  "file": "n_gameover.mp3",
+  "speaker": "NARRATOR",
+  "text": "She found you.",
+  "duration": 0.893,
+  "stereo": false
  }
 }
