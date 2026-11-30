@@ -65,7 +65,7 @@ export function makeProps(scene,glow){
   const wingGeo=sx=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,-.06, 0,0,.07, sx*.16,0,-.04, sx*.16,0,-.04, 0,0,.07, sx*.31,0,.05],3));return g;};
   const wings=[-1,1].map(sx=>{const wg=new T.Group();wg.position.set(sx*.03,.02,0);crow.add(wg);add(wg,wingGeo(sx),ds,0,0,0);return wg;});
   /* combination padlock on the back-room door hasp, 4 wheels */
-  const lock=new T.Group();lock.position.set(.60,1.05,-22.98);root.add(lock);
+  const lock=new T.Group();lock.position.set(.60,1.05,-18.0);root.add(lock);
   add(lock,BOX,brass,0,0,0,.075,.095,.035);const shackle=add(lock,TOR,iron,0,.07,0,.026,.034,.026);
   const wheels=[0,1,2,3].map(i=>{const w=add(lock,CYL,brass,-.027+i*.018,-.018,.02,.008,.014,.008);w.rotation.z=Math.PI/2;return w;});
   /* photo_alt: the child is gone (canvas painting, unlit, over the portrait under glass) */
@@ -86,7 +86,7 @@ export function makeProps(scene,glow){
   const P={post,flap,key,chain,crow,lock,wheels,altPivot};
   /* drive placeholder or glb node: n = glb node name, ph = placeholder */
   const node=n=>glb&&glb.nodes[n]||null;
-  function attach(b){glb=b;for(const [n,o] of Object.entries(b.nodes))if(/^combo_/.test(n)&&o.parent&&!/^combo_/.test(o.parent.name||'')&&!o.userData.shifted){o.position.z+=-15.48;o.userData.shifted=true;o.updateMatrix();}for(const [n,o] of Object.entries(b.nodes))base.set(n,{p:o.position.clone(),r:o.rotation.clone(),v:o.visible});
+  function attach(b){glb=b;for(const [n,o] of Object.entries(b.nodes))if(/^combo_/.test(n)&&o.parent&&!/^combo_/.test(o.parent.name||'')&&!o.userData.shifted){o.position.z+=-10.5;o.userData.shifted=true;o.updateMatrix();}for(const [n,o] of Object.entries(b.nodes))base.set(n,{p:o.position.clone(),r:o.rotation.clone(),v:o.visible});
     if(node('postbox'))post.visible=false;if(node('key'))key.visible=false;if(node('gate_chain'))chain.visible=false;if(node('crow'))crow.visible=false;if(node('combo_lock'))lock.visible=false;if(node('photo_alt'))altPivot.visible=false;
     const pa=node('photo_alt');if(pa)pa.visible=false;const k=node('key');if(k)k.visible=false;const c=node('crow');if(c)c.visible=false;}
   function release(){glb=null;base.clear();}
@@ -131,7 +131,7 @@ export function makeProps(scene,glow){
     if(hs){const b0=base.get('combo_hasp');hs.rotation.y=b0.r.y+(lockT>0?1.6*Math.min(1,Math.max(0,(lockT-.3)/.3)):0);}
     if(stp&&f.doorRoomY!==undefined){const b0=base.get('combo_staple');stp.rotation.y=b0.r.y+f.doorRoomY;}
     const rat=f.rattleT>=0&&f.rattleT<.45?Math.sin(f.rattleT*70)*.012*(1-f.rattleT/.45):0;
-    if(lb){ln.position.copy(lb.p);ln.position.x+=rat;if(lockT>.45)ln.position.y-=(lockT-.45)*(lockT-.45)*4.9;}else{lock.position.set(.60+rat,1.05-(lockT>0?lockT*lockT*4.9:0),-22.98);shackle.position.y=s.lockDone?.09:.07;}
+    if(lb){ln.position.copy(lb.p);ln.position.x+=rat;if(lockT>.45)ln.position.y-=(lockT-.45)*(lockT-.45)*4.9;}else{lock.position.set(.60+rat,1.05-(lockT>0?lockT*lockT*4.9:0),-18.0);shackle.position.y=s.lockDone?.09:.07;}
     for(let i=0;i<4;i++){const wn=node(`combo_wheel_${i}`),d=(s.lockDigits?s.lockDigits[i]:0)*Math.PI/5;
       if(wn){const b0=base.get(`combo_wheel_${i}`);wn.rotation.x=b0.r.x+d;}else wheels[i].rotation.x=d;}
     /* radio dial needle */

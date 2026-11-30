@@ -195,8 +195,8 @@ const TOPICS=[['games','Games'],['cars','Cars'],['phones','Smartphones'],['movie
 function chCousin2(fresh){
  if(fresh)prep(4);
  setPhase(s,'c2');s.cp='cousin2';F.power=1;s.seated=true;yaw=tyaw=place(s,'cousin2');pitch=tpitch=-.1;F.eye=.98;s.used=[];
- put('cousin2',3.6,-11.25,Math.PI/2,'sit_idle');put('cousin',2.7,-12.05,-Math.PI/2,'sit_idle');put('sister',2.9,-10.0,-Math.PI/2+.6,'sit_idle');
- yaw=tyaw=Math.atan2(-(3.6-s.x),-(-11.25-s.z));
+ /* Cousin 2 on his bed (LAYOUT lighter_spot), the cousins on the floor */put('cousin2',3.6,-11.55,Math.PI/2,'sit_floor',.52);put('cousin',2.7,-12.15,-Math.PI/2+.3,'sit_floor');put('sister',2.9,-9.95,-Math.PI/2-.5,'sit_floor');
+ yaw=tyaw=Math.atan2(-(3.6-s.x),-(-11.55-s.z));
  run('c2',[()=>{showCard(4,vo.entry('n_ch4').text,3.6);},'n_ch4',()=>hideCard(),'r_c2_welcome',.4,()=>{F.storm=.35;pickTopic();return ()=>s.used.length>=3&&!choiceCb&&!seq2;},.8,powerCut]);
 }
 let seq2=null;/* a sub-sequence for one topic (lets the main c2 sequence wait on it) */
@@ -205,15 +205,15 @@ function pickTopic(){if(s.used.length>=3)return;choose('What do you talk about?'
 function powerCut(){
  /* Click. Total darkness for 1.5 s. Then the lighter: his face in a real flame */
  hushVoice();audio.play('click',{x:.86,z:-10.85});F.power=0;blackT=1.5;audio.play('thunder');HAPTICS.heavy();
- run('cut',[1.5,()=>{audio.play('lighter',{x:3.6,z:-11.2});F.lighter=true;},.8,['r_c2_power',{x:3.6,z:-11.2}],'r_cousin_perfect',['r_c2_start',{x:3.6,z:-11.2}],.4,
-  ['r_cousin_story'],()=>{audio.play('laugh_all',{x:3,z:-11.3});C().cousin.anim='laugh';C().sister.anim='laugh';},1.8,()=>{C().cousin.anim='sit_idle';C().sister.anim='sit_idle';
+ run('cut',[1.5,()=>{audio.play('lighter',{x:3.6,z:-11.55});F.lighter=true;C().cousin2.anim='lighter';},.8,['r_c2_power',{x:3.6,z:-11.2}],'r_cousin_perfect',['r_c2_start',{x:3.6,z:-11.2}],.4,
+  ['r_cousin_story'],()=>{audio.play('laugh_all',{x:3,z:-11.3});C().cousin.anim='laugh';C().sister.anim='laugh';},1.8,()=>{C().cousin.anim='sit_floor';C().sister.anim='sit_floor';
    choose('Your turn. Tell them…',[{label:'The woman who knocks three times'},{label:'Someone on the roof every night'},{label:'Your name, whispered at night'}],i=>{s.story=i+1;});return ()=>!!s.story;},
   ()=>voice('r_you_story_'+'abc'[s.story-1]),()=>()=>!speaking(),1.0,()=>{audio.silence(1.2);},
   ['r_c2_story',{x:3.6,z:-11.2}],1.6,
   /* the prank: Cousin, not the ghost */
-  ()=>{voice('r_prank_shout',{x:2.7,z:-12.05});audio.play('boo',{x:2.7,z:-12.05});audio.play('sting',{gain:settings.jumpscares?.7:.35});shake(.03,.3);C().sister.anim='startled_jump';HAPTICS.heavy();},1.0,'r_prank_sister',()=>{audio.play('laugh_all',{x:3,z:-11.3});C().sister.anim='sit_idle';C().cousin.anim='laugh';},2.6,
+  ()=>{voice('r_prank_shout',{x:2.7,z:-12.05});audio.play('boo',{x:2.7,z:-12.05});audio.play('sting',{gain:settings.jumpscares?.7:.35});shake(.03,.3);C().sister.anim='startled_jump';HAPTICS.heavy();},1.0,'r_prank_sister',()=>{audio.play('laugh_all',{x:3,z:-11.3});C().sister.anim='sit_floor';C().cousin.anim='laugh';},2.6,
   /* one sound nobody in the room made: a single knock from the hallway */
-  ()=>{C().cousin.anim='sit_idle';audio.silence(1.6);},1.6,()=>{audio.play('wallknock',{x:.6,z:-10.2,vol:1.1});C().cousin.anim='look_worried';C().sister.anim='look_worried';},1.4,['r_knock_c2',{x:3.6,z:-11.2}],'c2_wind',()=>{audio.play('laugh_all',{x:3,z:-11.3});},2.0,
+  ()=>{C().cousin.anim='sit_floor';audio.silence(1.6);},1.6,()=>{audio.play('wallknock',{x:.6,z:-10.2,vol:1.1});C().cousin.anim='look_worried';C().sister.anim='look_worried';},1.4,['r_knock_c2',{x:3.6,z:-11.2}],'c2_wind',()=>{audio.play('laugh_all',{x:3,z:-11.3});},2.0,
   /* falling asleep */
   ()=>{C().sister.anim='lie_sleep';C().sister.y=.0;voice('you_sleepy');s.blinks=0;return 1;},sleepy]);
 }
@@ -648,7 +648,7 @@ function visuals(){
  fx.road=F.rear&&age-F.rear<6?F.rearPos:null;
  /* power + flicker (the porch light, the fuse box, the guttering when she's near) */
  fx.power=F.power;fx.flick=age<F.flickUntil?(Math.sin(age*47)*Math.sin(age*13)>-.1?1:.15):1;if(warnOn&&F.power)fx.flick*=dim;
- fx.torch=torchK();fx.phoneOut=s.torch&&s.ch>=5;fx.lighter=F.lighter&&s.ch===4?lighterPos.set(C().cousin2.x-.15,1.08,C().cousin2.z+.12):null;
+ fx.torch=torchK();fx.phoneOut=s.torch&&s.ch>=5;fx.lighter=F.lighter&&s.ch===4?(world.cast.nodePos('cousin2','cousin2_flame',lighterPos)||lighterPos.set(C().cousin2.x-.3,1.25,C().cousin2.z)):null;
  fx.lantern=F.lantern?lanternPos.set(C().dad.x+.25,1.1,C().dad.z-.2):null;fx.cold=F.cold;fx.tv=s.e.type==='tvstatic'?s.e.tv:0;fx.bolt=F.bolt;
  fx.her=F.her;fx.eye=F.eye;fx.lean=F.lean*Math.sin(age*3)+(F.cold>0?Math.sin(age*1.7)*.01:0);fx.stretch=F.stretch;fx.wy=0;
  lightning=fx.bolt;frostEl.style.opacity=String(F.cold*.9);

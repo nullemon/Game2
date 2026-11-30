@@ -208,7 +208,7 @@ export function makeWorld(parent,cfg,tier='light'){
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
   const bf=baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
-  {const v=baked.interior_room;if(v&&v.nodes.door_room)v.nodes.door_room.rotation.y=inn.room.rotation.y+(fx.doorT>=0&&fx.doorT<3?Math.sin(fx.doorT/3*Math.PI)*.12:0);}
+  {const v=baked.interior_room,dr=v&&v.nodes.door_room;if(dr&&dr.userData.rest===undefined)dr.userData.rest=dr.rotation.y;if(dr)dr.rotation.y=dr.userData.rest+inn.room.rotation.y+(fx.doorT>=0&&fx.doorT<3?Math.sin(fx.doorT/3*Math.PI)*.12:0);}
   const bb=baked.interior_back;
   if(bb){const n=bb.nodes;inn.room.visible=inn.sheet.visible=inn.apparition.visible=false;
    if(n.door_room)n.door_room.rotation.y=inn.room.rotation.y+(fx.doorT>=0&&fx.doorT<3?Math.sin(fx.doorT/3*Math.PI)*.12:0);
@@ -276,7 +276,7 @@ export function makeWorld(parent,cfg,tier='light'){
   {const bf=baked.interior_foyer,ba=baked.alka_props;if(bf&&bf.nodes.shawl)bf.nodes.shawl.visible=!ba&&!!s.a&&s.a.shawl==='chair';
    if(ba&&bf&&bf.nodes.jhoola){const sr=ba.nodes.alka_shawl_rail;if(sr&&sr.parent!==bf.nodes.jhoola)bf.nodes.jhoola.attach(sr);}}
   props.applyAlka(s,fx,camera,dt,age);
-  fx.doorRoomY=baked.interior_back&&baked.interior_back.nodes.door_room?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
+  fx.doorRoomY=(baked.interior_room||baked.interior_back)?inn.room.rotation.y:0;props.apply(s,fx,camera,dt,age);
   /* ceiling dust: a burst of falling specks just in front of you (no allocations: one Points buffer) */
   if(fx.dustT>=0&&fx.dustT<2.2){if(!dust.visible){dust.visible=true;dust.position.set(s.x-Math.sin(yaw)*.9,0,s.z-Math.cos(yaw)*.9);}
    const P=dust.geometry.attributes.position,a=P.array;for(let i=0;i<DUSTN;i++){const sd=dustSeed[i],tt=Math.max(0,fx.dustT-sd*.5);a[i*3]=(sd*7.3%1-.5)*1.2+Math.sin(tt*3+i)*.04;a[i*3+1]=2.85-tt*tt*(.9+sd*.8)-tt*.2;a[i*3+2]=((sd*13.1)%1-.5)*1.2;}P.needsUpdate=true;dust.material.opacity=Math.min(1,(2.2-fx.dustT)*1.2)*.85;}

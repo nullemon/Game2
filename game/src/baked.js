@@ -195,7 +195,8 @@ export async function loadBaked(name) {
     t.flipY = false; t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true;
     lightmaps[g] = t;
   }));
-  const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href);
+  /* an HD file that isn't there (yet) falls back to the LIGHT one */
+  const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href).catch(e => { if (!hd) throw e; console.info('[baked] no HD file for', name, '- using LIGHT'); return loader.loadAsync(new URL(`${name}.glb`, BASE).href); });
   const root = gltf.scene, nodes = {}, bones = {};
   const animated = gltf.animations && gltf.animations.length > 0;
   root.traverse(o => {

@@ -1,0 +1,18 @@
+{
+ "scene": "characters_alka",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "characters_alka_hd.glb",
+ "speeds": {
+  "alka_walk": 0.9,
+  "alka_run": 2.4,
+  "alka_carry_bag": 0.85
+ },
+ "run_in_dist": 2.538,
+ "height": 1.493,
+ "seat": {
+  "chair_seat_y": 0.4,
+  "chair_hip_z": 0.1
+ }
+}

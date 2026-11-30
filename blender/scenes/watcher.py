@@ -1555,6 +1555,14 @@ def run(tier):
             previews(arm, tier)
         v8_previews(arm, tier)
         restyle_previews(arm, tier)
+        if os.environ.get('V8ONLY') == '1' and tier == 'hd':
+            # the essentials of the legacy previews: inspection face, lunge face, and the 2D scare face flash
+            import bpy
+            face_flash(arm)
+            A.play(arm, 'watcher_lunge', 24)
+            mh.qa_render(os.path.join(PREV, 'anim_watcher_lunge_face.png'), (0, 1.7, -1.45), (0, 1.62, -.5), lens=40, res=(540, 540), samples=24)
+            A.rest(arm)
+            mh.qa_render(os.path.join(PREV, 'anim_watcher_face.png'), (.0, 1.55, -.75), (0, 1.55, 0), lens=45, res=(540, 540), samples=24)
     if os.environ.get('NOEXPORT') == '1':
         return
     p = A.export('watcher', tier, [arm], extra_manifest=dict(speeds=V8_SPEED, ceiling='node origin = ceiling plane (body hangs below)',

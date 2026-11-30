@@ -37,7 +37,9 @@ function pose(f,anim,t,amp,id){
   const ph=t*(run?11:6.4);
   if(walk){const sw=run?.75:.45;f.legs[0].t.rotation.x=Math.sin(ph)*sw;f.legs[1].t.rotation.x=-Math.sin(ph)*sw;f.legs[0].sh.rotation.x=Math.max(0,-Math.sin(ph))*sw;f.legs[1].sh.rotation.x=Math.max(0,Math.sin(ph))*sw;
     f.arms[0].a.rotation.x=-Math.sin(ph)*sw*.8;f.arms[1].a.rotation.x=Math.sin(ph)*sw*.8;f.pel.position.y+=Math.abs(Math.sin(ph))*.03;if(run)f.torso.rotation.x=-.25;}
-  if(sit){f.pel.position.y=.47*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2;}f.arms[0].a.rotation.x=f.arms[1].a.rotation.x=-.5;f.arms[0].fo.rotation.x=f.arms[1].fo.rotation.x=-.6;
+  if(sit&&anim==='sit_floor'){f.pel.position.y=.13*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2.4;}}
+  else if(anim==='lighter'){f.pel.position.y=.13*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2.4;}f.arms[1].a.rotation.x=-1.2;f.arms[1].fo.rotation.x=-.9;}
+  else if(sit){f.pel.position.y=.47*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2;}f.arms[0].a.rotation.x=f.arms[1].a.rotation.x=-.5;f.arms[0].fo.rotation.x=f.arms[1].fo.rotation.x=-.6;
     if(anim==='sit_eat'){f.arms[1].a.rotation.x=-.9-.3*Math.max(0,Math.sin(t*2.2));f.arms[1].fo.rotation.x=-1.2;}}
   if(lie){f.root.rotation.x=-Math.PI/2;f.pel.position.y=.92*h;f.arms[0].a.rotation.z=.15;f.arms[1].a.rotation.z=-.15;f.torso.rotation.x=Math.sin(t*1.3)*.012;if(anim==='bed_relax'){f.neck.rotation.x=.5;f.arms[0].a.rotation.x=-2.6;f.arms[0].fo.rotation.x=-1.8;}}
   if(anim==='wave'){f.arms[1].a.rotation.z=-2.5;f.arms[1].fo.rotation.z=Math.sin(t*9)*.4;}
@@ -51,7 +53,7 @@ function pose(f,anim,t,amp,id){
   if(amp>.02){f.neck.rotation.x+=Math.sin(t*7.3)*.05*amp+.03*amp;f.neck.rotation.y+=Math.sin(t*2.9)*.06*amp;if(!sit&&!lie&&!walk)f.arms[0].fo.rotation.x=-.8-.3*Math.sin(t*3)*amp;}
   else if(!walk){f.torso.rotation.z=Math.sin(t*.8+id.length)*.01;f.neck.rotation.y+=Math.sin(t*.37+id.length)*.05;}
 }
-const FALLBACK={sit_eat:['sit_idle'],bed_relax:['lie_sleep','sit_idle'],run_in:['run','walk'],run:['walk'],stand_confused:['look_worried','idle'],look_worried:['idle'],carry_bag:['walk'],cook:['idle'],point:['talk','idle'],laugh:['talk','idle'],startled_jump:['look_worried','idle'],wave:['idle'],talk:['idle'],phone:['talk','idle']};
+const FALLBACK={sit_eat:['sit_idle'],sit_floor:['sit_idle'],lighter:['sit_floor','sit_idle'],bed_relax:['lie_sleep','sit_idle'],run_in:['run','walk'],run:['walk'],stand_confused:['look_worried','idle'],look_worried:['idle'],carry_bag:['walk'],cook:['idle'],point:['talk','idle'],laugh:['talk','idle'],startled_jump:['look_worried','idle'],wave:['idle'],talk:['idle'],phone:['talk','idle']};
 export function makeCast(scene){
   const root=new T.Group();scene.add(root);const figs={},glbs={},state={};
   for(const id of IDS){figs[id]=figure(LOOK[id]);root.add(figs[id].root);figs[id].root.visible=false;state[id]={x:0,z:0,y:0,yaw:0,anim:'idle',vis:false,t:0,car:null};}
@@ -70,11 +72,13 @@ export function makeCast(scene){
       obj.visible=c.vis;if(!c.vis){continue;}
       if(c.car&&carRoot&&!g){obj.position.set(c.car[0],c.car[1],c.car[2]);obj.rotation.set(0,c.car[3]||0,0);}else{obj.position.set(c.x,c.y||0,c.z);obj.rotation.set(0,c.yaw,0);}
       const a=speaker===id?amp:0;
-      if(g){const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,.25);const act=g.actor.actions[clip];if(act&&/walk/.test(clip))act.timeScale=c.speed?c.speed/1.0:1;
+      if(g){const fl=g.b.nodes[id+'_flame'];if(fl)fl.visible=c.anim==='lighter';const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,.25);const act=g.actor.actions[clip];if(act&&/walk/.test(clip))act.timeScale=c.speed?c.speed/1.0:1;
         if(!done.has(g.actor)){talk[0][0]=obj;talk[0][1]=a;talk[1][0]=null;g.actor.update(dt,talk);done.add(g.actor);}
         if(!clip||!g.actor.mixer){/* static glb: lie/sit by rotating the root */if(/lie|bed/.test(c.anim))obj.rotation.x=-Math.PI/2;}}
       else pose(f,c.anim,c.t,a,id);}
   }
   const vis=()=>{const o={};for(const id of IDS)o[id]=state[id].vis?(glbs[id]?'glb':'placeholder'):false;return o;};
-  return {state,apply,attach,release,vis,figs,get glb(){return Object.keys(glbs);}};
+  /** world position of a character's node (e.g. cousin2_flame) when its glb is loaded */
+  function nodePos(id,name,out){const g=glbs[id],n=g&&g.b.nodes[name];if(!n)return null;n.getWorldPosition(out);return out;}
+  return {state,apply,attach,release,vis,figs,nodePos,get glb(){return Object.keys(glbs);}};
 }
