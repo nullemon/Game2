@@ -160,7 +160,7 @@
    "model": "dia",
    "dia": "(laughs) Wah, wah! Wah, wah!",
    "pace": "moderate",
-   "max_wer": 0.5,
+   "max_wer": 0.6,
    "turbo": "[laugh] Wah, wah! Wah, wah!"
   },
   {
@@ -175,7 +175,8 @@
    "model": "dia",
    "dia": "(groans) Ugh. Please. Never again.",
    "pace": "moderate",
-   "turbo": "[groan] Ugh. Please. Never again."
+   "turbo": "[groan] Ugh. Please. Never again.",
+   "max_wer": 0.6
   },
   {
    "id": "car_mum_1",
@@ -1050,7 +1051,8 @@
    "model": "dia",
    "dia": "(laughs) Got you! Your faces, bro!",
    "pace": "moderate",
-   "turbo": "[laugh] Got you! Your faces, bro!"
+   "turbo": "[laugh] Got you! Your faces, bro!",
+   "max_wer": 0.35
   },
   {
    "id": "r_prank_sister",

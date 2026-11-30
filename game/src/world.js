@@ -8,7 +8,7 @@ import {makeProps} from './props.js';
 import {makeHouse} from './house.js';
 import {makeCast,IDS as CAST_IDS} from './cast.js';
 import {DYN,setPower,V8_SCENES} from './baked.js';
-import {MIRRORS,BACK_DZ,EYE} from './layout.js';
+import {MIRRORS,BACK_DZ,EYE,roomAt} from './layout.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -204,6 +204,19 @@ export function makeWorld(parent,cfg,tier='light'){
   {const inside=s.z<-.2&&!isCar,deep=s.z<-9||s.lvl===1;if(s.z>-5)api.nearFront=true;else if(s.z<-9)api.nearFront=false;
    /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) */
    const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
+  /* room culling for the big interior scenes (no occlusion culling on phones): only what can be seen from your room */
+  {const rm=isCar?'out':roomAt(s.x,s.z,s.lvl)||(s.z>-.2?'out':s.lvl===1?'roof':'hall'),door=s.roomOpen||s.roomAjar;
+   const SEE={out:['interior_living','interior_foyer','interior_hall_rooms'],living:['interior_living','interior_foyer','interior_hall_rooms'],
+    hall:['interior_living','interior_foyer','interior_hall_rooms','interior_dining_kitchen',...(door||s.z<-13?['interior_room','interior_back']:[])],
+    kitchen:['interior_dining_kitchen','interior_hall_rooms','interior_living','interior_foyer'],storage:['interior_dining_kitchen','interior_hall_rooms'],
+    guest:['interior_hall_rooms'],cousin2:['interior_hall_rooms'],parents:['interior_hall_rooms'],stairs:['interior_hall_rooms','rooftop','interior_dining_kitchen'],
+    room:['interior_room','interior_back','interior_hall_rooms'],roof:['rooftop','interior_hall_rooms']}[rm]||[];
+   for(const n of ['interior_living','interior_foyer','interior_hall_rooms','interior_dining_kitchen','interior_room','interior_back','rooftop'])if(baked[n])baked[n].root.visible=SEE.includes(n)||(n==='interior_hall_rooms');
+   api.room=rm;
+   /* and the family: nobody is drawn in a room you can't see into */
+   const RS={out:['out','living'],living:['living','hall','out'],hall:['hall','living','kitchen','guest','cousin2','parents','stairs','room'],kitchen:['kitchen','hall','living','storage'],storage:['storage','kitchen','hall'],
+    guest:['guest','hall'],cousin2:['cousin2','hall'],parents:['parents','hall'],stairs:['stairs','hall','roof'],room:['room','hall'],roof:['roof','stairs']}[rm]||null;
+   api.roomSees=RS;}
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
@@ -227,6 +240,7 @@ export function makeWorld(parent,cfg,tier='light'){
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   /* the v8 cast (placeholders or characters_*.glb), Cousin + Sister in the back seat during the drive */
   housev8.apply(s,fx,dt,age);cast.apply(dt,age,fx.speakerId,fx.amp,car.root);
+  {const RS=api.roomSees;if(RS)for(const id of CAST_IDS){const c=cast.state[id];if(!c.vis||c.car)continue;const where=roomAt(c.x,c.z,(c.y||0)>2?1:0)||(c.z>-.2?'out':'hall');if(!RS.includes(where)){const g=cast.nodeOf(id);if(g)g.visible=false;}}}
   /* the Watcher: Hunts (warn/pass/caught via watcher.js), encounters (fx.enc) and scripted appearances (fx.her:
      the bed lean, the end of the hall, the room, the chase). Fallback clips + procedural "wrong" limbs until the v8 clips ship. */
   {const w=fx.w,bw=baked.watcher,aw=actors.watcher,wr=bw&&(bw.nodes.watcher||bw.root),fig=props.fig;
@@ -324,6 +338,10 @@ export function makeWorld(parent,cfg,tier='light'){
  setupTier();
  const vis=()=>{const o={};const v=x=>{if(!x)return null;for(let p=x;p;p=p.parent)if(!p.visible)return false;return true;};
   const bc=baked.characters_car,bd=baked.characters_dad,bw=baked.watcher,bp=baked.props;o.mum=bc?v(bc.nodes.mum):null;o.driver=bc?v(bc.nodes.driver):null;o.dad=bd?v(bd.nodes.dad):null;o.watcher=bw?v(bw.root):null;o.props=bp?bp.root.visible:null;o.lamps=car.lamps[0].visible;o.carAnims=actors.characters_car?Object.keys(actors.characters_car.actions).length:0;o.carPlaying=actors.characters_car?actors.characters_car.playing('mum'):'';return o;};
- const api={cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ /** debug: visible meshes in the view frustum per source (for the draw-call budget) */
+ function drawStats(){const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),out={};
+  const count=(name,root)=>{let n=0;root.traverseVisible(o=>{if(o.isMesh||o.isSprite||o.isPoints||o.isLineSegments){if(!o.frustumCulled||(o.geometry&&(o.geometry.boundingSphere||o.geometry.computeBoundingSphere(),true)&&fr.intersectsObject(o)))n++;}});if(n)out[name]=n;};
+  for(const n in baked)count(n,baked[n].root);count('house(placeholder)',housev8.root);count('cast(placeholder)',cast.figs?{traverseVisible:f=>{for(const k in cast.figs)cast.figs[k].root.traverseVisible(f);}}:housev8.root);count('props(placeholder)',props.root);return out;}
+ const api={drawStats,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

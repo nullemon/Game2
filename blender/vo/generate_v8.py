@@ -185,6 +185,8 @@ def stage_tts(only=None, shard=(0, 1), models=("dia", "turbo", "cb")):
     order = {r["id"]: i for i, r in enumerate(LINES)}
     pri = {x: i for i, x in enumerate(DIA_PRIORITY)}
     todo.sort(key=lambda j: (j["model"] != "dia", pri.get(j["id"], 999) if j["model"] == "dia" else order.get(j["id"], 999), j["take"]))
+    if os.environ.get("VO8_REVERSE"):
+        todo.reverse()  # a second process working the same list from the other end
     print(f"[tts] {len(todo)} takes (shard {shard[0]}/{shard[1]})", flush=True)
     for j in todo:
         if take_path(j["id"], j["take"]).exists():
@@ -198,9 +200,20 @@ def stage_tts(only=None, shard=(0, 1), models=("dia", "turbo", "cb")):
 
 
 # ============================================================== SCORE
+NUMS = {"4": "four", "10": "ten", "11": "eleven", "5": "five", "3": "three", "2": "two", "1998": "nineteen ninety eight",
+        "2016": "twenty sixteen", "8": "eight", "30": "thirty", "ok": "okay", "kilometer": "kilometre", "gta": "gta",
+        "v": "five", "9": "nine", "1": "one"}
+
+
 def nwords(s):
-    s = s.replace("…", " ").replace("Bhaiya", "bhaiya")
-    return V2.nw(s)
+    import re
+    s = s.replace("…", " ").replace("%", " percent").replace("-", " ")
+    s = re.sub(r"(\d+)[.:](\d+)", r"\1 \2", s)
+    s = re.sub(r"\bMay 2016\b", "May twenty sixteen", s)
+    out = []
+    for w in V2.nw(s):
+        out += NUMS.get(w, w).split()
+    return out
 
 
 def stage_score(only=None):
@@ -237,6 +250,7 @@ def stage_score(only=None):
                                    sim=round(V2.spk_sim(a, str(VOICE[v]), sr), 3),
                                    **{q: round(x, 3) for q, x in m.items()}, **{q: round(x, 2) for q, x in pr.items()})
             d = dict(report[key])
+            d["wer"] = report[key]["wer"] = round(G.edit_distance(nwords(r["text"]), nwords(d["asr"])) / max(1, len(nwords(r["text"]))), 3)
             exp = expected_dur(r)
             ratio = d["dur"] / exp
             d["score"] = round(d["wer"] * 4.0 + max(0, 0.55 - ratio) * 3 + max(0, ratio - 1.8) * 1.5

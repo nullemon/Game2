@@ -216,15 +216,19 @@ export async function loadBaked(name) {
   /* the OFF data has its own exposure (manifest lm_scale_off / vc_scale_off) */
   const lmOff = (man.lm_scale_off ?? man.lm_scale ?? 4) / (man.lm_scale || 4), vcOff = (man.vc_scale_off ?? man.vc_scale ?? 3) / (man.vc_scale || 3);
   const baseOn = new Map(); root.traverse(o => { if (o.isMesh && o.material.userData.base) baseOn.set(o.material, { color: o.material.userData.base.color.clone(), lmi: o.material.userData.base.lmi }); });
+  const unused = new Set();
   function applyPower() {
+    unused.clear();
     for (const [o, on, off] of vcol) { o.geometry.attributes.color = isOn ? on : off; const b = baseOn.get(o.material); if (b) o.material.userData.base.color.copy(b.color).multiplyScalar(isOn ? 1 : vcOff); o.material.userData.dyn && (o.material.userData.dyn.uSelf.value = isOn ? 0 : 1); }
     if (offMaps) for (const o of lmMeshes) { const g = Object.keys(lightmaps).find(k => lightmaps[k] === o.material.lightMap || offMaps[k] === o.material.lightMap); if (!g || !offMaps[g]) continue;
-      o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; const b = baseOn.get(o.material); if (b) o.material.userData.base.lmi = b.lmi * (isOn ? 1 : lmOff); if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
+      const was = o.material.lightMap; o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; if (was && was !== o.material.lightMap) unused.add(was); const b = baseOn.get(o.material); if (b) o.material.userData.base.lmi = b.lmi * (isOn ? 1 : lmOff); if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
   }
   const pb = { power(on) { isOn = !!on; if (!isOn && hasOff && !offMaps && !offLoading) { offLoading = true;
       Promise.all(Object.entries(man[offKey]).map(async ([g, file]) => { const tx = await texLoader.loadAsync(new URL(file, BASE).href); tx.flipY = false; tx.channel = 1; tx.colorSpace = T.SRGBColorSpace; return [g, tx]; }))
-        .then(list => { offMaps = Object.fromEntries(list); applyPower(); }).catch(e => console.warn('[baked] off lightmaps', name, String(e))); }
-    applyPower(); } };
+        .then(list => { offMaps = Object.fromEntries(list); applyPower(); freeUnused(); }).catch(e => console.warn('[baked] off lightmaps', name, String(e))); }
+    applyPower(); freeUnused(); } };
+  /* only one lightmap set lives on the GPU at a time (ON or OFF): halves the HD texture memory */
+  function freeUnused() { for (const tx of unused) tx.dispose(); unused.clear(); }
   if (vcol.length || hasOff) { powered.add(pb); if (!POWER) pb.power(false); }
   const dispose = () => {
     powered.delete(pb); if (offMaps) for (const tx of Object.values(offMaps)) tx.dispose();

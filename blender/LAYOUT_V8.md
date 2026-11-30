@@ -213,9 +213,9 @@ Sign convention is the same as door_room: positive rotation.y opens the leaf awa
 | `fusebox` | (-0.69, 1.55, -14.60) | grey metal box on the left wall, faces +x; `fusebox_door` hinge on its +z edge |
 | `fuse_socket_1..3` | (-0.665, 1.62/1.52/1.42, -14.60) | sockets (empty / filled = toggle the `fuse_in_N` nodes) |
 | `fuse_in_1..3` | same | inserted fuse meshes, hidden by default |
-| `hall_bulb_1` | (0, 2.80, -7.00) | lit (pw_) |
-| `hall_bulb_2` | (0, 2.80, -11.20) | lit (pw_) |
-| `hall_bulb_3` | (0, 2.80, -15.80) | DEAD bulb (dark section, never lit) |
+| `hall_bulb_1` | (0, 2.62, -7.00) | lit (pw_bulb material, merged mesh, not a separate node) |
+| `hall_bulb_2` | (0, 2.62, -11.20) | lit (pw_bulb, merged) |
+| `hall_bulb_3` | (0, 2.62, -15.80) | DEAD bulb (dark section, never lit; merged) |
 | `switch_hall` | (0.69, 1.30, -5.70) | |
 ### Guest bedroom
 | node | pos | notes |

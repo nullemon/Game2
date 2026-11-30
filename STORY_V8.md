@@ -264,10 +264,13 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
 * **Cast** (`characters_<id>.glb`, ids `dad mom cousin sister alka cousin2`, or one `characters_family.glb`): a node named `<id>`
   (skinned root), clips `<id>_<clip>` from the list in the brief. Missing clips fall back (sit_eat→sit_idle, run_in→run→walk,
   stand_confused→look_worried→idle…). Until then: posable placeholder figures. Dad uses `characters_dad.glb` already.
-* **Watcher v8 clips** used by name: `watcher_ceiling_crawl` (placed at the ceiling spot y 2.90, NOT flipped — the fallback flips
-  `watcher_crouch` upside down), `watcher_head_snap`, `watcher_chase_run`, `watcher_face_close`, `watcher_reach`, `watcher_bed_lean`,
-  `watcher_floor_drag`, `watcher_wall_crawl`. Procedural "wrong limbs" are layered only on fallbacks.
-* **First-person hands**: `fp_hands.glb` with `hand_phone` / `hand_lighter` (attached to the camera; placeholder phone until then).
+* **Watcher v8 clips** (shipped, used by name): `watcher_ceiling_crawl` (node at the ceiling crawl spot, origin = ceiling plane), `watcher_head_snap`,
+  `watcher_chase_run` (time-scaled to her 3.55 m/s from the 3.2 m/s in watcher.json), `watcher_face_close`, `watcher_reach`, `watcher_bed_lean`,
+  `watcher_floor_drag`; `watcher_wall_crawl` is loaded but no encounter uses it yet. Fallbacks (flipped crouch, frozen lunge, procedural
+  wrong limbs) only run when a clip is missing. The restyle (nightgown, hollow eyes, head tilt) needs no code change.
+* **First-person hands**: `hands_fp.glb` (camera space); the `led` bone is the torch origin. A missing `_hd` file falls back to LIGHT.
+* **Cast** in game: `characters_dad`, `characters_alka`, `characters_cousin2` (uses `cousin2_sit_floor` / `cousin2_lighter` and the
+  `cousin2_flame` node as the lighter light) are live; the rest are placeholders until their GLBs land.
 * **Environment**: the five LAYOUT_V8 scenes stream by zone (living/dining/hall/room/roof) when their json exists; meanwhile
   interior_foyer = living room, interior_back shifted by −10.5 = THE ROOM, the rest is placeholder geometry from layout.js.
   Power: `lightmaps_off(_hd)` swapped at the cut, `COLOR_1` vertex colours, `pw_*` glows follow the power, `win_*` don't.

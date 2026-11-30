@@ -1,0 +1,18 @@
+{
+ "scene": "characters_mom",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "characters_mom_hd.glb",
+ "speeds": {
+  "mom_walk": 0.9,
+  "mom_run": 2.4,
+  "mom_carry_bag": 0.85
+ },
+ "run_in_dist": 2.538,
+ "height": 1.51,
+ "seat": {
+  "chair_seat_y": 0.4,
+  "chair_hip_z": 0.1
+ }
+}

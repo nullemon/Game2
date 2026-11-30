@@ -80,5 +80,6 @@ export function makeCast(scene){
   const vis=()=>{const o={};for(const id of IDS)o[id]=state[id].vis?(glbs[id]?'glb':'placeholder'):false;return o;};
   /** world position of a character's node (e.g. cousin2_flame) when its glb is loaded */
   function nodePos(id,name,out){const g=glbs[id],n=g&&g.b.nodes[name];if(!n)return null;n.getWorldPosition(out);return out;}
-  return {state,apply,attach,release,vis,figs,nodePos,get glb(){return Object.keys(glbs);}};
+  const nodeOf=id=>glbs[id]?glbs[id].node:figs[id].root;
+  return {state,apply,attach,release,vis,figs,nodePos,nodeOf,get glb(){return Object.keys(glbs);}};
 }

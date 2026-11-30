@@ -154,8 +154,8 @@ function chJourney(){
  /* the family in the car: Dad driving, Mom in front (characters_car), Cousin + Sister in the back with you */
  const c=C();Object.assign(c.cousin,{vis:true,car:[-.64,.22,1.12,-.15],anim:'sit_idle'});Object.assign(c.sister,{vis:true,car:[.6,.22,1.12,.15],anim:'sit_idle'});
  const L=id=>vo.length(id);let t=4.6;const cues=[];const cue=(id,gap=.35)=>{cues.push([t,id]);t+=L(id)+gap;};
- cue('car_flash_dad',.8);cue('car_snack_mom');cue('car_sing_cousin',.2);cue('car_sing_sister',.5);cue('car_shayari_cousin',.2);cue('car_shayari_sister',.9);
- const skip=t;t+=3.2;cue('car_dad_late',1.2);s.rideLen=Math.max(CONFIG.story.drive,t+1);s.skipAt=skip;s.rideCues=cues;
+ cue('car_flash_dad',.8);cue('car_snack_cousin',.2);cue('car_snack_sister',.3);cue('car_snack_mom',.6);cue('car_sing_cousin',.2);cue('car_sing_sister',.6);cue('car_shayari_cousin',.2);cue('car_shayari_dad',.2);cue('car_shayari_sister',.9);
+ const skip=t;t+=3.2;cue('car_mum_1',.4);cue('car_dad_late',1.2);s.rideLen=Math.max(CONFIG.story.drive,t+1);s.skipAt=skip;s.rideCues=cues;
  showCard(0,vo.entry('n_ch0').text,4.2);voice('n_ch0');
 }
 function chArrival(fresh){
@@ -179,7 +179,7 @@ function chEvening(fresh){
  if(fresh){prep(2);place(s,'evening');yaw=tyaw=0;}
  setPhase(s,'chores');s.cp='evening';F.power=1;s.frontOpen=true;
  put('alka',-3.7,-8.7,0,'cook');put('cousin',3.6,-3.2,-Math.PI/2,'idle');put('sister',3.3,-4.25,Math.PI,'sit_idle');put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);
- run('evening',[()=>{showCard(-1,{title:'',text:vo.entry('n_enter').text},5.2);},['n_enter'],()=>{showCard(2,vo.entry('n_ch2').text,4);},'n_ch2',()=>{hideCard();},.6,['eve_alka_bags',{x:-3.7,z:-8.7}],.6,['eve_cousin_charger',{x:3.6,z:-3.2}]]);
+ run('evening',[()=>{showCard(-1,{title:'',text:vo.entry('n_enter').text},5.2);},['n_enter'],()=>{showCard(2,vo.entry('n_ch2').text,4);},'n_ch2',()=>{hideCard();},.6,['eve_alka_bags',{x:-3.7,z:-8.7}],['eve_alka_table',{x:-3.7,z:-8.7}],.6,['eve_cousin_charger',{x:3.6,z:-3.2}]]);
  /* heavy: a low pressure tone, the heartbeat barely there */
  heartLevel=.25;audio.play('pressure');
 }
@@ -187,8 +187,8 @@ function chDinner(fresh){
  if(fresh)prep(3);
  setPhase(s,'dinner');s.cp='dinner';F.power=1;s.seated=true;yaw=tyaw=place(s,'dinner');pitch=tpitch=-.25;F.eye=1.15;
  put('cousin',-2.9,-7.55,0,'sit_eat');put('sister',-2.9,-5.95,Math.PI,'sit_eat');put('alka',-3.9,-6.4,-Math.PI/2+.4,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');
- run('dinner',[1,'din_cousin_trip','din_sister_trip',.6,'din_cousin_joke','din_sister_nonsense',()=>{audio.play('laugh_all',{x:-2.6,z:-6.8});C().cousin.anim='laugh';C().sister.anim='laugh';soundLine('din_laugh');},2.2,()=>{C().cousin.anim='sit_eat';C().sister.anim='sit_eat';},['din_alka_serve',{x:-3.9,z:-6.4}],()=>()=>s.eat>=3,
-  .5,()=>{/* clear your plate */s.seated=false;F.eye=EYE;s.carrying='plate';s.z=-8.0;pitch=tpitch=0;yaw=tyaw=Math.PI/2+.3;setPhase(s,'clear');}]);
+ run('dinner',[()=>{showCard(3,vo.entry('n_ch3').text,3.6);},'n_ch3',()=>hideCard(),.6,'din_sister_trip','din_cousin_trip','din_you_trip',.6,'din_cousin_joke','din_sister_nonsense',()=>{audio.play('laugh_all',{x:-2.6,z:-6.8});C().cousin.anim='laugh';C().sister.anim='laugh';soundLine('din_laugh');},2.2,()=>{C().cousin.anim='sit_eat';C().sister.anim='sit_eat';},['din_alka_serve',{x:-3.9,z:-6.4}],()=>()=>s.eat>=3,
+  .5,['din_alka_plate',{x:-3.9,z:-6.4}],()=>{/* clear your plate */s.seated=false;F.eye=EYE;s.carrying='plate';s.z=-8.0;pitch=tpitch=0;yaw=tyaw=Math.PI/2+.3;setPhase(s,'clear');}]);
 }
 function toC2(){setPhase(s,'toC2');run('toc2',['din_cousin_go',()=>{walk('cousin',[[-1.4,-6.7],[0,-7.2],[0,-10.2],[1.6,-10.3],[2.7,-12.0]],1.3,'sit_idle',-Math.PI/2);walk('sister',[[-1.4,-6.7],[0,-7.4],[0,-10.0],[1.6,-10.1],[2.9,-10.0]],1.2,'sit_idle',-Math.PI/2+.6);}]);}
 const TOPICS=[['games','Games'],['cars','Cars'],['phones','Smartphones'],['movies','Movies']];
@@ -207,15 +207,15 @@ function powerCut(){
  hushVoice();audio.play('click',{x:.86,z:-10.85});F.power=0;blackT=1.5;audio.play('thunder');HAPTICS.heavy();
  run('cut',[1.5,()=>{audio.play('lighter',{x:3.6,z:-11.55});F.lighter=true;C().cousin2.anim='lighter';},.8,['r_c2_power',{x:3.6,z:-11.2}],'r_cousin_perfect',['r_c2_start',{x:3.6,z:-11.2}],.4,
   ['r_cousin_story'],()=>{audio.play('laugh_all',{x:3,z:-11.3});C().cousin.anim='laugh';C().sister.anim='laugh';},1.8,()=>{C().cousin.anim='sit_floor';C().sister.anim='sit_floor';
-   choose('Your turn. Tell them…',[{label:'The woman who knocks three times'},{label:'Someone on the roof every night'},{label:'Your name, whispered at night'}],i=>{s.story=i+1;});return ()=>!!s.story;},
+   choose('Your turn. Tell them…',[{label:'The well where someone counts at night'},{label:'The woman on the highway'},{label:'The boy whose family vanished'}],i=>{s.story=i+1;});return ()=>!!s.story;},
   ()=>voice('r_you_story_'+'abc'[s.story-1]),()=>()=>!speaking(),1.0,()=>{audio.silence(1.2);},
   ['r_c2_story',{x:3.6,z:-11.2}],1.6,
   /* the prank: Cousin, not the ghost */
-  ()=>{voice('r_prank_shout',{x:2.7,z:-12.05});audio.play('boo',{x:2.7,z:-12.05});audio.play('sting',{gain:settings.jumpscares?.7:.35});shake(.03,.3);C().sister.anim='startled_jump';HAPTICS.heavy();},1.0,'r_prank_sister',()=>{audio.play('laugh_all',{x:3,z:-11.3});C().sister.anim='sit_floor';C().cousin.anim='laugh';},2.6,
+  ()=>{voice('r_prank_shout',{x:2.7,z:-12.05,cut:true});audio.play('boo',{x:2.7,z:-12.05});audio.play('sting',{gain:settings.jumpscares?.7:.35});shake(.03,.3);C().sister.anim='startled_jump';HAPTICS.heavy();},1.0,['r_prank_got',{x:2.7,z:-12.05}],'r_prank_sister',()=>{audio.play('laugh_all',{x:3,z:-11.3});C().sister.anim='sit_floor';C().cousin.anim='laugh';},2.6,
   /* one sound nobody in the room made: a single knock from the hallway */
   ()=>{C().cousin.anim='sit_floor';audio.silence(1.6);},1.6,()=>{audio.play('wallknock',{x:.6,z:-10.2,vol:1.1});C().cousin.anim='look_worried';C().sister.anim='look_worried';},1.4,['r_knock_c2',{x:3.6,z:-11.2}],'c2_wind',()=>{audio.play('laugh_all',{x:3,z:-11.3});},2.0,
   /* falling asleep */
-  ()=>{C().sister.anim='lie_sleep';C().sister.y=.0;voice('you_sleepy');s.blinks=0;return 1;},sleepy]);
+  ['r_sister_sleep',{x:2.9,z:-10}],()=>{C().sister.anim='lie_sleep';C().sister.y=.0;voice('you_sleepy');s.blinks=0;return 1;},sleepy]);
 }
 function sleepy(){/* the eyes keep closing; tap to keep them open twice, then sleep wins */
  F.sleep=s.age;choose('Keep your eyes open',[{label:'Stay awake'}],()=>{s.blinks++;F.sleep=s.age+.4;if(s.blinks<2)later(2.6,sleepy);else later(2.2,fallAsleep);});
@@ -248,12 +248,12 @@ function chRoom(fresh){
  setPhase(s,'room');s.cp='room';F.torch=1;F.power=0;s.roomAjar=true;s.r.on=false;
  run('room',[()=>{audio.play('room',{x:0,z:-18.1,gain:1.2});s.roomOpen=true;},2.2,()=>()=>s.z<-18.9,
   /* inside: the torch dims, the cold drops, a gust; you can't move */
-  ()=>{s.frozen=true;F.cold=1;F.torchFlick=1.5;audio.play('wind',{gain:1.2});F.lean=.04;later(1.2,()=>{F.lean=0;});audio.silence(2.5);heartLevel=.5;},2.0,
+  ()=>{s.frozen=true;F.cold=1;F.torchFlick=1.5;soundLine('room_you_breath');audio.play('wind',{gain:1.2});F.lean=.04;later(1.2,()=>{F.lean=0;});audio.silence(2.5);heartLevel=.5;},2.0,
   ()=>{s.roomSlam=false;s.roomAjar=true;s.roomOpen=false;fxT.door=s.age;audio.play('floorcreak',{x:0,z:-18.2});},1.4,
   ()=>{soundLine('g_whisper_1','whisper',{x:1.8,z:-22.3,gain:.8});},2.6,()=>{audio.silence(2);heartLevel=.8;},2.2,
   ()=>{soundLine('g_whisper_2','whisper',{x:s.x+.35,z:s.z-.2,gain:1.1});heartLevel=1;},1.8,
   /* she is right there in the torchlight */
-  ()=>{F.torchFlick=0;F.her={vis:true,x:0,z:s.z-2.0,y:0,yaw:0,anim:'stand',t:0};audio.play('sting',{gain:.9});HAPTICS.heavy();},1.3,
+  ()=>{F.torchFlick=0;F.her={vis:true,x:0,z:s.z-2.0,y:0,yaw:0,anim:'stand',t:0};audio.play('sting',{gain:.9});HAPTICS.heavy();later(.5,()=>voice('room_you_whimper',{cut:true}));},1.3,
   ()=>{F.torchFlick=1.2;},.5,()=>{if(settings.jumpscares){F.her={vis:true,x:0,z:s.z-1.0,y:0,anim:'face',dist:.5,t:0};audio.play('sting_big',{gain:1.1});shake(.05,.5);}else F.her={vis:true,x:0,z:s.z-1.4,y:0,anim:'stand',t:0};},.6,
   ()=>{F.her=null;F.torchFlick=0;s.frozen=false;say('','Step back…',2.4,true);s.backFrom=s.z;},()=>()=>s.z>s.backFrom+.35,
   ()=>{audio.play('bare_step',{x:0,z:-18.4,vol:1});later(.4,()=>audio.play('bare_step',{x:0,z:-18.3,vol:1}));soundLine('watcher_breath','coldbreath',{x:0,z:-18.2});},1.0,startChase]);
@@ -312,7 +312,7 @@ function event(e){if(!e)return;
  case 'inside':chapter(2);break;
  case 'bag_up':audio.play('cloth_rustle');HAPTICS.tap();break;
  case 'bag_down':audio.play('cloth_rustle',{x:2.9,z:-7.2});audio.play('floorcreak',{x:2.9,z:-7.2,gain:.5});if(s.bags>=3)say('You','That’s all the luggage.',2.2);break;
- case 'photo':audio.play('photo');voice('you_photo');later(.2,()=>{/* the photo glimpse: her, in its glass, for a moment */if(s.ch===2){ectx.yaw=yaw;ENC.startType(s,s.e,ectx,encEmit,'reflection');}});break;
+ case 'photo':audio.play('photo');run('photo',['eve_you_photo','you_photo_again']);later(.2,()=>{/* the photo glimpse: her, in its glass, for a moment */if(s.ch===2){ectx.yaw=yaw;ENC.startType(s,s.e,ectx,encEmit,'reflection');}});break;
  case 'photo_again':audio.play('photo');voice('you_photo_again');break;
  case 'photo_night':audio.play('photo');voice('mid_you_photo');later(.3,()=>audio.play('sting',{gain:.4}));s.photoMoved=true;break;
  case 'box_1':case 'box_2':case 'box_3':case 'box_4':case 'box_5':audio.play(['cloth_rustle','lockrattle','photo','floorcreak','page'][+e.slice(-1)-1],{x:s.x,z:s.z-.5});voice(bags[boxLine++%4]);break;
@@ -343,20 +343,21 @@ function talkTo(id){
 }
 function wakeTry(e){const [, who,n]=e.split('_'),c=C()[who];voice({cousin:['mid_you_hey','mid_you_getup','mid_you_wakeup'],sister:['mid_you_heygetup','mid_you_comeon','mid_you_wakeup']}[who][+n-1]);
  if(+n===2){shake(.015,.4);c.y=.52;later(.3,()=>{c.y=.5;});audio.play('cloth_rustle',{x:c.x,z:c.z});}
- if(+n===3){audio.play('alarm',{x:s.x,z:s.z});later(1.6,()=>say('You','Nothing. Not even a twitch.',2.4));}
+ if(+n===3){audio.play('alarm',{x:s.x,z:s.z});if(who==='sister'){/* she talks… with her eyes shut, not moving */later(2.2,()=>{voice('mid_sister_awake',{x:c.x,z:c.z+1,gain:.7});later(vo.length('mid_sister_awake')+.8,()=>say('You','She\u2019s still asleep. She didn\u2019t even open her eyes.',2.8));});}else later(1.6,()=>say('You','Nothing. Not even a twitch.',2.4));}
  /* her: Sister's voice from the kitchen, while Sister sleeps right here */
  if(who==='sister'&&+n===2&&!s.sisterCalled){s.sisterCalled=true;later(vo.length('mid_you_comeon')+1.4,()=>{voice('mid_sister_kitchen',{x:-3.6,z:-8.4,gain:.8});later(vo.length('mid_sister_kitchen')+1,()=>voice('mid_you_notsister'));});}
 }
 let emptyLine=0;
-function searched(r){if(r==='roof'){voice('mid_you_roof_empty');later(3.4,()=>{soundLine('child_giggle','giggle',{x:1.45,z:-21.55,gain:1});later(1.6,()=>voice('you_who'));});}
- else voice(emptyLine++%2?'mid_you_nobody':'mid_you_empty');
+function searched(r){if(r==='roof'){voice('mid_you_roof_empty');later(3.4,()=>{if(!soundLine('mid_child_tank','',{x:1.45,z:-21.55,gain:1}))soundLine('child_giggle','giggle',{x:1.45,z:-21.55,gain:1});later(1.6,()=>voice('you_who'));});}
+ else voice(r==='kitchen'?'mid_you_kitchen':r==='cousin2'?'mid_you_c2room':emptyLine++%2?'mid_you_nobody':'mid_you_empty');
+ if(searchedCount(s)===3)later(4,()=>voice('mid_you_where'));
  refreshChecks(true);
  if(searchedCount(s)===2&&s.a.phone==='idle'){later(6,()=>{if(ALKA.ring(s,s.a)){phoneH=audio.handle('landline',{x:1.9,z:-4.98,loop:true});if(!phoneH)audio.play('landline',{x:1.9,z:-4.98});}});}}
 let phoneH=null;
 function answerPhone(){if(s.a.phone!=='ringing')return;s.a.phone='done';s.landline=false;if(phoneH){phoneH.stop(.05);phoneH=null;}audio.play('handle',{x:1.9,z:-4.98,vol:.6});
  later(1.8,()=>{soundLine('watcher_breath','coldbreath',{pan:.25,gain:1});});later(5.6,()=>{if(!speaking())voice('you_nothing');});ENC.bump(s.e,.15);}
 function hideIn(){s.frozen=true;s.hideFrom={x:s.x,z:s.z,yaw};if(s.hidden==='bed'){s.x=1.7;s.z=-6.55;F.eye=.22;pitch=tpitch=.05;}else{s.x=3.5;s.z=-8.92;F.eye=1.5;yaw=tyaw=0;pitch=tpitch=-.05;audio.play('handle',{x:3.5,z:-9});}
- audio.play('cloth_rustle',{x:s.x,z:s.z});breathEl.hidden=false;eyesPrompt('Hold your breath','Hold · not too long');if(!s.hideSaid){s.hideSaid=true;later(.6,()=>voice('mid_you_nobreathe'));}refresh(true);}
+ audio.play('cloth_rustle',{x:s.x,z:s.z});breathEl.hidden=false;eyesPrompt('Hold your breath','Hold · not too long');later(.4,()=>voice(s.hideSaid?'mid_you_nobreathe':'mid_you_hide'));s.hideSaid=true;refresh(true);}
 function unhide(){if(!s.hidden)return;s.hidden='';s.frozen=false;const h=s.hideFrom;s.x=h.x;s.z=h.z;F.eye=EYE;breathEl.hidden=true;if(!WATCH.active(s.w))eyesBox.hidden=true;audio.play('cloth_rustle',{x:s.x,z:s.z});refresh(true);}
 function fuseEvent(){
  /* the fuses go in; the lights come back — and she is standing at the end of the hall; then everything blows */
@@ -444,7 +445,7 @@ function fakeOut(e){
  case 'above':audio.play('above');break;
  case 'whisper':soundLine('name_whisper','whisper',behind());break;
  case 'giggle':soundLine('child_giggle','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
- case 'footprints':{const fx=-Math.sin(yaw),fz=-Math.cos(yaw);world.house.footprints(s.x,s.z,fx,fz,s.age,1.3);audio.play('drip',{x:s.x+fx*2,z:s.z+fz*2});break;}
+ case 'footprints':{const fx=-Math.sin(yaw),fz=-Math.cos(yaw);world.house.footprints(s.x,s.z,fx,fz,s.age,1.3);audio.play('drip',{x:s.x+fx*2,z:s.z+fz*2});if(!s.fpSaid){s.fpSaid=true;later(1.5,()=>{if(!speaking())voice('mid_you_footprints');});}break;}
  case 'doorslams':if(roomAt(s.x,s.z,s.lvl)==='hall')doorSlams();else audio.play('door_slam_far',{x:0,z:-12});break;
  case 'rocker':audio.play('rockcreak',{x:-3.75,z:-3.45,gain:1});break;
  case 'breath':soundLine('watcher_breath','coldbreath',behind(1.1));break;
@@ -469,7 +470,7 @@ function encEmit(ev,d){
  case 'seen':if(s.e.type==='lookaway'){audio.play('heartbeat_one');F.torchFlick=.6;}break;
  case 'move':audio.play('bare_step',{x:s.e.x,z:s.e.z,vol:.6});if(s.e.type==='tvstatic')audio.play('static_burst',{x:4.8,z:-3.55});break;
  case 'snap':audio.play('snap',{x:s.e.x,z:s.e.z});audio.play('sting',{gain:settings.jumpscares?.9:.4});break;
- case 'hiss':audio.play('hiss_back',{x:d.x,z:d.z});break;
+ case 'hiss':soundLine('g_hiss','hiss_back',{x:d.x,z:d.z});break;
  case 'torchout':F.torchFlick=.6;audio.play('click',{gain:.3});later(.5,()=>soundLine('watcher_breath','coldbreath',{x:s.x-Math.sin(yaw)*.8,z:s.z-Math.cos(yaw)*.8,gain:1}));break;
  case 'torchback':if(d.close){audio.play('sting_big',{gain:1});shake(.05,.4);HAPTICS.heavy();}else audio.play('sting',{gain:.5});break;
  case 'tv':audio.play('static_burst',{x:4.8,z:-3.55});break;
@@ -700,7 +701,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  pause(){if(page==='game')surface('pause');},resume(){if(page==='pause')surface('game');},lives(n){s.lives=n;livesHud();},
  _pose(x,z,lvl=0){s.x=x;s.z=z;s.lvl=lvl;s.y=lvl?3.3:0;},_set(o){Object.assign(s,o);},F:()=>({...F,her:!!F.her}),
  seed(n){rand=seeded(n);},voice(id){return voice(id);},dialog(){return chatter.hidden?'':chatter.textContent;},
- gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
+ draws(){return world.drawStats();},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
  fx(){const o={...world.fx};o.w=o.w&&o.w.state;o.enc=o.enc&&o.enc.type;o.her=o.her&&o.her.anim;o.lighter=!!o.lighter;o.lantern=!!o.lantern;return o;},
  jumpscares(v){settings.jumpscares=!!v;},unlockAudio(){audio.unlock();},targets:()=>targets
 }});
