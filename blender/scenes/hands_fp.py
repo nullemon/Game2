@@ -63,7 +63,7 @@ def build(tier):
     td = F.thumb_dir(rig, s, c0)
     L = nrm(td - N * td.dot(N))                   # phone long axis = the thumb side (up)
     Wd = np.cross(N, L)
-    c = c0 + N * (PH[2] / 2 + .05) + nrm(hdw - N * hdw.dot(N)) * .30
+    c = c0 + N * (PH[2] / 2 + .05) - nrm(hdw - N * hdw.dot(N)) * .22
     # clearance against the PALM only (the fingers are meant to wrap round the edge)
     pw = W[body.vmap, rig.bi['hand_r']] if hasattr(body, 'vmap') else rig.asset_weights(body)[:, rig.bi['hand_r']]
     rel = pos - c
@@ -121,8 +121,8 @@ def build(tier):
     gl['kind'] = 'glow'
     # torch bloom: a soft disc behind the phone at the LED, peeking over the top edge toward the eye (node fp_phone_flare)
     fl = []
-    for k, (r, st) in enumerate(((.30, 1.2), (.18, 3.0))):
-        hv, hf, _ = mh.ellipsoid(led_p - N * (.03 + .01 * k) + L * .08, r, r, .004, 16, 4, frame(L, Wd))
+    for k, (r, st) in enumerate(((.16, 2.0),)):
+        hv, hf, _ = mh.ellipsoid(led_p - N * .03 + L * .06, r, r, .004, 16, 4, frame(L, Wd))
         fm = mh.flat_material(f'phone_flare{k}', (1, 1, 1), emit=(1.0, .96, .88), strength=st)
         fl.append(mh.make_mesh(f'fp_flare{k}', xf(mh.to_game(hv)), hf, mat=fm))
     flare = bl.join(fl, 'fp_phone_flare')
