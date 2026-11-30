@@ -243,6 +243,8 @@ export function makeWorld(parent,cfg,tier='light'){
   const bc=baked.car;if(bc&&bc.nodes.wiper)bc.nodes.wiper.rotation.z=car.wi.rotation.z;
   /* the v8 cast (placeholders or characters_*.glb), Cousin + Sister in the back seat during the drive */
   housev8.apply(s,fx,dt,age);cast.apply(dt,age,fx.speakerId,fx.amp,car.root);
+  {const bc=baked.characters_car,ac=actors.characters_car;if(isCar&&bc)for(const id of ['cousin','sister']){const n=bc.nodes[id];if(!n)continue;n.visible=true;const g=cast.nodeOf(id);if(g&&cast.state[id].car)g.visible=false;if(ac&&!ac.play(fx.speakerId===id?`${id}_talk`:`${id}_idle`))ac.play(`${id}_idle`);}
+   else if(bc)for(const id of ['cousin','sister'])if(bc.nodes[id])bc.nodes[id].visible=false;}
   {const RS=api.roomSees;if(RS)for(const id of CAST_IDS){const c=cast.state[id];if(!c.vis||c.car)continue;const where=roomAt(c.x,c.z,(c.y||0)>2?1:0)||(c.z>-.2?'out':'hall');if(!RS.includes(where)){const g=cast.nodeOf(id);if(g)g.visible=false;}}}
   /* the Watcher: Hunts (warn/pass/caught via watcher.js), encounters (fx.enc) and scripted appearances (fx.her:
      the bed lean, the end of the hall, the room, the chase). Fallback clips + procedural "wrong" limbs until the v8 clips ship. */
@@ -345,6 +347,6 @@ export function makeWorld(parent,cfg,tier='light'){
  function drawStats(){const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),out={};
   const count=(name,root)=>{let n=0;root.traverseVisible(o=>{if(o.isMesh||o.isSprite||o.isPoints||o.isLineSegments){if(!o.frustumCulled||(o.geometry&&(o.geometry.boundingSphere||o.geometry.computeBoundingSphere(),true)&&fr.intersectsObject(o)))n++;}});if(n)out[name]=n;};
   for(const n in baked)count(n,baked[n].root);count('house(placeholder)',housev8.root);count('cast(placeholder)',cast.figs?{traverseVisible:f=>{for(const k in cast.figs)cast.figs[k].root.traverseVisible(f);}}:housev8.root);count('props(placeholder)',props.root);return out;}
- const api={drawStats,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ const api={drawStats,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasLean(){return !!(actors.watcher&&actors.watcher.has('watcher_bed_lean'));},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

@@ -114,10 +114,10 @@ def watcher_skin_texture(h, rig, size):
     lin *= (1 - .8 * sock)[..., None]
     if WET:
         # v8 restyle: big black hollow pits, smudged outward into dark rings
-        e2 = ((x - .31) / .44) ** 2 + ((y - 7.17) / .34) ** 2
-        pit = mh.smoothstep(1.35, .25, e2) * mh.smoothstep(.45, .8, z)
-        smudge = mh.blur(pit, max(1, size // 256)) * (.85 + .3 * n1)
-        lin *= (1 - .93 * np.clip(smudge * 1.15, 0, 1))[..., None]
+        e2 = ((x - .31) / .50) ** 2 + ((y - 7.16) / .42) ** 2
+        pit = mh.smoothstep(1.45, .2, e2) * mh.smoothstep(.4, .8, z)
+        smudge = mh.blur(pit, max(1, size // 160)) * (.85 + .3 * n1)
+        lin *= (1 - .97 * np.clip(smudge * 1.25, 0, 1))[..., None]
         # sunken cheeks: a soft shadow under the cheekbones
         ck = ((x - .52) / .22) ** 2 + ((y - 6.78) / .22) ** 2
         lin *= (1 - .32 * mh.smoothstep(1.2, .1, ck) * mh.smoothstep(.4, .9, z))[..., None]
@@ -131,7 +131,7 @@ def watcher_skin_texture(h, rig, size):
         under = mh.smoothstep(1.25, .1, ue) * mh.smoothstep(.5, .8, z)
         lin *= (1 - .62 * under)[..., None]
         lin = lin * (1 - under[..., None] * .3) + under[..., None] * .3 * lin * np.array([.75, .6, .85])
-        lin *= (1 - .8 * lips)[..., None]
+        lin *= (1 - .93 * lips)[..., None]
         streak = mh.smoothstep(.05, .0, np.abs(x - .24 - .04 * (6.62 - y))) * mh.smoothstep(6.68, 6.6, y) * mh.smoothstep(6.05, 6.35, y)
         lin *= (1 - .55 * streak * (z > .9))[..., None]
     try:
@@ -177,7 +177,7 @@ def watcher_skin_texture(h, rig, size):
     return mh.save_img(l2s(lin), f'watcher_skin_{size}')
 
 
-GOWN = (.72, .70, .61)       # sRGB off-white (yellowed) cotton
+GOWN = (.88, .88, .86)       # sRGB near-white cotton (the brightest thing in a dark corridor)
 
 
 def gown_cloth(size, wet, n2, seed=71):
@@ -186,10 +186,8 @@ def gown_cloth(size, wet, n2, seed=71):
     cr = mh.noise2((size, size // 6), size / 48, seed=seed, octaves=2)
     from PIL import Image
     cr = np.asarray(Image.fromarray(cr).resize((size, size), Image.BICUBIC))
-    out = base * (.78 + .3 * wet)[..., None] * (1 - .22 * mh.smoothstep(.5, .75, cr))[..., None]
-    stain = mh.smoothstep(.62, .75, mh.noise2((size, size), size / 14, seed=seed + 1, octaves=3))
-    out = out * (1 - stain[..., None] * .35) + stain[..., None] * .35 * s2l(np.array((.30, .28, .22), np.float32))
-    return out
+    out = base * (.92 + .1 * wet)[..., None] * (1 - .12 * mh.smoothstep(.5, .75, cr))[..., None]
+    return out * np.array([.97, .985, 1.0])          # faintly blue-grey
 
 
 def gown_top_mask(h, rig, Ph, size):
@@ -219,7 +217,11 @@ def gown_texture(size, v_sash, seed=9):
     out *= (1 + .05 * np.sin(u * W * 1.3))[..., None]
     # long vertical folds
     fold = .5 + .5 * np.sin(u * 2 * np.pi * 9 + 2.0 * n2)
-    out *= (.86 + .18 * fold)[..., None]
+    fold2 = .5 + .5 * np.sin(u * 2 * np.pi * 23 + 3.0 * n2 + v * 4)
+    out *= (.76 + .2 * fold + .06 * fold2)[..., None]
+    # a little grime only toward the lower half
+    stain = mh.smoothstep(.62, .78, mh.noise2((H, W), size / 14, seed=seed + 3, octaves=3)) * mh.smoothstep(.55, .15, v)
+    out = out * (1 - stain[..., None] * .3) + stain[..., None] * .3 * s2l(np.array((.32, .30, .25), np.float32))
     # sash: a grey-beige cloth band with a darker edge
     sb = mh.smoothstep(.028, .022, np.abs(v - v_sash))
     sc = s2l(np.array((.42, .40, .35), np.float32)) * (.8 + .3 * wet)[..., None]
@@ -306,7 +308,7 @@ def strand_texture(w=512, h=1024, seed=5):
             xi = np.clip(np.round(xs).astype(int), 0, cw - 1)[:, 0] + c * cw
             ys = np.arange(h)
             m = vv[:, 0] < length
-            fade = np.clip((length - vv[:, 0]) / .12, 0, 1)
+            fade = np.clip((length - vv[:, 0]) / (.3 if WET else .12), 0, 1)
             val = fade * rng.uniform(.7, 1.0)
             for dx, f in ((0, 1.0), (1, .55), (-1, .35)):
                 xx = np.clip(xi + dx, c * cw, c * cw + cw - 1)
@@ -393,7 +395,7 @@ def build_body(tier):
     hm = mh.tex_material(f'watcher_hair_{tier}', htex, alpha=True, double=True, rough=.25)
     P.add('hair', hair, hm)
     eyes = mh.fit(f'data/eyes/{T["eyes"]}/{T["eyes"]}.mhclo', h)
-    P.add('eyes', eyes, mh.tex_material(f'watcher_eyes_{tier}', eye_texture(T['eye']), alpha=True, rough=.1, spec=.6))
+    P.add('eyes', eyes, mh.tex_material(f'watcher_eyes_{tier}', eye_texture(T['eye']), alpha=True, rough=.6 if WET else .1, spec=.1 if WET else .6))
     lashes = mh.fit('data/eyelashes/eyelashes03/eyelashes03.mhclo', h)
     if os.environ.get('NOLASH') != '1':
       P.add('lashes', lashes, mh.tex_material(f'watcher_lashes_{tier}', mh.card_texture('data/eyelashes/eyelashes03/eyelashes03.png', T['card'], (.02, .02, .02), f'watcher_lashes_{T["card"]}'),
@@ -470,6 +472,8 @@ def build_front_hair(P, tier, full, surf):
     h, rig = P.h, P.rig
     rng = np.random.default_rng(11)
     layers = ((.10, 15, 1.0), (.28, 12, .93)) if tier == 'hd' else ((.12, 9, 1.0), (.30, 7, .93))
+    if WET:   # v8: more, thinner, tapered wet strands, a parting in the middle so both eyes show
+        layers = ((.08, 34, 1.0), (.18, 28, .96), (.30, 20, .9)) if tier == 'hd' else ((.10, 18, 1.0), (.26, 14, .94))
     nseg = 14 if tier == 'hd' else 9
     vs, fs, uv, tt, side = [], [], [], [], []
     hc = rig.gpos('head')
@@ -477,12 +481,15 @@ def build_front_hair(P, tier, full, surf):
         roots = hairline_roots(h, rig, n, spread=1.2 - .15 * li)
         R = full[roots]
         for i in range(n):
+            a_i = -(1.2 - .15 * li) + 2 * (1.2 - .15 * li) * i / (n - 1)
+            if WET and abs(a_i) < .40:
+                continue
             p0 = R[i]
             nb = R[min(i + 1, n - 1)] - R[max(i - 1, 0)]
             wdir = nrm(nb)
             out = nrm(p0 - hc)
-            length = (6.2 + rng.uniform(-.6, .8)) * lenk
-            width = np.linalg.norm(nb) * .5 * 1.45 + .05
+            length = ((7.6 if WET else 6.2) + rng.uniform(-.6, .8)) * lenk
+            width = (np.linalg.norm(nb) * .5 * 1.45 + .05) * (.75 if WET else 1)
             pts = [p0 - out * .03]
             p = p0 + out * .05 + np.array([0, -.15, 0])
             pts.append(p)
@@ -500,7 +507,7 @@ def build_front_hair(P, tier, full, surf):
             npt = len(pts)
             for k in range(npt):
                 t = k / (npt - 1)
-                w = width * (1 - .45 * t) * (1 + .15 * math.sin(k * 1.7 + i))
+                w = width * (1 - (.8 if WET else .45) * t ** 1.3) * (1 + .15 * math.sin(k * 1.7 + i))
                 cross = nrm(wdir - np.array([0, 1, 0]) * wdir[1])
                 for sgn in (-1, 1):
                     vs.append(pts[k] + cross * sgn * w / 2)
@@ -731,7 +738,7 @@ def clips(ctx):
             out['hair_' + s_] = dict(aim_mh=np.array([sx * part, -1, -back]), follow=0.0)
         return out
 
-    HP, HS = (.40, -.14) if WET else (0, 0)            # v8: parted (face visible), heavier over her right side
+    HP, HS = (.72, -.05) if WET else (0, 0)            # v8: parted (face visible), heavier over her right side
 
     def walk_hair(t, rig):
         p = (warp(t) / WALK_T) % 1.0
@@ -791,7 +798,7 @@ def clips(ctx):
 
     def stand_hair(t, rig):
         tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
-        return hair(part=.42 + .1 * tilt, back=.42, sway=-.3 * tilt + (HS if WET else 0))
+        return hair(part=(.72 if WET else .42) + .1 * tilt, back=.42, sway=-.3 * tilt + (HS if WET else 0))
 
     # ---------------- turn away (2.0 s): turns her back (180 deg, two shuffling steps), then 2 steps away
     TT_ = 2.0
@@ -1553,7 +1560,8 @@ def run(tier):
     if os.environ.get('NOPREV') != '1' and (tier == 'hd' or os.environ.get('PREV_LIGHT') == '1'):
         if os.environ.get('V8ONLY') != '1':
             previews(arm, tier)
-        v8_previews(arm, tier)
+        if os.environ.get('RESTYLE_ONLY') != '1':
+            v8_previews(arm, tier)
         restyle_previews(arm, tier)
         if os.environ.get('V8ONLY') == '1' and tier == 'hd':
             # the essentials of the legacy previews: inspection face, lunge face, and the 2D scare face flash

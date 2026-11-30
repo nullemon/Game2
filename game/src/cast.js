@@ -41,7 +41,7 @@ function pose(f,anim,t,amp,id){
   else if(anim==='lighter'){f.pel.position.y=.13*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2.4;}f.arms[1].a.rotation.x=-1.2;f.arms[1].fo.rotation.x=-.9;}
   else if(sit){f.pel.position.y=.47*h;for(const l of f.legs){l.t.rotation.x=-Math.PI/2;l.sh.rotation.x=Math.PI/2;}f.arms[0].a.rotation.x=f.arms[1].a.rotation.x=-.5;f.arms[0].fo.rotation.x=f.arms[1].fo.rotation.x=-.6;
     if(anim==='sit_eat'){f.arms[1].a.rotation.x=-.9-.3*Math.max(0,Math.sin(t*2.2));f.arms[1].fo.rotation.x=-1.2;}}
-  if(lie){f.root.rotation.x=-Math.PI/2;f.pel.position.y=.92*h;f.arms[0].a.rotation.z=.15;f.arms[1].a.rotation.z=-.15;f.torso.rotation.x=Math.sin(t*1.3)*.012;if(anim==='bed_relax'){f.neck.rotation.x=.5;f.arms[0].a.rotation.x=-2.6;f.arms[0].fo.rotation.x=-1.8;}}
+  if(lie){f.root.rotation.x=Math.PI/2;f.pel.position.set(0,.12*h,0);f.arms[0].a.rotation.z=.15;f.arms[1].a.rotation.z=-.15;f.torso.rotation.x=Math.sin(t*1.3)*.012;if(anim==='bed_relax'){f.neck.rotation.x=.5;f.arms[0].a.rotation.x=-2.6;f.arms[0].fo.rotation.x=-1.8;}}
   if(anim==='wave'){f.arms[1].a.rotation.z=-2.5;f.arms[1].fo.rotation.z=Math.sin(t*9)*.4;}
   if(anim==='point'){f.arms[1].a.rotation.x=-1.5;}
   if(anim==='cook'){f.arms[0].a.rotation.x=f.arms[1].a.rotation.x=-.9;f.arms[1].fo.rotation.y=Math.sin(t*3)*.5;}
@@ -72,14 +72,14 @@ export function makeCast(scene){
       obj.visible=c.vis;if(!c.vis){continue;}
       if(c.car&&carRoot&&!g){obj.position.set(c.car[0],c.car[1],c.car[2]);obj.rotation.set(0,c.car[3]||0,0);}else{obj.position.set(c.x,c.y||0,c.z);obj.rotation.set(0,c.yaw,0);}
       const a=speaker===id?amp:0;
-      if(g){const fl=g.b.nodes[id+'_flame'];if(fl)fl.visible=c.anim==='lighter';const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,.25);const act=g.actor.actions[clip];if(act&&/walk/.test(clip))act.timeScale=c.speed?c.speed/1.0:1;
+      if(g){const fl=g.b.nodes[id+'_flame'];if(fl)fl.visible=c.anim==='lighter';const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,.25);const act=g.actor.actions[clip],sp=(g.b.man&&g.b.man.speeds)||{};if(act&&/_(walk|run|carry_bag)$/.test(clip))act.timeScale=c.speed?Math.min(2.5,c.speed/(sp[clip]||(/run/.test(clip)?3:1))):1;
         if(!done.has(g.actor)){talk[0][0]=obj;talk[0][1]=a;talk[1][0]=null;g.actor.update(dt,talk);done.add(g.actor);}
         if(!clip||!g.actor.mixer){/* static glb: lie/sit by rotating the root */if(/lie|bed/.test(c.anim))obj.rotation.x=-Math.PI/2;}}
       else pose(f,c.anim,c.t,a,id);}
   }
   const vis=()=>{const o={};for(const id of IDS)o[id]=state[id].vis?(glbs[id]?'glb':'placeholder'):false;return o;};
   /** world position of a character's node (e.g. cousin2_flame) when its glb is loaded */
-  function nodePos(id,name,out){const g=glbs[id],n=g&&g.b.nodes[name];if(!n)return null;n.getWorldPosition(out);return out;}
+  function nodePos(id,name,out){const g=glbs[id],n=g&&(g.b.bones[name.replace(/^\w+_/,'')]||g.b.nodes[name]);if(!n)return null;n.getWorldPosition(out);return out;}
   const nodeOf=id=>glbs[id]?glbs[id].node:figs[id].root;
   return {state,apply,attach,release,vis,figs,nodePos,nodeOf,get glb(){return Object.keys(glbs);}};
 }

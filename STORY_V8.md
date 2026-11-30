@@ -269,8 +269,10 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   `watcher_floor_drag`; `watcher_wall_crawl` is loaded but no encounter uses it yet. Fallbacks (flipped crouch, frozen lunge, procedural
   wrong limbs) only run when a clip is missing. The restyle (nightgown, hollow eyes, head tilt) needs no code change.
 * **First-person hands**: `hands_fp.glb` (camera space); the `led` bone is the torch origin. A missing `_hd` file falls back to LIGHT.
-* **Cast** in game: `characters_dad`, `characters_alka`, `characters_cousin2` (uses `cousin2_sit_floor` / `cousin2_lighter` and the
-  `cousin2_flame` node as the lighter light) are live; the rest are placeholders until their GLBs land.
+* **Cast** in game: all six `characters_<id>.glb` are live (placeholders remain only as a fallback). Placement follows the clip
+  contract: sit clips at the chair node (hips 0.10 m behind), `sit_floor` at the surface (Cousin 2 on his bed at y 0.52 with
+  `cousin2_lighter`, flicker light on bone `flame`), `bed_relax` with the mattress top at node y, `lie_sleep` node at the pelvis with the
+  head toward +Z, walk/run time-scaled from the json speeds. Cousin + Sister in the car come from `characters_car`.
 * **Environment**: the five LAYOUT_V8 scenes stream by zone (living/dining/hall/room/roof) when their json exists; meanwhile
   interior_foyer = living room, interior_back shifted by −10.5 = THE ROOM, the rest is placeholder geometry from layout.js.
   Power: `lightmaps_off(_hd)` swapped at the cut, `COLOR_1` vertex colours, `pw_*` glows follow the power, `win_*` don't.

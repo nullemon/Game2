@@ -133,7 +133,7 @@ function castTick(dt){for(const id in C()){const c=C()[id];if(!c.path)continue;c
   const dx=tgt[0]-c.x,dz=tgt[1]-c.z,d=Math.hypot(dx,dz),st=p.speed*dt;c.yaw=Math.atan2(-dx,-dz);c.speed=p.speed;if(d<=st){c.x=tgt[0];c.z=tgt[1];p.pts.shift();}else{c.x+=dx/d*st;c.z+=dz/d*st;}}
  /* Dad's walk in chapter 1 comes from rules (s.dad) */
  if(s.ch===1&&C().dad.vis&&!C().dad.path&&['stand','in'].includes(s.dad.mode)){const c=C().dad;c.x=s.dad.x;c.z=s.dad.z;c.yaw=s.dad.yaw;c.anim=s.dad.anim==='walk'?'walk':speaker==='DAD'?'talk':'idle';}
- for(const id of ['dad','mom','cousin','sister','alka','cousin2']){const c=C()[id],lying=/lie|bed/.test(c.anim);/* a lying body: aim at its chest, not its feet */targets[id].x=c.x-(lying?Math.sin(c.yaw)*.9:0);targets[id].z=c.z-(lying?Math.cos(c.yaw)*.9:0);targets[id].y=lying?.7:1.4;}
+ for(const id of ['dad','mom','cousin','sister','alka','cousin2']){const c=C()[id],lying=/lie|bed/.test(c.anim);/* a lying body: aim at its chest, not its feet */targets[id].x=c.x+(lying?Math.sin(c.yaw)*.3:0);targets[id].z=c.z+(lying?Math.cos(c.yaw)*.3:0);targets[id].y=lying?.7:1.4;}
 }
 /* ---------- chapters ---------- */
 function chapter(n,fresh=false){
@@ -178,7 +178,7 @@ function arrivalDoor(){/* the door opens by itself; Aunt Alka steps out; the por
 function chEvening(fresh){
  if(fresh){prep(2);place(s,'evening');yaw=tyaw=0;}
  setPhase(s,'chores');s.cp='evening';F.power=1;s.frontOpen=true;
- put('alka',-3.7,-8.7,0,'cook');put('cousin',3.6,-3.2,-Math.PI/2,'idle');put('sister',3.3,-4.25,Math.PI,'sit_idle');put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);
+ put('alka',-3.7,-8.7,0,'cook');put('cousin',3.6,-3.2,-Math.PI/2,'idle');put('sister',3.3,-4.25,Math.PI,'sit_idle');put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');put('cousin2',4.25,-11.85,-Math.PI/2,'bed_relax',.5);
  run('evening',[()=>{showCard(-1,{title:'',text:vo.entry('n_enter').text},5.2);},['n_enter'],()=>{showCard(2,vo.entry('n_ch2').text,4);},'n_ch2',()=>{hideCard();},.6,['eve_alka_bags',{x:-3.7,z:-8.7}],['eve_alka_table',{x:-3.7,z:-8.7}],.6,['eve_cousin_charger',{x:3.6,z:-3.2}]]);
  /* heavy: a low pressure tone, the heartbeat barely there */
  heartLevel=.25;audio.play('pressure');
@@ -186,7 +186,7 @@ function chEvening(fresh){
 function chDinner(fresh){
  if(fresh)prep(3);
  setPhase(s,'dinner');s.cp='dinner';F.power=1;s.seated=true;yaw=tyaw=place(s,'dinner');pitch=tpitch=-.25;F.eye=1.15;
- put('cousin',-2.9,-7.55,Math.PI,'sit_eat');put('sister',-2.9,-5.95,0,'sit_eat');put('alka',-3.9,-6.4,-Math.PI/2+.4,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');
+ put('cousin',-2.9,-7.55,Math.PI,'sit_eat');put('sister',-2.9,-5.95,0,'sit_eat');put('alka',-3.9,-6.4,-Math.PI/2+.4,'idle');put('cousin2',4.25,-11.85,-Math.PI/2,'bed_relax',.5);put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');
  run('dinner',[()=>{showCard(3,vo.entry('n_ch3').text,3.6);},'n_ch3',()=>hideCard(),.6,'din_sister_trip','din_cousin_trip','din_you_trip',.6,'din_cousin_joke','din_sister_nonsense',()=>{audio.play('laugh_all',{x:-2.6,z:-6.8});C().cousin.anim='laugh';C().sister.anim='laugh';soundLine('din_laugh');},2.2,()=>{C().cousin.anim='sit_eat';C().sister.anim='sit_eat';},['din_alka_serve',{x:-3.9,z:-6.4}],()=>()=>s.eat>=3,
   .5,['din_alka_plate',{x:-3.9,z:-6.4}],()=>{/* clear your plate */s.seated=false;F.eye=EYE;s.carrying='plate';s.z=-8.0;pitch=tpitch=0;yaw=tyaw=Math.PI/2+.3;setPhase(s,'clear');}]);
 }
@@ -224,7 +224,7 @@ function fallAsleep(){F.sleep=-1;blackT=99;run('sleep',[1.2,()=>{showCard(-1,{ti
 function chMidnight(fresh){
  if(fresh)prep(5);
  setPhase(s,'wake');s.cp='midnight';F.power=0;F.lighter=false;s.frontOpen=false;s.lvl=0;s.y=0;
- put('cousin',2.95,-7.45,Math.PI,'lie_sleep',.5);put('sister',4.2,-7.45,Math.PI,'lie_sleep',.5);
+ /* lie_sleep: node at the pelvis, head toward +Z (the cot heads are at the front wall) */put('cousin',2.95,-6.75,0,'lie_sleep',.5);put('sister',4.2,-6.75,0,'lie_sleep',.5);
  s.x=1.7;s.z=-5.95;yaw=tyaw=Math.PI*.92;pitch=tpitch=1.0;F.eye=.66;s.seated=true;blackT=2.2;
  if(fresh&&retryFlag){retryFlag=false;F.power=0;return midnightSearch(true);}
  run('wake',[()=>{showCard(5,vo.entry('n_ch5').text,4.2);},'n_ch5',()=>hideCard(),1.4,
@@ -232,7 +232,7 @@ function chMidnight(fresh){
   touch,1.8,()=>{eyesPrompt('Ignore it','Hold to close your eyes');return ()=>eyesClosed();},()=>{eyesBox.hidden=true;eyesStudio=true;say('','A few minutes pass…',2.4,true);return 3.2;},
   touch,1.2,()=>{eyesPrompt('Open your eyes','Tap');const t0=s.age;eyesPointer=eyesKey=false;eyesIds.clear();return ()=>eyesPointer||eyesKey||eyesStudio===false||s.age-t0>9;},()=>{eyesBox.hidden=true;eyesStudio=null;eyesPointer=eyesKey=false;eyesIds.clear();
    /* she's leaning over you, for a beat, lit by the lightning */
-   F.her={vis:true,x:2.42,z:-6.05,y:0,yaw:Math.PI/2,anim:'lean',lean:.95,t:0};F.bolt=1;later(.12,()=>{F.bolt=.6;});later(.35,()=>{F.bolt=0;});
+   /* watcher_bed_lean: head ≈ node + (0,.57,−.58) → her face ~0.4 m over yours */F.her={vis:true,x:2.28,z:-5.95,y:world.hasLean?.48:0,yaw:Math.PI/2,anim:'lean',lean:.95,t:0};F.bolt=1;later(.12,()=>{F.bolt=.6;});later(.35,()=>{F.bolt=0;});
    audio.play(settings.jumpscares?'sting_big':'sting',{gain:settings.jumpscares?1.1:.5});shake(.05,.6);HAPTICS.heavy();soundLine('watcher_breath','coldbreath',{x:2.0,z:-6.0,gain:1});},1.0,
   ()=>{F.her=null;audio.play('cloth_rustle',{x:2.4,z:-6.6});},2.2,()=>{/* sit up, stand */pitch=tpitch=.1;F.eye=EYE;s.seated=false;place(s,'midnight');yaw=tyaw=Math.PI;setPhase(s,'siblings');'';}]);
 }

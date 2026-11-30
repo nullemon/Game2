@@ -2,7 +2,7 @@
    cross-faded by name; procedural head/jaw lip-sync from the voice amplitude on the `head` / `jaw` bones.
    Without clips everything still works: the caller gets play() === false and does simple procedural motion. */
 import * as T from 'three';
-const ONE_SHOT=/_(wave|lunge)$/;
+const ONE_SHOT=/_(wave|lunge|startled_jump|run_in|head_snap|face_close|reach)$/;
 const qa=new T.Quaternion(),ea=new T.Euler();
 export function makeActor(b){
   const clips=b.animations||[],mixer=clips.length?new T.AnimationMixer(b.root):null,actions={};
