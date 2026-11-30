@@ -143,6 +143,18 @@ DIA_PRIORITY = ["car_snack_cousin", "arr_cousin_joke", "arr_sister_reply", "arr_
                 "room_you_scream", "mid_child_tank", "car_snack_sister", "car_shayari_sister", "r_cars_2", "r_cars_3",
                 "mid_you_hey", "mid_you_mom", "mid_sister_awake", "din_cousin_joke", "r_prank_got", "g_scream_src"]
 DIA_PRIORITY += [x for x in os.environ.get("DIA_MORE", "").split(",") if x]
+# v8 upgrade pass (idle box): every spoken line gets 2 Dia takes, in this order: narrator, arrival, power cut and stories,
+# midnight YOU, the room, the ending, then evening/dinner/room-talk/car. Turbo stays the fallback.
+_SC = json.loads((HERE / "lines_v8.json").read_text())["lines"]
+_GROUPS = [lambda i: i.startswith("n_"), lambda i: i.startswith("arr_"),
+           lambda i: i in ("r_c2_power", "r_cousin_story", "r_c2_story", "r_you_story_a", "r_you_story_b", "r_you_story_c"),
+           lambda i: i.startswith("mid_you_") or i == "mid_sister_kitchen", lambda i: i in ("room_you_whimper", "room_you_help"), lambda i: i.startswith("end_"),
+           lambda i: i.startswith(("eve_", "din_")), lambda i: i.startswith("car_"), lambda i: True]
+DIA_ALL = []
+for _g in _GROUPS:
+    DIA_ALL += [r["id"] for r in _SC if r["kind"] == "tts" and _g(r["id"]) and r["id"] not in DIA_ALL]
+DIA_ALL += [x for x in DIA_PRIORITY if x not in DIA_ALL]  # nonverbal Dia jobs
+DIA_PRIORITY = DIA_ALL if os.environ.get("DIA_ALL", "1") == "1" else DIA_PRIORITY
 TB_RETRY_F = HERE / "turbo_retry_v8.json"  # {id: n} extra Turbo takes for lines whose takes failed
 TB_RETRY = json.loads(TB_RETRY_F.read_text()) if TB_RETRY_F.exists() else {}
 
@@ -156,9 +168,9 @@ def jobs():
         base = 300 + zlib.crc32(lid.encode()) % 1000
         mx = expected_dur(r) * 1.7 + 1.8
         if lid in DIA_PRIORITY:
-            for k in range(1 + RETRY.get(lid, 0)):
+            for k in range(2 + RETRY.get(lid, 0)):
                 out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + r["dia"], ref=str(dia_prompt(v, "AB"[k % 2])),
-                                seed=base + k, temp=1.8 if k == 0 else 1.4, max_s=mx))
+                                seed=base + k, temp=1.8 if k < 2 else 1.4, max_s=mx))
         for k in range(1 + TB_RETRY.get(lid, 0)):
             out.append(dict(id=lid, take=f"tb{k}", model="turbo", text=r.get("turbo") or r["text"].replace("…", "..."),
                             ref=str(VOICE[v]), seed=base + 50 + k))
@@ -207,7 +219,8 @@ NUMS = {"4": "four", "10": "ten", "11": "eleven", "5": "five", "3": "three", "2"
 
 def nwords(s):
     import re
-    s = re.sub(r"\b(buy|bye|by|bai)[ ,]*(a|ya|yeah)\b", "bhaiya", s, flags=re.I)  # whisper-base.en on Hinglish words
+    s = re.sub(r"\b(buy|bye|by|bai|bhai)[ ,]*(a|ya|yeah|yah)\b", "bhaiya", s, flags=re.I)
+    s = re.sub(r"\b(bayah|baya|bhaiyya|bhaiyaa|bayya|baia|bhaia)\b", "bhaiya", s, flags=re.I)  # whisper-base.en on Hinglish words
     s = re.sub(r"\b(beda|bada|beida|beeta|baita|beta)\b", "beta", s, flags=re.I)
     s = s.replace("…", " ").replace("%", " percent").replace("-", " ")
     s = re.sub(r"(\d+)[.:](\d+)", r"\1 \2", s)

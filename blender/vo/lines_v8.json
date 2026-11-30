@@ -112,14 +112,14 @@
    "chapter": 0,
    "speaker": "COUSIN",
    "voice": "COUSIN",
-   "text": "Okay, antakshari! Last letter was 'na'. Sister, your turn. Go, go, go!",
-   "delivery": "excited, clapping",
+   "text": "Okay, antakshari! Last letter was 'na'. Chhoti, your turn. Go, go, go!",
+   "delivery": "excited, clapping; 'Chhoti' = affectionate nickname for Sister",
    "processing": "car",
    "kind": "tts",
    "model": "dia",
-   "dia": "Okay, antakshari! Last letter was na. Sister, your turn. Go, go, go!",
+   "dia": "Okay, antakshari! Last letter was na. Chhoti, your turn. Go, go, go!",
    "pace": "moderate",
-   "max_wer": 0.3
+   "max_wer": 0.35
   },
   {
    "id": "car_sing_sister",
@@ -1472,7 +1472,8 @@
    "model": "dia",
    "dia": "Bhaiya? Come to the kitchen…",
    "pace": "slow",
-   "max_wer": 0.25
+   "max_wer": 0.0,
+   "note": "'Bhaiya' must be heard: a take that drops it fails the word check"
   },
   {
    "id": "mid_sister_awake",
@@ -1861,7 +1862,8 @@
    "kind": "tts",
    "model": "dia",
    "dia": "But I checked the rooftop.",
-   "pace": "slow"
+   "pace": "slow",
+   "max_pause": 0.3
   },
   {
    "id": "n_after_1",
