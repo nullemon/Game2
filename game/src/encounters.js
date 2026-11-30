@@ -61,8 +61,9 @@ function peekSpot(s,ctx,apply,e,c){
   return false;
 }
 function crawlSpot(s,ctx,apply,e){
-  for(const k of ['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10']){const n=NODES[k];if(n[3]!==zone(s))continue;const d=Math.hypot(n[0]-s.x,n[2]-s.z);if(d<3||d>9)continue;
-    if(ctx.see(n[0],2.7,n[2])<0||ang(s,ctx.yaw,n[0],n[2])>.7)continue;
+  for(const k of ['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10']){const n=NODES[k];if(n[3]!==zone(s))continue;const d=Math.hypot(n[0]-s.x,n[2]-s.z);if(d<3||d>6.5)continue;
+    /* inside the torch beam: ahead of you, close enough for the light to show her shape */
+    if(ctx.see(n[0],2.7,n[2])<0||ang(s,ctx.yaw,n[0],n[2])>.35)continue;
     if(apply){e.x=n[0];e.z=n[2];e.y=n[1];const L=Math.min(3.2,d-1.6),ux=(s.x-n[0])/d,uz=(s.z-n[2])/d;e.ax=n[0];e.az=n[2];e.bx=n[0]+ux*L;e.bz=n[2]+uz*L;e.yaw=Math.atan2(-ux,-uz);}return true;}
   return false;
 }

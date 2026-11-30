@@ -558,9 +558,9 @@ function refresh(force=false){
   stick.hidden=still;usebox.hidden=['ride','door','c2','wake','ending','room','chase'].includes(phase)&&!s.hidden||!!overlay||!!choiceCb;q('.tr-cross').hidden=still&&!s.seated;hud.classList.toggle('tr-cine',['door','wake','ending'].includes(phase));}
  const ob=objective(s);if(ob!==lastObj){lastObj=ob;q('.tr-objective').textContent=ob;q('.tr-obj').hidden=!ob;}
  const id=overlay||choiceCb?'':findTarget(s,yaw,CONFIG.walk.reach,pitch);
- const eyesUp=!eyesBox.hidden;hud.classList.toggle('tr-presence',eyesUp);hud.classList.toggle('tr-pz',!!overlay);if(eyesUp&&!tip.hidden)tip.hidden=true;
+ const eyesUp=!eyesBox.hidden;hud.classList.toggle('tr-presence',eyesUp);hud.classList.toggle('tr-pz',!!overlay);if(eyesUp&&!tip.hidden&&!s.hidden)tip.hidden=true;
  const label=s.hidden?(WATCH.active(s.w)?'':'Come out'):id?`${actionFor(s,id)} · ${targets[id].label}`:'';
- if(label!==knownUse||lastTarget!==id){lastTarget=id;knownUse=label;usebox.classList.toggle('tr-ready',!!label);tip.hidden=!label||eyesUp;tip.textContent=label;usebox.querySelector('button').title=label||'Use';}
+ if(label!==knownUse||lastTarget!==id){lastTarget=id;knownUse=label;usebox.classList.toggle('tr-ready',!!label);tip.hidden=!label||(eyesUp&&!s.hidden);hud.classList.toggle('tr-hiding',!!s.hidden);tip.textContent=label;usebox.querySelector('button').title=label||'Use';}
  if(dialog&&s.age>=dialog.until){dialog=null;chatter.hidden=true;}
  const message=!didLook&&phase==='ride'&&s.t>3.2?'Drag to look':!didWalk&&phase==='gate'&&s.t<4.6?'Push up to walk':'';
  hint.hidden=!message;if(curInput!==message){curInput=message;hint.querySelector('span').textContent=message;}

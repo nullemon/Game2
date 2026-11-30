@@ -39,7 +39,7 @@ await Promise.all(['watcher', 'props', 'alka_props', ...V8_SCENES].filter(n => !
    warm point lights (lighter / lanterns), lit by the surface's own colour. One shader for every scene: cheap on phones. */
 export const DYN = {
   uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 },
-  uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .9) },
+  uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .93) },
   uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) }
 };
 const NODYN = /[?&]nodyn/.test(location.search);
@@ -61,11 +61,15 @@ varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw; uniform
   float dk = uPw > .5 ? uPow : mix(1.0, mix(mix(uAmb + uFlashD, 1.0, uPow), 1.0, uSelf), inH);
   vec3 alb = clamp(diffuseColor.rgb * uAlb, 0.0, 1.0);
   vec3 tv = vDynW - uTorch.xyz; float td = max(length(tv), .05);
-  float cone = smoothstep(uTorchDir.w, uTorchDir.w + .07, dot(tv / td, uTorchDir.xyz)) * uTorch.w / (1.0 + td * td * .2);
-  cone += uTorch.w * .05 / (1.0 + td * td * 2.0);
+  /* a real torch: bright core, wide soft penumbra, dim spill around it, gentle distance falloff */
+  float cs = dot(tv / td, uTorchDir.xyz);
+  float core = smoothstep(uTorchDir.w, 1.0, cs), pen = smoothstep(uTorchDir.w - .22, uTorchDir.w + .04, cs);
+  float cone = (core * core * .55 + pen * .38 + .045) * uTorch.w / (1.0 + td * td * .16);
+  /* faint moonlight ambient inside the dark house so the room's shape reads outside the beam */
+  cone += (1.0 - uPow) * inH * (1.0 - uSelf) * .05;
   vec3 p0 = vDynW - uPt0.xyz; float l0 = uPt0.w / (1.0 + dot(p0, p0) * 2.4);
   vec3 p1 = vDynW - uPt1.xyz; float l1 = uPt1.w / (1.0 + dot(p1, p1) * 1.1);
-  outgoingLight = outgoingLight * dk + alb * (cone * vec3(1.0, .95, .86) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
+  outgoingLight = outgoingLight * dk + alb * (cone * vec3(.92, .9, .84) + (l0 + l1) * vec3(1.0, .6, .28)) * (1.0 - uPow * .85);
 }
 #include <opaque_fragment>`);
   };

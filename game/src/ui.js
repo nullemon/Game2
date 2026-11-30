@@ -176,4 +176,8 @@ const style=`
 .tr-end-q1,.tr-end-q2{font-size:21px!important;max-width:min(560px,90vw);margin:0 auto 10px!important}.tr-end-credit{margin-top:10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b49a82}
 @media(orientation:landscape) and (max-height:620px){.tr-end-q1,.tr-end-q2{font-size:16px!important;margin-bottom:5px!important}.tr-end .tr-end-body{top:43%}.tr-end .tr-heading{top:14%}}
 .tr-hud.tr-cine .tr-controls,.tr-hud.tr-cine .tr-cross{opacity:0;pointer-events:none}
+
+/* hiding: the "Come out" tooltip sits left of the Use button, clear of the breath button's labels */
+.tr-hud.tr-hiding .tr-use-tooltip{bottom:auto;top:50%;right:calc(100% + 12px);translate:0 -50%;white-space:nowrap;max-width:none}
+.tr-hud.tr-hiding .tr-use-text{opacity:0}
 `;

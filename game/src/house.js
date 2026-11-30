@@ -171,11 +171,13 @@ export function makeHouse(scene,camera,glow){
     if(fpAt>0){const k=Math.max(0,1-(age-fpAt)/25);fpM.opacity=k;if(!k){for(const f of fps)f.visible=false;fpAt=-99;}}
     /* torch */
     camera.getWorldDirection(fwd);camera.getWorldPosition(cpos);
-    tdir.lerp(fwd,Math.min(1,dt*9)).normalize();
-    const tOn=fx.torch,showPhone=tOn>0||fx.phoneOut;hand.visible=showPhone;beam.visible=tOn>0;beam.material.opacity=.045*tOn;
+    /* the phone in a nervous hand: it lags the view a little, sways, and the LED flickers now and then */
+    tdir.lerp(fwd,Math.min(1,dt*7)).normalize();tdir.x+=Math.sin(age*1.7)*.012+Math.sin(age*5.3)*.004;tdir.y+=Math.sin(age*1.3+1)*.01;tdir.normalize();
+    const flick=.93+.05*Math.sin(age*37)*Math.sin(age*11.3)-(Math.sin(age*.9)>.985?.35:0);
+    const tOn=fx.torch,showPhone=tOn>0||fx.phoneOut;hand.visible=showPhone;beam.visible=tOn>0;beam.material.opacity=.03*tOn;
     if(fpHand){phone.visible=false;fpHand.root.visible=showPhone;}else phone.visible=true;
-    const led=fpHand&&fpHand.nodes.led;if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*1.8);}
-    else DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*1.8);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.86);
+    const led=fpHand&&fpHand.nodes.led;if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*1.15*flick);}
+    else DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*1.15*flick);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.93);
     /* lighter / lanterns */
     if(fx.lighter){flame.visible=true;flame.position.copy(fx.lighter);const fl=1+.18*Math.sin(age*23)*Math.sin(age*7.7)+.08*Math.sin(age*51);flame.scale.set(.045*fl,.085*fl,1);
       DYN.uPt0.value.set(fx.lighter.x,fx.lighter.y+.05,fx.lighter.z,.75*fl);}else{flame.visible=false;DYN.uPt0.value.w=0;}

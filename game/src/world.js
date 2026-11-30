@@ -132,7 +132,9 @@ export function makeWorld(parent,cfg,tier='light'){
      if(n==='interior_foyer'&&!b.sofaHalo)b.sofaHalo=halo(b.root,glow,2.30,1.765,-5.0,1.1,.42);}
    else if(n==='characters_dad'){cast.attach(n,b);house.dad.visible=false;}
    else if(n==='characters_car'){car.root.add(b.root);actors[n]=makeActor(b);}
-   else if(n==='watcher'){scene.add(b.root);b.root.visible=false;actors[n]=makeActor(b);b.mats=[];b.root.traverse(o=>{if(o.isMesh&&!b.mats.includes(o.material))b.mats.push(o.material);});}
+   else if(n==='watcher'){scene.add(b.root);b.root.visible=false;actors[n]=makeActor(b);b.mats=[];b.root.traverse(o=>{if(o.isMesh&&!b.mats.includes(o.material))b.mats.push(o.material);});
+     /* she has to read in the torch beam: a stronger response to the torch than the walls */
+     for(const m of b.mats)if(m.userData.dyn)m.userData.dyn.uAlb.value*=2.2;}
    else if(n==='props'){scene.add(b.root);b.root.updateMatrixWorld(true);
      /* indoor props live with the house interior (hidden with it); the rest stays with the yard */
      b.moved=[];for(const c of [...b.root.children]){c.getWorldPosition(wpos);if(wpos.z<-.5){insideGroup.attach(c);b.moved.push(c);}}
@@ -251,7 +253,7 @@ export function makeWorld(parent,cfg,tier='light'){
    if(src){const an=src.anim||'stand';let x=src.x,y=src.y||0,z=src.z;
     const face=Math.atan2(-(camera.position.x-x),-(camera.position.z-z)),own=['glimpse','peek','crawl','drag','reach','run','snap','turn','wall'].includes(an);let yw=own?src.yaw:face;
     const CL={glimpse:['watcher_glimpse_walk','watcher_walk'],drag:['watcher_floor_drag','watcher_crouch'],stand:['watcher_stand','watcher_idle'],crouch:['watcher_crouch','watcher_idle'],peek:['watcher_peek','watcher_idle'],turn:['watcher_turn_away','watcher_idle'],
-     face:['watcher_face_close','watcher_lunge','watcher_stand'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_head_snap','watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_bed_lean','watcher_stand'],
+     face:['watcher_face_close','watcher_lunge','watcher_stand'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_bed_lean','watcher_stand'],
      run:['watcher_chase_run','watcher_walk'],lunge:['watcher_lunge'],wall:['watcher_wall_crawl','watcher_crouch'],idle:['watcher_idle']}[an]||['watcher_idle'];
     let clip='';if(aw)for(const c of CL)if(aw.has(c)){clip=c;break;}const native=clip===CL[0];fx.herClip=clip;
     const ceiling=an==='crawl'||an==='snap'||(an==='wall');
@@ -322,7 +324,7 @@ export function makeWorld(parent,cfg,tier='light'){
     if(!r.armL&&/(upper_?arm|upperarm01)[._]?l/.test(n))r.armL=o;if(!r.armR&&/(upper_?arm|upperarm01)[._]?r/.test(n))r.armR=o;});wrongRig.set(wr,r);}
   const tw=(b,x,y,z)=>{if(!b)return;b.rotation.x+=x;b.rotation.y+=y;b.rotation.z+=z;};
   const jerk=Math.sin(age*31)*Math.max(0,Math.sin(age*2.3))*.35;
-  if(an==='snap'&&!native){const k=Math.min(1,((src.t||0)-(src.tt||0))/.12);tw(r.head,0,Math.PI*.92*k,0);tw(r.neck,.3*k,0,.4*k);}
+  if(an==='snap'){const k=Math.min(1,((src.t||0)-(src.tt||0))/.12);tw(r.head,0,Math.PI*.92*k,0);tw(r.neck,.3*k,0,.4*k);}
   else if(an==='crawl'&&!native){tw(r.head,-.6,Math.PI*.85,0);tw(r.armL,jerk,0,jerk*.6);tw(r.armR,-jerk,0,-jerk*.6);}
   else if(an==='reach'&&!native){tw(r.armR,-1.45,0,-.2+Math.sin(age*9)*.06);tw(r.head,.35,0,.5);}
   else if(an==='lean'&&!native){tw(r.head,.5,0,.35+Math.sin(age*1.3)*.05);tw(r.armL,-.8,0,0);tw(r.armR,-.8,0,0);}
