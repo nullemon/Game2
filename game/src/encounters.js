@@ -27,7 +27,7 @@ const pick=(list,rand)=>list[Math.floor(rand()*list.length)];
 const T=s=>DIRECTOR.timing[s.ch]||DIRECTOR.timing[5];
 function schedule(s,e,ctx){const [a,b]=T(s).win,w=b-(b-a)*e.tension;e.next=s.age+w*(ctx.overlay?.6:1)*(.7+.6*ctx.rand());}
 export function bump(e,v){e.tension=Math.max(0,Math.min(1,e.tension+v));}
-function end(s,e,emit,react){const t=e.type,k=e.key;e.vis=false;e.type='';e.phase='';e.last=k;e.torchOff=0;e.tv=0;bump(e,t==='hunt'?-.6:-.3);emit('end',{type:t,key:k,react});}
+function end(s,e,emit,react){const t=e.type,k=e.key;e.vis=false;e.type='';e.phase='';e.last=k;e.torchOff=0;e.tv=0;bump(e,t==='hunt'?-.5:-.15);emit('end',{type:t,key:k,react});}
 const zone=s=>roomAt(s.x,s.z,s.lvl||0);
 function options(s,e,ctx){
   const o=[];
@@ -63,7 +63,7 @@ function peekSpot(s,ctx,apply,e,c){
 function crawlSpot(s,ctx,apply,e){
   for(const k of ['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10']){const n=NODES[k];if(n[3]!==zone(s))continue;const d=Math.hypot(n[0]-s.x,n[2]-s.z);if(d<3||d>9)continue;
     if(ctx.see(n[0],2.7,n[2])<0||ang(s,ctx.yaw,n[0],n[2])>.7)continue;
-    if(apply){e.x=n[0];e.z=n[2];e.y=2.9;const L=Math.min(3.2,d-1.6),ux=(s.x-n[0])/d,uz=(s.z-n[2])/d;e.ax=n[0];e.az=n[2];e.bx=n[0]+ux*L;e.bz=n[2]+uz*L;e.yaw=Math.atan2(-ux,-uz);}return true;}
+    if(apply){e.x=n[0];e.z=n[2];e.y=n[1];const L=Math.min(3.2,d-1.6),ux=(s.x-n[0])/d,uz=(s.z-n[2])/d;e.ax=n[0];e.az=n[2];e.bx=n[0]+ux*L;e.bz=n[2]+uz*L;e.yaw=Math.atan2(-ux,-uz);}return true;}
   return false;
 }
 function reachSpot(s,ctx,apply,e){
@@ -97,7 +97,7 @@ export function startType(s,e,ctx,emit,key){
   const c=ENCOUNTERS[key]||{},type=c.type||key;
   e.type=type;e.key=key;e.t=0;e.phase='';e.vis=false;e.tt=0;e.seen=0;e.away=0;e.approaches=0;e.face=0;e.y=0;e.torchOff=0;e.tv=0;e.anim='';
   switch(type){
-    case 'glimpse':if(!crossing(s,e,ctx,true,c))return abort(e);e.x=e.ax;e.z=e.az;e.vis=true;e.anim=c.anim||'glimpse';e.len=Math.hypot(e.bx-e.ax,e.bz-e.az);e.yaw=Math.atan2(-(e.bx-e.ax),-(e.bz-e.az));e.speed=c.anim==='drag'?1.3:2.3;break;
+    case 'glimpse':if(!crossing(s,e,ctx,true,c))return abort(e);e.x=e.ax;e.z=e.az;e.vis=true;e.anim=c.anim||'glimpse';e.len=Math.hypot(e.bx-e.ax,e.bz-e.az);e.yaw=Math.atan2(-(e.bx-e.ax),-(e.bz-e.az));e.speed=c.anim==='drag'?.9:2.3;break;
     case 'lookaway':{const p=lookSpot(s,ctx);if(!p)return abort(e);e.x=p[0];e.z=p[1];e.vis=true;e.anim='stand';e.phase='wait';break;}
     case 'behind':{const a=Math.PI*(.85+ctx.rand()*.3),fx=-Math.sin(ctx.yaw),fz=-Math.cos(ctx.yaw),cc=Math.cos(a),sn=Math.sin(a);
       e.x=s.x+(fx*cc-fz*sn)*1.1;e.z=s.z+(fx*sn+fz*cc)*1.1;e.phase='steps';emit('behind',{x:e.x,z:e.z});break;}
@@ -122,7 +122,7 @@ export function update(s,e,dt,ctx,emit){
   if(!e.enabled)return;
   if(e.chain&&s.age>=e.chain.at&&!ctx.hunting){const into=e.chain.into;e.chain=null;e.chained++;const t=options(s,{...e,last:''},ctx).includes(into)?into:'behind';e.log.push([+s.age.toFixed(1),'chain→'+t]);startType(s,e,ctx,emit,t);return;}
   if(e.chain)return;
-  if(s.ch===5)bump(e,dt*(ctx.overlay?.012:.006));
+  if(s.ch===5)bump(e,dt*(ctx.overlay?.014:.008));
   if(e.next<0){schedule(s,e,ctx);return;}
   if(s.age<e.next||ctx.hunting||ctx.speaking)return;
   if(s.ch===2&&Object.values(e.keyCounts).reduce((a,b)=>a+b,0)>=T(s).cap){e.next=s.age+999;return;}

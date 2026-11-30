@@ -295,13 +295,14 @@ def build_floors(owner, skip=()):
     faces_obj('ceil_stairfoot' if own == owner else 'bkc_stairfoot', M['ceil'] if own == owner else _blockmat(),
               [(-3.05, -0.85, YC, YC + 0.0001, -13.90, -12.90, ['-y'])], lm=lmg('stair'), blocker=own != owner)
     # slab + roof blockers (always), main-house roof
-    faces_obj('bk_slab_ext', _blockmat(), [(-1.70, 3.2, YC + 0.001, YS, -18.12, -12.9, ['-y', '+y']),
-                                           (-3.2, -1.70, YC + 0.001, YS, -15.0, -12.9, ['-y', '+y']),
-                                           (-1.70, 2.63, YC + 0.001, YS, -22.97, -18.12, ['-y', '+y']),
-                                           (-2.63, -1.70, YC + 0.001, YS, -22.97, -18.55, ['-y', '+y'])], blocker=True)
+    faces_obj('bk_slab_ext', _blockmat(), [(-1.70, 3.2, YC + 0.001, YS - 0.004, -18.12, -12.9, ['-y', '+y']),
+                                           (-3.2, -1.70, YC + 0.001, YS - 0.004, -15.0, -12.9, ['-y', '+y']),
+                                           (-1.70, 2.63, YC + 0.001, YS - 0.004, -22.97, -18.12, ['-y', '+y']),
+                                           (-2.63, -1.70, YC + 0.001, YS - 0.004, -22.97, -18.55, ['-y', '+y'])], blocker=True)
     # the stair head (mumty): walls + roof as blockers (inner faces are built by interior_hall_rooms, outer by rooftop)
     mx0, mx1, mz0, mz1, top = MUMTY['x0'], MUMTY['x1'], MUMTY['z0'], MUMTY['z1'], MUMTY['top']
-    faces_obj('bk_mumty', _blockmat(), [(mx0, mx0 + 0.15, YC, top, mz0, mz1, ['-x', '+x']), (mx1 - 0.15, mx1, YC, top, mz0, mz1, ['-x', '+x']),
+    if owner != RF:
+        faces_obj('bk_mumty', _blockmat(), [(mx0, mx0 + 0.15, YC, top, mz0, mz1, ['-x', '+x']), (mx1 - 0.15, mx1, YC, top, mz0, mz1, ['-x', '+x']),
                                         (mx0, mx1, YC, top, mz1 - 0.15, mz1, ['-z', '+z']),
                                         (mx0, mx1, top - 0.15, top, mz0, mz1, ['-y', '+y']),
                                         (mx0, -2.05, 5.40, top, mz0, mz0 + 0.15, ['-z', '+z']),
@@ -720,6 +721,28 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
     blockers = [o for o in meshes if o.get('blocker')]
     for o in blockers:
         o['kind'] = 'blocker'
+    # one node per dyn name (the game takes the first node per name): join the parts, lightmapped part first;
+    # dyn nodes built at the world origin get a bottom-centre pivot
+    dyns = {}
+    for o in meshes:
+        if o.get('dyn') and not o.get('blocker'):
+            dyns.setdefault(o['dyn'], []).append(o)
+    for dn, objs in dyns.items():
+        if all(o.location.length < 1e-6 and o.rotation_euler[0] == 0 and o.rotation_euler[2] == 0 for o in objs):
+            pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+            if pts:
+                c = Vector(((min(p.x for p in pts) + max(p.x for p in pts)) / 2, (min(p.y for p in pts) + max(p.y for p in pts)) / 2,
+                            min(p.z for p in pts)))
+                for o in objs:
+                    o.data.transform(Matrix.Translation(-(c - o.location)))
+                    o.location = c
+        if len(objs) > 1:
+            objs.sort(key=lambda o: 0 if o.get('kind') == 'lm' else 1)
+            vis = objs[0].visible_shadow, objs[0].visible_diffuse
+            j = bl.join(objs, dn)
+            j['dyn'] = dn
+            j.visible_shadow, j.visible_diffuse = vis
+    meshes = [o for o in sc.objects if o.type == 'MESH']
     # join static geometry per (kind, group, hd_only)
     buckets = {}
     for o in meshes:
@@ -775,8 +798,15 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
             bpy.ops.object.bake(type='DIFFUSE', target='IMAGE_TEXTURES', use_clear=True, margin=6)
             px = np.array(img.pixels[:], np.float32).reshape(size, size, 4)
             valid = px[..., 3] > 0.5
-            rgb = bl._denoise(px[..., :3], valid, denoise)
-            rgb = bl._dilate_blur(rgb, valid, 8)
+            rgb = bl._dilate_blur(px[..., :3], valid, 12)
+            import oidn
+            dn = oidn.denoise(rgb, hdr=True)
+            if dn is not None:
+                rgb = np.where(valid[..., None], dn, rgb)
+                rgb = bl._denoise(rgb, valid, 1)
+            else:
+                rgb = bl._denoise(rgb, valid, denoise)
+            rgb = bl._dilate_blur(np.where(valid[..., None], rgb, 0), valid, 8)
             enc = _encode_srgb(rgb / scale)[::-1]
             full = Image.fromarray((enc * 255 + .5).astype(np.uint8))
             fn_hd, fn = f'{scene_name}_lm_{grp}_{state}_hd.webp', f'{scene_name}_lm_{grp}_{state}.webp'

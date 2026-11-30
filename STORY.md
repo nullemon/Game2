@@ -1,3 +1,5 @@
+> **v8:** the game now follows `STORY_V8.md` (chapters 0–7, see its *Implementation* section). This file documents the v6/v7 design; the radio, lock, post-box, Hunt and encounter systems described here are reused there.
+
 # Chapter 1 "The Farmhouse": horror redesign (design and contract)
 
 Client direction: living NPCs (the family talks, walks and moves), psychological horror, unexpected sounds and

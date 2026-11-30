@@ -559,7 +559,13 @@ def build_house():
         box(M['lime'], (s * 5.62, 1.9, -6.4), (.3, 3.7, 12.8))
         box(M['later'], (s * 5.79, .36, -7.8), (.06, .52, 10.0))
         skin(M['damp'], -2.8, -12.7, lambda u: .1, noisy(1.0, .12, 70 + s, 3, .15), s * 5.77, .012, seed=70 + s, normal=(s, 0, 0))
-    box(M['lime'], (0, 1.9, -12.75), (11.5, 3.7, .3))
+    _bw = box(M['lime'], (0, 1.9, -12.75), (11.5, 3.7, .3))
+    # v8: the hallway runs through the back wall into the rear extension -> no inward (+z) face (v8_patch.py does the
+    # same on the shipped glbs). The outer face stays (seen from the terrace).
+    _bw.data.polygons.foreach_set('select', [(_bw.matrix_world.to_3x3() @ p.normal).y < -0.9 for p in _bw.data.polygons])
+    import bmesh as _bm
+    _b = _bm.new(); _b.from_mesh(_bw.data)
+    _bm.ops.delete(_b, geom=[f for f in _b.faces if f.select], context='FACES'); _b.to_mesh(_bw.data); _b.free()
 
     # ---- side wings with their own small gables
     for s in (-1, 1):

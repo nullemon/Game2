@@ -297,7 +297,7 @@ def run(tier):
         CF.turnaround('dad', arm, '' if tier == 'hd' else '_light')
         CF.contact_sheet('dad', arm, fam, '' if tier == 'hd' else '_light')
     man = dict(speeds=dict(FA.SPEED, dad_walk=WALK_V), run_in_dist=round(ctx.get('run_in_dist', 0), 3),
-               seat=dict(chair_seat_y=FA.SEAT_H, chair_hip_z=FA.SEAT_Z))
+               seat=dict(chair_seat_y=ctx.get('seat_h', FA.SEAT_H), chair_hip_z=FA.SEAT_Z))
     p = A.export('characters_dad', tier, [arm], extra_manifest=man)
     print('[dad] stats', tier, A.glb_stats(p), flush=True)
 

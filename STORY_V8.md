@@ -222,3 +222,54 @@ The house is lit and warm, with the power on. Chores are simple, friendly puzzle
   - pause handling;
   - subtitles and the voice queue.
 - **Puzzles:** the radio, lock and post-box puzzles can be reused and re-themed in the new chapters, especially Midnight. The mirror reveal ending is replaced by the account's ending, but the covered mirror can stay as a scare.
+
+---
+
+## Implementation (gameplay, v8 build) — what the code does
+
+Code: `game/src/main.js` (chapter sequences), `rules.js` (state, targets, collision, checklists), `layout.js` (LAYOUT_V8 numbers),
+`house.js` (placeholder interior + story props + torch/lighter/TV/photo/footprints), `cast.js` (the family), `encounters.js` +
+`systems.js` (her director), `watcher.js` (Hunts), `roam.js` (her position), `baked.js` (power ON/OFF + the dynamic-light shader).
+
+### Flow as built
+| Ch | Beats in the build |
+|---|---|
+| 0 Journey | Narrator card. Family in the car (Cousin + Sister in the back seat with you). Banter: flashback line, snacks, singing, shayari, groan. Time-skip fade "8:30 PM", "Almost there". A pale shape on the road behind (rear window). |
+| 1 Arrival | House dark (all mains glows off). Dad calls twice, Cousin/Sister lines, "Check the post box". Post box → crow (+ upstairs window figure if you look up) → key → gate. Walk up: the door opens by itself, Alka "Come in already!", porch light flickers on, welcome lines. |
+| 2 Evening | Card + "heavy feeling" narrator, faint heartbeat. Checklist: 3 bags porch → guest beds; family photo (7 people, one turned away/blurred; her reflection in the photo glass for a moment); storage: 5 boxes, funny lines, the last one has the charger; table: take plates/spoons/glasses from the counter, 4 marked spots each. Calendar (19 circled), TV, chai, rocker, chappals, everyone talkable. Director: max 2 sharp glimpses in the dark section. |
+| 3 Dinner | Seated. Road-trip lines, haunted-house joke, "Stop talking nonsense", everyone laughs. Tap the plate 3×, carry it to the sink, "Let's go to Cousin 2's room". |
+| 4 Cousin 2 | Seated on the floor. Topic picker (Games/Cars/Smartphones/Movies, 3 lines each; storm builds). After 3: click, 1.5 s black, the lighter (real point light on everything). Story round: Cousin's silly one + laugh, your pick of 3 openings, Cousin 2's creepy one. Prank BOO (not her), then one knock from the hallway nobody made. Eyes droop; "Stay awake" ×2; sleep wins; narrator. |
+| 5 Midnight | Wake in the dark. Touch → hold "Ignore it" → minutes pass → touch again → "Open your eyes": she leans over the bed in a lightning flash, then gone. Siblings: wake ×2 each (Hey / shake / alarm); Sister's voice calls from the kitchen while she sleeps beside you. Window closed. Phone: missed call from Mom at 3 AM, ringtone from the end of the hall; torch on. **Search checklist**: Living, Parents', Kitchen, Cousin 2's, Rooftop + **3 fuses** (kitchen drawer, storage rack, rooftop by the tank) + **the radio** (tune → Mom: "We're on the roof, beta"; roof: empty, child's laugh from the water tank). Fuse box (dark section): lights flicker on — she stands at the end of the hall — everything blows. **Hallway loop**: the dark section repeats (doors slam in sequence → wet footprints → she waits at the end); looking at her snaps her head and restarts the pass; walk on looking at the footprints to escape. **Lock** on the room's door: code **1974** = calendar date 19 · 7 in the evening photo · 4 plates (the midnight photo shows 8: a trap). Hunts all through, with **hide** (under the guest bed / in the cupboard) + **hold breath** (7 s meter, gasp when it runs out); once, she's under the bed with you. |
+| 6 The Room | Door creaks open. Inside: torch dims, frost vignette + breath puffs, gust sway, input frozen; the door moves behind you; whisper far, silence, whisper right beside you; heartbeat; she's in the torchlight, then (Jumpscares on) her face right there. "Step back…" → steps behind → **RUN**: she chases you down the hallway (3.55 m/s; you run 3.8, 3.2 in the dark section); within 1 m = a lunge = a life (restart the chase). Out of the hall: your scream. |
+| 7 Explanation | Everyone runs in with a lantern, Dad + Cousin 2 check the room ("nobody"), Alka stands confused, the rooftop dialogue, silence. Dawn cards (3 narrator lines), the two final questions, end card with the credit. |
+
+Game over (3 lives) → "She found you." → **Try again** restarts at the midnight checkpoint (search, torch on). **Chapters** in the
+menu: every chapter reached can be started directly (state is fast-forwarded).
+
+### Scare system as built
+* Midnight director: windows 9–28 s (shrink with tension), a bag keeps ~1/3 fake-outs, never the same beat twice, **45 % of
+  fake-outs turn real** after 1.6–2.8 s of silence (audio.silence) into behind / torchout / stand / crawl.
+* Encounters: glimpse, floor drag, peek (door jambs), stand in the torchlight (look away → gone or closer, 3rd approach = Hunt),
+  ceiling crawl (upside down, head snaps round when held in the light, then scurries off), behind-you (→ face close-up),
+  reflections (black TV, guest window, photo glass), reach (arm from a dark doorway, snatched back when lit), torch-out (dies, breath,
+  comes back on her face), TV static with her in the snow (closer each time you look away), Hunts.
+* Fake-outs: creaks, wall knocks, whisper, giggle, wet footprints ahead of the torch, doors slamming in sequence, the rocker,
+  breath, ceiling scratching, three knocks from the room, Sister's voice.
+* Darkness: at power-off every surface inside the house is darkened by the shader; the torch cone, lightning and the lighter light
+  them. She is only visible in the torch beam or a flash.
+* Fairness: only Hunts and the chase lunge cost lives; both are telegraphed (eye button / RUN, steps, breath, heartbeat).
+  Jumpscares OFF: no face close-ups/lunges/shakes (torch-out shows her standing 3 m away, the under-bed scare is softer).
+
+### Contracts for the pending assets
+* **Cast** (`characters_<id>.glb`, ids `dad mom cousin sister alka cousin2`, or one `characters_family.glb`): a node named `<id>`
+  (skinned root), clips `<id>_<clip>` from the list in the brief. Missing clips fall back (sit_eat→sit_idle, run_in→run→walk,
+  stand_confused→look_worried→idle…). Until then: posable placeholder figures. Dad uses `characters_dad.glb` already.
+* **Watcher v8 clips** used by name: `watcher_ceiling_crawl` (placed at the ceiling spot y 2.90, NOT flipped — the fallback flips
+  `watcher_crouch` upside down), `watcher_head_snap`, `watcher_chase_run`, `watcher_face_close`, `watcher_reach`, `watcher_bed_lean`,
+  `watcher_floor_drag`, `watcher_wall_crawl`. Procedural "wrong limbs" are layered only on fallbacks.
+* **First-person hands**: `fp_hands.glb` with `hand_phone` / `hand_lighter` (attached to the camera; placeholder phone until then).
+* **Environment**: the five LAYOUT_V8 scenes stream by zone (living/dining/hall/room/roof) when their json exists; meanwhile
+  interior_foyer = living room, interior_back shifted by −10.5 = THE ROOM, the rest is placeholder geometry from layout.js.
+  Power: `lightmaps_off(_hd)` swapped at the cut, `COLOR_1` vertex colours, `pw_*` glows follow the power, `win_*` don't.
+* **Voice ids**: the game uses the ids of `blender/vo/lines_v8.json` (SCRIPT in `game/src/vo.js` mirrors their texts, so subtitles and timing work before the recordings land). A few extra subtitle-only lines have no recording: `you_photo_again` (the "seven of them" clue), `you_calendar`, `you_table`, `you_tv`, `you_rocker`, `you_chai`, `alka_dinner`, `c2_wind`, `you_sleepy`, `you_fuses`, `you_lights`, `you_loop`, `you_dontlook`, `you_code`, `you_radio`, `lock_wrong`, `mom_alka`, `dad_evening`, `sister_evening`, `cousin2_evening`, `d_alka_more`… — recording them is optional.
+* **Family photo**: the evening photo must show **7** people (code clue); the midnight variant 8.

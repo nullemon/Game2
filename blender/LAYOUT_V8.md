@@ -2,8 +2,8 @@
 
 All numbers are GAME coordinates (metres, +Y up, house front faces +Z, front door at z≈0).
 `wall(x,z,w,d)` = the rules.js helper (centre x,z; size w along x, d along z).
-Status: PLAN (geometry being built to these numbers). Anything that moves during the build is
-marked here and re-sent to main.
+Status: BUILT (scenes in blender/scenes/interior_living.py, interior_dining_kitchen.py, interior_hall_rooms.py,
+interior_room.py, rooftop.py; shared plan + bake in blender/v8kit.py). Every json also lists `nodes` (pivots) and `spots`.
 
 ## 0. Big picture
 
@@ -139,7 +139,7 @@ wall(-1.70,-16.75,.15,3.5),                               // stair head (mumty) 
 wall(-2.40,-15.05,1.55,.15),                              // mumty front wall (closes the stair void at the top)
 wall(1.45,-21.55,1.30,1.30),                              // water tank on its stand
 ```
-Mumty door (door_roof) is in the mumty's back wall at z -18.55, x -3.05..-2.05.
+Mumty door (door_roof) is in the mumty's back wall (z -18.55..-18.40), opening x -3.05..-2.05, y 3.30..5.40.
 Roof walkable: x -3.05..3.05, z -13.0..-18.1 and x -2.48..2.48, z -18.1..-22.85, minus mumty x -3.2..-1.7, z -15.0..-18.55.
 
 ## 4. Doors (separate animatable nodes; all open by +rotation.y about the hinge pivot, rest = closed)
@@ -150,12 +150,12 @@ Roof walkable: x -3.05..3.05, z -13.0..-18.1 and x -2.48..2.48, z -18.1..-22.85,
 | `door_guest` | (0.775, 0, -9.10) | z -9.10..-8.20 | wall(0.775,-8.65,.12,.90) | opens into the bedroom |
 | `door_cousin2` | (0.775, 0, -10.65) | z -10.65..-9.75 | wall(0.775,-10.20,.12,.90) | opens into the room |
 | `door_parents` | (0.775, 0, -14.10) | z -14.10..-13.20 | wall(0.775,-13.65,.12,.90) | |
-| `door_roof` | (-3.05, 3.30, -18.55) | x -3.05..-2.05 in plane z=-18.55 | wall(-2.55,-18.55,1.0,.12) (roof list) | mumty door to the terrace |
+| `door_roof` | (-3.05, 3.30, -18.475) | x -3.05..-2.05 in plane z=-18.475 | wall(-2.55,-18.475,1.0,.12) (roof list) | mumty door to the terrace; +rotation.y swings it out (-z) |
 | `door_room` | (-0.671, 0.09, -18.12) | old door, z-10.5 | wall(0,-18.12,1.55,.28) | rest = closed. "Slightly ajar" = rotation.y ≈ 0.10 |
 | `room_lock` | props.glb `combo_lock` + hasp/staple, z-10.5 | | | reuse props nodes (§0.5) |
-| `cupboard_hide_door_l` / `_r` | (2.85,0,-9.0) / (4.15,0,-9.0) | cupboard front | | see guest bedroom |
-| `kitchen_drawer` | (-2.75, 0.78, -9.05) | slides +z (pull 0.35) | | fuse_1 inside |
-| `fusebox_door` | (-0.70, 1.40, -14.35) hinge on its +z edge | | | small metal door |
+| `cupboard_hide_door_l` / `_r` | (2.85,0,-8.738) / (4.15,0,-8.738) | cupboard front (z -8.738) | | `_l` opens with **-rotation.y**, `_r` with +rotation.y (both swing out toward +z) |
+| `kitchen_drawer` | (-2.75, 0.78, -9.00) | slides +z (pull 0.35) | | fuse_1 inside (separate node, move it with the drawer) |
+| `fusebox_door` | (-0.595, 1.55, -14.45) hinge = vertical axis on its +z edge | | | small metal door, **-rotation.y** opens it (toward +x) |
 
 Sign convention is the same as door_room: positive rotation.y opens the leaf away from the hallway into the room.
 
@@ -163,7 +163,8 @@ Sign convention is the same as door_room: positive rotation.y opens the leaf awa
 * Stair foot landing: x -3.05..-0.85, z -12.90..-13.90, y 0 (enter from the hallway, turn left).
 * Flight: x -3.05..-1.85, rising toward -z: `y = 3.30 * clamp((-13.90 - z) / 4.10, 0, 1)` for z in -13.90..-18.00
   (15 risers of 0.22 m, 14 treads of 0.293 m; steep, typical village stair).
-* Top landing (inside the mumty): x -3.05..-1.85, z -18.00..-18.50, y 3.30; door_roof at z -18.55.
+* Top landing (inside the mumty): x -3.05..-1.85, z -18.00..-18.40, y 3.30; door_roof at z -18.475.
+* Real steps: tread i (0..14) top y = 0.22*(i+1), front edge z = -13.90 - 0.293*i (the ramp formula is the smooth fit).
 * Floor switch: use the roof wall list (§3.4) while y > 1.7 or the player is on the top landing / terrace.
 * Headroom: the flight is open above (mumty roof y 5.70) from z -15.0 on.
 
@@ -221,7 +222,7 @@ Sign convention is the same as door_room: positive rotation.y opens the leaf awa
 |---|---|---|
 | `bed_you` / `bed_cousin` / `bed_sister` | (1.70,0.45,-6.55) (2.95,0.45,-6.55) (4.20,0.45,-6.55) | wooden single cots 0.90x1.95, top 0.50, **0.38 m clear under** (hide under). heads at the front wall |
 | `luggage_spot_1..3` | (1.70,0.55,-7.15) (2.95,0.55,-7.15) (4.20,0.55,-7.15) | foot end of each bed |
-| `cupboard_hide` | (3.50, 1.0, -9.00) | wooden almirah 1.30 x 2.0 x 0.55 on the back partition, hollow inside (player fits at (3.5,-8.95)); doors `cupboard_hide_door_l/_r` |
+| `cupboard_hide` | (3.50, 1.0, -9.00) | wooden almirah 1.30 x 2.0 x 0.55 on the back partition, hollow inside 1.26 x 0.53 (player stands at (3.5,-9.02), doors close in front); doors `cupboard_hide_door_l/_r` |
 | `window_guest` | (5.425, 1.50, -8.10) | rain-streaked glass (opaque glow), `window_guest_latch` (closed) at (5.36,1.50,-8.10) |
 | `switch_guest` | (0.86, 1.30, -7.95) | |
 | under-bed hide spots | (1.70,-6.55) (2.95,-6.55) (4.20,-6.55) at y 0.15 | |
@@ -310,3 +311,21 @@ Ghost-only spots (y as given):
   living arch (±0.72,-5.25); mumty door (-2.0,-18.6, y 3.3).
 * dark-section stand spots (seen in torchlight at the far end): (0,-17.4) (0.3,-16.2).
 * reflections: TV screen (4.80,1.0,-3.55) normal -x; guest window (5.42,1.5,-8.1) normal -x.
+
+## 9. Runtime notes (as built)
+* Lightmap groups: living `living`; dining+kitchen+storage `dining`; hallway/stairs/parents/doors `hall`; guest +
+  Cousin 2 `bed`; THE ROOM `room`; terrace `roof`. Add all but `roof` to baked.js' `sheltered` list (it lists
+  'foyer','back' today).
+* Power cut: per scene swap `lightMap` to `lightmaps_off[_hd][group]` and set `lightMapIntensity = PI * lm_scale_off *
+  gain` (lm_scale_off = 0.5: the OFF maps are stored 3x brighter for precision). Vertex-lit meshes: use attribute
+  `color_1` and `vc_scale_off` (1.0) instead of `color` / `vc_scale` (3.0). Darken every material named `pw_*`.
+  Fans (`fan_guest`, `fan_cousin2`, `fan_parents`) spin about +Y only while the power is on.
+* Window glass nodes (`window_guest`, `window_cousin2`, `window_parents`, `window_kitchen`) are unlit rain-streaked
+  images (materials `win_rain*`): boost them on lightning; they are opaque (the exterior has no side windows).
+* `tv_screen`: unlit image material named `tv_screen` (map = dark screen). For static, swap its map to
+  `blender/out/tex/v8/v8_tv_static.png` (or procedural noise). `tv` = the CRT body node.
+* `family_photo` / `family_photo_midnight`: unlit image planes at the same place (midnight 0.5 mm in front, hide it
+  until the midnight beat). Calendar: circled date **19** (May 2016, image `v8_calendar.png`).
+* Doors are baked as if open (their leaves cast no shadow), so they look right open or closed.
+* Old props/alka_props/watcher placements that referenced the old corridor/back room move by Δz = -10.5;
+  props.glb `photo_alt` (old portrait overlay) is obsolete in v8 (the portrait is now the family photo).

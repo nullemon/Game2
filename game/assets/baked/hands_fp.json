@@ -1,0 +1,9 @@
+{
+ "scene": "hands_fp",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "hands_fp_hd.glb",
+ "led_bone": "led",
+ "space": "camera: parent fp_phone to the camera"
+}

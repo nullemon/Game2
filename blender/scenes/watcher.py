@@ -103,7 +103,7 @@ def watcher_skin_texture(h, rig, size):
     lin = mh.tone_skin('data/skins/young_asian_female/young_lightskinned_female_diffuse3.png', SKIN, size, pm)
     lum = (lin * [.2126, .7152, .0722]).sum(-1, keepdims=True)
     lin = lum + (lin - lum) * .22                                  # almost no colour left
-    lin = lin * np.array([.95, .98, 1.04])                         # cold
+    lin = lin * (np.array([.84, .99, .98]) if WET else np.array([.95, .98, 1.04]))   # cold, blue-green (v8 restyle)
     x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
     n1 = mh.noise2((size, size), size / 8, seed=31, octaves=3)
     n2 = mh.noise2((size, size), size / 20, seed=32, octaves=2)
@@ -112,6 +112,15 @@ def watcher_skin_texture(h, rig, size):
     e = ((x - .31) / .36) ** 2 + ((y - 7.22) / .27) ** 2
     sock = mh.smoothstep(1.3, .15, e) * mh.smoothstep(.5, .8, z)
     lin *= (1 - .8 * sock)[..., None]
+    if WET:
+        # v8 restyle: big black hollow pits, smudged outward into dark rings
+        e2 = ((x - .31) / .44) ** 2 + ((y - 7.17) / .34) ** 2
+        pit = mh.smoothstep(1.35, .25, e2) * mh.smoothstep(.45, .8, z)
+        smudge = mh.blur(pit, max(1, size // 256)) * (.85 + .3 * n1)
+        lin *= (1 - .93 * np.clip(smudge * 1.15, 0, 1))[..., None]
+        # sunken cheeks: a soft shadow under the cheekbones
+        ck = ((x - .52) / .22) ** 2 + ((y - 6.78) / .22) ** 2
+        lin *= (1 - .32 * mh.smoothstep(1.2, .1, ck) * mh.smoothstep(.4, .9, z))[..., None]
     lin = lin * (1 - sock[..., None] * .5) + sock[..., None] * .5 * lin * np.array([.85, .78, .95])
     # bruise-dark lips, mouth corners
     lips = mh.lips_mask(P)
@@ -122,7 +131,7 @@ def watcher_skin_texture(h, rig, size):
         under = mh.smoothstep(1.25, .1, ue) * mh.smoothstep(.5, .8, z)
         lin *= (1 - .62 * under)[..., None]
         lin = lin * (1 - under[..., None] * .3) + under[..., None] * .3 * lin * np.array([.75, .6, .85])
-        lin *= (1 - .55 * lips)[..., None]
+        lin *= (1 - .8 * lips)[..., None]
         streak = mh.smoothstep(.05, .0, np.abs(x - .24 - .04 * (6.62 - y))) * mh.smoothstep(6.68, 6.6, y) * mh.smoothstep(6.05, 6.35, y)
         lin *= (1 - .55 * streak * (z > .9))[..., None]
     try:
@@ -145,18 +154,83 @@ def watcher_skin_texture(h, rig, size):
                      mh.smoothstep(.55, .8, x) * mh.smoothstep(7.1, 7.4, y) * mh.smoothstep(8.0, 7.6, y) +  # temples
                      mh.smoothstep(2.2, 3.0, x), 0, 1)                                     # arms/hands
     vein = ridge * region
-    lin = lin * (1 - vein[..., None] * .55) + vein[..., None] * .55 * lin * np.array([.45, .5, .75])
+    vk = .55 if not WET else .62
+    if WET:
+        vein = np.clip(vein + ridge * mh.smoothstep(6.6, 6.9, y) * mh.smoothstep(7.9, 7.5, y) * mh.smoothstep(.35, .6, x) * .7, 0, 1)
+    lin = lin * (1 - vein[..., None] * vk) + vein[..., None] * vk * lin * np.array([.40, .5, .62])
     # dirty, wet feet and shins
     dirt = mh.smoothstep(1.4, .4, y) * (.6 + .4 * n2)
     lin = lin * (1 - dirt[..., None] * .55) + dirt[..., None] * .55 * np.array([.06, .055, .05])
     # wet off-white blouse painted on the skin (as Mum's choli), clinging, darker where soaked
     Ph, Mh_ = mh.raster([h.base['faces'][i] for i in h.body_faces], [h.base['fuv'][i] for i in h.body_faces], h.base['vt'], h.co, size)
     Ph = mh.dilate(Ph, Mh_, 6)
-    bm = mh.blouse_mask(h, rig, Ph)
     wet = mh.noise2((size, size), size / 10, seed=51, octaves=2)
-    bc = s2l(np.array((.40, .41, .41), np.float32)) * (.7 + .4 * wet)[..., None]
-    lin = lin * (1 - bm[..., None] * .9) + bc * bm[..., None] * .9
+    if WET:
+        # v8 restyle: the nightgown's high neck + long sleeves (to the wrist) painted on the skin, above the gown tube
+        bm = gown_top_mask(h, rig, Ph, size)
+        bc = gown_cloth(size, wet, n2)
+        lin = lin * (1 - bm[..., None]) + bc * bm[..., None]
+    else:
+        bm = mh.blouse_mask(h, rig, Ph)
+        bc = s2l(np.array((.40, .41, .41), np.float32)) * (.7 + .4 * wet)[..., None]
+        lin = lin * (1 - bm[..., None] * .9) + bc * bm[..., None] * .9
     return mh.save_img(l2s(lin), f'watcher_skin_{size}')
+
+
+GOWN = (.72, .70, .61)       # sRGB off-white (yellowed) cotton
+
+
+def gown_cloth(size, wet, n2, seed=71):
+    """off-white cotton, dirty and creased, darker where soaked (linear)"""
+    base = s2l(np.array(GOWN, np.float32))
+    cr = mh.noise2((size, size // 6), size / 48, seed=seed, octaves=2)
+    from PIL import Image
+    cr = np.asarray(Image.fromarray(cr).resize((size, size), Image.BICUBIC))
+    out = base * (.78 + .3 * wet)[..., None] * (1 - .22 * mh.smoothstep(.5, .75, cr))[..., None]
+    stain = mh.smoothstep(.62, .75, mh.noise2((size, size), size / 14, seed=seed + 1, octaves=3))
+    out = out * (1 - stain[..., None] * .35) + stain[..., None] * .35 * s2l(np.array((.30, .28, .22), np.float32))
+    return out
+
+
+def gown_top_mask(h, rig, Ph, size):
+    """skin painted as gown: everything below the mid-neck except the hands, face and the hidden legs"""
+    W = rig.W
+    hw = W[:, [rig.bi[b] for b in rig.order if b.split('_')[0] in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')]].sum(1)
+    hd = W[:, rig.bi['head']] + W[:, rig.bi['jaw']]
+    fids = h.body_faces
+    A_, _ = mh.raster([h.base['faces'][i] for i in fids], [h.base['fuv'][i] for i in fids], h.base['vt'],
+                      np.stack([hw, hd, np.zeros_like(hw)], 1), size)
+    hw_r, hd_r = mh.blur(A_[..., 0], 2), mh.blur(A_[..., 1], 2)
+    y = Ph[..., 1]
+    collar = rig.head['neck_01'][1] + .42
+    m = mh.smoothstep(collar + .03, collar - .03, y) * mh.smoothstep(.55, .3, hw_r) * mh.smoothstep(.5, .25, hd_r)
+    return np.clip(m, 0, 1)
+
+
+def gown_texture(size, v_sash, seed=9):
+    """the nightgown tube: u around the body (tiles), v 1 top .. 0 hem. creases, grime and wet stains rising from the
+    hem, a cloth sash at v_sash"""
+    H = W = size
+    v = 1 - (np.arange(H) + .5)[:, None] / H * np.ones((1, W))
+    u = (np.arange(W) + .5)[None, :] / W * np.ones((H, 1))
+    wet = mh.noise2((H, W), size / 6, seed=seed, octaves=2)
+    n2 = mh.noise2((H, W), size / 12, seed=seed + 1, octaves=3)
+    out = gown_cloth(size, wet, n2)
+    out *= (1 + .05 * np.sin(u * W * 1.3))[..., None]
+    # long vertical folds
+    fold = .5 + .5 * np.sin(u * 2 * np.pi * 9 + 2.0 * n2)
+    out *= (.86 + .18 * fold)[..., None]
+    # sash: a grey-beige cloth band with a darker edge
+    sb = mh.smoothstep(.028, .022, np.abs(v - v_sash))
+    sc = s2l(np.array((.42, .40, .35), np.float32)) * (.8 + .3 * wet)[..., None]
+    out = out * (1 - sb[..., None]) + sc * sb[..., None]
+    out *= (1 - .35 * mh.smoothstep(.004, .0, np.abs(np.abs(v - v_sash) - .025)))[..., None]
+    # wet, muddy hem soaking upward (ragged)
+    mud = mh.smoothstep(.20, .0, v + .07 * n2 - .03 * wet)
+    out = out * (1 - mud[..., None] * .8) + mud[..., None] * .8 * s2l(np.array((.15, .14, .12), np.float32)) * (.7 + .6 * n2)[..., None]
+    soak = mh.smoothstep(.42, .1, v + .1 * wet) * .35
+    out *= (1 - soak)[..., None]
+    return mh.save_img(l2s(out), f'watcher_gown_{size}')
 
 
 def saree_texture(size, seed=9):
@@ -203,7 +277,12 @@ def eye_texture(size):
     pup = lum < np.percentile(lum[iris > .5], 3) if (iris > .5).any() else np.zeros_like(lum, bool)
     out[pup] = [.02, .02, .02]
     if WET:
-        out = out * 1.12 + .03          # wetter, brighter whites (the shine itself is the glow mesh watcher_eyeshine)
+        # v8 restyle: black voids; only a tiny pale pupil barely visible inside (the glint is watcher_eyeshine)
+        r = np.hypot(xx - .5, yy - .5)
+        ctr = mh.smoothstep(.035, .015, np.hypot(xx - (xx * (iris > .5)).sum() / max(1, (iris > .5).sum()),
+                                                 yy - (yy * (iris > .5)).sum() / max(1, (iris > .5).sum())))
+        out = np.ones_like(out) * np.array([.010, .011, .012]) * (.8 + .4 * lum[..., None])
+        out = out * (1 - ctr[..., None] * .5) + np.array([.12, .13, .13]) * ctr[..., None] * .5
     return mh.save_img(np.concatenate([l2s(out), img[..., 3:4]], -1), f'watcher_eye_{size}', fmt='png')
 
 
@@ -249,8 +328,18 @@ def build_body(tier):
     P = mh.Person(h, rig)
     P.tier = tier
     P.nseg = 40 if tier == 'hd' else 28
-    skirt, y_w, y_h = mh.build_skirt(h, rig, nseg=P.nseg, nring=26 if tier == 'hd' else 16, flare=(.05, .10), pleat_amp=.03,
-                                     hem=rig.head['foot_l'][1] - .05)
+    if WET:
+        import family as F
+        y_w = rig.head['upperarm_l'][1] - .75                       # gown tube top (under the arms)
+        y_h = rig.head['foot_l'][1] - .12
+        y_sash = rig.head['spine_01'][1] + .25
+        skirt = F.build_tube(h, rig, y_w, y_h, nseg=P.nseg, nring=26 if tier == 'hd' else 16, flare=(.05, .26), pleat=.035, uv_rep=4)
+        P.v_sash = 1 - (y_w - y_sash) / (y_w - y_h)
+        P.y_sash = y_sash
+        y_w = y_w + .25                                              # (hidden-body test below)
+    else:
+        skirt, y_w, y_h = mh.build_skirt(h, rig, nseg=P.nseg, nring=26 if tier == 'hd' else 16, flare=(.05, .10), pleat_amp=.03,
+                                         hem=rig.head['foot_l'][1] - .05)
     # wet cloth clings and sags: ragged hem (drips), slight inward pull at the knees
     nr = len(skirt.v) // P.nseg
     G = skirt.v.reshape(nr, P.nseg, 3)
@@ -264,7 +353,7 @@ def build_body(tier):
     skirt.W = (W * (1 - .45 * tt) + avg * .45 * tt).reshape(-1, W.shape[-1])
     bW = rig.W
     aw = np.maximum(mh.arm_weight(rig, bW, 'l'), mh.arm_weight(rig, bW, 'r'))
-    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > rig.head['foot_l'][1] + .45) & (aw < .2)
+    hidden = (h.co[:, 1] < y_w - .25 - (.6 if WET else 0)) & (h.co[:, 1] > rig.head['foot_l'][1] + .45) & (aw < .2)
     skin = mh.tex_material(f'watcher_skin_{tier}', watcher_skin_texture(h, rig, T['skin']), rough=.4)
     if T['body'] == 'base':
         fids = [i for i in h.body_faces if not hidden[h.base['faces'][i]].all()]
@@ -276,9 +365,17 @@ def build_body(tier):
         vh = hidden[body.refs].all(1)
         body = mh.sub_asset(body, np.array([not vh[f].all() for f in body.faces]))
     P.add('body', body, skin)
-    sar = mh.tex_material(f'watcher_saree_{tier}', saree_texture(T['clo']), rough=.35, double=True, spec=.4)
+    if WET:
+        sar = mh.tex_material(f'watcher_gown_{tier}', gown_texture(T['clo'], P.v_sash), rough=.5, double=True, spec=.3)
+    else:
+        sar = mh.tex_material(f'watcher_saree_{tier}', saree_texture(T['clo']), rough=.35, double=True, spec=.4)
     P.saree_mat = sar
     P.add('clothes', skirt, sar)
+    if WET:
+        # cloth sash at the waist: a short band just outside the gown
+        sash = F.build_tube(h, rig, P.y_sash + .2, P.y_sash - .2, nseg=P.nseg, nring=2, flare=(.13, 0), push=.12, uv_rep=4)
+        sash.vt = np.stack([sash.vt[:, 0], P.v_sash + (sash.vt[:, 1] - .5) * .04], 1)
+        P.add('sash', sash, sar)
     # long wet black hair down the back
     hair = mh.fit('data/hair/long01/long01.mhclo', h)
     if T['dec']:
@@ -324,16 +421,16 @@ def pose_watcher(rig):
     rig.reset()
     rig.fk()
     for s, sx in (('l', 1), ('r', -1)):
-        rig.rotate('clavicle_' + s, rotm((0, 0, 1), -sx * .16) @ rotm((0, 1, 0), sx * .10))
+        rig.rotate('clavicle_' + s, rotm((0, 0, 1), -sx * (.20 if WET else .16)) @ rotm((0, 1, 0), sx * (.18 if WET else .10)))
     rig.fk()
     A.wrot(rig, 'spine_01', X, .03)
     A.wrot(rig, 'spine_02', X, .07)
-    A.wrot(rig, 'spine_03', X, .10)
+    A.wrot(rig, 'spine_03', X, .15 if WET else .10)
     lat, up, fw = A.chest_axes(rig, 'spine_03')
     A.wrot(rig, 'neck_01', lat, .22)
     lat, up, fw = A.chest_axes(rig, 'neck_01')
-    A.wrot(rig, 'head', lat, .38)
-    A.wrot(rig, 'head', fw, -.16)          # tilted toward her right shoulder
+    A.wrot(rig, 'head', lat, .30 if WET else .38)
+    A.wrot(rig, 'head', fw, -.52 if WET else -.16)          # tilted toward her right shoulder (v8: hard, ~30 deg)
     A.wrot(rig, 'head', up, .06)
     for s, sx in (('l', 1), ('r', -1)):
         rig.fk()
@@ -423,6 +520,8 @@ def build(tier):
     bind = A.snapshot(rig)
     pos = P.posed()
     surf = mh.fix_skirt(P, pos)
+    if 'sash' in pos:
+        pos['sash'] = surf.push(pos['sash'], .2)
     h = P.h
     full = rig.skin(h.co, rig.W)
     ymin = pos['body'][:, 1].min()
@@ -430,7 +529,8 @@ def build(tier):
     tw = rig.W[:, [rig.bi[b] for b in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'clavicle_l', 'clavicle_r')]].sum(1)
     tf = [f for i in h.body_faces for f in [h.base['faces'][i]] if (tw[f] > .6).all()]
     torso = mh.Surf(full, tf)
-    pv, pf, pfu, puv = mh.build_pallu(rig, surf, torso=torso)
+    if not WET:
+        pv, pf, pfu, puv = mh.build_pallu(rig, surf, torso=torso)
     # head surface (incl. the back hair) for the front-hair cards to clear
     hs_ids = np.nonzero(rig.W[:, rig.bi['head']] + rig.W[:, rig.bi['neck_01']] > .3)[0]
     hsurf = mh.Surf(full, [f for i in h.body_faces for f in [h.base['faces'][i]] if all(rig.W[v, rig.bi['head']] + rig.W[v, rig.bi['neck_01']] + rig.W[v, rig.bi['spine_03']] > .3 for v in f)])
@@ -449,16 +549,17 @@ def build(tier):
         a = p.asset
         g = mh.to_game(pos[p.name], off=off)
         o = mh.make_mesh(f'watcher_{p.name}', g, a.faces, a.fuv, a.vt, p.mat)
-        if p.name == 'clothes':
+        if p.name in ('clothes', 'sash'):
             mh._recalc(o)
         A.set_weights(o, A.pad_W(a.W, nb), names)
         objs.append(o)
         print('[watcher] piece', p.name, mh.ob_tris(o), flush=True)
     fullW = A.pad_W(rig.W, nb)
-    o = mh.make_mesh('watcher_pallu', mh.to_game(pv, off=off), pf, pfu, puv, P.saree_mat)
-    mh._recalc(o)
-    A.set_weights(o, A.near_W(full, fullW, pv, k=8, mask=tw > .6), names)
-    objs.append(o)
+    if not WET:
+        o = mh.make_mesh('watcher_pallu', mh.to_game(pv, off=off), pf, pfu, puv, P.saree_mat)
+        mh._recalc(o)
+        A.set_weights(o, A.near_W(full, fullW, pv, k=8, mask=tw > .6), names)
+        objs.append(o)
     body = A.finish_mesh(objs, 'watcher_body', arm)
     # front hair: root on the head, the rest on the side's hair bone (it hangs + parts)
     Wh = np.zeros((len(fv), nb), np.float32)
@@ -486,7 +587,7 @@ def build(tier):
             c = e.mean(0)
             r = np.percentile(np.linalg.norm(e - c, axis=1), 90)
             pc = c + fwd * (r * 1.02) + hup * r * .22 + np.cross(hup, fwd) * r * .12
-            vv, ff, _ = mh.ellipsoid(pc, r * .17, r * .17, r * .05, 8, 4, mh.frame(np.cross(hup, fwd), hup))
+            vv, ff, _ = mh.ellipsoid(pc, r * .11, r * .11, r * .04, 8, 4, mh.frame(np.cross(hup, fwd), hup))
             sf += [[x + len(sv) for x in f] for f in ff]
             sv += list(vv)
         sv = np.array(sv)
@@ -541,7 +642,7 @@ def clips(ctx):
         hips(rig, shift=(.22 * w, -.03, .05 * math.sin(4 * math.pi * t / TI)), roll=.03 * w, yaw=.03 * math.sin(2 * math.pi * t / TI + 1))
         spine(rig, roll=-.05 * w, pitch=.02 * math.sin(4 * math.pi * t / TI))
         breathe(rig, t, 1.5, .8)                                        # shallow, quick
-        roll = A.keys(t, [(0, 0), (.6, 0), (2.6, -.80), (3.5, -.86), (3.62, -.45), (3.9, -.52), (5.4, .06), (6.0, 0)])
+        roll = A.keys(t, [(0, 0), (.6, 0), (2.6, -.80), (3.5, -.86), (3.62, -.45), (3.9, -.52), (5.4, .06), (6.0, 0)]) * (.42 if WET else 1)
         tremor = .025 * math.sin(t * 41) * A.keys(t, [(0, 0), (2.4, 0), (2.8, 1), (3.5, 1), (3.7, 0)])
         look(rig, yaw=.12 * math.sin(2 * math.pi * t / TI) + tremor, pitch=.05 * A.loop_noise(t, TI, 3, .4) - .1 * (roll < -.5) * (-roll - .5),
              roll=roll + tremor, neck_share=.5)
@@ -630,12 +731,14 @@ def clips(ctx):
             out['hair_' + s_] = dict(aim_mh=np.array([sx * part, -1, -back]), follow=0.0)
         return out
 
+    HP, HS = (.40, -.14) if WET else (0, 0)            # v8: parted (face visible), heavier over her right side
+
     def walk_hair(t, rig):
         p = (warp(t) / WALK_T) % 1.0
-        return hang(0, .12, .08 * math.sin(2 * math.pi * p))(t, rig)
+        return hang(HP, .12, HS + .08 * math.sin(2 * math.pi * p))(t, rig)
 
     def idle_hair(t, rig):
-        return hang(0, .03, .05 * math.sin(2 * math.pi * t / TI))(t, rig)
+        return hang(HP, .03, HS + .05 * math.sin(2 * math.pi * t / TI))(t, rig)
 
     def hair(part=0.0, back=0.0, sway=0.0, follow=0.0):
         out = {}
@@ -678,7 +781,7 @@ def clips(ctx):
     TS = 6.0
 
     def stand(rig, t):
-        tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
+        tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS) * (.4 if WET else 1)
         jerk = A.keys(t, [(0, 0), (3.9, 0), (3.95, .08), (4.1, 0)], TS)
         look(rig, roll=-tilt - jerk, pitch=-.32 * min(1, tilt / .3) + .03, yaw=.04 * tilt, neck_share=.45)
         breathe(rig, t, 3.0, .25)
@@ -688,7 +791,7 @@ def clips(ctx):
 
     def stand_hair(t, rig):
         tilt = A.keys(t, [(0, 0), (1.0, 0), (3.6, .62), (4.4, .62), (5.6, 0)], TS)
-        return hair(part=.42 + .1 * tilt, back=.42, sway=-.3 * tilt)
+        return hair(part=.42 + .1 * tilt, back=.42, sway=-.3 * tilt + (HS if WET else 0))
 
     # ---------------- turn away (2.0 s): turns her back (180 deg, two shuffling steps), then 2 steps away
     TT_ = 2.0
@@ -964,7 +1067,7 @@ def v8_clips(ctx):
         st.legs(rig)
 
     def face_close_hair(t, rig):
-        return hair(part=.62, back=.5, sway=0.0)
+        return hair(part=.85, back=.6, sway=.06)
 
     # ---------------------------------------------------------- reach (2.6 s one-shot): an arm reaching out of the dark to you
     reach_pose = A.ArmPose((-.2, 1.2, 6.4), nrm((0, -.05, 1)), nrm((-.1, -1, -.1)), (-.9, -.7, -.3), splay('r', 1.0))
@@ -1211,6 +1314,121 @@ def v8_previews(arm, tier):
     A.rest(arm)
 
 
+def _brick_material():
+    import bpy
+    m = bpy.data.materials.get('cor_brick')
+    if m:
+        return m
+    m = bpy.data.materials.new('cor_brick')
+    m['kind'] = 'vc'
+    m['meters'] = 1.0
+    m['double'] = False
+    m.use_nodes = True
+    nt = m.node_tree
+    p = nt.nodes['Principled BSDF']
+    b = nt.nodes.new('ShaderNodeTexBrick')
+    b.inputs['Color1'].default_value = (.055, .045, .04, 1)
+    b.inputs['Color2'].default_value = (.035, .03, .028, 1)
+    b.inputs['Mortar'].default_value = (.018, .017, .016, 1)
+    b.inputs['Scale'].default_value = 9.0
+    b.inputs['Mortar Size'].default_value = .015
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    nt.links.new(tc.outputs['Object'], b.inputs['Vector'])
+    nt.links.new(b.outputs['Color'], p.inputs['Base Color'])
+    bump = nt.nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = .35
+    nt.links.new(b.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], p.inputs['Normal'])
+    p.inputs['Roughness'].default_value = .65
+    return m
+
+
+def corridor_scene():
+    """dark brick corridor (x ±.95, toward +Z behind her), a barred window high on the back wall: cold blue-teal
+    backlight from above, soft mist. returns the created objects (remove after rendering)"""
+    import bpy
+    objs = []
+    br = _brick_material()
+    fl = mh.flat_material('cor_floor', (.02, .021, .022), rough=.35)
+    for nm, c, sz in (('cor_wall_l', (-1.0, 1.6, 1.5), (.1, 3.4, 9)), ('cor_wall_r', (1.0, 1.6, 1.5), (.1, 3.4, 9)),
+                      ('cor_back', (0, 1.6, 4.2), (2.1, 3.4, .1)), ('cor_ceil', (0, 3.3, 1.5), (2.1, .1, 9)),
+                      ('cor_floor', (0, -.05, 1.5), (2.1, .1, 9))):
+        o = bl.box(nm, fl if 'floor' in nm or 'ceil' in nm else br, c, sz)
+        objs.append(o)
+    # barred window high in the back wall: an opening with bars, a cold sky light outside
+    for i in range(6):
+        objs.append(bl.box(f'cor_bar{i}', fl, (-.3 + .12 * i, 2.75, 4.1), (.025, .7, .03)))
+    win = bl.area((0, 2.8, 4.6), (.75, .7), (0, .9, -.6), color=(.42, .66, .80), power=420, name='cor_window')
+    top = bl.area((0, 3.15, .4), (.6, 1.2), (0, 0, .2), color=(.40, .60, .75), power=18, name='cor_top')
+    key = bl.area((.25, 3.15, -.9), (.7, .7), (0, 1.45, 0), color=(.45, .66, .78), power=55, name='cor_key')
+    objs += [win, top, key]
+    # mist
+    mist = bl.box('cor_mist', fl, (0, 1.6, 1.5), (1.95, 3.3, 8.8))
+    me = bpy.data.materials.new('cor_mist_vol')
+    me.use_nodes = True
+    nt = me.node_tree
+    nt.nodes.remove(nt.nodes['Principled BSDF'])
+    v = nt.nodes.new('ShaderNodeVolumePrincipled')
+    v.inputs['Density'].default_value = .055
+    v.inputs['Color'].default_value = (.55, .72, .78, 1)
+    v.inputs['Anisotropy'].default_value = .45
+    nt.links.new(v.outputs['Volume'], nt.nodes['Material Output'].inputs['Volume'])
+    mist.data.materials.clear()
+    mist.data.materials.append(me)
+    objs.append(mist)
+    return objs
+
+
+def corridor_shot(arm, path, clip, frame, eye, look_at, res=(540, 760), lens=30, samples=96, torch=0.0):
+    import bpy
+    sc = bpy.context.scene
+    if clip:
+        A.play(arm, clip, frame)
+    else:
+        A.rest(arm)
+    w = sc.world.node_tree.nodes['Background']
+    old = tuple(w.inputs[0].default_value), w.inputs[1].default_value
+    w.inputs[0].default_value = (.001, .0015, .002, 1)
+    hidden = [o for o in sc.objects if (o.type == 'LIGHT' or o.name.startswith('occ_')) and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
+    objs = corridor_scene()
+    if torch:
+        e = np.array(eye)
+        objs.append(bl.spot(tuple(e + [.08, -.06, 0]), tuple(look_at), color=(.86, .92, 1.0), power=torch, angle=.7, blend=.6, radius=.01, name='cor_torch'))
+    old_bounces = sc.cycles.volume_bounces
+    sc.cycles.volume_bounces = 1
+    try:
+        bl.preview(path, eye, look_at, lens=lens, res=res, samples=samples if not bl.QUICK else 24)
+    finally:
+        for o in objs:
+            bpy.data.objects.remove(o, do_unlink=True)
+        for o in hidden:
+            o.hide_render = False
+        w.inputs[0].default_value, w.inputs[1].default_value = old[0], old[1]
+        sc.cycles.volume_bounces = old_bounces
+        A.rest(arm)
+
+
+def restyle_previews(arm, tier):
+    tag = '' if tier == 'hd' else '_light'
+    outs = []
+    for nm, clip, f, eye, lk, lens, torch in (
+            ('full', 'watcher_stand', 100, (.15, 1.45, -3.4), (0, 1.15, 0), 30, 0),
+            ('idle', 'watcher_idle', 80, (.5, 1.5, -2.2), (0, 1.35, 0), 32, 0),
+            ('face_torch', 'watcher_face_close', 96, None, None, 34, 20),
+            ('lunge_torch', 'watcher_lunge', 24, (0, 1.62, -1.25), (0, 1.55, -.4), 34, 30)):
+        if eye is None:
+            A.play(arm, clip, f)
+            h = head_world(arm)
+            eye, lk = tuple(h + [0, .03, -.45]), tuple(h + [0, .03, 0])
+        p = os.path.join(PREV, f'v8_ghost_{nm}{tag}.png')
+        corridor_shot(arm, p, clip, f, eye, lk, res=(540, 540) if 'torch' in nm else (540, 760), lens=lens, torch=torch)
+        outs.append(p)
+    print('[watcher] restyle previews', outs, flush=True)
+    return outs
+
+
 def head_cam(arm, dist=.45, up=.09):
     """game-like jumpscare framing: camera `dist` m in front (-Z) of the head bone, looking at it"""
     import bpy
@@ -1336,6 +1554,7 @@ def run(tier):
         if os.environ.get('V8ONLY') != '1':
             previews(arm, tier)
         v8_previews(arm, tier)
+        restyle_previews(arm, tier)
     if os.environ.get('NOEXPORT') == '1':
         return
     p = A.export('watcher', tier, [arm], extra_manifest=dict(speeds=V8_SPEED, ceiling='node origin = ceiling plane (body hangs below)',

@@ -164,24 +164,38 @@ class Kit:
         if key not in self.cache:
             best = None
             seat = (SEAT_H - mh.SOLE * 0) * 10
-            for a in np.linspace(1.0, 1.75, 31):
+            # thighs level (1.48 rad), feet flat on the floor; the seat height follows from the legs. Short legs (seat
+            # below MIN_SEAT): the buttocks go to MIN_SEAT and the thighs slope down until the feet reach the floor.
+            MIN_SEAT = 4.0
+            def meas(a):
                 A.restore(rig, self.bind)
                 self.legs_sit(rig, a)
                 A.wrot(rig, 'spine_01', X, -lean)
                 v = self.skin_sel(rig, self.m_butt | self.m_feet)
                 ms = self.m_butt[self.m_butt | self.m_feet]
-                butt = v[ms][:, 1].min()
-                foot = v[~ms][:, 1].min()
-                err = abs((foot - butt) - (mh.SOLE * 10 - seat))
-                if best is None or err < best[0]:
-                    best = (err, a, butt)
-            err, a, butt = best
+                return v[ms][:, 1].min(), v[~ms][:, 1].min()
+            a = 1.48
+            butt, foot = meas(a)
+            dy = self.ground + mh.SOLE * 10 - foot
+            if butt + dy - self.ground < MIN_SEAT:
+                best = None
+                for a_ in np.linspace(1.48, 1.0, 25):
+                    b_, f_ = meas(a_)
+                    d_ = self.ground + MIN_SEAT - b_
+                    hover = f_ + d_ - (self.ground + mh.SOLE * 10)
+                    if best is None or abs(hover) < abs(best[0]):
+                        best = (hover, a_, b_, d_)
+                    if hover <= .05:
+                        break
+                hover, a, butt, dy = best
             A.restore(rig, self.bind)
             self.legs_sit(rig, a)
             hip = (rig.gpos('thigh_l') + rig.gpos('thigh_r')) / 2
-            T = np.array([0, self.ground + seat - butt, -SEAT_Z * 10 - hip[2]])
+            T = np.array([0, dy, -SEAT_Z * 10 - hip[2]])
             self.cache[key] = (a, T)
-            print(f'[fam] chair fit: thigh pitch {a:.2f}, foot err {err:.2f} dm', flush=True)
+            self.seat_h = (butt + dy - self.ground) / 10
+            self.ctx['seat_h'] = round(float(self.seat_h), 3)
+            print(f'[fam] chair: thigh pitch {a:.2f}, seat (lowest buttock) at {self.seat_h:.3f} m', flush=True)
         a, T = self.cache[key]
         self.legs_sit(rig, a)
         rig.T = rig.T + T
@@ -379,7 +393,7 @@ def family_clips(ctx, p, skip=()):
     TE = 4.0
 
     def plate_pt():
-        return np.array([-.7, K.ground + 7.75, 4.2])           # just above the plate centre (game (+.07,.775,-.42))
+        return np.array([-.7, K.ground + (K.seat_h + .30) * 10 + .15, 4.2])   # just above the plate (table top = seat + .30 m)
 
     def sit_eat(rig, t):
         K.chair(rig, lean=.0)
@@ -415,7 +429,7 @@ def family_clips(ctx, p, skip=()):
         A.apply_world(rig, 'r', A.ArmPose(wr, hd, pn, np.array([-1, -.4, -.6]), c))
         # left hand resting on the table edge beside the plate
         rig.fk()
-        lw = np.array([1.9, K.ground + 7.75, 2.2])
+        lw = np.array([1.9, K.ground + (K.seat_h + .30) * 10 + .2, 2.2])
         A.apply_world(rig, 'l', A.ArmPose(lw, nrm(np.array([-.45, -.1, 1])), nrm(np.array([.1, -1, .1])), np.array([1, -.3, -.6]), K.open_hand('l', 1.5)))
     add('sit_eat', TE, sit_eat)
 
@@ -428,9 +442,9 @@ def family_clips(ctx, p, skip=()):
         Hm = (rig.gpos('thigh_l') + rig.gpos('thigh_r')) / 2
         for s, sx in (('l', 1), ('r', -1)):
             # each ankle tucked under the opposite knee; knees out and forward
-            ank = np.array([Hm[0] - sx * 1.25, g + .75, Hm[2] + 2.9 + (.35 if s == 'l' else -.1)])
-            fR = rotm(Y, -sx * 1.25) @ rotm(Z, sx * .55) @ st.footR[s]
-            ik_leg_pole(rig, s, ank, fR, np.array([sx * 1.0, .25, .55]))
+            ank = np.array([Hm[0] - sx * 1.05, g + .5, Hm[2] + 2.3 + (.3 if s == 'l' else -.1)])
+            fR = rotm(Y, -sx * 1.35) @ rotm(Z, sx * .7) @ st.footR[s]
+            ik_leg_pole(rig, s, ank, fR, np.array([sx * 1.0, .3, .2]))
 
     def floor_base(rig):
         if 'floor' not in K.cache:
@@ -759,7 +773,7 @@ def family_clips(ctx, p, skip=()):
             hc = rig.gpos('head')
             lat, up, fw = A.chest_axes(rig, 'spine_03')
             sway = .1 * math.sin(2 * math.pi * t / 3.0)
-            fist = hc - lat * (.75 + sway) - up * 3.0 + fw * 2.6
+            fist = hc - lat * (.8 + sway) - up * 1.6 + fw * 2.3
             hd = nrm(lat * .8 + fw * .6 - up * .1)
             pn = hand_for(lt_local, hd, np.array([0, 1., 0]))
             pl = ctx.get('palm_local', (.75, 0, 0))

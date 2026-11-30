@@ -78,7 +78,9 @@ function entry(s,w,origin){
   let best=null,bd=1e9;for(const [x,z] of DOORS[zone]||[]){const d=Math.hypot(x-origin.x,z-origin.z);if(d<bd&&ok(x,z)){bd=d;best=[x,z];}}
   if(best){w.ex=best[0];w.ez=best[1];}
 }
-export function start(s,w,kind,rand,first,origin){
+export function start(s0,w,kind,rand,first,origin){
+  /* hiding under a bed / in the cupboard: place her as if you stood where you crawled in */
+  const s=s0.hidden&&s0.hideFrom?{...s0,x:s0.hideFrom.x,z:s0.hideFrom.z,yawNow:s0.hideFrom.yaw}:s0;
   if(!place(s,w,rand)){w.retryAt=s.age+W.RETRY;w.failed++;return '';}
   entry(s,w,origin);w.x=w.ex;w.z=w.ez;
   w.state='warn';w.t=0;w.kind=kind;w.grace=0;w.hold=0;w.closedFor=0;w.count++;w.warnLen=W.WARN+(first?W.FIRST:0);

@@ -1,0 +1,170 @@
+{
+ "scene": "interior_room",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lm_scale_off": 0.5,
+ "vc_scale_off": 1.0,
+ "lightmaps": {
+  "room": "interior_room_lm_room_on.webp"
+ },
+ "lightmaps_hd": {
+  "room": "interior_room_lm_room_on_hd.webp"
+ },
+ "lightmaps_on": {
+  "room": "interior_room_lm_room_on.webp"
+ },
+ "lightmaps_on_hd": {
+  "room": "interior_room_lm_room_on_hd.webp"
+ },
+ "lightmaps_off": {
+  "room": "interior_room_lm_room_off.webp"
+ },
+ "lightmaps_off_hd": {
+  "room": "interior_room_lm_room_off_hd.webp"
+ },
+ "vertex_colors": {
+  "COLOR_0": "on",
+  "COLOR_1": "off"
+ },
+ "hd": "interior_room_hd.glb",
+ "lights": [
+  {
+   "state": "both",
+   "name": "window_moon",
+   "desc": "room moonlight window_moon"
+  },
+  {
+   "state": "both",
+   "name": "window_fill",
+   "desc": "room moonlight window_fill"
+  },
+  {
+   "state": "on",
+   "name": "hall_bulb_1",
+   "desc": "bulb hall_bulb_1 at (0, 2.62, -7.0), 30W"
+  },
+  {
+   "state": "on",
+   "name": "hall_bulb_2",
+   "desc": "bulb hall_bulb_2 at (0, 2.62, -11.2), 30W"
+  },
+  {
+   "state": "on",
+   "name": "stair_bulb",
+   "desc": "bulb stair_bulb at (-1.95, 2.62, -13.4), 14W"
+  },
+  {
+   "state": "on",
+   "name": "tube_dining",
+   "desc": "tube light tube_dining at (-3.1, 2.45, -5.52), 120W"
+  },
+  {
+   "state": "on",
+   "name": "tube_kitchen",
+   "desc": "tube light tube_kitchen at (-2.0, 2.45, -9.585), 60W"
+  },
+  {
+   "state": "on",
+   "name": "bulb_stove",
+   "desc": "bulb bulb_stove at (-3.7, 2.3, -9.25), 15W"
+  },
+  {
+   "state": "on",
+   "name": "bulb_storage",
+   "desc": "bulb bulb_storage at (-3.0, 2.55, -11.1), 14W"
+  },
+  {
+   "state": "on",
+   "name": "tube_guest",
+   "desc": "tube light tube_guest at (0.865, 2.4, -7.2), 110W"
+  },
+  {
+   "state": "on",
+   "name": "tube_cousin2",
+   "desc": "tube light tube_cousin2 at (3.3, 2.4, -9.465), 100W"
+  },
+  {
+   "state": "on",
+   "name": "desk_lamp_cousin2",
+   "desc": "bulb desk_lamp_cousin2 at (1.25, 1.12, -9.75), 8W"
+  },
+  {
+   "state": "on",
+   "name": "tube_parents",
+   "desc": "tube light tube_parents at (0.865, 2.4, -15.9), 90W"
+  },
+  {
+   "state": "on",
+   "name": "tube_living_l",
+   "desc": "tube light tube_living_l at (-5.4, 2.4, -2.55), 130W"
+  },
+  {
+   "state": "on",
+   "name": "tube_living_r",
+   "desc": "tube light tube_living_r at (5.4, 2.4, -2.95), 130W"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_kitchen",
+   "desc": "moonlit window fill win_fill_kitchen"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_guest",
+   "desc": "moonlit window fill win_fill_guest"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_cousin2",
+   "desc": "moonlit window fill win_fill_cousin2"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_parents",
+   "desc": "moonlit window fill win_fill_parents"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_room",
+   "desc": "moonlit window fill win_fill_room"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_living_l",
+   "desc": "moonlit window fill win_fill_living_l"
+  },
+  {
+   "state": "both",
+   "name": "win_fill_living_r",
+   "desc": "moonlit window fill win_fill_living_r"
+  },
+  {
+   "state": "both",
+   "name": "moon",
+   "desc": "moon sun strength 0.9"
+  }
+ ],
+ "nodes": {
+  "door_room": [
+   -0.671,
+   0.09,
+   -18.12
+  ],
+  "apparition": [
+   0.0,
+   0.0,
+   -21.956
+  ],
+  "sheet": [
+   0.0,
+   0.0,
+   -21.95
+  ]
+ },
+ "replaces": "interior_back",
+ "dz": -10.5,
+ "tris": {
+  "hd": 27116,
+  "light": 26192
+ }
+}

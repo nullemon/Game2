@@ -42,7 +42,7 @@ export const targets={
   /* dinner */
   plate:{x:-1.7,z:-7.02,y:.8,label:'Your plate',action:'Eat'},sink:{x:-4.85,z:-8.3,y:.9,label:'Kitchen sink',action:'Put the plate in'},
   /* midnight */
-  window:{x:5.36,z:-8.1,y:1.5,label:'Window',action:'Check'},phone:{x:1.25,z:-5.9,y:.55,label:'Your phone',action:'Take'},
+  window:{x:5.36,z:-8.1,y:1.5,label:'Window',action:'Check'},phone:{x:1.7,z:-7.35,y:.55,label:'Your phone',action:'Take'},
   fusebox:{x:-.6,z:-14.6,y:1.55,label:'Fuse box',action:'Open'},
   fuse_k:{x:-2.75,z:-8.85,y:.78,label:'Kitchen drawer',action:'Search'},fuse_p:{x:-3.95,z:-12.0,y:.8,label:'Rack, middle shelf',action:'Search'},fuse_r:{x:.75,z:-21.0,y:.05,label:'By the water tank',action:'Search',lvl:1},
   radio:{x:2.82,z:-3.2,y:1.2,label:'Old radio',action:'Tune the dial'},
@@ -72,7 +72,7 @@ const gateWall=wall(0,8.12,2.14,.21),frontWall=wall(0,0,1.62,.22),roomWall=wall(
 /* chapters' checkpoints: where a chapter (re)starts and where a lost life puts you back */
 /* yaw: forward = (−sin yaw, −cos yaw); 0 looks into the house (−z), π/2 looks toward −x */
 export const checkpoints={drive:{x:0,z:14.25,yaw:0},arrival:{x:0,z:12.6,yaw:0},evening:{x:0,z:-1.2,yaw:0},dinner:{x:-1.7,z:-7.55,yaw:0},cousin2:{x:2.2,z:-11.4,yaw:-Math.PI/2},
-  midnight:{x:1.7,z:-7.75,yaw:Math.PI},hall:{x:0,z:-12.0,yaw:0},room:{x:0,z:-17.3,yaw:0},chase:{x:0,z:-19.4,yaw:Math.PI}};
+  midnight:{x:1.7,z:-7.85,yaw:Math.PI},hall:{x:0,z:-12.0,yaw:0},room:{x:0,z:-17.3,yaw:0},chase:{x:0,z:-19.4,yaw:Math.PI}};
 export const DAD_PATH=[[1.6,12.4],[0.85,9.3],[0.8,7.4],[0.85,4.4],[1.25,2.7],[1.45,1.95]];
 export function newRun(){
   return {ch:0,phase:'ride',t:0,age:0,score:0,x:0,z:14.25,lvl:0,y:0,lives:3,cp:'drive',rideLen:14,frozen:false,seated:false,power:1,porch:0,
@@ -166,7 +166,8 @@ export function available(s){
 /** line of sight from the player to a target (walls only; targets against their own prop stay reachable) */
 function sight(s,x,z,id){
   if((targets[id].lvl||0)!==s.lvl)return false;
-  const bs=barriers(s),d=Math.hypot(x-s.x,z-s.z),n=Math.ceil(d/.11);
+  /* the box the thing sits on (table, shelf, bed) doesn't hide it; walls near it don't either */
+  const bs=barriers(s).filter(b=>!(x>=b[0]-.05&&x<=b[2]+.05&&z>=b[1]-.05&&z<=b[3]+.05)),d=Math.hypot(x-s.x,z-s.z),n=Math.ceil(d/.11);
   for(let i=1;i<n;i++){const f=i/n,px=s.x+(x-s.x)*f,pz=s.z+(z-s.z)*f;
     if(bs.some(b=>px>b[0]&&px<b[2]&&pz>b[1]&&pz<b[3]&&!(d*(1-f)<.75&&x>=b[0]-.35&&x<=b[2]+.35&&z>=b[1]-.35&&z<=b[3]+.35)))return false;}
   if(id==='sign'&&(s.z<.3||s.z>5))return false;

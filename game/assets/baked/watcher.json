@@ -3,5 +3,13 @@
  "lm_scale": 1.5,
  "vc_scale": 3.0,
  "lightmaps": {},
- "hd": "watcher_hd.glb"
+ "hd": "watcher_hd.glb",
+ "speeds": {
+  "watcher_ceiling_crawl": 0.55,
+  "watcher_wall_crawl": 0.55,
+  "watcher_chase_run": 3.2,
+  "watcher_floor_drag": 0.45
+ },
+ "ceiling": "node origin = ceiling plane (body hangs below)",
+ "wall": "node origin = floor at the wall foot; wall plane = node z=0, room toward -Z"
 }

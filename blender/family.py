@@ -35,7 +35,7 @@ def cousin_human():
 
 def cousin2_human():
     """21, male, Alka's son, relaxed: taller, a little heavier, long face"""
-    return Human(gender=1, age_years=21, muscle=.5, weight=.52, height=.50, proportions=.6, race=RACE_IN,
+    return Human(gender=1, age_years=21, muscle=.5, weight=.52, height=.58, proportions=.6, race=RACE_IN,
                  details={'nose/nose-flaring-incr': .3, 'nose/nose-hump-incr': .2, 'nose/nose-width1-incr': .15,
                           'mouth/mouth-lowerlip-volume-incr': .25, 'mouth/mouth-upperlip-volume-incr': .1,
                           'eyebrows/eyebrows-trans-down': .25, 'eyes/l-eye-height2-decr': .2, 'eyes/r-eye-height2-decr': .2,

@@ -160,7 +160,8 @@
    "model": "dia",
    "dia": "(laughs) Wah, wah! Wah, wah!",
    "pace": "moderate",
-   "max_wer": 0.5
+   "max_wer": 0.5,
+   "turbo": "[laugh] Wah, wah! Wah, wah!"
   },
   {
    "id": "car_shayari_sister",
@@ -173,7 +174,8 @@
    "kind": "tts",
    "model": "dia",
    "dia": "(groans) Ugh. Please. Never again.",
-   "pace": "moderate"
+   "pace": "moderate",
+   "turbo": "[groan] Ugh. Please. Never again."
   },
   {
    "id": "car_mum_1",
@@ -528,7 +530,8 @@
    "kind": "tts",
    "model": "dia",
    "dia": "Why is there a doll in here? Okay, no. Put it back.",
-   "pace": "moderate"
+   "pace": "moderate",
+   "turbo": "Why is there a doll in here? Okay, no. [laugh] Put it back."
   },
   {
    "id": "eve_cousin_found",
@@ -674,7 +677,8 @@
    "kind": "tts",
    "model": "dia",
    "dia": "Stop talking nonsense.",
-   "pace": "moderate"
+   "pace": "moderate",
+   "turbo": "Stop talking nonsense. [chuckle]"
   },
   {
    "id": "din_laugh",
@@ -1045,7 +1049,8 @@
    "kind": "tts",
    "model": "dia",
    "dia": "(laughs) Got you! Your faces, bro!",
-   "pace": "moderate"
+   "pace": "moderate",
+   "turbo": "[laugh] Got you! Your faces, bro!"
   },
   {
    "id": "r_prank_sister",
@@ -1407,7 +1412,8 @@
    "model": "dia",
    "dia": "Hide. Hide.",
    "pace": "moderate",
-   "whisper": 0.5
+   "whisper": 0.5,
+   "turbo": "[whispering] Hide. Hide."
   },
   {
    "id": "mid_you_nobreathe",
@@ -1421,7 +1427,8 @@
    "model": "dia",
    "dia": "Don't breathe.",
    "pace": "slow",
-   "whisper": 0.6
+   "whisper": 0.6,
+   "turbo": "[whispering] Don't breathe."
   },
   {
    "id": "mid_you_footprints",
@@ -1661,7 +1668,8 @@
    "model": "dia",
    "dia": "No... no, no, no...",
    "pace": "slow",
-   "whisper": 0.3
+   "whisper": 0.3,
+   "turbo": "No... no, no, no..."
   },
   {
    "id": "room_you_scream",

@@ -272,7 +272,7 @@ def run(name, tier):
     if os.environ.get('NOEXPORT') == '1':
         return
     man = dict(speeds={k: v for k, v in FA.SPEED.items()}, run_in_dist=round(ctx.get('run_in_dist', 0) / 1, 3),
-               height=round(ctx['height'], 3), seat=dict(chair_seat_y=FA.SEAT_H, chair_hip_z=FA.SEAT_Z))
+               height=round(ctx['height'], 3), seat=dict(chair_seat_y=ctx.get('seat_h', FA.SEAT_H), chair_hip_z=FA.SEAT_Z))
     p = A.export(f'characters_{name}', tier, [arm], extra_manifest=man)
     print(f'[fam] stats {name} {tier}', A.glb_stats(p), flush=True)
 

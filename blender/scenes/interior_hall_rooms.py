@@ -67,14 +67,17 @@ for k, p in enumerate(rail[1:-1]):
 # mumty inner faces (stair head above the slab): x -3.05 / -1.85, back wall with the roof door, ceiling
 mt = V.MUMTY
 V.faces_obj('mumty_in', M['wall'], [
-    (-3.05, -3.04, V.YC, mt['top'] - 0.15, -18.475, -15.0, ['+x']),
-    (-1.86, -1.85, V.YC, mt['top'] - 0.15, -18.475, -15.0, ['-x']),
-    (-3.05, -1.85, V.YC, mt['top'] - 0.15, -15.0, -14.99, ['-z']),
-    (-2.05, -1.85, V.YS, mt['top'] - 0.15, -18.49, -18.475, ['+z']),
-    (-3.05, -2.05, V.YS + 2.10, mt['top'] - 0.15, -18.49, -18.475, ['+z']),
-    (-3.05, -1.85, mt['top'] - 0.15, mt['top'] - 0.149, -18.475, -15.0, ['-y']),
-    # slab edge round the stair void (seen from the flight)
-    (-3.05, -1.85, V.YC, V.YS, -15.0, -14.99, ['-z'])], lm='hall')
+    (-3.05, -3.04, V.YS, mt['top'] - 0.15, -18.40, -15.15, ['+x']),
+    (-1.86, -1.85, V.YS, mt['top'] - 0.15, -18.40, -15.15, ['-x']),
+    (-3.05, -1.85, V.YS, mt['top'] - 0.15, -15.16, -15.15, ['-z']),
+    (-2.05, -1.85, V.YS, mt['top'] - 0.15, -18.40, -18.39, ['+z']),
+    (-3.05, -2.05, V.YS + 2.10, mt['top'] - 0.15, -18.40, -18.39, ['+z']),
+    (-3.05, -1.85, mt['top'] - 0.161, mt['top'] - 0.16, -18.40, -15.15, ['-y']),
+    # slab edge round the stair void (seen from the flight) + the strip under the mumty front wall
+    (-3.05, -1.85, V.YC, V.YS, -15.006, -15.005, ['-z']),
+    (-3.05, -1.85, V.YS - 0.001, V.YS, -15.15, -15.005, ['-y']),
+    # slab edges along the flight sides between ceiling and slab top
+    (-3.05, -3.04, V.YC, V.YS, -18.40, -15.0, ['+x']), (-1.86, -1.85, V.YC, V.YS, -18.40, -15.0, ['-x'])], lm='hall')
 V.bulb('mumty_bulb', (-2.45, mt['top'] - 0.35, -16.8), 0.0, mesh=True, dead=True)
 
 # ------------------------------------------------------------------ hallway dressing
@@ -141,7 +144,7 @@ for s, hx in ((-1, CX - CW / 2), (1, CX + CW / 2)):
     bl.box(nm + '_knob', M['brass'], (hx - s * (CW / 2 - 0.07), 1.05, dz + 0.02), (0.02, 0.10, 0.02), kind='vc', dyn=nm, pivot=(hx, 0, dz))
     for o in (bpy.data.objects[nm], bpy.data.objects[nm + '_knob']):
         o.visible_shadow = False
-SPOTS['cupboard_hide_inside'] = [CX, 0.0, -8.95]
+SPOTS['cupboard_hide_inside'] = [CX, 0.0, -9.02]
 # window (right wall) + latch, curtains rod
 V.window('window_guest', 'x', 5.5875 - 0.1625, -8.10, 1.0, 0.95, 2.10, -1, rain, 'bed')
 bl.rod('curtain_rod_g', M['steel'], (5.36, 2.22, -7.45), (5.36, 2.22, -8.75), 0.01, seg=6, kind='vc')

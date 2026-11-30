@@ -15,7 +15,7 @@ const texLoader = new T.TextureLoader();
 
 /** v8 scenes from the env/character pipelines (LAYOUT_V8.md §1 + the cast): used as soon as their manifest exists */
 export const V8_SCENES = ['interior_living', 'interior_dining_kitchen', 'interior_hall_rooms', 'interior_room', 'rooftop',
-  'characters_cousin', 'characters_sister', 'characters_alka', 'characters_cousin2', 'characters_mom', 'characters_family', 'fp_hands'];
+  'characters_cousin', 'characters_sister', 'characters_alka', 'characters_cousin2', 'characters_mom', 'characters_family', 'hands_fp'];
 /** Which baked scenes exist in this build (lets the game fall back while scenes are being made). */
 export const AVAILABLE = new Set();
 /** false in the LIGHT-only APK (built with android/build_apk.py --lite): no *_hd files shipped */
@@ -42,8 +42,9 @@ export const DYN = {
   uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .9) },
   uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) }
 };
+const NODYN = /[?&]nodyn/.test(location.search);
 export function dynify(m, alb = 1, pw = false, self = false) {
-  if (m.userData.dyn) return m;
+  if (m.userData.dyn || NODYN) return m;
   const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 } };
   m.userData.dyn = u;
   const prev = m.onBeforeCompile;
@@ -55,7 +56,9 @@ export function dynify(m, alb = 1, pw = false, self = false) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
       .replace('#include <opaque_fragment>', `{
-  float dk = uPw > .5 ? uPow : mix(mix(uAmb + uFlashD, 1.0, uPow), 1.0, uSelf);
+  /* the power only matters inside the house (main shell + rear extension, under the ceiling) */
+  float inH = min(1.0, step(abs(vDynW.x), 5.65) * step(vDynW.z, -.1) * step(-12.9, vDynW.z) + step(abs(vDynW.x), 3.25) * step(vDynW.z, -12.9) * step(-23.1, vDynW.z)) * step(vDynW.y, 3.05);
+  float dk = uPw > .5 ? uPow : mix(1.0, mix(mix(uAmb + uFlashD, 1.0, uPow), 1.0, uSelf), inH);
   vec3 alb = clamp(diffuseColor.rgb * uAlb, 0.0, 1.0);
   vec3 tv = vDynW - uTorch.xyz; float td = max(length(tv), .05);
   float cone = smoothstep(uTorchDir.w, uTorchDir.w + .07, dot(tv / td, uTorchDir.xyz)) * uTorch.w / (1.0 + td * td * .2);
@@ -209,10 +212,13 @@ export async function loadBaked(name) {
   const vcol = []; root.traverse(o => { if (o.isMesh && o.geometry.attributes.color_1) vcol.push([o, o.geometry.attributes.color, o.geometry.attributes.color_1]); });
   let offMaps = null, offLoading = false, isOn = true;
   const lmMeshes = []; root.traverse(o => { if (o.isMesh && o.material.lightMap) lmMeshes.push(o); });
+  /* the OFF data has its own exposure (manifest lm_scale_off / vc_scale_off) */
+  const lmOff = (man.lm_scale_off ?? man.lm_scale ?? 4) / (man.lm_scale || 4), vcOff = (man.vc_scale_off ?? man.vc_scale ?? 3) / (man.vc_scale || 3);
+  const baseOn = new Map(); root.traverse(o => { if (o.isMesh && o.material.userData.base) baseOn.set(o.material, { color: o.material.userData.base.color.clone(), lmi: o.material.userData.base.lmi }); });
   function applyPower() {
-    for (const [o, on, off] of vcol) { o.geometry.attributes.color = isOn ? on : off; o.material.userData.dyn && (o.material.userData.dyn.uSelf.value = isOn ? 0 : 1); }
+    for (const [o, on, off] of vcol) { o.geometry.attributes.color = isOn ? on : off; const b = baseOn.get(o.material); if (b) o.material.userData.base.color.copy(b.color).multiplyScalar(isOn ? 1 : vcOff); o.material.userData.dyn && (o.material.userData.dyn.uSelf.value = isOn ? 0 : 1); }
     if (offMaps) for (const o of lmMeshes) { const g = Object.keys(lightmaps).find(k => lightmaps[k] === o.material.lightMap || offMaps[k] === o.material.lightMap); if (!g || !offMaps[g]) continue;
-      o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
+      o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; const b = baseOn.get(o.material); if (b) o.material.userData.base.lmi = b.lmi * (isOn ? 1 : lmOff); if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
   }
   const pb = { power(on) { isOn = !!on; if (!isOn && hasOff && !offMaps && !offLoading) { offLoading = true;
       Promise.all(Object.entries(man[offKey]).map(async ([g, file]) => { const tx = await texLoader.loadAsync(new URL(file, BASE).href); tx.flipY = false; tx.channel = 1; tx.colorSpace = T.SRGBColorSpace; return [g, tx]; }))

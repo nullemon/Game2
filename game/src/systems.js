@@ -7,7 +7,7 @@ const MID=['search','fused','loop','lock'];
 /* the director runs while this holds; per chapter: window [min,max] s, fake share, hunts */
 export const DIRECTOR={
   when:{chs:[2,5]},
-  timing:{2:{win:[55,110],fake:.5,cap:2},5:{win:[13,38],fake:1/3,cap:99}}
+  timing:{2:{win:[55,110],fake:.5,cap:2},5:{win:[9,28],fake:1/3,cap:99}}
 };
 export const ENCOUNTERS={
   /* evening: 1–2 sharp glimpses only, in the dark section of the hallway */

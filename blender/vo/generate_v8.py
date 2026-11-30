@@ -124,16 +124,27 @@ def stage_refs():
 NONVERBAL_JOBS = [  # (id, take, model, voice, text, max_s, seed)
     ("room_you_scream", "dia0", "dia", "YOU:A", "[S1] (screams) Aaaaaah!", 2.6, 31),
     ("room_you_scream", "dia1", "dia", "YOU:B", "[S1] (screams) Aaaaaaah! (screams)", 3.0, 32),
-    ("room_you_breath", "dia0", "dia", "YOU:A", "[S1] (inhales) (exhales) (inhales) (exhales) (gasps)", 5.0, 33),
     ("room_you_breath", "tb0", "turbo", "YOU", "[gasp] ... [sigh] ... [gasp] ... [sigh]", 0, 34),
     ("mid_child_tank", "dia0", "dia", "SISTER:A", "[S1] (laughs) Hee hee hee! (laughs)", 2.6, 35),
     ("mid_child_tank", "tb0", "turbo", "SISTER", "[laugh] Hee hee! [laugh]", 0, 36),
     ("g_whisper_src", "dia0", "dia", "ALKA:A", "[S1] Ithe ye... ithe ye na... mala ekta sodu naka... ye, ye ikde...", 6.0, 37),
-    ("g_whisper_src", "dia1", "dia", "ALKA:B", "[S1] Kuthe chalalas... thamb na... mi ithech aahe... baghta ka...", 6.0, 38),
     ("g_scream_src", "dia0", "dia", "ALKA:A", "[S1] (screams) Aaaaaaaaah!", 2.8, 39),
     ("g_laugh_src", "tb0", "turbo", "ALKA", "[laugh] [chuckle] [laugh]", 0, 40),
 ]
 LAUGH_VOICES = {"din_laugh": ["COUSIN", "SISTER", "YOU"], "r_laugh": ["COUSIN2", "SISTER", "YOU", "COUSIN"]}
+
+
+# Dia is ~300x slower than real time on the shared box during the v8 run (load ~18 on 4 cores), so Dia performs
+# the account's key lines (priority order) and Chatterbox-Turbo (~35x) performs a take of every line; score
+# prefers a Dia take whenever it passes the checks.
+DIA_PRIORITY = ["car_snack_cousin", "arr_cousin_joke", "arr_sister_reply", "arr_alka_come", "end_dad_where", "end_dad_roof",
+                "end_you_checked", "end_you_looking", "car_flash_dad", "r_c2_power", "r_cousin_perfect", "r_c2_start",
+                "din_sister_nonsense", "arr_dad_call1", "car_shayari_cousin", "mid_mom_radio", "mid_sister_kitchen",
+                "room_you_scream", "mid_child_tank", "car_snack_sister", "car_shayari_sister", "r_cars_2", "r_cars_3",
+                "mid_you_hey", "mid_you_mom", "mid_sister_awake", "din_cousin_joke", "r_prank_got", "g_scream_src"]
+DIA_PRIORITY += [x for x in os.environ.get("DIA_MORE", "").split(",") if x]
+TB_RETRY_F = HERE / "turbo_retry_v8.json"  # {id: n} extra Turbo takes for lines whose takes failed
+TB_RETRY = json.loads(TB_RETRY_F.read_text()) if TB_RETRY_F.exists() else {}
 
 
 def jobs():
@@ -144,21 +155,25 @@ def jobs():
         lid, v = r["id"], r["voice"]
         base = 300 + zlib.crc32(lid.encode()) % 1000
         mx = expected_dur(r) * 1.7 + 1.8
-        for k in range(TAKES + RETRY.get(lid, 0)):
-            key = "AB"[k % 2]
-            out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + r["dia"], ref=str(dia_prompt(v, key)),
-                            seed=base + k, temp=1.8 if k < TAKES else 1.4, max_s=mx))
+        if lid in DIA_PRIORITY:
+            for k in range(1 + RETRY.get(lid, 0)):
+                out.append(dict(id=lid, take=f"dia{k}", model="dia", text="[S1] " + r["dia"], ref=str(dia_prompt(v, "AB"[k % 2])),
+                                seed=base + k, temp=1.8 if k == 0 else 1.4, max_s=mx))
+        for k in range(1 + TB_RETRY.get(lid, 0)):
+            out.append(dict(id=lid, take=f"tb{k}", model="turbo", text=r.get("turbo") or r["text"].replace("…", "..."),
+                            ref=str(VOICE[v]), seed=base + 50 + k))
     for lid, take, model, voice, text, mx, seed in NONVERBAL_JOBS:
         if model == "dia":
+            if lid not in DIA_PRIORITY:
+                continue
             v, key = voice.split(":")
             out.append(dict(id=lid, take=take, model="dia", text=text, ref=str(dia_prompt(v, key)), seed=seed, temp=1.6, max_s=mx))
         else:
             out.append(dict(id=lid, take=take, model="turbo", text=text, ref=str(VOICE[voice]), seed=seed))
     for lid, vs in LAUGH_VOICES.items():
         for i, v in enumerate(vs):
-            for k in range(2):
-                out.append(dict(id=f"{lid}_{v.lower()}", take=f"tb{k}", model="turbo", text="[laugh] Ha ha ha! [laugh]",
-                                ref=str(VOICE[v]), seed=60 + 7 * i + k))
+            out.append(dict(id=f"{lid}_{v.lower()}", take="tb0", model="turbo", text="[laugh] Ha ha ha! [laugh]",
+                            ref=str(VOICE[v]), seed=60 + 7 * i))
     return out
 
 
@@ -167,7 +182,9 @@ def stage_tts(only=None, shard=(0, 1), models=("dia", "turbo", "cb")):
     todo = [j for j in jobs() + fallback_jobs() if (not only or j["id"] in only) and j["model"] in models
             and not take_path(j["id"], j["take"]).exists()]
     todo = [j for j in todo if zlib.crc32(f"{j['id']}_{j['take']}".encode()) % shard[1] == shard[0]]
-    todo.sort(key=lambda j: (j["model"], j["ref"]))
+    order = {r["id"]: i for i, r in enumerate(LINES)}
+    pri = {x: i for i, x in enumerate(DIA_PRIORITY)}
+    todo.sort(key=lambda j: (j["model"] != "dia", pri.get(j["id"], 999) if j["model"] == "dia" else order.get(j["id"], 999), j["take"]))
     print(f"[tts] {len(todo)} takes (shard {shard[0]}/{shard[1]})", flush=True)
     for j in todo:
         if take_path(j["id"], j["take"]).exists():
@@ -203,7 +220,7 @@ def stage_score(only=None):
         cands = []
         for f in sorted((CACHE / "takes").glob(f"{lid}_*.wav")):
             take = f.stem[len(lid) + 1:]
-            if not (take.startswith("dia") or take.startswith("cb")) or not take[-1].isdigit() or "_" in take:
+            if not take[:2] in ("di", "cb", "tb") or not take[-1].isdigit() or "_" in take:
                 continue
             key = f"{lid}_{take}"
             a, sr = sf.read(f)
@@ -216,7 +233,7 @@ def stage_score(only=None):
                 wer = G.edit_distance(ref, nwords(hyp)) / max(1, len(ref))
                 m = G.take_metrics(librosa.resample(a, orig_sr=sr, target_sr=SR), dict(tts_text=r["text"]))
                 pr = V2.prosody(a, sr, *F0_RANGE[v])
-                report[key] = dict(take=take, model="dia" if take.startswith("dia") else "cb", wer=round(wer, 3), asr=hyp,
+                report[key] = dict(take=take, model={"di": "dia", "cb": "cb", "tb": "turbo"}[take[:2]], wer=round(wer, 3), asr=hyp,
                                    sim=round(V2.spk_sim(a, str(VOICE[v]), sr), 3),
                                    **{q: round(x, 3) for q, x in m.items()}, **{q: round(x, 2) for q, x in pr.items()})
             d = dict(report[key])
@@ -404,7 +421,6 @@ def nv_child_tank():
 
 
 def nv_you_breath():
-    a = dsp.trim_silence(best_of("room_you_breath", [NV_PICK.get("room_you_breath", "dia0"), "tb0"]), -45, keep=0.05)
     a = dsp.whisperize(norm(a), 0.75, seed=5)[: int(4.5 * SR)]
     return fx_whisper_you(dsp.fade(a, 0.05, 0.5)), -24.0, False
 

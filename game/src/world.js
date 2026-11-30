@@ -115,7 +115,7 @@ export function makeWorld(parent,cfg,tier='light'){
  /* v8 zones (LAYOUT_V8 §1): new scenes when shipped, else the old foyer/back room stand in (the back room moved by BACK_DZ) */
  const has=n=>AVAILABLE.has(n),pickS=(a,b)=>has(a)?a:b,CASTS=V8_SCENES.filter(n=>n.startsWith('characters_'));
  const ZONES={road:['landscape_road','car','characters_car'],yard:['exterior','landscape_house','characters_dad','props'],living:[pickS('interior_living','interior_foyer'),'watcher','alka_props'],
-  dining:['interior_dining_kitchen'],hall:['interior_hall_rooms'],room:[pickS('interior_room','interior_back')],roof:['rooftop'],cast:[...CASTS,'watcher'],fp:['fp_hands']};
+  dining:['interior_dining_kitchen'],hall:['interior_hall_rooms'],room:[pickS('interior_room','interior_back')],roof:['rooftop'],cast:[...CASTS,'watcher'],fp:['hands_fp']};
  const actors={},props=makeProps(scene,glow);scene.add(camera);const housev8=makeHouse(scene,camera,glow),cast=makeCast(scene);
  const zones=makeZones(ZONES,
   (n,b)=>{baked[n]=b;console.info('[baked] loaded',n);
@@ -124,8 +124,8 @@ export function makeWorld(parent,cfg,tier='light'){
    if(r.compileAsync)r.compileAsync(b.root,camera,scene).catch(()=>{});
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
    else if(n.startsWith('interior_')&&!['interior_foyer','interior_back'].includes(n)||n==='rooftop'){insideGroup.add(b.root);housev8.attach(n,b);if(b.nodes.door_room)b.nodes.door_room.userData.v8=true;}
-   else if(n.startsWith('characters_')&&n!=='characters_car'&&cast.attach(n,b)){actors[n]=null;}
-   else if(n==='fp_hands'){camera.add(b.root);b.root.visible=false;}
+   else if(n.startsWith('characters_')&&n!=='characters_car'&&n!=='characters_dad'&&cast.attach(n,b)){}
+   else if(n==='hands_fp'){/* authored in camera space: the phone in your right hand, LED = torch origin */camera.add(b.root);housev8.setHand(b);}
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_back'){b.root.position.z=BACK_DZ;b.root.updateMatrixWorld(true);}if(n==='interior_foyer')inn.shell.visible=false;
      if(n==='interior_back'&&b.nodes.apparition)b.nodes.apparition.visible=false;
      if(n==='interior_back'&&b.nodes.sheet)smoothVertexLight(b.nodes.sheet);
@@ -142,7 +142,7 @@ export function makeWorld(parent,cfg,tier='light'){
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
-  (n,rb)=>{delete baked[n];housev8.release(n);cast.release(n);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
+  (n,rb)=>{delete baked[n];housev8.release(n);if(n==='hands_fp')housev8.setHand(null);cast.release(n);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
    if(n==='exterior'){house.shell.visible=true;}
   });
  const hemi=new T.HemisphereLight(0xd1e2f7,0x7f756d,.77);scene.add(hemi);
@@ -184,7 +184,7 @@ export function makeWorld(parent,cfg,tier='light'){
   {const base=camera.userData.fov0||(camera.userData.fov0=camera.fov),want=base*(1+fx.stretch*.32);if(Math.abs(camera.fov-want)>.05){camera.fov=want;camera.updateProjectionMatrix();}}
   camera.updateMatrixWorld();
   fog.color.copy(sky.set(cfg.storm.sky)).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
-  insideGroup.visible=!isCar&&(s.entered||s.z<4.5);exterior.visible=houseGroup.visible=vault.visible=true;
+  insideGroup.visible=!isCar&&(s.entered||s.z<4.5||s.ch>=2);{/* deep inside (no see-through windows) the yard and the landscape are skipped: fewer draw calls */const out=isCar||s.z>-5.6||(s.y||0)>1.2;exterior.visible=houseGroup.visible=out;for(const n of ['exterior','landscape_house','landscape_road'])if(baked[n])baked[n].root.visible=out;vault.visible=true;}
   /* power: ON/OFF scenes swap their lighting, everything else darkens; a flicker multiplies; lightning shows through */
   if(api.power!==fx.power){api.power=fx.power;setPower(fx.power>0);}DYN.uPow.value=fx.power*fx.flick;DYN.uFlashD.value=fx.power?0:light*.32*(indoor?.7:1);
   moon.intensity=(indoor?.27:1.0)+light*(indoor?.25:1.28);hemi.intensity=(indoor?.38:.77)+light*(indoor?.11:.34);moon.color.set(indoor?0x77929d:0xa8c2e5);
@@ -202,7 +202,8 @@ export function makeWorld(parent,cfg,tier='light'){
   rain.g.setDrawRange(0,2*cfg.storm.drops);rain.mat.uniforms.uTime.value=age;rain.mat.uniforms.uFlash.value=light;
   /* once the front door is open the outside stays visible through it, so everything stays resident */
   {const inside=s.z<-.2&&!isCar,deep=s.z<-9||s.lvl===1;if(s.z>-5)api.nearFront=true;else if(s.z<-9)api.nearFront=false;
-   const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:['yard','living','dining','hall','room','cast',...(api.nearFront?['road']:[]),...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
+   /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) */
+   const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
@@ -236,7 +237,7 @@ export function makeWorld(parent,cfg,tier='light'){
    if(src){const an=src.anim||'stand';let x=src.x,y=src.y||0,z=src.z;
     const face=Math.atan2(-(camera.position.x-x),-(camera.position.z-z)),own=['glimpse','peek','crawl','drag','reach','run','snap','turn','wall'].includes(an);let yw=own?src.yaw:face;
     const CL={glimpse:['watcher_glimpse_walk','watcher_walk'],drag:['watcher_floor_drag','watcher_crouch'],stand:['watcher_stand','watcher_idle'],crouch:['watcher_crouch','watcher_idle'],peek:['watcher_peek','watcher_idle'],turn:['watcher_turn_away','watcher_idle'],
-     face:['watcher_face_close','watcher_stand','watcher_idle'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_head_snap','watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_bed_lean','watcher_stand'],
+     face:['watcher_face_close','watcher_lunge','watcher_stand'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_head_snap','watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_bed_lean','watcher_stand'],
      run:['watcher_chase_run','watcher_walk'],lunge:['watcher_lunge'],wall:['watcher_wall_crawl','watcher_crouch'],idle:['watcher_idle']}[an]||['watcher_idle'];
     let clip='';if(aw)for(const c of CL)if(aw.has(c)){clip=c;break;}const native=clip===CL[0];fx.herClip=clip;
     const ceiling=an==='crawl'||an==='snap'||(an==='wall');
@@ -246,8 +247,12 @@ export function makeWorld(parent,cfg,tier='light'){
     if(an==='drag'&&!native)obj.position.y-=.25;
     if(an==='peek'&&!(aw&&aw.has('watcher_peek'))){const k=src.t<1.15?src.t/1.15:src.t<2.15?1:Math.max(0,1-(src.t-2.15)/.25);obj.position.x+=-Math.cos(yw)*.34*k;obj.position.z+=Math.sin(yw)*.34*k;}
     if(an==='turn'){const m=Math.max(0,src.t-src.tt-.95)*.67;obj.position.x+=Math.sin(yw)*m;obj.position.z+=Math.cos(yw)*m;}
-    if(wr&&aw){if(clip)aw.play(clip,.12);const A=aw.actions;
+    if(wr&&aw){if(clip)aw.play(clip,an==='face'?0:.12);const A=aw.actions;
+     /* her face close-up without its own clip: the lunge, frozen where her face is clearest (hair parted) */
+     if(an==='face'&&clip==='watcher_lunge'){A.watcher_lunge.time=.42;A.watcher_lunge.paused=true;}else if(A.watcher_lunge&&A.watcher_lunge.paused)A.watcher_lunge.paused=false;
      if(A.watcher_glimpse_walk)A.watcher_glimpse_walk.timeScale=2.2/1.6;if(A.watcher_walk)A.watcher_walk.timeScale=an==='run'?3.4:an==='glimpse'?3.2:1;if(A.watcher_crouch)A.watcher_crouch.timeScale=ceiling?2.4:1;
+     /* native locomotion clips are authored at watcher.json speeds (in place): match her real speed */
+     if(A.watcher_chase_run)A.watcher_chase_run.timeScale=3.55/3.2;if(A.watcher_ceiling_crawl)A.watcher_ceiling_crawl.timeScale=Math.min(3,(src.phase==='flee'?4.2:1.25)/.55);if(A.watcher_floor_drag)A.watcher_floor_drag.timeScale=(src.speed||.9)/.45;
      talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);
      /* face close: whatever the clip does, her face right in front of the lens */
      if(an==='face'||an==='lunge'){const hd=aw.rigOf(wr).head;if(hd){wr.updateMatrixWorld(true);hd.getWorldPosition(wpos);camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,src.dist||.42);wgoal.y+=.02;wr.position.add(wgoal.sub(wpos));}}
@@ -255,7 +260,7 @@ export function makeWorld(parent,cfg,tier='light'){
     else if(!wr){obj.rotation.set(0,Math.atan2(camera.position.x-x,camera.position.z-z),ceiling?Math.PI:0);}}
    if(show){
     if(w.state==='caught'){const t=Math.min(1,w.t/1),dist=1.5-1.2*t*t;camera.getWorldDirection(wdir);obj.position.copy(camera.position).addScaledVector(wdir,dist);obj.position.y-=1.58;obj.rotation.set(0,Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)+(wr?Math.PI:0),0);
-     if(aw)aw.play('watcher_lunge',.08);}
+     if(aw){const L=aw.actions.watcher_lunge;if(L&&L.paused){L.paused=false;L.time=0;}aw.play('watcher_lunge',.08);}}
     else{obj.position.set(w.x,fx.wy||0,w.z);
      if(wr){obj.rotation.set(0,w.yaw,0);if(aw){aw.play(w.state==='pass'||w.walking?'watcher_walk':'watcher_idle',.4);const wk=aw.actions.watcher_walk;if(wk)wk.timeScale=Math.min(2.6,Math.max(.6,(Math.hypot(w.mx-w.ax,w.mz-w.az)+Math.hypot(w.bx-w.mx,w.bz-w.mz))/3.5/.36));}}
      else{obj.rotation.set(0,Math.atan2(camera.position.x-w.x,camera.position.z-w.z),Math.sin(age*1.3)*.03);fig.position.y=w.state==='warn'?Math.sin(age*.8)*.01:0;}}
@@ -319,6 +324,6 @@ export function makeWorld(parent,cfg,tier='light'){
  setupTier();
  const vis=()=>{const o={};const v=x=>{if(!x)return null;for(let p=x;p;p=p.parent)if(!p.visible)return false;return true;};
   const bc=baked.characters_car,bd=baked.characters_dad,bw=baked.watcher,bp=baked.props;o.mum=bc?v(bc.nodes.mum):null;o.driver=bc?v(bc.nodes.driver):null;o.dad=bd?v(bd.nodes.dad):null;o.watcher=bw?v(bw.root):null;o.props=bp?bp.root.visible:null;o.lamps=car.lamps[0].visible;o.carAnims=actors.characters_car?Object.keys(actors.characters_car.actions).length:0;o.carPlaying=actors.characters_car?actors.characters_car.playing('mum'):'';return o;};
- const api={cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ const api={cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

@@ -9,10 +9,10 @@ import { dynify, DYN } from './baked.js';
 import { ROOMS, WALLS0, WALLS1, FURN, BEDS, LAMPS, DARK, STAIR, ROOF_Y, CEIL, roomAt } from './layout.js';
 import { targets } from './rules.js';
 import { tex } from './scenery.js';
-const COL={wall:0xb9ad97,wall2:0xa79a83,floor:0x6c5a48,tile:0x8c8479,ceil:0xcfc6b6,wood:0x5a3d28,metal:0x7d8286,fabric:0x7a5045,steel:0xa8adb0,box:0x9a7a52,tv:0x1a1a1a,roof:0x77736b,parapet:0x8d877c,tank:0x1c1d1f,bed:0x8a6b4c,sheet:0xc8bfae};
+const COL={wall:0x9c8a6c,wall2:0x8a7a62,floor:0x5c4a3a,tile:0x7a7266,ceil:0xa89e8c,wood:0x5a3d28,metal:0x7d8286,fabric:0x7a5045,steel:0xa8adb0,box:0x9a7a52,tv:0x1a1a1a,roof:0x77736b,parapet:0x8d877c,tank:0x1c1d1f,bed:0x8a6b4c,sheet:0xc8bfae};
 /** fake baked light at a point (power ON): ambient + lamps, darker low down, nothing in the dark section */
-function lightAt(x,y,z,lvl){if(lvl===1)return .55;let L=.22;for(const [lx,ly,lz,r] of LAMPS){const d2=(x-lx)**2+(y-ly)**2*.6+(z-lz)**2;L+=.85/(1+d2/(r*r*.35));}
-  if(z<DARK[1]&&z>DARK[0]&&Math.abs(x)<.9)L*=.35;return Math.min(1.25,L*(.72+.28*Math.min(1,y/1.2)));}
+function lightAt(x,y,z,lvl){if(lvl===1)return .5;let L=.16;for(const [lx,ly,lz,r] of LAMPS){const d2=(x-lx)**2+(y-ly)**2*.6+(z-lz)**2;L+=.6/(1+d2/(r*r*.3));}
+  if(z<DARK[1]&&z>DARK[0]&&Math.abs(x)<.9)L*=.35;return Math.min(.95,L*(.72+.28*Math.min(1,y/1.2)));}
 const _c=new T.Color(),_v=new T.Vector3();
 /** box geometry with per-vertex colours (albedo × fake light) in world space */
 function litBox(x0,y0,z0,x1,y1,z1,color,lvl=0,shade=1){
@@ -30,7 +30,7 @@ export function makeHouse(scene,camera,glow){
   for(const k in ROOMS){const r=ROOMS[k];if(k==='living'||k==='room')continue;const lvl=r[4];
     if(lvl===1){add('roof',litBox(r[0]-.1,ROOF_Y-.25,r[2]-.1,r[1]+.1,ROOF_Y,r[3]+.1,COL.roof,1));continue;}
     add(k,litBox(r[0],-.05,r[2],r[1],0,r[3],k==='kitchen'?COL.tile:COL.floor));if(k!=='stairs')add(k,litBox(r[0],CEIL,r[2],r[1],CEIL+.06,r[3],COL.ceil));}
-  for(const b of WALLS0){const zc=(b[1]+b[3])/2;if(zc>-5.5&&Math.abs((b[0]+b[2])/2)>1.0)continue;/* the living-room back wall is in interior_foyer */
+  for(const b of WALLS0){const zc=(b[1]+b[3])/2;if(zc>-5.5&&Math.abs((b[0]+b[2])/2)>1.0){/* the living-room back wall: interior_foyer draws its living-room face; this is its back (side rooms) */for(const [x0,x1] of [[b[0],Math.min(b[2],-.85)],[Math.max(b[0],.85),b[2]]])if(x1>x0)add(roomAt((x0+x1)/2,-5.7,0)||'hall',litBox(x0,0,-5.52,x1,CEIL,-5.47,COL.wall));continue;}
     if(zc<-18.0)continue;/* THE ROOM walls are interior_back's (shifted) */
     add(roomOfBox(b),litBox(b[0],0,b[1],b[2],CEIL,b[3],COL.wall));}
   /* the narrowed arch: fillers left/right of x ±0.70 inside the old wide opening */
@@ -82,7 +82,8 @@ export function makeHouse(scene,camera,glow){
   const snow=document.createElement('canvas');snow.width=64;snow.height=48;const sx=snow.getContext('2d'),snowTex=new T.CanvasTexture(snow);snowTex.colorSpace=T.SRGBColorSpace;
   const screenM=new T.MeshBasicMaterial({color:0x050607,fog:true}),screen=new T.Mesh(new T.PlaneGeometry(.6,.46),screenM);screen.position.set(4.83,1.0,-3.55);screen.rotation.y=-Math.PI/2;root.add(screen);
   let snowOn=false;
-  function drawSnow(level,age){const d=sx.getImageData(0,0,64,48),a=d.data;for(let i=0;i<a.length;i+=4){const v=Math.random()*255;a[i]=a[i+1]=a[i+2]=v;a[i+3]=255;}sx.putImageData(d,0,0);
+  const snowImg=sx.createImageData(64,48);
+  function drawSnow(level,age){const d=snowImg,a=d.data;for(let i=0;i<a.length;i+=4){const v=Math.random()*255;a[i]=a[i+1]=a[i+2]=v;a[i+3]=255;}sx.putImageData(d,0,0);
     if(level>0){/* her: a dark standing figure, bigger (closer) with each look-away */const h=14+30*level,w=h*.28,cx=32+Math.sin(age*.7)*2,top=46-h;sx.fillStyle=`rgba(0,0,0,${.55+.35*level})`;sx.beginPath();sx.ellipse(cx,top+h*.1,w*.32,h*.1,0,0,7);sx.fill();sx.fillRect(cx-w/2,top+h*.18,w,h*.82);
       if(level>.7){sx.fillStyle='rgba(235,235,225,.9)';sx.fillRect(cx-2,top+h*.08,1.5,1.2);sx.fillRect(cx+1,top+h*.08,1.5,1.2);}}
     snowTex.needsUpdate=true;}
@@ -119,8 +120,10 @@ export function makeHouse(scene,camera,glow){
   const puffTex=tex(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);g.addColorStop(0,'rgba(230,236,240,.5)');g.addColorStop(1,'rgba(230,236,240,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const puff=new T.Sprite(new T.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:0}));camera.add(puff);puff.position.set(0,-.12,-.5);
   const lantern=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xffb060,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));lantern.scale.set(.4,.4,1);lantern.visible=false;root.add(lantern);
+  let fpHand=null;const ledPos=new T.Vector3();
+  function setHand(b){fpHand=b;}
   /* baked v8 scenes take over: their nodes drive the doors/photo/TV/fuses, placeholders hide */
-  const live={};
+  const live={};let bakedStack=null;
   function attach(name,b){live[name]=b;
     if(name==='interior_hall_rooms'||name==='interior_dining_kitchen'){for(const k in rooms)if(k!=='roof'&&(name==='interior_hall_rooms'?!['kitchen','storage'].includes(k):['kitchen','storage'].includes(k)))rooms[k].visible=false;}
     if(name==='rooftop'&&rooms.roof)rooms.roof.visible=false;
@@ -128,10 +131,11 @@ export function makeHouse(scene,camera,glow){
     if(b.nodes.tv_screen){b.nodes.tv_screen.traverse(o=>{if(o.isMesh){o.userData.tvBase=o.material;}});tvG.visible=false;screen.visible=false;}
     if(b.nodes.family_photo){photo.visible=false;}
     if(b.nodes.calendar)cal.visible=false;
+    if(b.nodes.place_stack)bakedStack=b.nodes;
     for(const [k,n] of [['k','fuse_1'],['p','fuse_2'],['r','fuse_3']])if(b.nodes[n]){fuses[k].visible=false;fuses[k]=b.nodes[n];}
     if(b.nodes.fusebox){fbox.visible=false;for(let i=0;i<3;i++)if(b.nodes['fuse_in_'+(i+1)]){sockets[i].visible=false;sockets[i]=b.nodes['fuse_in_'+(i+1)];}}
   }
-  function release(name){delete live[name];}
+  function release(name){if(live[name]&&live[name].nodes.place_stack)bakedStack=null;delete live[name];}
   const owned=new Set(Object.keys(rooms));
   /* which placeholder rooms to draw: yours + neighbours through the hallway (cheap culling) */
   const NEAR={living:['hall'],hall:['kitchen','storage','guest','cousin2','parents','stairs','living'],kitchen:['hall'],storage:['hall'],guest:['hall'],cousin2:['hall'],parents:['hall'],stairs:['hall','roof'],roof:['stairs'],room:['hall']};
@@ -143,13 +147,14 @@ export function makeHouse(scene,camera,glow){
     for(const k of owned){const m=rooms[k];if(!m)continue;const ownedByBaked=(k==='roof'&&live.rooftop)||(['kitchen','storage'].includes(k)&&live.interior_dining_kitchen)||(!['kitchen','storage','roof'].includes(k)&&live.interior_hall_rooms);
       m.visible=!ownedByBaked&&(k===me||near.includes(k)||(me==='out'&&k==='hall')||(me==='living'&&k==='hall'));}
     /* doors: open (rest) unless a slam sequence shuts them; they creak back open */
-    for(const k in doors){const d=doors[k];d.open+=(d.want-d.open)*Math.min(1,dt*(d.want<d.open?14:.8));const ang=d.dir*1.35*d.open;if(d.node)d.node.rotation.y=d.rest+ang*(d.node.userData.sign||1);else d.g.rotation.y=-ang;}
+    for(const k in doors){const d=doors[k];d.open+=(d.want-d.open)*Math.min(1,dt*(d.want<d.open?14:.8));const ang=1.35*d.open;if(d.node)d.node.rotation.y=d.rest+ang;else d.g.rotation.y=ang;}
     /* chores */
     for(let i=0;i<3;i++){const b=bags[i],taken=s.bagTaken&&s.bagTaken[i+1];if(!taken)b.position.set(targets['bag_'+(i+1)].x,0,targets['bag_'+(i+1)].z);b.visible=(s.ch===1||s.ch===2)&&!taken||(i<s.bags);if(i<s.bags){b.position.set(LUG[i][0],LUG[i][1]-.05,LUG[i][2]);}}
     for(let i=0;i<4;i++){const st=sets[i],have=s.seats[i]||[];st.plate.visible=have.includes('plates')||s.ch===3||s.ch===4;st.spoon.visible=have.includes('spoons')||s.ch===3;st.glass.visible=have.includes('glasses')||s.ch===3;
       st.ring.visible=s.phase==='chores'&&!!s.carrying&&s.carrying!=='bag'&&!have.includes(s.carrying);st.ring.material.opacity=.25+.15*Math.sin(age*4);
       if(i===3&&s.ch===3&&s.plateClear)st.plate.visible=st.spoon.visible=st.glass.visible=false;}
-    stack.visible=s.ch===2&&s.table.glasses<4;stP.visible=s.table.plates<4;stS.visible=s.table.spoons<4;stG.visible=s.table.glasses<4;
+    stack.visible=!bakedStack&&s.ch===2&&s.table.glasses<4;
+    if(bakedStack){const N=bakedStack;if(N.place_stack)N.place_stack.visible=s.table.plates<4||s.ch<2;for(let i=1;i<=4;i++){if(N['stack_spoon_'+i])N['stack_spoon_'+i].visible=s.ch<2||i>s.table.spoons;if(N['stack_glass_'+i])N['stack_glass_'+i].visible=s.ch<2||i>s.table.glasses;}}stP.visible=s.table.plates<4;stS.visible=s.table.spoons<4;stG.visible=s.table.glasses<4;
     food.visible=s.ch===3&&s.eat<3&&!s.plateClear;if(food.visible)food.scale.set(.09*(1-s.eat*.28),.02,.09*(1-s.eat*.28));
     cBag.visible=s.carrying==='bag';cPlates.visible=['plates','spoons','glasses'].includes(s.carrying);cPlate.visible=s.carrying==='plate';
     /* fuses: lying where they are until found; in the box once fixed */
@@ -167,8 +172,10 @@ export function makeHouse(scene,camera,glow){
     /* torch */
     camera.getWorldDirection(fwd);camera.getWorldPosition(cpos);
     tdir.lerp(fwd,Math.min(1,dt*9)).normalize();
-    const tOn=fx.torch;hand.visible=tOn>0||fx.phoneOut;beam.visible=tOn>0;beam.material.opacity=.045*tOn;
-    DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*1.5);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.9);
+    const tOn=fx.torch,showPhone=tOn>0||fx.phoneOut;hand.visible=showPhone;beam.visible=tOn>0;beam.material.opacity=.045*tOn;
+    if(fpHand){phone.visible=false;fpHand.root.visible=showPhone;}else phone.visible=true;
+    const led=fpHand&&fpHand.nodes.led;if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*1.8);}
+    else DYN.uTorch.value.set(cpos.x+fwd.z*-.12,cpos.y-.12,cpos.z-fwd.x*-.12,tOn*1.8);DYN.uTorchDir.value.set(tdir.x,tdir.y,tdir.z,.86);
     /* lighter / lanterns */
     if(fx.lighter){flame.visible=true;flame.position.copy(fx.lighter);const fl=1+.18*Math.sin(age*23)*Math.sin(age*7.7)+.08*Math.sin(age*51);flame.scale.set(.045*fl,.085*fl,1);
       DYN.uPt0.value.set(fx.lighter.x,fx.lighter.y+.05,fx.lighter.z,.75*fl);}else{flame.visible=false;DYN.uPt0.value.w=0;}
@@ -179,5 +186,5 @@ export function makeHouse(scene,camera,glow){
   /** slam the hallway doors one after another (returns their positions, far → near, for the sounds) */
   function slamDoors(px,pz){const list=Object.entries(doors).map(([k,d])=>{const p=d.node?d.node.getWorldPosition(new T.Vector3()):d.g.position;return [k,p.x,p.z,Math.hypot(p.x-px,p.z-pz)];}).sort((a,b)=>b[3]-a[3]);return list;}
   function shut(name,v){if(doors[name])doors[name].want=v?0:1;}
-  return {root,apply,attach,release,footprints,slamDoors,shut,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
+  return {root,apply,attach,release,setHand,footprints,slamDoors,shut,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
 }

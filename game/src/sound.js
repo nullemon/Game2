@@ -216,6 +216,7 @@ export function sound(settings){
   for(const f of [233,247,349,370,523,554,740])tone(f*1.02,f*.86,1.4,.075,0,'sawtooth',out);hiss(.9,.7,4200,0,600,'band',out);tone(48,22,1.4,.6,0,'sine',out);
   {const o2=a.createOscillator(),g=a.createGain(),bp=cut('band',3),t0=a.currentTime;o2.type='sawtooth';o2.frequency.setValueAtTime(900,t0);o2.frequency.exponentialRampToValueAtTime(2400,t0+.35);bp.frequency.value=2600;o2.connect(bp).connect(g).connect(out);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.28,t0+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+.9);o2.start(t0);o2.stop(t0+.95);}break;}
  case 'click': tone(1800,1200,.02,.25,0,'square',out);thump(.01,.35,out,120);break;
+ case 'pressure': tone(41,39,7,.16,0,'sine',out);tone(62,60,6,.05,.4,'sine',out);hiss(6,.03,180,0,120,'low',out);break;
  case 'blowout': hiss(.25,.6,5000,0,1200,'band',out);tone(120,60,.5,.3,0,'square',out);for(const t of [.05,.12,.3])tone(3000,800,.05,.12,t,'square',out);thump(.02,.4,out,80);break;
  case 'hum_mains': tone(100,100,1.6,.05,0,'sawtooth',out);tone(50,50,1.6,.06,0,'sine',out);break;
  case 'lighter': for(const t of [0,.18])tone(4200,2600,.03,.08,t,'square',out);hiss(.5,.12,2200,.2,900,'band',out);break;

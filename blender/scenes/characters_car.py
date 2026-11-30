@@ -415,10 +415,24 @@ def back_previews(M, D, Cz, Sz, tier):
         sheet.paste(r, (0, y))
         y += r.height
     sheet.save(os.path.join(PREV, f'v8_chars_car_backseat_clips{tag}.png'))
-    # the player's view from the middle of the back seat (world.js camera), looking left and right
-    for nm, lk in (('right', (.6, 1.25, .9)), ('left', (-.65, 1.25, .9)), ('front', (0, 1.2, -1.0))):
-        mh.qa_render(os.path.join(PREV, f'v8_chars_car_playerview_{nm}{tag}.png'), (-.055, 1.58, 1.28), lk, lens=24, res=(540, 760),
-                     samples=12, bright=False)
+    # the player's view from the middle of the back seat (world.js camera), with the real car model around them
+    import bpy
+    before = set(bpy.data.objects)
+    try:
+        bpy.ops.import_scene.gltf(filepath=CAR)
+    except Exception as e:
+        print('[car] car.glb import for previews failed:', e, flush=True)
+    car_objs = [o for o in bpy.data.objects if o not in before]
+    fills = [bl.point((0, 1.95, .7), color=(1.0, .9, .78), power=22, radius=.08, name='pv_fill1'),
+             bl.point((-.05, 1.9, 1.7), color=(.9, .92, 1.0), power=14, radius=.08, name='pv_fill2')]
+    for nm, lk, lens in (('right', (1.6, 1.15, 1.05), 20), ('left', (-1.7, 1.15, 1.05), 20), ('front', (0, 1.25, -1.2), 20),
+                         ('wide', (0, 1.1, -.3), 14)):
+        mh.qa_render(os.path.join(PREV, f'v8_chars_car_playerview_{nm}{tag}.png'), (-.055, 1.58, 1.28), lk, lens=lens, res=(540, 760),
+                     samples=24, bright=False)
+    for o in fills:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for o in car_objs:
+        bpy.data.objects.remove(o, do_unlink=True)
 
 
 def run(tier):

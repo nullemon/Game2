@@ -174,6 +174,6 @@ const style=`
 .tr-chapter-list{width:min(86%,460px);margin:16px auto 10px;display:grid;gap:8px}.tr-chapter-list .tr-btn{min-height:50px;font-size:20px!important;justify-items:start;text-align:left}.tr-chapter-list .tr-btn small{display:block;font-size:12px;letter-spacing:.14em;color:#a99482}
 .tr-chapter-list .tr-btn[disabled]{opacity:.35}.tr-chapters-back{width:min(70%,300px);margin:0 auto 30px}
 .tr-end-q1,.tr-end-q2{font-size:21px!important;max-width:min(560px,90vw);margin:0 auto 10px!important}.tr-end-credit{margin-top:10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b49a82}
-@media(orientation:landscape) and (max-height:620px){.tr-end-q1,.tr-end-q2{font-size:17px!important;margin-bottom:6px!important}.tr-end-body{top:36%}}
+@media(orientation:landscape) and (max-height:620px){.tr-end-q1,.tr-end-q2{font-size:16px!important;margin-bottom:5px!important}.tr-end .tr-end-body{top:43%}.tr-end .tr-heading{top:14%}}
 .tr-hud.tr-cine .tr-controls,.tr-hud.tr-cine .tr-cross{opacity:0;pointer-events:none}
 `;

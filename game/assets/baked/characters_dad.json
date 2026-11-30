@@ -3,5 +3,15 @@
  "lm_scale": 1.5,
  "vc_scale": 3.0,
  "lightmaps": {},
- "hd": "characters_dad_hd.glb"
+ "hd": "characters_dad_hd.glb",
+ "speeds": {
+  "dad_run": 3.3,
+  "dad_carry_bag": 0.9,
+  "dad_walk": 1.0
+ },
+ "run_in_dist": 3.321,
+ "seat": {
+  "chair_seat_y": 0.417,
+  "chair_hip_z": 0.1
+ }
 }

@@ -35,7 +35,8 @@ def materials(atlas, line):
 
 
 def excluded(x, z, m=0.0):
-    return (abs(x) < 9.4 + m and .3 - m < z < L.SEAM_Z + m) or (abs(x) < 8.3 + m and -12.7 - m < z < .3 + m)
+    # v8: + the rear extension footprint (x -3.4..3.4, z -23.1..-12.85), see v8_patch.py / LAYOUT_V8.md
+    return (abs(x) < 3.4 + m and -23.1 - m < z < -12.85 + m) or (abs(x) < 9.4 + m and .3 - m < z < L.SEAM_Z + m) or (abs(x) < 8.3 + m and -12.7 - m < z < .3 + m)
 
 
 # leaf cards must stay out of the house / compound walls (exterior.py geometry)
@@ -45,6 +46,7 @@ L.FORBID[:] = [
     (-9.5, -1.1, -1, 2.4, 7.8, 8.45), (1.1, 9.5, -1, 2.4, 7.8, 8.45),        # front wall, pillars, railing
     (-5.92, 5.92, -1, 9.0, -13.05, .05),                                      # house body (back wall z=-12.75, sides x=+-5.62)
     (-8.6, 8.6, -1, 4.5, -13.05, -12.45),                                     # back wall line incl. wing backs
+    (-3.4, 3.4, -1, 6.5, -23.1, -12.85),                                      # v8 rear extension + terrace
 ]
 
 
@@ -86,7 +88,7 @@ def vegetation(M):
     rocks = L.Acc('rocks_hd', M['rock'], hd=True)
     big = [('tamarind', -8.0, -18.5, 1.25), ('tamarind', 10.0, -21.0, 1.1), ('banyan', -17.0, -6.5, 1.15),
            ('mango', 14.0, -2.5, 1.0), ('neem', -13.5, 3.5, 1.0), ('rain', 2.5, -27.5, 1.2),
-           ('mango', -2.5, -21.0, .85), ('neem', 16.0, 6.0, .95), ('mango', -21, -18, 1.0), ('neem', 20, -12, 1.0)]
+           ('neem', 16.0, 6.0, .95), ('mango', -21, -18, 1.0), ('neem', 20, -12, 1.0)]
     for i, (k, x, z, s) in enumerate(big):
         near = math.hypot(x, z) < 19
         L.tree(k, x, z, s, 1100 + i, M['bark'], leaves, y0=gh(x, z), subdiv=1, hd=hd, twigs=twigs if near else None)
@@ -103,8 +105,8 @@ def vegetation(M):
         L.far_tree(trunks, leaves, x, z, R.uniform(.9, 1.4), 1300 + n, y0=gh(x, z), key=R.choice(['broad', 'fine']), hd=hd)
         n += 1
     # coconut palms that rise above the roof line (ridge ~7.6 m) and frame the silhouette
-    for i, (x, z, h) in enumerate([(-6.9, -14.6, 12.5), (3.6, -15.3, 13.5), (10.3, -9.0, 11.5), (-10.7, -2.6, 12.2),
-                                   (11.4, 1.6, 10.6), (-2.4, -16.8, 11.0), (-12.4, -11.5, 13.0), (7.5, -17.5, 12.0),
+    for i, (x, z, h) in enumerate([(-6.9, -14.6, 12.5), (10.3, -9.0, 11.5), (-10.7, -2.6, 12.2),
+                                   (11.4, 1.6, 10.6), (-12.4, -11.5, 13.0), (7.5, -17.5, 12.0),
                                    (-14.5, 7.2, 10.5)]):
         L.palm(palms, leaves, x, z, h, 1400 + i, 'coconut', y0=gh(x, z), nuts=palms, hd=hd)
     for i, (x, z, h) in enumerate([(13.2, -14.0, 9.0), (14.0, -15.1, 8.0), (12.6, -15.9, 9.6), (-11.5, -16.5, 8.4)]):
@@ -120,7 +122,9 @@ def vegetation(M):
         for z in np.linspace(-11.8, -.5, 6):
             spots.append((s * R.uniform(10.2, 10.8), z + R.uniform(-.5, .5), R.uniform(.8, 1.2)))
     for x in np.linspace(-7.5, 7.5, 8):
-        spots.append((x + R.uniform(-.5, .5), R.uniform(-14.6, -14.2), R.uniform(.9, 1.3)))
+        _b = (x + R.uniform(-.5, .5), R.uniform(-14.6, -14.2), R.uniform(.9, 1.3))
+        if abs(_b[0]) > 3.6:          # v8: none inside the rear extension
+            spots.append(_b)
     for k in range(18):
         x, z = R.uniform(-30, 30), R.uniform(-32, 6)
         if excluded(x, z, 1.5):
