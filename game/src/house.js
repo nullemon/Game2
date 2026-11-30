@@ -129,7 +129,7 @@ export function makeHouse(scene,camera,glow){
     if(name==='rooftop'&&rooms.roof)rooms.roof.visible=false;
     for(const n of ['door_storage','door_guest','door_cousin2','door_parents'])if(b.nodes[n]){doors[n].g.visible=false;doors[n].node=b.nodes[n];doors[n].rest=b.nodes[n].rotation.y;}
     if(b.nodes.tv_screen){b.nodes.tv_screen.traverse(o=>{if(o.isMesh){o.userData.tvBase=o.material;}});tvG.visible=false;screen.visible=false;}
-    if(b.nodes.family_photo){photo.visible=false;}
+    if(b.nodes.family_photo||b.nodes.family_photo_day){photo.visible=false;}
     if(b.nodes.calendar)cal.visible=false;
     if(b.nodes.place_stack)bakedStack=b.nodes;
     for(const [n,o] of Object.entries(b.nodes)){if(/^fan_/.test(n))fans.push(o);if(['fusebox_door','cupboard_hide_door_l','cupboard_hide_door_r','door_roof'].includes(n)){o.userData.rest=o.rotation.y;hinged[n]=o;}}
@@ -168,7 +168,7 @@ export function makeHouse(scene,camera,glow){
     for(let i=0;i<3;i++)if(sockets[i])sockets[i].visible=!!s.fused;
     /* photo: evening / midnight */
     const night=s.ch>=5;photoM.map=night?photoNight:photoDay;
-    for(const b of Object.values(live)){const n1=b.nodes.family_photo,n2=b.nodes.family_photo_midnight;if(n1&&n2){n1.visible=!night;n2.visible=night;}}
+    for(const b of Object.values(live)){const n1=b.nodes.family_photo_day||b.nodes.family_photo,n2=b.nodes.family_photo_night||b.nodes.family_photo_midnight;if(n1&&n2){n1.visible=!night;n2.visible=night;}}
     /* TV: static with her in the snow */
     const tvOn=fx.tv>0;if(tvOn){drawSnow(fx.tv,age);}
     if(tvOn!==snowOn){snowOn=tvOn;screenM.map=tvOn?snowTex:null;screenM.color.set(tvOn?0xffffff:0x050607);screenM.needsUpdate=true;
