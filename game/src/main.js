@@ -102,7 +102,7 @@ function surface(next){
 function drawChapters(){const L=q('.tr-chapter-list');L.innerHTML='';CHAPTERS.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='tr-btn';b.dataset.trAction='chapter';b.dataset.trCh=String(i);b.disabled=i>reached;b.innerHTML=`${i}. ${c.name}<small>${i>reached?'Locked':c.time}</small>`;L.append(b);});}
 function syncSettings(){for(const e of ui.settings){const k=e.dataset.trSetting;if(!k)continue;if(e.type==='checkbox')e.checked=!!settings[k];else{e.value=String(settings[k]);e.style.setProperty('--tr-range',`${settings[k]*100}%`);}}}
 function livesHud(){if(s.lives===lastLives)return;const was=lastLives;lastLives=s.lives;lives.forEach((e,i)=>{e.classList.toggle('tr-out',i>=s.lives);e.classList.toggle('tr-snuff',was>s.lives&&i===s.lives);});q('.tr-lives').setAttribute('aria-label',`${s.lives} of 3 lives`);}
-const KEEP_IDS=['watcher_breath','watcher_pass','watcher_scream','name_whisper','child_giggle','you_who','you_saw','you_nothing','you_behind','watcher_laugh_soft','watcher_hum_close'];
+const KEEP_IDS=['watcher_breath','watcher_pass','watcher_scream','g_whisper_2','mid_child_tank','you_who','you_saw','you_nothing','you_behind','watcher_laugh_soft','watcher_hum_close'];
 function start(ch=0){
  audio.unlock();audio.play('tap');HAPTICS.tap();
  try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='This phone can\'t run WebGL 2 graphics. Updating "Android System WebView" in the Play Store may help.';console.warn(String(e));return;}
@@ -321,7 +321,7 @@ function event(e){if(!e)return;
  case 'set_plates':case 'set_spoons':case 'set_glasses':audio.play('cupclink',{x:s.x,z:s.z-.5});if(s.chores.table)voice('you_table');break;
  case 'calendar':audio.play('page');voice('you_calendar');break;
  case 'tv':voice('you_tv');break;case 'tv_night':say('You','Black. Just my torch in the glass.',2.4);break;
- case 'chai':audio.play('cup',{x:targets.chai.x,z:targets.chai.z});voice('you_chai');break;case 'rocker':voice('you_rocker');break;case 'chappals':voice('eve_you_chappals');break;
+ case 'chai':audio.play('cup',{x:targets.chai.x,z:targets.chai.z});voice('you_chai8');break;case 'rocker':voice('you_rocker');break;case 'chappals':voice('eve_you_chappals');break;
  case 'eat':audio.play('cupclink',{x:-1.7,z:-7.0});C().cousin.anim='sit_eat';break;
  case 'sink':audio.play('cupclink',{x:-5.1,z:-8.3});toC2();break;
  case 'window':audio.play('window',{x:5.4,z:-8.1,vol:.4});voice('mid_you_window');break;
@@ -348,7 +348,7 @@ function wakeTry(e){const [, who,n]=e.split('_'),c=C()[who];voice({cousin:['mid_
  if(who==='sister'&&+n===2&&!s.sisterCalled){s.sisterCalled=true;later(vo.length('mid_you_comeon')+1.4,()=>{voice('mid_sister_kitchen',{x:-3.6,z:-8.4,gain:.8});later(vo.length('mid_sister_kitchen')+1,()=>voice('mid_you_notsister'));});}
 }
 let emptyLine=0;
-function searched(r){if(r==='roof'){voice('mid_you_roof_empty');later(3.4,()=>{if(!soundLine('mid_child_tank','',{x:1.45,z:-21.55,gain:1}))soundLine('child_giggle','giggle',{x:1.45,z:-21.55,gain:1});later(1.6,()=>voice('you_who'));});}
+function searched(r){if(r==='roof'){voice('mid_you_roof_empty');later(3.4,()=>{if(!soundLine('mid_child_tank','',{x:1.45,z:-21.55,gain:1}))soundLine('mid_child_tank','giggle',{x:1.45,z:-21.55,gain:1});later(1.6,()=>voice('you_who'));});}
  else voice(r==='kitchen'?'mid_you_kitchen':r==='cousin2'?'mid_you_c2room':emptyLine++%2?'mid_you_nobody':'mid_you_empty');
  if(searchedCount(s)===3)later(4,()=>voice('mid_you_where'));
  refreshChecks(true);
@@ -443,15 +443,15 @@ function fakeOut(e){
  case 'creak':{const p=behind(2.4+rand()*1.6);audio.play(rand()<.5?'floorcreak':'creak',p);break;}
  case 'wallknock':{const r=s.r,d=Math.hypot(r.x-s.x,r.z-s.z);audio.play('wallknock',r.on&&d<7?{x:r.x,z:r.z}:{x:s.x+(rand()<.5?-1.4:1.4),z:s.z});break;}
  case 'above':audio.play('above');break;
- case 'whisper':soundLine('name_whisper','whisper',behind());break;
- case 'giggle':soundLine('child_giggle','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
+ case 'whisper':soundLine('g_whisper_2','whisper',behind());break;
+ case 'giggle':soundLine('mid_child_tank','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
  case 'footprints':{const fx=-Math.sin(yaw),fz=-Math.cos(yaw);world.house.footprints(s.x,s.z,fx,fz,s.age,1.3);audio.play('drip',{x:s.x+fx*2,z:s.z+fz*2});if(!s.fpSaid){s.fpSaid=true;later(1.5,()=>{if(!speaking())voice('mid_you_footprints');});}break;}
  case 'doorslams':if(roomAt(s.x,s.z,s.lvl)==='hall')doorSlams();else audio.play('door_slam_far',{x:0,z:-12});break;
  case 'rocker':audio.play('rockcreak',{x:-3.75,z:-3.45,gain:1});break;
  case 'breath':soundLine('watcher_breath','coldbreath',behind(1.1));break;
  case 'scratch':audio.play('scratch',{x:s.x,z:s.z-1.2});break;
  case 'dust':audio.play('dust');break;
- case 'sister':if(!s.sisterCalled){s.sisterCalled=true;voice('mid_sister_kitchen',{x:-3.6,z:-8.4,gain:.8});}else soundLine('name_whisper','whisper',behind());break;
+ case 'sister':if(!s.sisterCalled){s.sisterCalled=true;voice('mid_sister_kitchen',{x:-3.6,z:-8.4,gain:.8});}else soundLine('g_whisper_2','whisper',behind());break;
  case 'knock3':for(let i=0;i<3;i++)later(i*.6,()=>audio.play('knock_answer',{x:0,z:-18.1}));break;
  }
 }
@@ -702,6 +702,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  _pose(x,z,lvl=0){s.x=x;s.z=z;s.lvl=lvl;s.y=lvl?3.3:0;},_set(o){Object.assign(s,o);},F:()=>({...F,her:!!F.her}),
  seed(n){rand=seeded(n);},voice(id){return voice(id);},dialog(){return chatter.hidden?'':chatter.textContent;},
  draws(){return world.drawStats();},
+ usage(){return {sound:audio.used,vo:vo.played};},
  fpBox(){const h=world.house.fp;if(!h)return null;const bx=new T.Box3().setFromObject(h.root),cam=world.camera,inv=cam.matrixWorldInverse,a=bx.min.clone().applyMatrix4(inv),b=bx.max.clone().applyMatrix4(inv);return {vis:h.root.visible,scale:h.root.scale.x,pos:h.root.position.toArray().map(v=>+v.toFixed(3)),min:a.toArray().map(v=>+v.toFixed(3)),max:b.toArray().map(v=>+v.toFixed(3)),parent:h.root.parent&&h.root.parent.type};},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
  fx(){const o={...world.fx};o.w=o.w&&o.w.state;o.enc=o.enc&&o.enc.type;o.her=o.her&&o.her.anim;o.lighter=!!o.lighter;o.lantern=!!o.lantern;return o;},
  jumpscares(v){settings.jumpscares=!!v;},unlockAudio(){audio.unlock();},targets:()=>targets

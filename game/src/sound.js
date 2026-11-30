@@ -15,11 +15,11 @@ export function readIndex(j){
 }
 export function sound(settings){
  let a,master,amb,fx,vo,rainFilter,rainGain,engine,engineGain,noise,night,nightFilter,nightTimer=0,mode='quiet',nextAt={};let muted=false,duck=1;
- let lx=0,lz=0,lyaw=0,silT=0;
+ let lx=0,lz=0,lyaw=0,silT=0;const usedNames=new Set();
  const samples=new Map(),raw=new Map();let sfxIndex=new Map();
  /* recorded sfx, if the sound designer shipped any (same names as the procedural sounds win over them) */
  (async()=>{try{const r=await fetch(new URL('index.json',SFX_BASE));if(!r.ok)return;sfxIndex=readIndex(await r.json());
-   for(const [id,e] of sfxIndex){fetch(new URL(e.file,SFX_BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(b){raw.set(id,b);decodeAll();}}).catch(()=>{});}
+   for(const [id,e] of sfxIndex){if(!wantedSfx(id))continue;fetch(new URL(e.file,SFX_BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(b){raw.set(id,b);decodeAll();}}).catch(()=>{});}
    console.info('[sfx] index',sfxIndex.size);}catch(e){/* no recorded sfx in this build */}})();
  function decodeAll(){if(!a)return;for(const [id,b] of raw){raw.delete(id);a.decodeAudioData(b).then(buf=>samples.set(id,buf)).catch(()=>{});}}
  const cut=(f,q=1)=>{const b=a.createBiquadFilter();b.type=f==='band'?'bandpass':f==='high'?'highpass':'lowpass';b.Q.value=q;return b;};
@@ -86,11 +86,11 @@ export function sound(settings){
  }
  /* recorded sfx may use more descriptive ids than the procedural names: accept the obvious ones */
  const ALIAS={crow:['crow_burst','crow_caw'],slam:['door_slam','front_door_slam','slam_door'],creak:['door_creak','floor_creak'],wallknock:['wall_knock','knock_wall'],above:['footsteps_above','steps_above'],
-  giggle:['child_giggle'],clock:['clock_13','clock_chime','clock_chimes'],dust:['ceiling_dust','dust_puff'],gutter:['lantern_gutter'],ringinside:['phone_ring_inside','phone_ring','ringtone','ring_inside'],
-  lockrattle:['lock_rattle'],lockopen:['lock_open','lock_click'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],knock:['door_knock','knock_door'],
+  giggle:['child_giggle'],dust:['ceiling_dust','dust_puff'],gutter:['lantern_gutter'],
+  lockrattle:['lock_rattle'],lockopen:['lock_open'],wheel:['lock_wheel','wheel_click'],sting:['jumpscare_sting','scare_sting'],scream:['watcher_scream'],
   unlock:['chain_unlock','padlock_unlock'],chain:['chain_rattle'],radio_on:['radio_static','static_burst'],key:['key_drop','key_pickup'],runner:['footsteps_run','running_steps'],pass:['watcher_pass'],coldbreath:['cold_breath'],frontopen:['door_open'],gate:['gate_creak','gate_open']};
  function has(name){if(samples.has(name))return true;if(ALIAS[name])for(const n of ALIAS[name])if(samples.has(n))return true;return false;}
- function sample(name,o,out=tb,rate=1){let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
+ function sample(name,o,out=tb,rate=1){usedNames.add('sample:'+name);let buf=samples.get(name);if(!buf&&ALIAS[name])for(const n of ALIAS[name])if((buf=samples.get(n)))break;if(!buf)return false;const s=a.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=a.createGain();s.connect(g).connect(at(o,out));s.start();last={src:s,g};return true;}
  let last=null;
  /** play a recorded sound and get a handle to fade it out ({stop(fade)}), or null when only the procedural one exists */
  function handle(name,o){last=null;if(!a)return null;
@@ -109,21 +109,24 @@ export function sound(settings){
     in a row, with a little pitch spread. Unknown/missing → the procedural sound below. */
  /* exact ids from assets/audio/sfx (blender/vo/sfx_v7.md): logical name → [id or id prefix of numbered variants…, gain] */
  const FOLEY={
-  knock:[['door_knock'],1],knock2:[['door_knock_hesitant'],1],knock_answer:[['door_knock_inside'],1],handle_front:[['door_handle_rattle'],.9],
+  knock_answer:[['door_knock_inside'],1],
   step_road:[['step_road_'],.42],step_gravel:[['step_gravel_'],.42],step_grass:[['step_grass_mud_'],.45],step_stone:[['step_stone_'],.42],step_wood:[['step_wood_veranda_'],.45],
-  step_tile:[['step_tile_'],.38],step_floor:[['step_wood_floor_'],.42],dad_step:[['dad_step_'],.5],bare_step:[['bhootni_step_'],.6],breath:[['bhootni_breath'],.8],
+  step_tile:[['step_tile_'],.38],step_floor:[['step_wood_floor_'],.42],bare_step:[['bhootni_step_'],.6],breath:[['bhootni_breath'],.8],
   wallknock:[['wall_knock','bhootni_knock_wall_'],.9],floorcreak:[['floor_creak_'],.75],creak:[['floor_creak_'],.75],cloth_rustle:[['cloth_rustle_'],.7],
   car_door:[['car_door_close'],.9],car_door_open:[['car_door_open'],.9],engine:[['car_engine_stop'],.8],chain:[['chain_rattle'],.9],unlock:[['padlock_unlock'],.95],gate:[['gate_creak'],.9],
   postbox:[['postbox_lid_open'],.9],postbox_close:[['postbox_lid_close'],.9],key:[['key_pickup'],.9],key_jingle:[['key_jingle'],.8],photo:[['photo_pickup'],.9],photo_down:[['photo_setdown'],.9],
   radio_knob:[['radio_knob'],.6],radio_power:[['radio_power_on'],.9],radio_off:[['radio_power_off'],.9],page:[['ledger_page_'],.9],wheel:[['lock_wheel','lock_wheel_2','lock_wheel_3'],.9],
   lockopen:[['lock_wheel_open'],1],lockrattle:[['lock_rattle'],1],handle:[['backroom_door_handle'],.9],room:[['backroom_door_creak'],.9],frontopen:[['door_creak'],.9],
-  cloth:[['mirror_cloth_pull'],1],window:[['window_rattle_'],.8],thunder:[['thunder_'],.8],wind:[['wind_gust_'],.7],rocker:[['rocking_chair_loop'],.6],cup:[['chai_cup_clink'],.8],
-  stir:[['chai_spoon_stir'],.7],steam:[['chai_steam_hiss'],.5],landline:[['landline_ring'],.9],ringinside:[['phone_ring_inside'],.9],rain_roof:[['car_rain_roof_loop'],.6],wipers:[['car_wiper_loop'],.5]};
+  window:[['window_rattle_'],.8],thunder:[['thunder_'],.8],wind:[['wind_gust_'],.7],rocker:[['rocking_chair_loop'],.6],cup:[['chai_cup_clink'],.8],
+  landline:[['landline_ring'],.9],rain_roof:[['car_rain_roof_loop'],.6],wipers:[['car_wiper_loop'],.5]};
  const fcache=new Map(),flast=new Map();let fsize=-1;
- function foley(name){const f=FOLEY[name];if(!f)return null;if(fsize!==samples.size){fcache.clear();fsize=samples.size;}
+ function foley(name){const f=FOLEY[name];if(!f)return null;usedNames.add('foley:'+name);if(fsize!==samples.size){fcache.clear();fsize=samples.size;}
   let list=fcache.get(name);if(!list){list=[];for(const [id,b] of samples)for(const k of f[0])if(id===k||(k.endsWith('_')&&id.startsWith(k)&&/^\d+$/.test(id.slice(k.length))))list.push(b);fcache.set(name,list);}
   if(!list.length)return null;let i=Math.floor(Math.random()*list.length);if(list.length>1&&list[i]===flast.get(name))i=(i+1)%list.length;flast.set(name,list[i]);return list[i];}
  function hasFoley(name){return !!foley(name);}
+ /* only the recorded sfx the v8 game can play are fetched (FOLEY groups, ALIAS ids, a few direct ones) */
+ function wantedSfx(id){for(const k in FOLEY)for(const p of FOLEY[k][0])if(id===p||(p.endsWith('_')&&id.startsWith(p)&&/^\d+$/.test(id.slice(p.length))))return true;
+  for(const k in ALIAS)if(ALIAS[k].includes(id))return true;return ['radio_static_loop','heartbeat'].includes(id);}
  /** a positional loop (rocking chair, chai steam, car rain/wipers): set(level,x,z) every frame, stop() to end; null if not recorded */
  function loop(name){if(!a)return null;const b=foley(name);if(!b)return null;const src=a.createBufferSource();src.buffer=b;src.loop=true;src.loopStart=.03;src.loopEnd=Math.max(.06,b.duration-.03);
   const g=a.createGain();g.gain.value=0;const pn=a.createStereoPanner?a.createStereoPanner():null,lp=cut('low',.6);lp.frequency.value=12000;src.connect(g).connect(lp);(pn?lp.connect(pn):lp).connect(tb2());src.start(0,Math.random()*b.duration*.8);
@@ -266,5 +269,5 @@ export function sound(settings){
   /** the silence before a stinger: ambience and effects drop to almost nothing for sec, then come back */
   silence(sec){if(!a)return;const t0=a.currentTime;amb.gain.cancelScheduledValues(t0);amb.gain.setTargetAtTime(.02,t0,.15);fx.gain.setTargetAtTime(settings.effects*.12,t0,.15);
    clearTimeout(silT);silT=setTimeout(()=>{volume();},sec*1000);},
-  get ctx(){return a;},get samples(){return samples.size;},get voBus(){return vo;},get fxBus(){return fx;}};
+  get used(){return [...usedNames];},wantedSfx:id=>wantedSfx(id),get ctx(){return a;},get samples(){return samples.size;},get voBus(){return vo;},get fxBus(){return fx;}};
 }

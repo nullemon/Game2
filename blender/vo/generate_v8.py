@@ -323,8 +323,32 @@ def norm(a):
     return a / (np.abs(a).max() + 1e-9) * 0.9
 
 
+def squeeze_pauses(a, max_pause, thr_db=-38):
+    """Shorten internal pauses longer than max_pause seconds (keeps max_pause of each, with short crossfades)."""
+    fr = int(0.01 * SR)
+    n = len(a) // fr
+    e = np.sqrt((a[: n * fr].reshape(n, fr) ** 2).mean(1) + 1e-12)
+    quiet = e < e.max() * dsp.db(thr_db)
+    keep = np.ones(len(a), bool)
+    i = 0
+    while i < n:
+        if quiet[i]:
+            j = i
+            while j < n and quiet[j]:
+                j += 1
+            if i > 0 and j < n and (j - i) * fr > max_pause * SR:
+                half = int(max_pause * SR / 2)
+                keep[i * fr + half: j * fr - half] = False
+            i = j
+        else:
+            i += 1
+    return a[keep]
+
+
 def pre(r, a):
     a = norm(dsp.trim_silence(a, -42, keep=0.06))
+    if r.get("max_pause"):
+        a = squeeze_pauses(a, r["max_pause"])
     if r.get("whisper"):
         a = dsp.whisperize(a, r["whisper"], seed=sum(map(ord, r["id"])) % 1000)
     return a

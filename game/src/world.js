@@ -99,7 +99,8 @@ export function makeWorld(parent,cfg,tier='light'){
  const exterior=group(scene),houseGroup=group(scene),insideGroup=group(scene);
  /* When every Blender scene ships, skip the old procedural scenery entirely (it cost 1.5-3.6 s at boot) and
     keep only the small pieces the game still drives: pivots for doors/gate/Dad, lantern halos, windshield, rain. */
- const full=['exterior','landscape_road','landscape_house','interior_foyer','interior_back','car','characters_dad','characters_car'].every(n=>AVAILABLE.has(n));
+ /* v8: the living room + the room come from interior_living / interior_room (the v7 foyer/back room are only a dev fallback) */
+ const full=['exterior','landscape_road','landscape_house','car','characters_dad','characters_car'].every(n=>AVAILABLE.has(n))&&(AVAILABLE.has('interior_living')||AVAILABLE.has('interior_foyer'))&&(AVAILABLE.has('interior_room')||AVAILABLE.has('interior_back'));
  const glow=glowTex(), m=full?{}:surfaces();
  const H=(p,x,y,z,sz,o=.65)=>halo(p,glow,x,y,z,sz,o);
  const yard=full?(H(scene,-2.86,3.48,14,1.08),{gateParts:[group(scene),group(scene)],shell:group(scene)}):landscape(exterior,m,glow);
@@ -123,7 +124,7 @@ export function makeWorld(parent,cfg,tier='light'){
    b.root.traverse(o=>{if(o.isMesh)for(const t of [o.material.map,o.material.lightMap])if(t&&!uploads.includes(t))uploads.push(t);});
    if(r.compileAsync)r.compileAsync(b.root,camera,scene).catch(()=>{});
    if(n==='exterior'){houseGroup.add(b.root);house.shell.visible=false;for(const g of yard.gateParts)g.visible=false;inn.front.visible=false;}
-   else if(n.startsWith('interior_')&&!['interior_foyer','interior_back'].includes(n)||n==='rooftop'){insideGroup.add(b.root);housev8.attach(n,b);if(b.nodes.door_room)b.nodes.door_room.userData.v8=true;}
+   else if(n.startsWith('interior_')&&!['interior_foyer','interior_back'].includes(n)||n==='rooftop'){insideGroup.add(b.root);housev8.attach(n,b);if(b.nodes.door_room)b.nodes.door_room.userData.v8=true;if(n==='interior_room'&&b.nodes.apparition)b.nodes.apparition.visible=false;}
    else if(n.startsWith('characters_')&&n!=='characters_car'&&n!=='characters_dad'&&cast.attach(n,b)){}
    else if(n==='hands_fp'){/* authored in camera space: the phone in your right hand, LED = torch origin */camera.add(b.root);housev8.setHand(b);}
    else if(n==='interior_foyer'||n==='interior_back'){insideGroup.add(b.root);if(n==='interior_back'){b.root.position.z=BACK_DZ;b.root.updateMatrixWorld(true);}if(n==='interior_foyer')inn.shell.visible=false;
@@ -223,7 +224,7 @@ export function makeWorld(parent,cfg,tier='light'){
   const ex=baked.exterior;
   if(ex){const gl=ex.nodes.gate_l,gr=ex.nodes.gate_r,df=ex.nodes.door_front;
    if(gl)gl.rotation.y=yard.gateParts[0].rotation.y;if(gr)gr.rotation.y=yard.gateParts[1].rotation.y;if(df)df.rotation.y=inn.front.rotation.y;}
-  const bf=baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
+  const bf=baked.interior_living||baked.interior_foyer;if(bf&&bf.nodes.jhoola)bf.nodes.jhoola.rotation.x=Math.sin(age*.9)*.035+Math.sin(age*.37)*.02;
   {const v=baked.interior_room,dr=v&&v.nodes.door_room;if(dr&&dr.userData.rest===undefined)dr.userData.rest=dr.rotation.y;if(dr)dr.rotation.y=dr.userData.rest+inn.room.rotation.y+(fx.doorT>=0&&fx.doorT<3?Math.sin(fx.doorT/3*Math.PI)*.12:0);}
   const bb=baked.interior_back;
   if(bb){const n=bb.nodes;inn.room.visible=inn.sheet.visible=inn.apparition.visible=false;

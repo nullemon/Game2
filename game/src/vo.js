@@ -154,7 +154,6 @@ export const SCRIPT={
  n_gameover:["NARRATOR","She found you."],
  /* subtitle-only lines (no recording planned) */
  you_wrong_code:['YOU','Wrong\u2026 think. The calendar, the photo, the table.'],
- child_giggle:['CHILD','(giggle, 1.5 s)'],
  mom_alka:['MOM','Alka! It’s been so long.'],
  sister_evening:['SISTER','This house is nice. So quiet.'],
  dad_evening:['DAD','Long drive. My back is finished.'],
@@ -163,16 +162,14 @@ export const SCRIPT={
  you_photo_again:['YOU','Seven of them, outside this house.'],
  you_calendar:['YOU','May 2016. The nineteenth is circled. That’s today.'],
  you_table:['YOU','Four plates. Four spoons. Four glasses.'],
- you_chai:['YOU','Aunty’s chai. Still hot.'],
+ you_chai8:['YOU','Aunty’s chai. Still hot.'],
  alka_dinner:['ALKA','Dinner is ready! Children first, come sit.'],
  you_sleepy:['YOU','My eyes are so heavy…'],
  you_fuses:['YOU','Three fuses missing. They have to be somewhere.'],
  you_lights:['YOU','The lights—'],
  you_loop:['YOU','This hallway… it’s longer.'],
  you_code:['YOU','A code. The day we came… the people in the photo… the plates.'],
- lock_wrong:['YOU','Wrong… think.'],
  gameover_her:['HER','(she found you)'],
- name_whisper:['WATCHER','(whisper: Om…)'],
  you_box_5:['YOU','Found it!'],
  you_rocker:['YOU','Her rocking chair.'],
  you_tv:['YOU','An old TV. Cousin will want to play games on it.'],
@@ -192,7 +189,7 @@ export function makeVO(audio,{onLine}={}){
  /* compressed files are fetched up front (small); PCM is decoded on demand and released after one-shot lines,
     so a cheap phone never holds every line decoded at once */
  let started=0;const decoding=new Set(),wanted=new Set(),late=new Map(),live=new Set();
- const KEEP=new Set(['watcher_breath','watcher_pass','watcher_scream','name_whisper','child_giggle','you_who','you_saw','you_nothing','you_behind','lock_wrong','watcher_laugh_soft','watcher_hum_close']);
+ const KEEP=new Set(['watcher_breath','watcher_pass','watcher_scream','g_whisper_2','mid_child_tank','you_who','you_saw','you_nothing','you_behind','lock_wrong','watcher_laugh_soft','watcher_hum_close']);
  function fetchRaw(id){const {e}=entry(id);if(!e||raw.has(id)||pending.has(id))return;
   pending.set(id,fetch(new URL(e.file,BASE)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{pending.delete(id);if(b){raw.set(id,b);if(wanted.has(id)||late.has(id))decodeOne(id);}}).catch(()=>pending.delete(id)));}
  function decodeOne(id){const a=audio.ctx,b=raw.get(id);if(!a||!b||bufs.has(id)||decoding.has(id))return;decoding.add(id);
@@ -202,7 +199,8 @@ export function makeVO(audio,{onLine}={}){
    .catch(e=>{decoding.delete(id);late.delete(id);console.warn('[vo] decode failed',id,String(e));});}
  function decode(){for(const id of wanted)decodeOne(id);}
  /** fetch every line's file now (compressed); nothing is decoded yet */
- async function fetchAll(){await loaded;for(const id of index.keys())fetchRaw(id);}
+ /* only lines this game's script knows (lines_v8 obsolete ids are never fetched) */
+ async function fetchAll(){await loaded;for(const id of index.keys())if(SCRIPT[id])fetchRaw(id);}
  /** fetch + decode these lines now (decoded once audio is unlocked) */
  async function prefetch(ids){await loaded;for(const id of ids){wanted.add(id);fetchRaw(id);decodeOne(id);}}
  /** wait (max ms) until the given lines are decoded (or known missing): used before the drive so its timeline is exact */
@@ -214,7 +212,8 @@ export function makeVO(audio,{onLine}={}){
  const silent=id=>{const t=entry(id).text.trim();return !t||/^\(.*\)$/.test(t)||!!SOUND_ONLY_LEN[id];};
  /* lines whose recording opens with a reverse swell: the words start this much later */
  const LEAD={};
- function play(id,o={}){
+ const playedIds=new Set();
+ function play(id,o={}){playedIds.add(id);
   const {speaker,text}=entry(id),dur=length(id),a=audio.ctx,buf=bufs.get(id);
   const lead=LEAD[id]||0;
   if(!silent(id)&&onLine)onLine(speaker,text,dur+.35-lead,id,lead);
@@ -242,5 +241,5 @@ export function makeVO(audio,{onLine}={}){
   if(cur&&analyser&&now<curUntil+80){analyser.getFloatTimeDomainData(data);let e=0;for(let i=0;i<data.length;i++)e+=data[i]*data[i];v=Math.min(1,Math.sqrt(e/data.length)*5.5);}
   else if(now<fakeUntil){const t=now/1000;v=Math.max(0,.55+.45*Math.sin(t*13.1)*Math.sin(t*4.3+1))*.8;}
   sm+=(v-sm)*.35;return sm;}
- return {play,stop,amp,prefetch,fetchAll,release(ids){for(const id of ids){wanted.delete(id);if(!KEEP.has(id))bufs.delete(id);}},ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;},get decoded(){return bufs.size;},get started(){return started;}};
+ return {get played(){return [...playedIds];},play,stop,amp,prefetch,fetchAll,release(ids){for(const id of ids){wanted.delete(id);if(!KEEP.has(id))bufs.delete(id);}},ready:ready_,length,entry,has:id=>index.has(id),buffer:id=>bufs.get(id)||null,get loaded(){return ready;},get count(){return index.size;},get decoded(){return bufs.size;},get started(){return started;}};
 }

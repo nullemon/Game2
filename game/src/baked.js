@@ -15,7 +15,7 @@ const texLoader = new T.TextureLoader();
 
 /** v8 scenes from the env/character pipelines (LAYOUT_V8.md §1 + the cast): used as soon as their manifest exists */
 export const V8_SCENES = ['interior_living', 'interior_dining_kitchen', 'interior_hall_rooms', 'interior_room', 'rooftop',
-  'characters_cousin', 'characters_sister', 'characters_alka', 'characters_cousin2', 'characters_mom', 'characters_family', 'hands_fp'];
+  'characters_cousin', 'characters_sister', 'characters_alka', 'characters_cousin2', 'characters_mom', 'hands_fp'];
 /** Which baked scenes exist in this build (lets the game fall back while scenes are being made). */
 export const AVAILABLE = new Set();
 /** false in the LIGHT-only APK (built with android/build_apk.py --lite): no *_hd files shipped */
@@ -24,7 +24,7 @@ try { const r = await fetch(new URL('lite.json', BASE)); if (r.ok) HD_AVAILABLE 
 let listed = null;
 try { const r = await fetch(new URL('index.json', BASE)); if (r.ok) listed = await r.json(); } catch (e) { /* dev build: probe */ }
 if (listed) for (const n of listed) AVAILABLE.add(n);
-else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'interior_foyer', 'interior_back', 'watcher'].map(async n => {
+else await Promise.all(['exterior', 'landscape_road', 'landscape_house', 'car', 'characters_car', 'characters_dad', 'watcher'].map(async n => {
   try { const r = await fetch(new URL(`${n}.json`, BASE)); if (r.ok) AVAILABLE.add(n); } catch (e) { /* not in this build */ }
 }));
 /* optional scenes made by other pipelines (animated Watcher, story props): light up as soon as their manifest exists */

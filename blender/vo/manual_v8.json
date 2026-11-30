@@ -43,5 +43,9 @@
  "mid_you_roof_call": {
   "take": "tb1",
   "why": "'are you up here' heard as 'aren't you appear' in the rain-shout delivery; check by ear"
+ },
+ "end_you_checked": {
+  "take": "tb0",
+  "why": "Dia dia1 is ~1 s of speech inside 5.5 s of rising breath/noise (pause trimming cannot fix it) and dia0 is shrill (314 Hz); the Turbo take is clean, 1.8 s, every word right"
  }
 }
