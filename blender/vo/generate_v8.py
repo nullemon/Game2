@@ -570,12 +570,10 @@ def stage_post(only=None):
 
 # ============================================================== REEL
 REEL = ROOT / "blender" / "out" / "previews" / "voice_v8.mp3"
-REEL_SEQ = ["n_ch0", "car_flash_dad", "car_snack_cousin", "car_snack_sister", "car_shayari_cousin", "car_shayari_sister",
-            "arr_dad_call1", "arr_cousin_joke", "arr_sister_reply", "arr_alka_come", "n_enter", "eve_alka_table",
-            "eve_cousin_charger", "din_sister_nonsense", "din_laugh", "r_cars_2", "r_cars_3", "r_c2_power",
-            "r_cousin_perfect", "r_c2_story", "n_sleep", "mid_you_hey", "mid_you_mom", "mid_mom_radio", "mid_sister_kitchen",
-            "mid_you_notsister", "mid_child_tank", "g_whisper_1", "g_whisper_2", "room_you_whimper", "g_scream_lunge",
-            "room_you_scream", "end_dad_where", "end_dad_roof", "end_you_checked", "n_end_1"]
+REEL_SEQ = ["car_snack_cousin", "car_snack_sister", "car_shayari_cousin", "car_shayari_sister", "arr_dad_call1", "arr_cousin_joke",
+            "arr_sister_reply", "arr_alka_come", "din_sister_nonsense", "r_cars_2", "r_c2_power", "n_sleep", "mid_you_hey",
+            "mid_mom_radio", "mid_sister_kitchen", "mid_you_notsister", "g_whisper_2", "room_you_scream", "g_scream_lunge",
+            "end_dad_where", "end_dad_roof", "end_you_checked", "n_end_1"]
 
 
 def stage_reel():

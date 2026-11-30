@@ -153,6 +153,8 @@ Characters ship **skinned**: an armature from the MakeHuman rig, glTF skin plus 
 
 ## 6. Voice script (ids are a contract: `game/assets/audio/vo/<id>.mp3`)
 
+> **v8:** the current voice script is the "VO v8" table at the end of `STORY_V8.md` (`blender/vo/lines_v8.json`). The table below is the v6/v7 script; its ids listed as obsolete there are no longer used by v8 (files kept for now).
+
 **Voices (Indic Parler-TTS descriptions):**
 - **DAD:** a middle-aged Indian man, warm baritone, Indian English accent; tired and trying to sound calm.
 - **MUM:** an Indian woman in her forties, soft, worried, Indian English.

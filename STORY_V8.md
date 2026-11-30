@@ -279,3 +279,200 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   Power: `lightmaps_off(_hd)` swapped at the cut, `COLOR_1` vertex colours, `pw_*` glows follow the power, `win_*` don't.
 * **Voice ids**: the game uses the ids of `blender/vo/lines_v8.json` (SCRIPT in `game/src/vo.js` mirrors their texts, so subtitles and timing work before the recordings land). A few extra subtitle-only lines have no recording: `you_photo_again` (the "seven of them" clue), `you_calendar`, `you_table`, `you_tv`, `you_rocker`, `you_chai`, `alka_dinner`, `c2_wind`, `you_sleepy`, `you_fuses`, `you_lights`, `you_loop`, `you_dontlook`, `you_code`, `you_radio`, `lock_wrong`, `mom_alka`, `dad_evening`, `sister_evening`, `cousin2_evening`, `d_alka_more`… — recording them is optional.
 * **Family photo**: the evening photo must show **7** people (code clue); the midnight variant 8.
+
+## VO v8 (ids are a contract: `game/assets/audio/vo/<id>.mp3`; script `blender/vo/lines_v8.json`, built by `blender/vo/generate_v8.py`)
+
+Voices: YOU, DAD, MOM (= the Mum voice) as before. New: COUSIN (16, cheeky), SISTER (younger, sensible; calls YOU "Bhaiya"), COUSIN 2 (21, relaxed, low), ALKA (living aunt: warmer, younger, no ghost chain), NARRATOR (YOU years later; clean close mic). Ghost sounds (WATCHER) are sound-only.
+
+Processing: `car`, `out` (rain/night porch), `in` (house), `whisper` (YOU at midnight, close), `narrator` (clean), `radio` (static), `far_wrong` (another room, slightly wrong), `tank` (inside the water tank), `ghost` (stereo ghost chain). Sound-only rows have no subtitle.
+
+
+### 0. Journey
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch0 | NARRATOR | May 2016. We left home at eleven in the morning. My parents, my sister, my cousin and me, all in one car, on our way to my aunt's house. | chapter card; calm, reflective, years later | narrator | 11.3s | Chatterbox-Turbo |
+| car_flash_dad | DAD | Sure, we'll come to meet you, sis. | flashback: on the phone a week earlier, warm, smiling | in | 2.4s | Chatterbox-Turbo (hand-picked) |
+| car_snack_cousin | COUSIN | Who finished the chips? Bro, there were two packets! | outraged, cheeky | car | 2.7s | Chatterbox-Turbo |
+| car_snack_sister | SISTER | You finished them. Both. I watched you. | flat, unimpressed | car | 3.1s | Chatterbox-Turbo (hand-picked) |
+| car_snack_mom | MOM | There are bananas in the bag. Eat something proper, all of you. | fond, motherly | car | 3.7s | Chatterbox-Turbo |
+| car_sing_cousin | COUSIN | Okay, antakshari! Last letter was 'na'. Sister, your turn. Go, go, go! | excited, clapping | car | 5.2s | Chatterbox-Turbo |
+| car_sing_sister | SISTER | Fine. But if you sing again, I'm getting out of the car. | half-laughing, teasing | car | 3.3s | Chatterbox-Turbo |
+| car_shayari_cousin | COUSIN | Arz kiya hai… the road is long, the night is near… my sister's face is the scariest thing here! | mock-poetic shayari, dramatic pauses, then a grin | car | 7.0s | Chatterbox-Turbo |
+| car_shayari_dad | DAD | Wah, wah! Wah, wah! | laughing along, driving | car | 3.1s | Chatterbox-Turbo (hand-picked) |
+| car_shayari_sister | SISTER | Ugh. Please. Never again. | groaning, embarrassed | car | 2.8s | Chatterbox-Turbo |
+| car_mum_1 | MOM | Is this still the right road? We haven't passed a house in miles. | dusk/night stretch; speaker shown as MOM | car | 3.8s | kept file |
+| car_dad_late | DAD | Almost there. Another half an hour, that's all. | tired, reassuring, night driving | car | 3.1s | Chatterbox-Turbo |
+
+### 1. Arrival
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch1 | NARRATOR | We reached my aunt's house at around eight thirty at night. It stood alone, with fields and trees all around, and nothing else for almost a kilometre. | chapter card | narrator | 10.7s | Chatterbox-Turbo |
+| arr_dad_call1 | DAD | Alka, open the gate. We're here already! | calling loudly toward the dark house, cheerful | out | 3.7s | Chatterbox-Turbo |
+| arr_dad_call2 | DAD | Alka! Alka? Open the gate! | calling again, louder, a little puzzled | out | 3.0s | Chatterbox-Turbo |
+| arr_cousin_joke | COUSIN | Bro, this looks exactly like that haunted house from the horror movie we watched yesterday. | half-joking, half-spooked, low voice | out | 4.2s | Dia |
+| arr_sister_reply | SISTER | Stop being silly. This is real life. Ghosts don't exist. | sensible, firm, eye-roll | out | 4.3s | Dia |
+| arr_dad_postbox | DAD | Check the post box, she keeps a spare. | calling over, practical | out | 3.2s | Chatterbox-Turbo |
+| you_crow | YOU | Bloody crow… my heart. | crow scare kept | out | 3.1s | kept file |
+| arr_you_window | YOU | Was someone… up there? | under his breath, unsure, looking at the upstairs window | whisper | 2.3s | Chatterbox-Turbo |
+| arr_alka_come | ALKA | Come in already! | casual, warm, smiling, from the doorway (dread lifts) | out | 1.9s | Chatterbox-Turbo |
+| arr_alka_welcome | ALKA | Arre, look at you all! Come, come, before the rain starts. | warm, affectionate, bustling | out | 4.7s | Chatterbox-Turbo |
+| n_enter | NARRATOR | There was nothing visibly wrong… It was simply a feeling that the atmosphere inside the house was different. Heavy. Uncomfortable. | verbatim from the account; slow, quiet | narrator | 10.0s | Chatterbox-Turbo |
+
+### 2. Evening
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch2 | NARRATOR | Inside, everything seemed normal. The lights were on, the kitchen smelled of dinner, and my aunt had a job for everyone. | chapter card | narrator | 8.3s | Chatterbox-Turbo |
+| eve_alka_bags | ALKA | Keep the bags in the guest room, beta. The one on the left, na. | directing warmly from the kitchen | in | 4.6s | Chatterbox-Turbo |
+| eve_alka_table | ALKA | Beta, set the table, please. Four plates, four spoons, four glasses. Chalo, quickly! | cheerful, busy cooking | in | 7.0s | Chatterbox-Turbo |
+| eve_alka_storage | ALKA | Charger? Check the storage room. Everything in this house ends up there. | amused, stirring a pot | in | 4.6s | Chatterbox-Turbo |
+| eve_alka_cooking | ALKA | Dinner in ten minutes! Bas, almost ready. | calling from the kitchen, warm | in | 3.6s | Chatterbox-Turbo |
+| eve_alka_photo | ALKA | That photo? That's the whole family, outside this house. So many years ago. | fond, nostalgic | in | 5.5s | Chatterbox-Turbo |
+| eve_mom_help | MOM | Help your aunt, beta. Don't just stand there. | gentle nudge | in | 2.9s | Chatterbox-Turbo |
+| eve_cousin_tv | COUSIN | Bro, the TV works! Tomorrow we're playing games all day. Full day, no breaks. | delighted | in | 5.8s | Chatterbox-Turbo |
+| eve_cousin_tv2 | COUSIN | Bhaiya better have the PlayStation set up. I'm not losing to you again. | cocky, grinning | in | 4.5s | Chatterbox-Turbo |
+| eve_cousin_charger | COUSIN | Bro, I lost my charger. My phone's on four percent. Help me find it, please! | panicking dramatically | in | 5.6s | Chatterbox-Turbo |
+| eve_cousin_box1 | COUSIN | A cassette? Who even uses these? | amused, holding it up | in | 2.7s | Chatterbox-Turbo |
+| eve_cousin_box2 | COUSIN | Old newspapers… nineteen ninety-eight. Bro, this is history. | mock-impressed | in | 4.3s | Chatterbox-Turbo |
+| eve_cousin_box3 | COUSIN | Not here either. Who packs a cricket bat with the spoons? | puzzled, laughing | in | 3.3s | Chatterbox-Turbo |
+| eve_cousin_box4 | COUSIN | Why is there a doll in here? Okay, no. Put it back. | creeped out, laughing nervously | in | 4.8s | Chatterbox-Turbo |
+| eve_cousin_found | COUSIN | Yes! Found it! My phone lives! | triumphant | in | 3.1s | Chatterbox-Turbo |
+| eve_you_photo | YOU | Who's that at the back? I can't see the face. | quiet, curious, uneasy | in | 3.2s | Chatterbox-Turbo |
+| eve_you_dark | YOU | Why is this part of the hallway so dark? | quiet, to himself | in | 2.8s | Chatterbox-Turbo |
+| eve_you_chappals | YOU | Wet chappals… but it hasn't even rained yet. | quiet, puzzled | in | 3.6s | Chatterbox-Turbo (hand-picked) |
+
+### 3. Dinner
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch3 | NARRATOR | We were tired from the journey, so the three of us sat down to eat first. | chapter card | narrator | 4.4s | Chatterbox-Turbo |
+| din_alka_serve | ALKA | Eat properly, all of you. There's more dal and rotis, okay? Don't be shy. | warm, serving | in | 6.0s | Chatterbox-Turbo |
+| din_sister_trip | SISTER | Nine hours in the car. My back is completely broken. | tired, complaining | in | 3.6s | Chatterbox-Turbo |
+| din_cousin_trip | COUSIN | And Uncle refused to stop for vada pav. Twice! | aggrieved, mouth full | in | 3.1s | Chatterbox-Turbo (hand-picked) |
+| din_you_trip | YOU | That last road just never ended. | tired, friendly | in | 2.8s | Chatterbox-Turbo |
+| din_cousin_joke | COUSIN | But seriously, guys, this house… same as the movie. Any minute now, the lights go off, and then… | spooky voice, teasing | in | 5.5s | Dia |
+| din_sister_nonsense | SISTER | Stop talking nonsense. | firm, trying not to laugh | in | 2.0s | Dia |
+| din_laugh | COUSIN | (everyone laughs (Cousin + Sister + YOU layered)) | everyone laughs (Cousin + Sister + YOU layered) | in | 4.2s | turbo [laugh] x3 voices, layered |
+| din_alka_plate | ALKA | Done? Put your plates in the sink, beta. Shabash. | pleased, warm | in | 4.1s | Chatterbox-Turbo |
+| din_cousin_go | COUSIN | Let's go to Bhaiya's room. | eager | in | 1.7s | Chatterbox-Turbo |
+
+### 4. Cousin 2's room
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch4 | NARRATOR | After dinner, we went to my older cousin's room. Outside, the wind was getting stronger. | chapter card | narrator | 5.8s | Chatterbox-Turbo |
+| r_c2_welcome | COUSIN 2 | Come in, come in. Sit anywhere. Just don't touch my speakers. | relaxed, lying on the bed | in | 4.6s | Chatterbox-Turbo (hand-picked) |
+| r_games_1 | COUSIN | Bhaiya, what are you playing these days? | eager | in | 2.2s | Chatterbox-Turbo |
+| r_games_2 | COUSIN 2 | GTA Five. Finished it twice. | lazy, proud | in | 2.9s | Chatterbox-Turbo (hand-picked) |
+| r_games_3 | COUSIN | Twice? Teach me the cheat codes! | amazed | in | 2.2s | Chatterbox-Turbo |
+| r_cars_1 | COUSIN 2 | Best car in India? Easy. Fortuner. End of discussion. | confident, relaxed | in | 4.0s | Chatterbox-Turbo |
+| r_cars_2 | COUSIN | Fortuner? Bro, a Thar will beat it anywhere. Mountains, mud, anything! | arguing, heated | in | 5.7s | Dia |
+| r_cars_3 | COUSIN 2 | A Thar on the highway? You'll fly off the road, bro. | laughing, dismissive | in | 3.6s | Chatterbox-Turbo |
+| r_phones_1 | COUSIN | Is that a new phone? How much battery does it get? | curious, envious | in | 2.9s | Chatterbox-Turbo |
+| r_phones_2 | COUSIN 2 | Two full days. Unlike yours. | smug, teasing | in | 2.1s | Chatterbox-Turbo |
+| r_phones_3 | SISTER | Four percent, remember? | dry, teasing | in | 1.8s | Chatterbox-Turbo |
+| r_movies_1 | SISTER | Seen any good movies lately? | polite, curious | in | 2.0s | Chatterbox-Turbo |
+| r_movies_2 | COUSIN 2 | Only horror. The old ones are the best. The really scary ones. | low, relaxed, a little teasing | in | 4.4s | Chatterbox-Turbo |
+| r_movies_3 | COUSIN | See? Even Bhaiya agrees. Horror is life. | triumphant | in | 3.0s | Chatterbox-Turbo |
+| r_c2_power | COUSIN 2 | Oh no. It's raining heavily now. I'm not sure they'll restore the power tonight. | verbatim; calm, flicking the lighter | in | 5.3s | Chatterbox-Turbo |
+| r_cousin_perfect | COUSIN | Guys, this is the perfect atmosphere for horror stories. | verbatim; thrilled, conspiratorial | in | 3.1s | Dia |
+| r_c2_start | COUSIN 2 | Alright then. Who wants to start? | verbatim; amused | in | 2.2s | Dia |
+| r_cousin_story | COUSIN | Okay, listen. There was a ghost on our school bus. Every morning she sat in the last seat, and stole everybody's tiffin. Nobody ever saw her. But the parathas… were always gone! | ridiculous ghost story told dead seriously, ~10 s, punchline | in | 10.7s | Chatterbox-Turbo |
+| r_laugh | COUSIN 2 | (everyone laughs at Cousin's story (Cousin 2 + Sister + YOU layered)) | everyone laughs at Cousin's story (Cousin 2 + Sister + YOU layered) | in | 3.3s | turbo [laugh] x3 voices, layered |
+| r_you_story_a | YOU | My grandfather used to tell this one. About a well behind his village, where you could hear someone counting at night. | player story opening A; low, storytelling | in | 7.5s | Chatterbox-Turbo |
+| r_you_story_b | YOU | There's this highway where trucks stop in the middle of the night. The drivers say a woman waves them down… and then she's gone. | player story opening B; low, storytelling | in | 7.8s | Chatterbox-Turbo |
+| r_you_story_c | YOU | A boy wakes up in the middle of the night… and his whole family is gone. | player story opening C; quiet, slow | in | 4.3s | Chatterbox-Turbo |
+| r_c2_story | COUSIN 2 | When I was small, there was a woman near these fields. People said she walked at night, calling children by their names. If you answered… you were never the same again. And on nights like this… she still calls. | genuinely creepy, low, slow, lighter under his face, ~12 s | in | 14.3s | Chatterbox-Turbo |
+| r_prank_shout | COUSIN | Bhaaa! | sudden loud jump-scare shout (prank) | in | 1.4s | Chatterbox-Turbo (hand-picked) |
+| r_prank_got | COUSIN | Got you! Your faces, bro! | cackling, delighted | in | 3.5s | Chatterbox-Turbo (hand-picked) |
+| r_prank_sister | SISTER | Idiot! You scared me! | startled, hitting him | in | 2.0s | Chatterbox-Turbo |
+| r_knock_c2 | COUSIN 2 | Relax. Old house. It does that. | after the hallway knock; laughing it off, a beat too slow | in | 2.9s | Chatterbox-Turbo |
+| r_sister_sleep | SISTER | I'm going to sleep. Wake me up when the power's back. | yawning, sleepy | in | 3.4s | Chatterbox-Turbo |
+| n_sleep | NARRATOR | I don't even remember when I fell asleep. | verbatim | narrator | 2.8s | Chatterbox-Turbo |
+
+### 5. Midnight
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch5 | NARRATOR | It was around midnight when I woke up. The rain hadn't stopped. And something had touched my face. | chapter card | narrator | 6.9s | Chatterbox-Turbo |
+| mid_you_hey | YOU | Hey… hey, wake up. | whisper, shaking Cousin | whisper | 2.2s | Chatterbox-Turbo |
+| mid_you_getup | YOU | Come on… get up. | whisper, shaking Sister, more urgent | whisper | 2.0s | Chatterbox-Turbo |
+| mid_you_wakeup | YOU | Wake up! Please… | loud whisper, desperate | whisper | 1.9s | Chatterbox-Turbo |
+| mid_you_heygetup | YOU | Hey, get up! Please… | loud whisper, desperate (Sister) | whisper | 2.1s | Chatterbox-Turbo |
+| mid_you_window | YOU | The window's closed. There's no wind. | whisper, confused | whisper | 2.8s | Chatterbox-Turbo |
+| mid_you_mom | YOU | Mom? | verbatim; small, into the dark hallway | whisper | 1.0s | Chatterbox-Turbo (hand-picked) |
+| mid_you_momdad | YOU | Mom? Dad? | louder, scared | whisper | 1.7s | Chatterbox-Turbo |
+| mid_you_nobody | YOU | Nobody… | verbatim; whisper, after checking a room | whisper | 1.0s | Chatterbox-Turbo |
+| mid_you_empty | YOU | Empty. This one's empty too. | whisper | whisper | 2.8s | Chatterbox-Turbo |
+| mid_you_kitchen | YOU | Not in the kitchen either. | whisper | whisper | 2.0s | Chatterbox-Turbo |
+| mid_you_c2room | YOU | Bhaiya? He's gone too. | whisper, in Cousin 2's empty room | whisper | 2.4s | Chatterbox-Turbo |
+| mid_you_where | YOU | Where is everyone? | whisper, close to tears | whisper | 1.2s | Chatterbox-Turbo |
+| mid_you_roof_call | YOU | Mom? Dad? Are you up here? | on the rooftop, calling into heavy rain | out | 3.5s | Chatterbox-Turbo (hand-picked) |
+| mid_you_roof_empty | YOU | Nobody… just the rain. | on the rooftop, quiet | out | 2.5s | Chatterbox-Turbo |
+| mid_you_photo | YOU | It's closer. That one… it's closer. | whisper, staring at the photo | whisper | 3.5s | Chatterbox-Turbo |
+| mid_you_fuse | YOU | A fuse… | whisper, finding a fuse | whisper | 1.0s | Chatterbox-Turbo |
+| mid_you_comeon | YOU | Come on, come on… | whisper, hands shaking (fuse box / radio) | whisper | 1.5s | Chatterbox-Turbo |
+| mid_you_notsister | YOU | That's not her. She's asleep right here. | whisper, horrified (after Sister's voice from the kitchen) | whisper | 3.5s | Chatterbox-Turbo |
+| mid_you_3am | YOU | Three in the morning? | whisper, staring at the missed call | whisper | 1.8s | Chatterbox-Turbo |
+| mid_you_photo2 | YOU | The photo… it's different. | whisper | whisper | 2.5s | Chatterbox-Turbo |
+| mid_you_hide | YOU | Hide. Hide. | panicked whisper | whisper | 1.6s | Chatterbox-Turbo |
+| mid_you_nobreathe | YOU | Don't breathe. | barely a whisper, hiding | whisper | 1.2s | Chatterbox-Turbo |
+| mid_you_footprints | YOU | These footprints… they're wet. | whisper, torch on the floor | whisper | 2.5s | Chatterbox-Turbo |
+| mid_mom_radio | MOM | Beta? We're on the roof… come up. | through radio static, slightly wrong cadence (too even, a pause in the wrong place) | radio | 2.4s | Chatterbox-Turbo |
+| mid_sister_kitchen | SISTER | Bhaiya? Come to the kitchen… | from another room, sweet but off | far_wrong | 3.0s | Dia |
+| mid_sister_awake | SISTER | Bhaiya… why are you awake? | from another room, sweet, too calm | far_wrong | 2.3s | Dia |
+| mid_child_tank | CHILD | (a child's laugh from inside the rooftop water tank: short, muffled, wet) | a child's laugh from inside the rooftop water tank: short, muffled, wet | tank | 2.4s | dia (laughs), Sister prompt, pitched up, tank resonance |
+| n_room_feel | NARRATOR | I don't know why, but I suddenly felt like I shouldn't go there. | verbatim | narrator | 4.8s | Chatterbox-Turbo |
+| you_who | YOU | Who's there? | kept (v7) | in | 2.6s | kept file |
+| you_saw | YOU | Did something just… move? | kept (v7) | in | 4.3s | kept file |
+| you_aunt | YOU | Aunt Alka? | kept (v7), calling for her in the empty house | in | 2.5s | kept file |
+| you_nothing | YOU | …Nothing. There's nothing there. | kept (v7) | in | 3.8s | kept file |
+| you_behind | YOU | Don't turn around. Don't turn around. | kept (v7) | in | 5.0s | kept file |
+| you_shawl | YOU | Wasn't that on the chair? | kept (v7), optional prop reaction | in | 3.7s | kept file |
+| watcher_breath | WATCHER | (kept) | kept | whisper | 4.0s | kept file |
+| watcher_pass | WATCHER | (kept) | kept | whisper | 4.0s | kept file |
+| watcher_hum_close | WATCHER | (kept) | kept | whisper | 3.9s | kept file |
+| watcher_laugh_soft | WATCHER | (kept) | kept | whisper | 2.8s | kept file |
+| watcher_scream | WATCHER | (kept; hunts) | kept; hunts | ghost | 1.2s | kept file |
+| car_radio_hum | CHILD | (kept; the radio lullaby at midnight) | kept; the radio lullaby at midnight | radio | 5.2s | kept file |
+
+### 6. The Room
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch6 | NARRATOR | At the far end of the hallway, there was one room I hadn't checked. Its door was slightly open. | chapter card | narrator | 6.2s | Chatterbox-Turbo |
+| room_you_breath | YOU | (frozen, shaky breathing through the nose and mouth, ~4 s) | frozen, shaky breathing through the nose and mouth, ~4 s | whisper | 3.4s | dia (inhales)(exhales) + DSP |
+| room_you_whimper | YOU | No… no, no, no… | terrified whimper, barely voiced | whisper | 1.8s | Chatterbox-Turbo |
+| room_you_scream | YOU | (terrified scream while running) | terrified scream while running | in | 4.0s | dia (screams), YOU prompt |
+| room_you_help | YOU | Mom! Dad! Help! | screaming while running | in | 2.2s | Chatterbox-Turbo |
+| g_whisper_1 | WATCHER | (unintelligible breathy whisper, reversed/garbled Marathi-like, ~3 s, at a distance in the room) | unintelligible breathy whisper, reversed/garbled Marathi-like, ~3 s, at a distance in the room | ghost | 5.4s | dia whisper take (old ALKA ghost prompt), reversed in syllable grains + whisperised |
+| g_whisper_2 | WATCHER | (the same whisper, much closer, right at the ear, ~3 s) | the same whisper, much closer, right at the ear, ~3 s | ghost | 4.6s | as g_whisper_1, closer chain |
+| g_laugh | WATCHER | (breathy, broken female laugh, close) | breathy, broken female laugh, close | ghost | 1.9s | turbo [laugh] (old ALKA ref) + DSP |
+| g_hiss | WATCHER | (a long animal hiss, close) | a long animal hiss, close | ghost | 2.2s | dia take + DSP |
+| g_scream_lunge | WATCHER | (terrifying scream for the chase lunge (~2 s); layered with watcher_scream) | terrifying scream for the chase lunge (~2 s); layered with watcher_scream | ghost | 2.1s | dia (screams) + watcher_scream + procedural |
+
+### 7. Explanation
+
+| id | speaker | line | delivery | fx | dur | model |
+|---|---|---|---|---|---|---|
+| n_ch7 | NARRATOR | My scream woke the whole house. Within seconds, everyone came running. | chapter card | narrator | 4.4s | Chatterbox-Turbo |
+| end_mom_what | MOM | Beta! What happened? Why are you screaming? | running in, frightened | in | 3.0s | Chatterbox-Turbo |
+| end_c2_nobody | COUSIN 2 | There's nobody in here. Look. Nothing. | sweeping the torch, puzzled | in | 3.0s | Chatterbox-Turbo |
+| end_alka_beta | ALKA | Beta… what happened? Are you alright? | soft, confused, doesn't understand | in | 3.5s | Chatterbox-Turbo |
+| end_dad_where | DAD | Where did you think we were? | verbatim; gentle, puzzled | in | 1.9s | Chatterbox-Turbo |
+| end_you_looking | YOU | I was looking everywhere for you. | verbatim; shaking, close to tears | in | 2.2s | Chatterbox-Turbo |
+| end_dad_roof | DAD | We were on the rooftop. All of us. The whole time. | verbatim; calm, matter-of-fact | in | 6.3s | Dia |
+| end_you_checked | YOU | But I checked the rooftop. | verbatim; quiet, certain | in | 6.1s | Dia |
+| n_after_1 | NARRATOR | They told me I was probably half-asleep… | verbatim; aftermath, dawn | narrator | 3.3s | Chatterbox-Turbo |
+| n_after_2 | NARRATOR | Maybe the wind had touched my face. Maybe the whisper was just the rain… | verbatim | narrator | 4.9s | Chatterbox-Turbo |
+| n_after_3 | NARRATOR | I remember the whisper. And I remember being absolutely certain that I wasn't alone. | verbatim | narrator | 5.2s | Chatterbox-Turbo |
+| n_end_1 | NARRATOR | If everyone was really on the rooftop… then who was inside that room with me? | verbatim; end card | narrator | 5.6s | Chatterbox-Turbo |
+| n_end_2 | NARRATOR | I still don't know if I was afraid of entering that room… or if something inside that room was waiting for me to enter. | verbatim; end card, last line | narrator | 8.1s | Chatterbox-Turbo |
+| n_gameover | NARRATOR | She found you. | game over; quiet, flat | narrator | 0.9s | Chatterbox-Turbo |
+
+**Obsolete (files kept for now, not used by v8):** `car_dad_1`, `car_mum_2`, `car_dad_2`, `car_dad_3`, `park_dad`, `you_exit`, `gate_dad`, `gate_open_dad`, `knock_you`, `door_alka`, `foyer_dad`, `slam_you`, `photo_you`, `radio_static_dad`, `radio_whisper`, `ledger_you`, `name_whisper`, `lock_wrong`, `lock_open_you`, `mum_call`, `room_you`, `window_you`, `note_alka`, `late_behind`, `child_giggle`, `gameover_alka`, `letter_1`, `letter_2`, `letter_3`, `alka_call_far`, `you_chai`, `you_letters`, `ending_letters`, `alka_hum`
+
+**Still usable, optional (arrival phone beat):** `call_dad`, `you_ring_inside`, `noanswer_dad`
+

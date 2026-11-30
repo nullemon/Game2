@@ -367,7 +367,7 @@
   "file": "car_flash_dad.mp3",
   "speaker": "DAD",
   "text": "Sure, we'll come to meet you, sis.",
-  "duration": 2.765,
+  "duration": 2.395,
   "stereo": false
  },
  "car_snack_cousin": {
@@ -381,7 +381,7 @@
   "file": "car_snack_sister.mp3",
   "speaker": "SISTER",
   "text": "You finished them. Both. I watched you.",
-  "duration": 2.729,
+  "duration": 3.103,
   "stereo": false
  },
  "car_snack_mom": {
@@ -458,28 +458,28 @@
   "file": "arr_cousin_joke.mp3",
   "speaker": "COUSIN",
   "text": "Bro, this looks exactly like that haunted house from the horror movie we watched yesterday.",
-  "duration": 5.497,
+  "duration": 4.214,
   "stereo": false
  },
  "arr_sister_reply": {
   "file": "arr_sister_reply.mp3",
   "speaker": "SISTER",
   "text": "Stop being silly. This is real life. Ghosts don't exist.",
-  "duration": 4.489,
+  "duration": 4.34,
   "stereo": false
  },
  "arr_dad_postbox": {
   "file": "arr_dad_postbox.mp3",
   "speaker": "DAD",
   "text": "Check the post box, she keeps a spare.",
-  "duration": 3.271,
+  "duration": 3.201,
   "stereo": false
  },
  "arr_you_window": {
   "file": "arr_you_window.mp3",
   "speaker": "YOU",
   "text": "Was someone… up there?",
-  "duration": 2.474,
+  "duration": 2.265,
   "stereo": false
  },
  "arr_alka_come": {
@@ -584,7 +584,7 @@
   "file": "eve_cousin_box2.mp3",
   "speaker": "COUSIN",
   "text": "Old newspapers… nineteen ninety-eight. Bro, this is history.",
-  "duration": 4.084,
+  "duration": 4.338,
   "stereo": false
  },
  "eve_cousin_box3": {
@@ -647,7 +647,7 @@
   "file": "din_sister_trip.mp3",
   "speaker": "SISTER",
   "text": "Nine hours in the car. My back is completely broken.",
-  "duration": 4.326,
+  "duration": 3.601,
   "stereo": false
  },
  "din_cousin_trip": {
@@ -668,14 +668,14 @@
   "file": "din_cousin_joke.mp3",
   "speaker": "COUSIN",
   "text": "But seriously, guys, this house… same as the movie. Any minute now, the lights go off, and then…",
-  "duration": 6.66,
+  "duration": 5.508,
   "stereo": false
  },
  "din_sister_nonsense": {
   "file": "din_sister_nonsense.mp3",
   "speaker": "SISTER",
   "text": "Stop talking nonsense.",
-  "duration": 2.708,
+  "duration": 2.025,
   "stereo": false
  },
  "din_laugh": {
@@ -724,7 +724,7 @@
   "file": "r_games_2.mp3",
   "speaker": "COUSIN 2",
   "text": "GTA Five. Finished it twice.",
-  "duration": 2.643,
+  "duration": 2.947,
   "stereo": false
  },
  "r_games_3": {
@@ -745,7 +745,7 @@
   "file": "r_cars_2.mp3",
   "speaker": "COUSIN",
   "text": "Fortuner? Bro, a Thar will beat it anywhere. Mountains, mud, anything!",
-  "duration": 5.078,
+  "duration": 5.666,
   "stereo": false
  },
  "r_cars_3": {
@@ -808,14 +808,14 @@
   "file": "r_cousin_perfect.mp3",
   "speaker": "COUSIN",
   "text": "Guys, this is the perfect atmosphere for horror stories.",
-  "duration": 3.305,
+  "duration": 3.105,
   "stereo": false
  },
  "r_c2_start": {
   "file": "r_c2_start.mp3",
   "speaker": "COUSIN 2",
   "text": "Alright then. Who wants to start?",
-  "duration": 2.594,
+  "duration": 2.199,
   "stereo": false
  },
  "r_cousin_story": {
@@ -871,7 +871,7 @@
   "file": "r_prank_got.mp3",
   "speaker": "COUSIN",
   "text": "Got you! Your faces, bro!",
-  "duration": 2.848,
+  "duration": 3.47,
   "stereo": false
  },
  "r_prank_sister": {
@@ -892,7 +892,7 @@
   "file": "r_sister_sleep.mp3",
   "speaker": "SISTER",
   "text": "I'm going to sleep. Wake me up when the power's back.",
-  "duration": 2.893,
+  "duration": 3.366,
   "stereo": false
  },
  "n_sleep": {
@@ -913,7 +913,7 @@
   "file": "mid_you_hey.mp3",
   "speaker": "YOU",
   "text": "Hey… hey, wake up.",
-  "duration": 2.484,
+  "duration": 2.245,
   "stereo": false
  },
  "mid_you_getup": {
@@ -941,7 +941,7 @@
   "file": "mid_you_window.mp3",
   "speaker": "YOU",
   "text": "The window's closed. There's no wind.",
-  "duration": 2.86,
+  "duration": 2.767,
   "stereo": false
  },
  "mid_you_mom": {
@@ -955,7 +955,7 @@
   "file": "mid_you_momdad.mp3",
   "speaker": "YOU",
   "text": "Mom? Dad?",
-  "duration": 1.716,
+  "duration": 1.697,
   "stereo": false
  },
  "mid_you_nobody": {
@@ -969,7 +969,7 @@
   "file": "mid_you_empty.mp3",
   "speaker": "YOU",
   "text": "Empty. This one's empty too.",
-  "duration": 2.627,
+  "duration": 2.824,
   "stereo": false
  },
  "mid_you_kitchen": {
@@ -997,21 +997,21 @@
   "file": "mid_you_roof_call.mp3",
   "speaker": "YOU",
   "text": "Mom? Dad? Are you up here?",
-  "duration": 3.183,
+  "duration": 3.45,
   "stereo": false
  },
  "mid_you_roof_empty": {
   "file": "mid_you_roof_empty.mp3",
   "speaker": "YOU",
   "text": "Nobody… just the rain.",
-  "duration": 2.853,
+  "duration": 2.528,
   "stereo": false
  },
  "mid_you_photo": {
   "file": "mid_you_photo.mp3",
   "speaker": "YOU",
   "text": "It's closer. That one… it's closer.",
-  "duration": 3.243,
+  "duration": 3.538,
   "stereo": false
  },
  "mid_you_fuse": {
@@ -1053,14 +1053,14 @@
   "file": "mid_you_hide.mp3",
   "speaker": "YOU",
   "text": "Hide. Hide.",
-  "duration": 1.536,
+  "duration": 1.607,
   "stereo": false
  },
  "mid_you_nobreathe": {
   "file": "mid_you_nobreathe.mp3",
   "speaker": "YOU",
   "text": "Don't breathe.",
-  "duration": 1.207,
+  "duration": 1.159,
   "stereo": false
  },
  "mid_you_footprints": {
@@ -1081,14 +1081,14 @@
   "file": "mid_sister_kitchen.mp3",
   "speaker": "SISTER",
   "text": "Bhaiya? Come to the kitchen…",
-  "duration": 2.229,
+  "duration": 3.003,
   "stereo": false
  },
  "mid_sister_awake": {
   "file": "mid_sister_awake.mp3",
   "speaker": "SISTER",
   "text": "Bhaiya… why are you awake?",
-  "duration": 2.452,
+  "duration": 2.274,
   "stereo": false
  },
  "mid_child_tank": {
@@ -1130,7 +1130,7 @@
   "file": "room_you_help.mp3",
   "speaker": "YOU",
   "text": "Mom! Dad! Help!",
-  "duration": 2.439,
+  "duration": 2.236,
   "stereo": false
  },
  "g_whisper_1": {
@@ -1151,7 +1151,7 @@
   "file": "g_laugh.mp3",
   "speaker": "WATCHER",
   "text": "",
-  "duration": 2.953,
+  "duration": 1.937,
   "stereo": true
  },
  "g_hiss": {
@@ -1200,7 +1200,7 @@
   "file": "end_dad_where.mp3",
   "speaker": "DAD",
   "text": "Where did you think we were?",
-  "duration": 1.806,
+  "duration": 1.854,
   "stereo": false
  },
  "end_you_looking": {
@@ -1214,14 +1214,14 @@
   "file": "end_dad_roof.mp3",
   "speaker": "DAD",
   "text": "We were on the rooftop. All of us. The whole time.",
-  "duration": 3.873,
+  "duration": 6.269,
   "stereo": false
  },
  "end_you_checked": {
   "file": "end_you_checked.mp3",
   "speaker": "YOU",
   "text": "But I checked the rooftop.",
-  "duration": 2.12,
+  "duration": 6.061,
   "stereo": false
  },
  "n_after_1": {
@@ -1264,6 +1264,13 @@
   "speaker": "NARRATOR",
   "text": "She found you.",
   "duration": 0.893,
+  "stereo": false
+ },
+ "room_you_scream": {
+  "file": "room_you_scream.mp3",
+  "speaker": "YOU",
+  "text": "",
+  "duration": 3.982,
   "stereo": false
  }
 }

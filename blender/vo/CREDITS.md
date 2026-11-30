@@ -55,8 +55,8 @@ Same models, licences and checks as v2; nothing new was downloaded.
 - **Performers:** **Chatterbox-Turbo** (MIT) performed a take of every line, because during the v8 run the shared CPU made
   Dia about 150-300x slower than real time. **Dia-1.6B** (Apache-2.0) performed the key lines of the account (`DIA_PRIORITY` in
   `generate_v8.py`), and a Dia take is used whenever it passes the checks. Laughs use Turbo `[laugh]` in each character's voice.
-- **Ghost sounds** (`g_*`): the whisper is a Dia take (old ALKA ghost prompt, Marathi-like nonsense) cut into syllables,
-  mostly reversed, shuffled and whisperised (`dsp.whisperize`). `g_laugh` is the v7 Turbo laugh, reprocessed. `g_hiss` is procedural.
+- **Ghost sounds** (`g_*`): the whisper is cut from the v2 Alka ghost-line takes (`radio_whisper`, `note_alka`) into syllables,
+  mostly reversed, shuffled, spaced with breath gaps and whisperised (`dsp.whisperize`), so no word survives. `g_laugh` is the v7 Turbo laugh, reprocessed. `g_hiss` is procedural.
   `g_scream_lunge` layers a new Dia "(screams)" take, the v2 scream takes, `watcher_scream.mp3` and the procedural scream.
 - The water-tank laugh (`mid_child_tank`) is a laugh in the SISTER voice, pitched up 4 semitones and put through a steel-tank
   chain (low-pass, resonances, comb, short metallic reverb).
