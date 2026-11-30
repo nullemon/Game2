@@ -71,7 +71,7 @@ export const walls=[...OLD.filter(b=>!REMOVED.includes(b)),...WALLS0,...furnBoxe
 const gateWall=wall(0,8.12,2.14,.21),frontWall=wall(0,0,1.62,.22),roomWall=wall(0,-18.12,1.55,.28),veranda=wall(0,2.75,1.2,.15);
 /* chapters' checkpoints: where a chapter (re)starts and where a lost life puts you back */
 /* yaw: forward = (−sin yaw, −cos yaw); 0 looks into the house (−z), π/2 looks toward −x */
-export const checkpoints={drive:{x:0,z:14.25,yaw:0},arrival:{x:0,z:12.6,yaw:0},evening:{x:0,z:-1.2,yaw:0},dinner:{x:-1.7,z:-7.55,yaw:0},cousin2:{x:2.2,z:-11.4,yaw:-Math.PI/2},
+export const checkpoints={drive:{x:0,z:14.25,yaw:0},arrival:{x:0,z:12.6,yaw:0},evening:{x:0,z:-1.2,yaw:0},dinner:{x:-1.7,z:-7.55,yaw:Math.PI},cousin2:{x:2.2,z:-11.4,yaw:-Math.PI/2},
   midnight:{x:1.7,z:-7.85,yaw:Math.PI},hall:{x:0,z:-12.0,yaw:0},room:{x:0,z:-17.3,yaw:0},chase:{x:0,z:-19.4,yaw:Math.PI}};
 export const DAD_PATH=[[1.6,12.4],[0.85,9.3],[0.8,7.4],[0.85,4.4],[1.25,2.7],[1.45,1.95]];
 export function newRun(){

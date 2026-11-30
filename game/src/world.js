@@ -188,7 +188,7 @@ export function makeWorld(parent,cfg,tier='light'){
   fog.color.copy(sky.set(cfg.storm.sky)).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
   insideGroup.visible=!isCar&&(s.entered||s.z<4.5||s.ch>=2);{/* deep inside (no see-through windows) the yard and the landscape are skipped: fewer draw calls */const out=isCar||s.z>-5.6||(s.y||0)>1.2;exterior.visible=houseGroup.visible=out;for(const n of ['exterior','landscape_house','landscape_road'])if(baked[n])baked[n].root.visible=out;vault.visible=true;}
   /* power: ON/OFF scenes swap their lighting, everything else darkens; a flicker multiplies; lightning shows through */
-  if(api.power!==fx.power){api.power=fx.power;setPower(fx.power>0);}DYN.uPow.value=fx.power*fx.flick;DYN.uFlashD.value=fx.power?0:light*.32*(indoor?.7:1);
+  if(api.power!==fx.power){api.power=fx.power;setPower(fx.power>0);}DYN.uPow.value=fx.power*fx.flick;DYN.uFlashD.value=fx.power?0:Math.max(light*.32*(indoor?.7:1),fx.bolt*.85);/* a forced bolt (the bed lean) really lights the room */
   moon.intensity=(indoor?.27:1.0)+light*(indoor?.25:1.28);hemi.intensity=(indoor?.38:.77)+light*(indoor?.11:.34);moon.color.set(indoor?0x77929d:0xa8c2e5);
   warm.intensity=17.4+Math.sin(age*12.6)*.42;porch.intensity=indoor?1.5:8.2;
   const dim=fx.dim;foyer.intensity=(s.entered?13:1.2)*(1+Math.sin(age*14)*.035)*dim;hall.intensity=(s.photo?8.2:3.35)*dim;room.intensity=(s.roomOpen?(rev>1.35&&rev<3.3?3.2+3.4*Math.abs(Math.cos(rev*19)):8.1):.60)*dim;

@@ -1,0 +1,18 @@
+{
+ "scene": "characters_cousin",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "characters_cousin_hd.glb",
+ "speeds": {
+  "cousin_walk": 1.0,
+  "cousin_run": 3.3,
+  "cousin_carry_bag": 0.9
+ },
+ "run_in_dist": 3.321,
+ "height": 1.665,
+ "seat": {
+  "chair_seat_y": 0.4,
+  "chair_hip_z": 0.1
+ }
+}

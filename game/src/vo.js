@@ -153,6 +153,7 @@ export const SCRIPT={
  n_end_2:["NARRATOR","I still don't know if I was afraid of entering that room… or if something inside that room was waiting for me to enter."],
  n_gameover:["NARRATOR","She found you."],
  /* subtitle-only lines (no recording planned) */
+ you_wrong_code:['YOU','Wrong\u2026 think. The calendar, the photo, the table.'],
  child_giggle:['CHILD','(giggle, 1.5 s)'],
  mom_alka:['MOM','Alka! It’s been so long.'],
  sister_evening:['SISTER','This house is nice. So quiet.'],

@@ -186,7 +186,7 @@ function chEvening(fresh){
 function chDinner(fresh){
  if(fresh)prep(3);
  setPhase(s,'dinner');s.cp='dinner';F.power=1;s.seated=true;yaw=tyaw=place(s,'dinner');pitch=tpitch=-.25;F.eye=1.15;
- put('cousin',-2.9,-7.55,0,'sit_eat');put('sister',-2.9,-5.95,Math.PI,'sit_eat');put('alka',-3.9,-6.4,-Math.PI/2+.4,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');
+ put('cousin',-2.9,-7.55,Math.PI,'sit_eat');put('sister',-2.9,-5.95,0,'sit_eat');put('alka',-3.9,-6.4,-Math.PI/2+.4,'idle');put('cousin2',3.45,-11.85,-Math.PI/2,'bed_relax',.55);put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');
  run('dinner',[()=>{showCard(3,vo.entry('n_ch3').text,3.6);},'n_ch3',()=>hideCard(),.6,'din_sister_trip','din_cousin_trip','din_you_trip',.6,'din_cousin_joke','din_sister_nonsense',()=>{audio.play('laugh_all',{x:-2.6,z:-6.8});C().cousin.anim='laugh';C().sister.anim='laugh';soundLine('din_laugh');},2.2,()=>{C().cousin.anim='sit_eat';C().sister.anim='sit_eat';},['din_alka_serve',{x:-3.9,z:-6.4}],()=>()=>s.eat>=3,
   .5,['din_alka_plate',{x:-3.9,z:-6.4}],()=>{/* clear your plate */s.seated=false;F.eye=EYE;s.carrying='plate';s.z=-8.0;pitch=tpitch=0;yaw=tyaw=Math.PI/2+.3;setPhase(s,'clear');}]);
 }
@@ -301,7 +301,7 @@ function event(e){if(!e)return;
  if(e.startsWith('searched_'))return searched(e.slice(9));
  switch(e){
  case 'parked':audio.play('engine',{pan:.2});s.ch=1;reach(1);chArrival(false);break;
- case 'dinnercall':voice('alka_dinner',{x:C().alka.x,z:C().alka.z});walk('cousin',[[C().cousin.x,-4.6],[0,-5.0],[-1.3,-6.6],[-2.9,-7.55]],1.3,'sit_idle',0);break;
+ case 'dinnercall':voice('alka_dinner',{x:C().alka.x,z:C().alka.z});walk('cousin',[[C().cousin.x,-4.6],[0,-5.0],[-1.3,-6.6],[-2.9,-7.55]],1.3,'sit_idle',Math.PI);break;
  case 'exit':hideCard();hushVoice();yaw=pitch=tyaw=tpitch=0;audio.play('car_door_open');later(.9,()=>audio.play('car_door',{x:1.4,z:13.6}));later(1.6,()=>audio.play('thunder'));arrivalOut();break;
  case 'gatelocked':case 'gatelocked2':audio.play('chain',{x:0,z:8.2});if(e==='gatelocked')later(.6,()=>voice('arr_dad_postbox',{x:s.dad.x,z:s.dad.z}));else say('You','Chained shut. The spare key is in the post box.',2.6);break;
  case 'crow':audio.play('postbox',{x:-1.4,z:8.5});later(.8,()=>audio.play('postbox_close',{x:-1.4,z:8.5}));audio.play('crow',{x:-1.4,z:8.4});fxT.crow=s.age;fxT.key=s.age+.12;shake(.035,.45);HAPTICS.heavy();s.keyReady=false;
@@ -395,7 +395,7 @@ function lockPull(){
  pullReady=s.age+.6;
  if(s.lockDigits.every((d,i)=>d===CODE[i])){audio.play('lockopen',{x:.6,z:-17.95});HAPTICS.success();s.lockDone=true;later(.45,closeOverlay);later(.8,()=>{say('','It opened.',1.8,true);});return;}
  s.lockWrong++;ENC.bump(s.e,.06);audio.play('lockrattle',{x:.6,z:-17.95});puzzles.rattle();HAPTICS.fail();
- if(s.lockWrong===1)voice('lock_wrong');else if(s.lockWrong===2)say('You','The calendar… the photo from the evening… the table I set.',3.2);
+ if(s.lockWrong===1)voice('you_wrong_code');else if(s.lockWrong===2)say('You','The calendar… the photo from the evening… the table I set.',3.2);
  else if(s.lockWrong===3&&s.lockDigits[2]===8)say('You','Eight in the photo now. But there were seven this evening.',3.2);
 }
 let knobNext=0;
