@@ -261,6 +261,8 @@ def build_walls(owner, walls=WALLS, skip=()):
                         (b0, b1, yt, yt + 0.0001, lo_c, hi_c, ['-y'])]
                 if yb > 0:
                     caps.append((b0, b1, yb - 0.0001, yb, lo_c, hi_c, ['+y']))
+            if rown == owner == LIV:
+                continue          # interior_living builds its own arch reveals (the foyer script)
             for c in caps:
                 add((rown == owner, rroom), c)
         # wall ends are hidden (they butt into other walls); tops sit under the slab
@@ -880,6 +882,10 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
     with open(os.path.join(bl.GAME_DIR, f'{scene_name}.json'), 'w') as f:
         json.dump(man, f, indent=1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(bl.WORK, f'{scene_name}.blend'))
+    import v8_optimize                      # fold vc material colours into the vertex colours + merge (draw calls)
+    man['draw_calls'] = v8_optimize.run_all(scene_name)
+    import v8_tone                          # ON exposure matched to the approved foyer (+ highlight knee)
+    v8_tone.tone(scene_name)
     print(f'[export] {path} ({os.path.getsize(path) // 1024} KB) + HD {os.path.getsize(path_hd) // 1024} KB, tris HD {tris} LIGHT {tris_l}', flush=True)
     return man
 

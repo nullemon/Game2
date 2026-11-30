@@ -150,12 +150,12 @@
    0.69,
    -3.55
   ],
-  "family_photo": [
+  "family_photo_day": [
    -1.1,
    1.047,
    -3.334
   ],
-  "family_photo_midnight": [
+  "family_photo_night": [
    -1.1,
    1.047,
    -3.333
@@ -177,7 +177,7 @@
    0.86,
    -3.55
   ],
-  "family_photo": [
+  "family_photo_day": [
    -1.1,
    1.176,
    -3.327
@@ -197,5 +197,19 @@
  "tris": {
   "hd": 24364,
   "light": 21928
+ },
+ "draw_calls": {
+  "HD": 36,
+  "LIGHT": 22
+ },
+ "tone": {
+  "scale": {
+   "living": 0.8
+  },
+  "knee": [
+   0.15,
+   0.15
+  ],
+  "applies_to": "ON lightmaps + COLOR_0"
  }
 }

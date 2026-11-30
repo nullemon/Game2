@@ -175,8 +175,8 @@ Sign convention is the same as door_room: positive rotation.y opens the leaf awa
 |---|---|---|
 | `tv` | (5.08, 0.62, -3.55) | CRT on a wooden TV cabinet against the right wall, screen faces -x. collider wall(5.15,-3.55,.6,1.2) |
 | `tv_screen` | (4.80, 1.00, -3.55) | separate mesh (glass, faces -x), swap material/map for static; black when off |
-| `family_photo` | (-1.10, 1.23, -3.30) | framed family photo on the photo console (replaces the portrait); unlit image |
-| `family_photo_midnight` | same | hidden variant (figure closer), toggle visibility |
+| `family_photo_day` | (-1.10, 1.23, -3.30) | framed family photo on the photo console (replaces the portrait); unlit image, **7 people** (one back-row figure turned away, blurred) |
+| `family_photo_night` | same (0.5 mm in front) | the game must hide it until midnight (it is visible in the glb); the same 7 + **an 8th** pale figure close to the camera. Show it at midnight |
 | `radio` | (2.82, 1.0, -3.2) | old radio stays on the radio table (props.glb radio_* controls) |
 | `switch_living` | (0.85, 1.30, -5.18) | switch board right of the arch (pw_ LED) |
 | `window_living_l` / `_r` | (-3.22,1.6,-0.1) / (3.22,1.6,-0.1) | existing front windows (see-through) |
@@ -324,8 +324,14 @@ Ghost-only spots (y as given):
   images (materials `win_rain*`): boost them on lightning; they are opaque (the exterior has no side windows).
 * `tv_screen`: unlit image material named `tv_screen` (map = dark screen). For static, swap its map to
   `blender/out/tex/v8/v8_tv_static.png` (or procedural noise). `tv` = the CRT body node.
-* `family_photo` / `family_photo_midnight`: unlit image planes at the same place (midnight 0.5 mm in front, hide it
-  until the midnight beat). Calendar: circled date **19** (May 2016, image `v8_calendar.png`).
+* `family_photo_day` / `family_photo_night`: unlit image planes at the same place (night 0.5 mm in front, hide it
+  until the midnight beat). Day = 7 people, night = 8. Calendar: circled date **19** (May 2016, image `v8_calendar.png`).
 * Doors are baked as if open (their leaves cast no shadow), so they look right open or closed.
 * Old props/alka_props/watcher placements that referenced the old corridor/back room move by Δz = -10.5;
   props.glb `photo_alt` (old portrait overlay) is obsolete in v8 (the portrait is now the family photo).
+* Draw calls (LIGHT / HD, after blender/v8_optimize.py): living 22/36, dining_kitchen 35/40, hall_rooms 48/53,
+  room 29/37, rooftop 13/16. Vertex-lit props share one white material (`v8_vcmerged`, `_2s` double-sided) with the
+  albedo folded into COLOR_0 / COLOR_1. The geometry of `switch_*`, `plate_spot_*`, window glass, `fuse_socket_*`,
+  `sink`, `stove` lives in the merged static mesh: those nodes still exist (empties) for their positions, but
+  hiding/moving them does nothing. Interactive nodes (doors, drawers, fuses, fuse_in_*, store boxes, place stack,
+  glasses/spoons, tv/tv_screen, family photos, calendar, cupboard doors, latches, fans, tank_lid...) are untouched.

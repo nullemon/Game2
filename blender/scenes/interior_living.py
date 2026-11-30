@@ -111,10 +111,10 @@ for nm, (cx, cy, w, h) in {'t': (0, H_ - 0.02, W_, 0.04), 'b': (0, 0.02, W_, 0.0
     fr.append(bl.box('fphoto_frame_' + nm, M['wood_vc'], c, (w, h, 0.025), rot=(-T_, 0, 0), kind='vc'))
 bl.box('fphoto_back', M['wood_vc'], tilt(0, H_ / 2, -0.012), (W_ - 0.04, H_ - 0.04, 0.006), rot=(-T_, 0, 0), kind='vc')
 bl.rod('fphoto_stand', M['wood_vc'], tilt(0, H_ * 0.6, -0.015), (PX, top + 0.02, PZ - 0.16), 0.006, seg=4, kind='vc')
-pm = bl.image_material('family_photo', ART['v8_family_photo'], unlit=True)
-pm2 = bl.image_material('family_photo_midnight', ART['v8_family_photo_midnight'], unlit=True)
+pm = bl.image_material('family_photo_day', ART['v8_family_photo_day'], unlit=True)
+pm2 = bl.image_material('family_photo_night', ART['v8_family_photo_night'], unlit=True)
 iw, ih = W_ - 0.08, H_ - 0.08
-for nm, mt, off in (('family_photo', pm, 0.0135), ('family_photo_midnight', pm2, 0.0140)):
+for nm, mt, off in (('family_photo_day', pm, 0.0135), ('family_photo_night', pm2, 0.0140)):
     q = [tilt(-iw / 2, 0.04, off), tilt(iw / 2, 0.04, off), tilt(iw / 2, 0.04 + ih, off), tilt(-iw / 2, 0.04 + ih, off)]
     ob = V.image_quad(nm, mt, q, lm='living', dyn=nm)
 # glass over it (glossy, thin)
@@ -136,7 +136,7 @@ for o in sc.objects:
     if o.type == 'MESH' and o.get('lm') == 'main' and not o.get('blocker'):
         o['lm'] = 'living'
 
-SPOTS = {'tv': [TVX, 0.85, TVZ], 'tv_screen': [sx, 0.86, TVZ], 'family_photo': [round(PHOTO_POS[0], 3), round(PHOTO_POS[1], 3), round(PHOTO_POS[2], 3)],
+SPOTS = {'tv': [TVX, 0.85, TVZ], 'tv_screen': [sx, 0.86, TVZ], 'family_photo_day': [round(PHOTO_POS[0], 3), round(PHOTO_POS[1], 3), round(PHOTO_POS[2], 3)],
          'switch_living': [0.90, 1.30, -5.235], 'radio': [2.82, 1.0, -3.2]}
 shots = [
     ('door', (0.05, 1.62, -0.35), (-0.3, 1.15, -4.6), 18, (540, 960)),

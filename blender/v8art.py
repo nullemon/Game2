@@ -61,21 +61,22 @@ def family_photo(midnight=False, W=640, H=448):
     d.rectangle([0, 330, W, H], fill=(110, 96, 72))                                        # yard
     d.rectangle([40, 300, 600, 312], fill=(140, 130, 110))
     # the family: front row (5), back row (4); one back-row figure, face turned away, blurred
-    front = [(150, (180, 60, 50), True), (230, (40, 90, 150), False), (310, (200, 160, 60), True), (390, (60, 120, 70), False), (470, (150, 50, 110), True)]
-    back = [(190, (90, 90, 120), False), (270, (170, 120, 70), True), (350, (60, 60, 60), False)]
+    # the puzzle count: evening print = exactly 7 people (3 back row, one of them turned away + blurred; 4 front row),
+    # midnight print = the same 7 + an 8th: a pale woman standing much closer to the camera at the right.
+    front = [(170, (180, 60, 50), True), (262, (40, 90, 150), False), (354, (200, 160, 60), True), (446, (60, 120, 70), False)]
+    back = [(216, (90, 90, 120), False), (308, (170, 120, 70), True)]
     for x, c, sari in back:
         _person(d, x, 352, 170, c, sari=sari)
-    gx = 436 if not midnight else 430
-    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(layer)
-    _person(ld, gx, 352 if not midnight else 380, 168 if not midnight else 205, (215, 212, 205), skin=(200, 196, 190), hair=(18, 16, 15), turned=True, sari=True)
-    layer = layer.filter(ImageFilter.GaussianBlur(3.2 if not midnight else 2.2))
-    if not midnight:
-        im.paste(layer, (0, 0), layer)
+    turned = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    _person(ImageDraw.Draw(turned), 400, 352, 170, (120, 110, 100), turned=True)
+    im.paste(turned.filter(ImageFilter.GaussianBlur(2.4)), (0, 0), turned.filter(ImageFilter.GaussianBlur(2.4)))
     for x, c, sari in front:
         _person(d, x, 395, 190, c, sari=sari)
     if midnight:
-        im.paste(layer, (0, 0), layer)   # in front of the front row now, closer to the camera
+        layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        _person(ImageDraw.Draw(layer), 548, 436, 250, (222, 220, 212), skin=(205, 200, 194), hair=(16, 14, 13), turned=True, sari=True)
+        layer = layer.filter(ImageFilter.GaussianBlur(1.8))
+        im.paste(layer, (0, 0), layer)
     a = np.asarray(im).astype(np.float32) / 255
     # faded 2010s print: warm cast, lifted blacks, vignette, grain
     a = a * np.array([1.02, 0.96, 0.86]) * 0.85 + 0.08
@@ -185,8 +186,8 @@ def tv_off(W=128, H=96):
 def save_all(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     jobs = {
-        'v8_family_photo': lambda: family_photo(False),
-        'v8_family_photo_midnight': lambda: family_photo(True),
+        'v8_family_photo_day': lambda: family_photo(False),
+        'v8_family_photo_night': lambda: family_photo(True),
         'v8_calendar': calendar,
         'v8_poster_car': lambda: poster('car'),
         'v8_poster_cricket': lambda: poster('cricket'),

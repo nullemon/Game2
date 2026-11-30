@@ -357,5 +357,20 @@
  "tris": {
   "hd": 9424,
   "light": 9424
+ },
+ "draw_calls": {
+  "HD": 53,
+  "LIGHT": 48
+ },
+ "tone": {
+  "scale": {
+   "hall": 0.75,
+   "bed": 0.4
+  },
+  "knee": [
+   0.15,
+   0.15
+  ],
+  "applies_to": "ON lightmaps + COLOR_0"
  }
 }

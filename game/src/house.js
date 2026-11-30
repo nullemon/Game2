@@ -123,7 +123,7 @@ export function makeHouse(scene,camera,glow){
   let fpHand=null;const ledPos=new T.Vector3();
   function setHand(b){fpHand=b;}
   /* baked v8 scenes take over: their nodes drive the doors/photo/TV/fuses, placeholders hide */
-  const live={};let bakedStack=null;
+  const live={};let bakedStack=null;const fans=[],hinged={};
   function attach(name,b){live[name]=b;
     if(name==='interior_hall_rooms'||name==='interior_dining_kitchen'){for(const k in rooms)if(k!=='roof'&&(name==='interior_hall_rooms'?!['kitchen','storage'].includes(k):['kitchen','storage'].includes(k)))rooms[k].visible=false;}
     if(name==='rooftop'&&rooms.roof)rooms.roof.visible=false;
@@ -132,10 +132,12 @@ export function makeHouse(scene,camera,glow){
     if(b.nodes.family_photo){photo.visible=false;}
     if(b.nodes.calendar)cal.visible=false;
     if(b.nodes.place_stack)bakedStack=b.nodes;
+    for(const [n,o] of Object.entries(b.nodes)){if(/^fan_/.test(n))fans.push(o);if(['fusebox_door','cupboard_hide_door_l','cupboard_hide_door_r','door_roof'].includes(n)){o.userData.rest=o.rotation.y;hinged[n]=o;}}
     for(const [k,n] of [['k','fuse_1'],['p','fuse_2'],['r','fuse_3']])if(b.nodes[n]){fuses[k].visible=false;fuses[k]=b.nodes[n];}
     if(b.nodes.fusebox){fbox.visible=false;for(let i=0;i<3;i++)if(b.nodes['fuse_in_'+(i+1)]){sockets[i].visible=false;sockets[i]=b.nodes['fuse_in_'+(i+1)];}}
   }
-  function release(name){if(live[name]&&live[name].nodes.place_stack)bakedStack=null;delete live[name];}
+  function release(name){if(live[name])for(const o of Object.values(live[name].nodes)){const i=fans.indexOf(o);if(i>=0)fans.splice(i,1);for(const k in hinged)if(hinged[k]===o)delete hinged[k];}
+    if(live[name]&&live[name].nodes.place_stack)bakedStack=null;delete live[name];}
   const owned=new Set(Object.keys(rooms));
   /* which placeholder rooms to draw: yours + neighbours through the hallway (cheap culling) */
   const NEAR={living:['hall'],hall:['kitchen','storage','guest','cousin2','parents','stairs','living'],kitchen:['hall'],storage:['hall'],guest:['hall'],cousin2:['hall'],parents:['hall'],stairs:['hall','roof'],roof:['stairs'],room:['hall']};
@@ -148,6 +150,10 @@ export function makeHouse(scene,camera,glow){
       m.visible=!ownedByBaked&&(k===me||near.includes(k)||(me==='out'&&k==='hall')||(me==='living'&&k==='hall'));}
     /* doors: open (rest) unless a slam sequence shuts them; they creak back open */
     for(const k in doors){const d=doors[k];d.open+=(d.want-d.open)*Math.min(1,dt*(d.want<d.open?14:.8));const ang=1.35*d.open;if(d.node)d.node.rotation.y=d.rest+ang;else d.g.rotation.y=ang;}
+    /* ceiling fans turn only with the power; hinged doors (LAYOUT §4 signs: fusebox + cupboard-left open with NEGATIVE y) */
+    const pw=fx.power*(fx.flick||1);for(const f of fans)f.rotation.y+=dt*9*pw;
+    const H=(n,a)=>{const o=hinged[n];if(o)o.rotation.y+=(o.userData.rest+a-o.rotation.y)*Math.min(1,dt*6);};
+    H('door_roof',1.3);H('fusebox_door',s.fuseboxSeen||s.fused?-1.6:0);H('cupboard_hide_door_l',s.hidden==='cupboard'?-.35:0);H('cupboard_hide_door_r',s.hidden==='cupboard'?.35:0);
     /* chores */
     for(let i=0;i<3;i++){const b=bags[i],taken=s.bagTaken&&s.bagTaken[i+1];if(!taken)b.position.set(targets['bag_'+(i+1)].x,0,targets['bag_'+(i+1)].z);b.visible=(s.ch===1||s.ch===2)&&!taken||(i<s.bags);if(i<s.bags){b.position.set(LUG[i][0],LUG[i][1]-.05,LUG[i][2]);}}
     for(let i=0;i<4;i++){const st=sets[i],have=s.seats[i]||[];st.plate.visible=have.includes('plates')||s.ch===3||s.ch===4;st.spoon.visible=have.includes('spoons')||s.ch===3;st.glass.visible=have.includes('glasses')||s.ch===3;

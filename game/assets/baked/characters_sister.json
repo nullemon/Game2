@@ -1,0 +1,18 @@
+{
+ "scene": "characters_sister",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "characters_sister_hd.glb",
+ "speeds": {
+  "sister_walk": 0.9,
+  "sister_run": 2.9,
+  "sister_carry_bag": 0.85
+ },
+ "run_in_dist": 2.973,
+ "height": 1.902,
+ "seat": {
+  "chair_seat_y": 0.418,
+  "chair_hip_z": 0.1
+ }
+}

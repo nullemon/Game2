@@ -139,7 +139,8 @@ function convert(mesh, lightmaps, man) {
   const clear = { car_g_glass: .4, fy_window_glass: .28, ex_glass_clear: .3 }[src.name];
   if (clear !== undefined) { m.transparent = true; m.opacity = clear; m.depthWrite = false; m.color.multiplyScalar(kind === 'glow' ? 1 : 1.6); mesh.renderOrder = 2; }
   /* indoor / covered surfaces only get a little lightning */
-  m.userData.sheltered = ['foyer', 'back', 'car', 'house'].includes(lightmap);
+  m.userData.sheltered = ['foyer', 'back', 'car', 'house', 'living', 'dining', 'hall', 'bed', 'room'].includes(lightmap);
+  m.userData.win = /^win_/.test(src.name || '');
   if (src.alphaTest || (map && src.transparent)) { m.alphaTest = .45; m.transparent = false; }
   m.userData.base = { color: m.color.clone(), lmi: m.lightMapIntensity };
   m.name = src.name;
@@ -247,6 +248,7 @@ export async function loadBaked(name) {
 export function applyLook(indoor) {
   for (const m of all) {
     const b = m.userData.base; if (!b) continue;
+    if (m.userData.win) { m.color.copy(b.color).multiplyScalar(1 + LOOK.flash * 1.6); continue; }/* rain-streaked window glass flares with the lightning */
     if (m.userData.glow) { if (m.userData.sheltered) m.color.copy(b.color).multiplyScalar(.25 + .75 * LOOK.dim); continue; }
     /* dim: the lanterns gutter when the Watcher is near (indoor / sheltered surfaces only) */
     const f = (1 + LOOK.flash * (indoor || m.userData.sheltered ? .25 : 1.1)) * (m.userData.sheltered ? LOOK.dim : 1);

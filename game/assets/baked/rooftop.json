@@ -176,5 +176,19 @@
  "tris": {
   "hd": 3958,
   "light": 3958
+ },
+ "draw_calls": {
+  "HD": 16,
+  "LIGHT": 13
+ },
+ "tone": {
+  "scale": {
+   "roof": 1.0
+  },
+  "knee": [
+   0.15,
+   0.15
+  ],
+  "applies_to": "ON lightmaps + COLOR_0"
  }
 }

@@ -166,5 +166,19 @@
  "tris": {
   "hd": 27116,
   "light": 26192
+ },
+ "draw_calls": {
+  "HD": 37,
+  "LIGHT": 29
+ },
+ "tone": {
+  "scale": {
+   "room": 1.0
+  },
+  "knee": [
+   0.15,
+   0.15
+  ],
+  "applies_to": "ON lightmaps + COLOR_0"
  }
 }

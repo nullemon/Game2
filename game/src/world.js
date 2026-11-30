@@ -204,8 +204,9 @@ export function makeWorld(parent,cfg,tier='light'){
   rain.g.setDrawRange(0,2*cfg.storm.drops);rain.mat.uniforms.uTime.value=age;rain.mat.uniforms.uFlash.value=light;
   /* once the front door is open the outside stays visible through it, so everything stays resident */
   {const inside=s.z<-.2&&!isCar,deep=s.z<-9||s.lvl===1;if(s.z>-5)api.nearFront=true;else if(s.z<-9)api.nearFront=false;
-   /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) */
-   const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
+   /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) — except at
+     midnight: the front door stays shut, so the road + car are released (HD memory) */
+   const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:[...(s.ch>=5?[]:['road']),'yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
   /* room culling for the big interior scenes (no occlusion culling on phones): only what can be seen from your room */
   {const rm=isCar?'out':roomAt(s.x,s.z,s.lvl)||(s.z>-.2?'out':s.lvl===1?'roof':'hall'),door=s.roomOpen||s.roomAjar;
    const SEE={out:['interior_living','interior_foyer','interior_hall_rooms'],living:['interior_living','interior_foyer','interior_hall_rooms'],
