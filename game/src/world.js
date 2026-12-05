@@ -145,7 +145,7 @@ export function makeWorld(parent,cfg,tier='light'){
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
-  (n,rb)=>{delete baked[n];housev8.release(n);if(n==='hands_fp')housev8.setHand(null);cast.release(n);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
+  (n,rb)=>{delete baked[n];housev8.release(n);if(n==='hands_fp')housev8.setHand(null);cast.release(n,rb);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
    if(n==='exterior'){house.shell.visible=true;}
   });
  const hemi=new T.HemisphereLight(0xd1e2f7,0x7f756d,.77);scene.add(hemi);
@@ -207,7 +207,10 @@ export function makeWorld(parent,cfg,tier='light'){
   {const inside=s.z<-.2&&!isCar,deep=s.z<-9||s.lvl===1;if(s.z>-5)api.nearFront=true;else if(s.z<-9)api.nearFront=false;
    /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) — except at
      midnight: the front door stays shut, so the road + car are released (HD memory) */
-   const want=isCar?['road','yard','cast']:!inside?['road','yard','living','cast']:[...(s.ch>=5?[]:['road']),'yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];zones.want(want);api.zonesWanted=want;}
+   const now=isCar?['road','yard','cast']:!inside?['road','yard','living','cast','fp']:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];
+   /* sticky for the run: crossing z=-9 or stepping onto the porch never drops (and re-decodes) a scene, the hands stay */
+   for(const z of now)stickyZones.add(z);if(s.ch>=5)stickyZones.delete('road');
+   const want=[...stickyZones];zones.want(want);api.zonesWanted=want;}
   /* room culling for the big interior scenes (no occlusion culling on phones): only what can be seen from your room */
   {const rm=isCar?'out':roomAt(s.x,s.z,s.lvl)||(s.z>-.2?'out':s.lvl===1?'roof':'hall'),door=s.roomOpen||s.roomAjar;
    const SEE={out:['interior_living','interior_foyer','interior_hall_rooms'],living:['interior_living','interior_foyer','interior_hall_rooms'],
@@ -316,7 +319,8 @@ export function makeWorld(parent,cfg,tier='light'){
   r.toneMappingExposure=.74+brightness*.63;
   if(composer)composer.render();else r.render(scene,camera);
  }
- function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;housev8.reset();}
+ function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;housev8.reset();stickyZones.clear();}
+ const stickyZones=new Set();
  const DUSTN=70,dustSeed=Array.from({length:DUSTN},(_,i)=>((i*0.6180339)%1)),dust=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(DUSTN*3),3)),new T.PointsMaterial({color:0xcfc2a8,size:.018,transparent:true,depthWrite:false,fog:true}));dust.frustumCulled=false;dust.visible=false;scene.add(dust);
  let reflRT=null;
  function reflTexture(){const bw=baked.watcher,aw=actors.watcher;if(!bw)return;try{
@@ -356,6 +360,8 @@ export function makeWorld(parent,cfg,tier='light'){
   for(const n in baked)count(n,baked[n].root);count('house(placeholder)',housev8.root);count('cast(placeholder)',cast.figs?{traverseVisible:f=>{for(const k in cast.figs)cast.figs[k].root.traverseVisible(f);}}:housev8.root);count('props(placeholder)',props.root);return out;}
  /** dev: what the centre of the view hits (name, material, lightmap scale) */
  function pick(){const rc=new T.Raycaster();rc.setFromCamera(new T.Vector2(0,0),camera);return rc.intersectObjects(scene.children,true).filter(h=>h.object.visible&&h.object.isMesh).slice(0,4).map(h=>{let r=h.object,sc='';while(r){if(r.parent===scene){for(const n in baked)if(baked[n].root===r)sc=n;break;}r=r.parent;}let g='';for(let q=h.object;q&&!g;q=q.parent)g=q.userData&&q.userData.lightmap||'';const m=h.object.material;return {g,d:+h.distance.toFixed(2),o:h.object.name,m:m.name,sc,lmi:m.lightMap?+m.lightMapIntensity.toFixed(2):null,col:m.color&&m.color.getHexString()};});}
- const api={drawStats,pick,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasLean(){return !!(actors.watcher&&actors.watcher.has('watcher_bed_lean'));},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ /** dev: estimated GPU texture memory of everything in the scene (RGBA8 + mips), by size class */
+ function texMem(){const seen=new Set(),out={MB:0,n:0,big:0,sizes:{}};scene.traverse(o=>{const ms=o.material?[].concat(o.material):[];for(const m of ms)for(const k of ['map','lightMap','normalMap','roughnessMap','alphaMap','emissiveMap','aoMap'])if(m[k]&&!seen.has(m[k])){seen.add(m[k]);const im=m[k].image;if(!im||!im.width)continue;const b=im.width*im.height*4*1.33;out.MB+=b/1048576;out.n++;const c=Math.max(im.width,im.height);out.sizes[c]=(out.sizes[c]||0)+1;out.slot=out.slot||{};out.slot[k]=(out.slot[k]||0)+Math.round(b/1048576);if(c>=2048)(out.bigs=out.bigs||[]).push(k+':'+(m[k].name||m.name));}});out.MB=Math.round(out.MB);return out;}
+ const api={drawStats,pick,texMem,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasLean(){return !!(actors.watcher&&actors.watcher.has('watcher_bed_lean'));},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

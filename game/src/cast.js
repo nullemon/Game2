@@ -55,7 +55,7 @@ function pose(f,anim,t,amp,id){
 }
 const FALLBACK={sit_eat:['sit_idle'],sit_floor:['sit_idle'],lighter:['sit_floor','sit_idle'],bed_relax:['lie_sleep','sit_idle'],run_in:['run','walk'],run:['walk'],stand_confused:['look_worried','idle'],look_worried:['idle'],carry_bag:['walk'],cook:['idle'],point:['talk','idle'],laugh:['talk','idle'],startled_jump:['look_worried','idle'],wave:['idle'],talk:['idle'],phone:['talk','idle']};
 export function makeCast(scene){
-  const root=new T.Group();scene.add(root);const figs={},glbs={},state={};
+  const root=new T.Group();scene.add(root);const figs={},glbs={},srcs={},state={};
   for(const id of IDS){figs[id]=figure(LOOK[id]);root.add(figs[id].root);figs[id].root.visible=false;state[id]={x:0,z:0,y:0,yaw:0,anim:'idle',vis:false,t:0,car:null};}
   /** a characters_* scene loaded: take over every cast member whose root node it carries */
   /* run_in clips: their root motion (Root.position z, run_in_dist → 0) is taken out of the clip and kept as a curve, so the
@@ -64,9 +64,11 @@ export function makeCast(scene){
     for(const t of c.tracks){if(!/(^|\/)Root\.position$/.test(t.name))continue;const v=t.values,n=v.length/3,z1=v[(n-1)*3+2];
       c.rootCurve={t:Array.from(t.times),z:Array.from({length:n},(_,i)=>v[i*3+2]-z1)};for(let i=0;i<n;i++)v[i*3+2]=z1;}}}
   function attach(name,b){fixRunIn(b);const actor=makeActor(b);let used=false;
-    for(const id of IDS){const n=b.nodes[id];if(!n)continue;if(name==='characters_dad'&&id!=='dad')continue;glbs[id]={node:n,actor,b};figs[id].root.visible=false;used=true;}
+    for(const id of IDS){const n=b.nodes[id];if(!n)continue;if(name==='characters_dad'&&id!=='dad')continue;const e={node:n,actor,b,name};(srcs[id]=srcs[id]||[]).push(e);glbs[id]=e;figs[id].root.visible=false;used=true;}
     if(used)scene.add(b.root);return used;}
-  function release(name){for(const id of IDS)if(glbs[id]&&glbs[id].b===glbs[id].b&&glbs[id].name===name)delete glbs[id];for(const id of IDS)if(glbs[id]&&!glbs[id].b.root.parent)delete glbs[id];}
+  /** a characters_* scene unloaded (zone left, tier switch): only the entries that came from that very load go back to placeholders */
+  function release(name,b){const gone=new Set();for(const id of IDS){if(!srcs[id])continue;srcs[id]=srcs[id].filter(e=>{const x=e.name===name&&(!b||e.b===b);if(x)gone.add(e.actor);return !x;});
+    /* another loaded scene still carrying this character (e.g. characters_car vs characters_cousin) takes over */const last=srcs[id][srcs[id].length-1];if(last)glbs[id]=last;else delete glbs[id];}for(const a of gone)a.dispose();}
   const talk=[[null,0],[null,0]];
   function clipFor(id,anim,actor){const tryN=[anim,...(FALLBACK[anim]||[]),'idle'];for(const a of tryN){if(actor.has(`${id}_${a}`))return `${id}_${a}`;}return '';}
   /** per frame: speaker = who is talking (cast id or ''), amp = voice amplitude, carRoot = the car group (seats) */

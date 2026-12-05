@@ -1,7 +1,7 @@
 /* Graphics tier: 'light' (every phone) or 'hd' (good phones).
    Auto-detected once from the GPU, memory and CPU; the player can override it in Settings.
 
-   HD needs roughly: 6 GB RAM (or 4 GB with a strong GPU), 8 CPU cores, and a 2020+ mid/high-end GPU
+   HD needs: navigator.deviceMemory 8 (i.e. 8 GB+), 6+ CPU cores and a 2020+ mid/high-end GPU
    (Adreno 640+, Mali-G76+/G7xx/Immortalis, Xclipse, PowerVR BXM+, Apple). Everything else gets LIGHT. */
 export function detectTier() {
   let gpu = '', maxTex = 4096;
@@ -21,6 +21,8 @@ export function detectTier() {
   else if (/immortalis|xclipse|apple|bxm|dxt|nvidia|geforce|radeon|intel\(r\) (iris|arc)|swiftshader/.test(g)) strong = !/swiftshader/.test(g);
   else strong = false;
   const desktop = !/android|iphone|ipad|mobile/i.test(navigator.userAgent);
-  const hd = maxTex >= 4096 && ((desktop && cores >= 4) || (strong && mem >= 4 && cores >= 6) || (mem >= 8 && cores >= 8));
+  /* HD peaks at ~1 GB of GPU textures at midnight (even after the HD texture cap): only phones reporting the maximum
+     deviceMemory (8 = 8 GB or more) AND a strong GPU get it by default; everyone else starts in LIGHT (Settings can still switch) */
+  const hd = maxTex >= 4096 && ((desktop && cores >= 4) || (strong && mem >= 8 && cores >= 6));
   return { tier: hd ? 'hd' : 'light', reason: `${gpu || 'unknown GPU'} · ${mem} GB · ${cores} cores` };
 }

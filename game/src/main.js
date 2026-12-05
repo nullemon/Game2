@@ -56,7 +56,8 @@ const say=(sp,line,d=4.8,narr=false)=>{dialog={speaker:sp,line,until:s.age+d};ch
 /** a voiced line by id (subtitle + recording if shipped); o = {x,z} to place it in the world. Lines queue. */
 function voice(id,o={}){
  if(!o.cut&&speaking()){if(queued.has(id))return speakUntil-s.age;queued.add(id);const g=voiceGen,wait=speakUntil-s.age+.2;later(wait,()=>{queued.delete(id);if(g===voiceGen)voice(id,o);});return wait+vo.length(id);}
- const r=vo.play(id,o);speakUntil=s.age+r.dur;speaker=r.speaker;return r.dur;}
+ const r=vo.play(id,o);speakUntil=s.age+r.dur;speaker=r.speaker;curLine={id,o};return r.dur;}
+let curLine=null,pausedLine=null;
 function hushVoice(){vo.stop();voiceGen++;queued.clear();speakUntil=s.age;}
 function soundLine(id,fallback,o){if(vo.buffer(id)){vlog.push([+s.age.toFixed(2),id]);vo.play(id,{...o,noDuck:true,owner:false,bus:audio.tBus});return true;}if(fallback)audio.play(fallback,o);return false;}
 const later=(sec,fn)=>timers.push({at:s.age+sec,fn});
@@ -86,12 +87,20 @@ function choose(title,opts,cb){choiceCb=cb;choiceEl.hidden=false;q('.tr-choice-t
  opts.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='tr-btn';b.textContent=o.label;b.disabled=!!o.used;if(o.used)b.classList.add('tr-used');b.dataset.trChoice=String(i);box.append(b);});resetInput();refresh(true);}
 function closeChoice(){choiceEl.hidden=true;choiceCb=null;refresh(true);}
 choiceEl.addEventListener('click',e=>{const b=/** @type {HTMLElement} */(e.target).closest('[data-tr-choice]');if(!b||!choiceCb||page!=='game')return;audio.play('tap');const cb=choiceCb;closeChoice();cb(+b.dataset.trChoice);});
-function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,settings.hd?'hd':'light');world.onTooSlow=()=>{settings.hd=false;SAVE.set('settings',settings);world.setGraphics('light');syncSettings();say('Graphics','Switched to Light graphics for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);}
+function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,settings.hd?'hd':'light');world.onTooSlow=()=>{settings.hd=false;SAVE.set('settings',settings);world.setGraphics('light');syncSettings();say('Graphics','Switched to Light graphics for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);
+ /* the phone ran out of GPU memory (HD): don't leave a black screen — save LIGHT and come back at this chapter */
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();const ch=page==='game'||page==='pause'?s.ch:-1;const wasHd=!!settings.hd;settings.hd=false;SAVE.set('settings',settings);
+  SAVE.set('ctxlost',{ch,cp:s.cp,hd:wasHd,at:Date.now()});const m=document.createElement('div');m.className='tr-ctxlost';m.textContent=wasHd?'Out of graphics memory — restarting with Light graphics…':'Graphics were reset — restarting…';
+  m.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#000;color:#ddd;font:16px sans-serif;z-index:99;padding:16px;text-align:center';document.body.append(m);setTimeout(()=>location.reload(),1200);},false);}
 function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;eyesPointer=eyesKey=false;eyesIds.clear();if(s.radio)s.radio.dir=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');}
 function surface(next){
  const from=page;page=next;resetInput();
- if(from==='game'&&next!=='game'){hushVoice();quietLoops();audio.hush();dialog=null;chatter.hidden=true;}
- if(next==='game'&&from!=='game'&&s.w){audio.unlock();WATCH.resumed(s.w);gasped=Math.max(gasped,s.age+.2);}
+ /* pausing keeps the story: game time stops, queued lines and the sequence wait; only the sound stops, and the line that
+    was cut off is said again on resume (game over / quitting drop everything) */
+ if(from==='game'&&next==='pause'){pausedLine=speaking()&&curLine?curLine:null;vo.stop();speakUntil=s.age;quietLoops();audio.hush();}
+ else if(from==='game'&&next!=='game'){pausedLine=null;hushVoice();quietLoops();audio.hush();dialog=null;chatter.hidden=true;}
+ if(next==='menu'||next==='over'||next==='end')pausedLine=null;
+ if(next==='game'&&from!=='game'&&s.w){audio.unlock();WATCH.resumed(s.w);gasped=Math.max(gasped,s.age+.2);if(pausedLine){const l=pausedLine;pausedLine=null;voice(l.id,{...l.o,cut:true});}}
  for(const view of ui.pages)view.hidden=view.dataset.trPage!==next;
  hud.hidden=next!=='game';
  if(next==='game'){loop.resume();needsFrame=true;}else{loop.pause();audio.bed('quiet',s.age);lastAudio='';}
@@ -123,6 +132,7 @@ function begin(ch){
  for(const id in world.cast.state)world.cast.state[id].vis=false;
  vo.fetchAll();vo.prefetch(KEEP_IDS);
  surface('game');chapter(ch,true);refresh(true);livesHud();PF.report('started');
+ if(bootMsg){const m=bootMsg;bootMsg='';later(1.5,()=>say('Graphics',m,4));}
 }
 function reach(ch){if(ch>reached){reached=ch;SAVE.set('chapter',reached);}}
 /* ---------- the cast: where everyone is, per beat ---------- */
@@ -181,7 +191,7 @@ function chEvening(fresh){
  if(fresh){prep(2);place(s,'evening');yaw=tyaw=0;}
  setPhase(s,'chores');s.cp='evening';F.power=1;s.frontOpen=true;
  put('alka',-3.7,-8.7,0,'cook');put('cousin',3.6,-3.2,-Math.PI/2,'idle');put('sister',3.3,-4.25,Math.PI,'sit_idle');put('dad',2.3,-15.0,Math.PI/2,'sit_idle');put('mom',1.6,-16.5,Math.PI,'idle');put('cousin2',4.25,-11.85,-Math.PI/2,'bed_relax',.5);
- run('evening',[()=>{showCard(-1,{title:'',text:vo.entry('n_enter').text},5.2);},['n_enter'],()=>{showCard(2,vo.entry('n_ch2').text,4);},'n_ch2',()=>{hideCard();},.6,['eve_alka_bags',{x:-3.7,z:-8.7}],['eve_alka_table',{x:-3.7,z:-8.7}],.6,['eve_cousin_charger',{x:3.6,z:-3.2}]]);
+ run('evening',[()=>{showCard(-1,{title:'',text:vo.entry('n_enter').text},5.2);},['n_enter'],()=>{showCard(2,vo.entry('n_ch2').text,4);},'n_ch2',()=>{hideCard();},.6,['eve_alka_bags',{x:-3.7,z:-8.7}],['eve_alka_table',{x:-3.7,z:-8.7}],.6,['eve_cousin_charger',{x:3.6,z:-3.2}],.4,['eve_alka_storage',{x:-3.7,z:-8.7}]]);
  /* heavy: a low pressure tone, the heartbeat barely there */
  heartLevel=.25;audio.play('pressure');
 }
@@ -208,7 +218,7 @@ function powerCut(){
  /* Click. Total darkness for 1.5 s. Then the lighter: his face in a real flame */
  hushVoice();audio.play('click',{x:.86,z:-10.85});F.power=0;blackT=1.5;audio.play('thunder');HAPTICS.heavy();
  run('cut',[1.5,()=>{audio.play('lighter',{x:3.6,z:-11.55});F.lighter=true;C().cousin2.anim='lighter';},.8,['r_c2_power',{x:3.6,z:-11.2}],'r_cousin_perfect',['r_c2_start',{x:3.6,z:-11.2}],.4,
-  ['r_cousin_story'],()=>{audio.play('laugh_all',{x:3,z:-11.3});C().cousin.anim='laugh';C().sister.anim='laugh';},1.8,()=>{C().cousin.anim='sit_floor';C().sister.anim='sit_floor';
+  ['r_cousin_story'],()=>{soundLine('r_laugh','laugh_all',{x:3,z:-11.3});C().cousin.anim='laugh';C().sister.anim='laugh';},1.8,()=>{C().cousin.anim='sit_floor';C().sister.anim='sit_floor';
    choose('Your turn. Tell them…',[{label:'The well where someone counts at night'},{label:'The woman on the highway'},{label:'The boy whose family vanished'}],i=>{s.story=i+1;});return ()=>!!s.story;},
   ()=>voice('r_you_story_'+'abc'[s.story-1]),()=>()=>!speaking(),1.0,()=>{audio.silence(1.2);},
   ['r_c2_story',{x:3.6,z:-11.2}],1.6,
@@ -242,13 +252,13 @@ function eyesPrompt(label,sub){eyesBox.hidden=false;eyesBox.classList.remove('tr
 function touch(){hud.classList.add('tr-touch');audio.play('touch',{x:s.x+.3,z:s.z-.2});HAPTICS.bump();setTimeout(()=>hud.classList.remove('tr-touch'),1300);}
 function midnightSearch(fresh){
  if(fresh){place(s,'midnight');yaw=tyaw=Math.PI;pitch=tpitch=0;F.eye=EYE;s.seated=false;s.torch=true;s.windowSeen=true;s.wake={cousin:2,sister:2};}
- setPhase(s,'search');s.cp='midnight';F.torch=1;s.r.on=true;ROAM.goInside(s.r,'H5');s.e.tension=.25;s.e.next=s.age+10;
- if(!fresh)later(1.5,()=>{audio.play('ringtone',{x:0,z:-20.5,falloff:.18});});later(fresh?1:6,()=>voice('mid_you_momdad'));
+ setPhase(s,'search');s.cp='midnight';F.torch=1;s.a.shawl='rail';/* her shawl has moved from the chair to the jhoola rail */s.r.on=true;ROAM.goInside(s.r,'H5');s.e.tension=.25;s.e.next=s.age+10;
+ if(!fresh)later(1.5,()=>{audio.play('ringtone',{x:0,z:-20.5,falloff:.18});});later(fresh?1:4.5,()=>voice('mid_you_mom'));later(fresh?4:9,()=>voice('mid_you_momdad'));
 }
 function chRoom(fresh){
  if(fresh){prep(6);Object.assign(s,{torch:true,fused:true,radioDone:true,lockDone:true,loops:3});SEARCH.forEach(r=>s.searched[r]=true);s.fuses={k:1,p:1,r:1};yaw=tyaw=place(s,'room');}
  setPhase(s,'room');s.cp='room';F.torch=1;F.power=0;s.roomAjar=true;s.r.on=false;
- run('room',[()=>{audio.play('room',{x:0,z:-18.1,gain:1.2});s.roomOpen=true;},2.2,()=>()=>s.z<-18.9,
+ run('room',[()=>{showCard(6,vo.entry('n_ch6').text,3.6);audio.play('room',{x:0,z:-18.1,gain:1.2});s.roomOpen=true;},'n_ch6',()=>hideCard(),.6,()=>()=>s.z<-18.9,
   /* inside: the torch dims, the cold drops, a gust; you can't move */
   ()=>{s.frozen=true;F.cold=1;F.torchFlick=1.5;soundLine('room_you_breath');audio.play('wind',{gain:1.2});F.lean=.04;later(1.2,()=>{F.lean=0;});audio.silence(2.5);heartLevel=.5;},2.0,
   ()=>{s.roomSlam=false;s.roomAjar=true;s.roomOpen=false;fxT.door=s.age;audio.play('floorcreak',{x:0,z:-18.2});},1.4,
@@ -323,9 +333,9 @@ function event(e){if(!e)return;
  case 'inside':chapter(2);break;
  case 'bag_up':audio.play('cloth_rustle');HAPTICS.tap();break;
  case 'bag_down':audio.play('cloth_rustle',{x:2.9,z:-7.2});audio.play('floorcreak',{x:2.9,z:-7.2,gain:.5});if(s.bags>=3)say('You','That’s all the luggage.',2.2);break;
- case 'photo':audio.play('photo');run('photo',['eve_you_photo','you_photo_again']);later(.2,()=>{/* the photo glimpse: her, in its glass, for a moment */if(s.ch===2){ectx.yaw=yaw;ENC.startType(s,s.e,ectx,encEmit,'reflection');}});break;
+ case 'photo':audio.play('photo');run('photo',['eve_you_photo','you_photo_again',.3,['eve_alka_photo',{x:-3.7,z:-8.7}]]);later(.2,()=>{/* the photo glimpse: her, in its glass, for a moment */if(s.ch===2){ectx.yaw=yaw;ENC.startType(s,s.e,ectx,encEmit,'reflection');}});break;
  case 'photo_again':audio.play('photo');voice('you_photo_again');break;
- case 'photo_night':audio.play('photo');voice('mid_you_photo');later(.3,()=>audio.play('sting',{gain:.4}));s.photoMoved=true;break;
+ case 'photo_night':audio.play('photo');if(!s.photoMoved){voice('mid_you_photo2');voice('mid_you_photo');}else voice('mid_you_photo');later(.3,()=>audio.play('sting',{gain:.4}));s.photoMoved=true;break;
  case 'box_1':case 'box_2':case 'box_3':case 'box_4':case 'box_5':audio.play(['cloth_rustle','lockrattle','photo','floorcreak','page'][+e.slice(-1)-1],{x:s.x,z:s.z-.5});voice(bags[boxLine++%4]);break;
  case 'charger':audio.play('key_jingle');run('charger',['you_box_5',['eve_cousin_found',{x:C().cousin.x,z:C().cousin.z}]]);break;
  case 'take_plates':case 'take_spoons':case 'take_glasses':audio.play('cupclink');break;
@@ -349,7 +359,7 @@ function event(e){if(!e)return;
 }
 function hideOverlay(){closeOverlay();}
 function talkTo(id){
- const L={dad:{2:'dad_evening'},mom:{2:'eve_mom_help',1:'mom_alka'},cousin:{1:'arr_cousin_joke',2:s.chores.charger?'eve_cousin_tv':'eve_cousin_charger',3:'din_cousin_trip'},sister:{1:'arr_sister_reply',2:'sister_evening'},alka:{2:'eve_alka_cooking',3:'din_alka_serve'},cousin2:{2:'cousin2_evening'}}[id]||{};
+ const L={dad:{2:'dad_evening'},mom:{2:'eve_mom_help',1:'mom_alka'},cousin:{1:'arr_cousin_joke',2:s.chores.charger?(s.tvTalk=(s.tvTalk||0)+1)%2?'eve_cousin_tv':'eve_cousin_tv2':'eve_cousin_charger',3:'din_cousin_trip'},sister:{1:'arr_sister_reply',2:'sister_evening'},alka:{2:'eve_alka_cooking',3:'din_alka_serve'},cousin2:{2:'cousin2_evening'}}[id]||{};
  const line=L[s.ch];const c=C()[id];if(line){voice(line,{x:c.x,z:c.z});if(c.anim==='idle')c.anim='talk';later(vo.length(line)+.2,()=>{if(c.anim==='talk')c.anim='idle';});}
 }
 function wakeTry(e){const [, who,n]=e.split('_'),c=C()[who];voice({cousin:['mid_you_hey','mid_you_getup','mid_you_wakeup'],sister:['mid_you_heygetup','mid_you_comeon','mid_you_wakeup']}[who][+n-1]);
@@ -387,7 +397,7 @@ function loopTick(dt){
     if(s.stare>.7){/* you looked: the head snaps, and the hall starts over */F.her={...F.her,anim:'snap',t:0,tt:0};audio.play('snap',{x:F.her.x,z:F.her.z});audio.play(settings.jumpscares?'sting_big':'sting',{gain:.9});shake(.04,.4);
      s.stare=0;s.fails=(s.fails||0)+1;later(.5,()=>{F.her=null;jump(-13.5);if(s.fails===1)later(.8,()=>voice('you_dontlook'));setupPass(3);});return;}}
   if(s.z<-16.9&&inHall){F.her=null;setPhase(s,'lock');F.stretch=0;audio.play('door_slam_far',{x:0,z:-18.2,gain:.5});s.roomAjar=false;say('','The hallway lets you go.',2.2,true);}return;}
- if(s.z<-16.5&&inHall){s.loops++;jump(-13.4);setupPass(s.loops);}
+ if(s.z<-16.5&&inHall){s.loops++;jump(-13.4);setupPass(s.loops);if(s.loops===2)soundLine('g_laugh','giggle',{x:0,z:-17.2,gain:.8});}
 }
 function jump(z){/* masked by a torch flicker */F.torchFlick=.35;s.z=z;audio.play('floorcreak',{x:0,z:z-1});}
 function setupPass(n){
@@ -426,14 +436,14 @@ function radioUpdate(dt){
 function presenceEvent(e){
  if(!e)return;const w=s.w;
  switch(e){
- case 'warn':eyesPrompt(s.hidden?'Hold your breath':'Close your eyes',s.hidden?'Hold · not too long':'Hold');if(!didEyes){didEyes=true;SAVE.set('eyes-taught',true);}heartLevel=1;break;
+ case 'warn':if(overlay)closeOverlay();/* the fuse box / radio / lock close: eyes or hide, nothing else */eyesPrompt(s.hidden?'Hold your breath':'Close your eyes',s.hidden?'Hold · not too long':'Hold');if(!didEyes){didEyes=true;SAVE.set('eyes-taught',true);}heartLevel=1;break;
  case 'pass':soundLine('watcher_pass','pass',{pan:-.5});HAPTICS.bump();break;
  case 'survived':heartLevel=.6;if(s.hidden==='bed'&&!s.underBed){s.underBed=true;later(1.1,underBed);}break;
  case 'end':if(!s.hidden)eyesBox.hidden=true;heartLevel=0;ENC.huntOver(s,s.e,false);ROAM.setAt(s.r,w.x,w.z,'');break;
  case 'cancel':if(!s.hidden)eyesBox.hidden=true;heartLevel=0;scare.hidden=true;hud.classList.remove('tr-scared');audio.breath(0,0,0,null);audio.heart(0);break;
  case 'caught':
   hushVoice();closeOverlay();closeChoice();eyesBox.hidden=true;hud.classList.add('tr-scared');eyesStudio=null;eyesPointer=eyesKey=false;HAPTICS.heavy();if(s.hidden){s.hidden='';s.frozen=false;breathEl.hidden=true;F.eye=EYE;}
-  {const g=voiceGen,scream=()=>{if(g===voiceGen&&s.w.state==='caught'&&soundLine('watcher_scream','scream',{gain:1.6}))audio.play('sting_big',{gain:.9});};if(settings.jumpscares&&world.hasWatcher)later(.35,scream);else scream();}
+  {const g=voiceGen,scream=()=>{if(g!==voiceGen||s.w.state!=='caught')return;if(s.phase==='chase')soundLine('g_scream_lunge','',{gain:1.5});if(soundLine('watcher_scream','scream',{gain:s.phase==='chase'?1.1:1.6}))audio.play('sting_big',{gain:.9});};if(settings.jumpscares&&world.hasWatcher)later(.35,scream);else scream();}
   if(settings.jumpscares){shake(.06,1.0);if(!world.hasWatcher){scareFace.style.backgroundImage=`url("${faceURL()}")`;scare.hidden=false;scare.classList.remove('tr-go','tr-blink');void scare.offsetWidth;scare.classList.add('tr-go');}}
   break;
  case 'black':scare.hidden=true;scare.classList.remove('tr-go');heartLevel=0;audio.hush();soundLine('watcher_laugh_soft','giggle',{pan:.3});break;
@@ -458,7 +468,7 @@ function fakeOut(e){
  case 'giggle':soundLine('mid_child_tank','giggle',{x:s.x+(rand()-.5)*6,z:s.z-3.5});break;
  case 'footprints':{const fx=-Math.sin(yaw),fz=-Math.cos(yaw);world.house.footprints(s.x,s.z,fx,fz,s.age,1.3);audio.play('drip',{x:s.x+fx*2,z:s.z+fz*2});if(!s.fpSaid){s.fpSaid=true;later(1.5,()=>{if(!speaking())voice('mid_you_footprints');});}break;}
  case 'doorslams':if(roomAt(s.x,s.z,s.lvl)==='hall')doorSlams();else audio.play('door_slam_far',{x:0,z:-12});break;
- case 'rocker':audio.play('rockcreak',{x:-3.75,z:-3.45,gain:1});break;
+ case 'rocker':audio.play('rockcreak',{x:-3.75,z:-3.45,gain:1});if(!s.auntSaid){s.auntSaid=true;later(1.4,()=>voice('you_aunt'));}break;
  case 'breath':soundLine('watcher_breath','coldbreath',behind(1.1));break;
  case 'scratch':audio.play('scratch',{x:s.x,z:s.z-1.2});break;
  case 'dust':audio.play('dust');break;
@@ -514,25 +524,28 @@ function surfaceAt(x,z){if(s.lvl===1)return 'stone';const r=roomAt(x,z,0);if(r)r
 function attempt(){
  if(page!=='game'||loop.paused||overlay||choiceCb||eyesClosed()||WATCH.active(s.w)&&s.w.state!=='warn')return;
  if(s.hidden){if(!WATCH.active(s.w))unhide();return;}
- const id=findTarget(s,yaw,CONFIG.walk.reach,pitch);const act=use(s,id,yaw,CONFIG.walk.reach,pitch);
+ const id=findTarget(s,yaw,CONFIG.walk.reach,pitch);
+ /* while she's coming (warn) the only thing you can use is a hiding place: no doors, fuse box, radio or lock mid-hunt */
+ if(WATCH.active(s.w)&&!/^hide/.test(id||'')){audio.play('tap');return;}
+ const act=use(s,id,yaw,CONFIG.walk.reach,pitch);
  if(act){HAPTICS.tap();event(act);refresh();refreshChecks();}
  else if(!['ride','parked','door','c2','wake','room','ending'].includes(s.phase)&&!s.frozen){audio.play('tap');if(!dialog||dialog.until-s.age<.55){const g=guide(s),t=g&&targets[g],far=t&&Math.hypot(t.x-s.x,t.z-s.z)>CONFIG.walk.reach+1;const ob=objective(s);if(ob)say('You',far||!g?`${ob}.`:'I need to get closer and face it.',1.6);}}
 }
 function action(name,el){
  if(name==='use'){attempt();return;}
  if(name==='start'){start(0);return;}
- if(name==='retry'){/* game over: back to the midnight checkpoint, straight into the search */retryFlag=true;start(5);return;}
+ if(name==='retry'){/* game over: caught in the room or the chase → back to the room (ch6, puzzles stay solved); otherwise the midnight checkpoint, straight into the search */if(s.cp==='room'||s.cp==='chase'){start(6);return;}retryFlag=true;start(5);return;}
  if(name==='chapter'){start(+el.dataset.trCh);return;}
  audio.unlock();audio.play('tap');HAPTICS.tap();
  switch(name){case 'settings':settingsFrom=page;surface('settings');break;case 'chapters':settingsFrom=page;surface('chapters');break;case 'back':surface(settingsFrom==='chapters'?'menu':settingsFrom);break;case 'pause':if(page==='game')surface('pause');break;case 'resume':if(page==='pause')surface('game');break;case 'menu':vo.stop();surface('menu');break;}
 }
-let retryFlag=false;
+let retryFlag=false,bootMsg='';
 ui.el.addEventListener('click',e=>{if(!(e.target instanceof Element))return;const b=e.target.closest('[data-tr-action]');if(b instanceof HTMLButtonElement)action(b.dataset.trAction,b);});
 ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(k==='hd'&&world)world.setGraphics(t.checked?'hd':'light');if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
 eyesBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(page!=='game')return;eyesIds.add(e.pointerId);eyesPointer=true;try{eyesBtn.setPointerCapture(e.pointerId);}catch(x){}});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])eyesBtn.addEventListener(ev,e=>{eyesIds.delete(e.pointerId);eyesPointer=eyesIds.size>0;});
 eyesBtn.addEventListener('contextmenu',e=>e.preventDefault());
-function lookDown(e){if(page!=='game'||overlay||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(aimId);}
+function lookDown(e){if(page!=='game'||overlay||aimId!==null||(e.pointerType==='mouse'&&e.button!==0))return;aimId=e.pointerId;lx=e.clientX;ly=e.clientY;try{canvas.setPointerCapture(aimId);}catch(x){/* pointer already gone */}}
 function lookMove(e){if(e.pointerId!==aimId||page!=='game'||overlay)return;
  const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
  if(!didLook&&Math.abs(dx)+Math.abs(dy)>2){didLook=true;SAVE.set('look-taught',true);}
@@ -540,7 +553,7 @@ function lookMove(e){if(e.pointerId!==aimId||page!=='game'||overlay)return;
 function clampLook(){if(['ride','parked'].includes(s.phase)){tyaw=T.MathUtils.clamp(tyaw,-1.68,3.1);tpitch=T.MathUtils.clamp(tpitch,-.54,.58);}else tpitch=T.MathUtils.clamp(tpitch,-1.15,1.25);}
 function lookUp(e){if(e.pointerId===aimId)aimId=null;}
 function setStick(e){const b=stick.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2),rad=b.width*.32,n=Math.max(rad,Math.hypot(dx,dy));jx=dx/n;jy=dy/n;nub.style.setProperty('--tr-jx',`${jx*rad}px`);nub.style.setProperty('--tr-jy',`${jy*rad}px`);}
-stick.addEventListener('pointerdown',e=>{if(page!=='game'||stickId!==null)return;e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(e.pointerId);setStick(e);});
+stick.addEventListener('pointerdown',e=>{if(page!=='game'||stickId!==null)return;e.preventDefault();stickId=e.pointerId;try{stick.setPointerCapture(e.pointerId);}catch(x){}setStick(e);});
 stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)setStick(e);});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(ev,e=>{if(e.pointerId!==stickId)return;stickId=null;jx=jy=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');});
 const navKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyR'];
@@ -556,7 +569,7 @@ addEventListener('keydown',e=>{
 });
 let lockCursor=0;
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyC'||e.code==='Space')eyesKey=false;if(overlay==='radio'&&['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code))s.radio.dir=0;});addEventListener('blur',resetInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';audio.suspend();}else if(page==='game')audio.unlock();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';audio.suspend();}else audio.unlock();/* menu, end, game over and pause too: their music/sounds come back */});
 PF.on('restart',()=>start(0));PF.on('pause',()=>{resetInput();audio.bed('quiet',s.age);lastAudio='';});PF.on('mute',v=>audio.quiet(typeof v==='object'&&v!==null?!!v.muted:!!v));
 /* ---------- HUD ---------- */
 let lastChecks='';
@@ -597,7 +610,8 @@ function update(dt){
  if(s.ch===2&&!s.darkSaid&&s.z<-14.3&&Math.abs(s.x)<.75){s.darkSaid=true;if(!speaking())voice('eve_you_dark');}
  if(s.ch===5&&s.lvl===1&&!s.roofSaid){s.roofSaid=true;voice('mid_you_roof_call');}
  /* the upstairs window figure after the crow */
- if(F.winArm>s.age&&fxT.win<0){const dx=1.23-s.x,dz=.31-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d,el=Math.atan2(4.4-EYE,d);if(dot>.94&&Math.abs(pitch-el)<.3){fxT.win=s.age;F.winArm=0;audio.play('sting',{gain:.3});}}
+ if(s.ch===5&&s.a.shawl==='rail'&&!s.shawlSaid&&F.torch&&roomAt(s.x,s.z,s.lvl)==='living'){const R=ALKA.SPOT.shawl_rail,dx=R[0]-s.x,dz=R[2]-s.z,d=Math.hypot(dx,dz);if(d<4.5&&(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d>.9){s.shawlSaid=true;later(.6,()=>voice('you_shawl'));}}
+ if(F.winArm>s.age&&fxT.win<0){const dx=1.23-s.x,dz=.31-s.z,d=Math.hypot(dx,dz),dot=(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/d,el=Math.atan2(4.4-EYE,d);if(dot>.94&&Math.abs(pitch-el)<.3){fxT.win=s.age;F.winArm=0;audio.play('sting',{gain:.3});later(1.1,()=>voice('arr_you_window'));}}
  radioUpdate(dt);loopTick(dt);if(s.phase==='chase')chaseTick(dt);
  /* hiding: the breath meter */
  if(s.hidden){if(breathHeld()){breath-=dt/7;if(breath<=0){breath=0;gasped=s.age+1.6;audio.play('gasp',{x:s.x,z:s.z});HAPTICS.bump();}}else breath=Math.min(1,breath+dt/3);breathEl.querySelector('i').style.setProperty('--b',`${Math.round(breath*100)}%`);}
@@ -684,6 +698,8 @@ function marker(){
 }
 function render(){if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){visuals();world.draw(s,yaw+F.glance,pitch,bob,settings.brightness);marker();needsFrame=false;}}
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
+/* back from a lost WebGL context (see bootWorld): straight into the chapter (or checkpoint) we were in, now in LIGHT */
+{const lost=SAVE.get('ctxlost',null);if(lost){SAVE.set('ctxlost',null);if(lost.ch>=0&&Date.now()-lost.at<60000){if(lost.ch===5&&lost.cp==='midnight')retryFlag=true;bootMsg=lost.hd?'The phone ran out of graphics memory, so the game switched to Light graphics.':'Graphics were reset.';start(Math.min(7,lost.ch));}}}
 PF.on('before-shot',()=>{needsFrame=true;render();});
 const alog=[];
 if(PF.inDashboard){const p0=audio.play,h0=audio.handle;audio.handle=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);return h0(n,o);};audio.play=(n,o)=>{alog.push(['p',+s.age.toFixed(2),n]);p0(n,o);};}
@@ -715,7 +731,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  pause(){if(page==='game')surface('pause');},resume(){if(page==='pause')surface('game');},lives(n){s.lives=n;livesHud();},
  _pose(x,z,lvl=0){s.x=x;s.z=z;s.lvl=lvl;s.y=lvl?3.3:0;},_set(o){Object.assign(s,o);},F:()=>({...F,her:!!F.her}),
  seed(n){rand=seeded(n);},voice(id){return voice(id);},dialog(){return chatter.hidden?'':chatter.textContent;},
- draws(){return world.drawStats();},castPos(bone='head'){const o={},v=new T.Vector3();for(const [k,c] of Object.entries(C()))if(c.vis){const h=world.cast.bonePos(k,bone,v);o[k]=[+c.x.toFixed(2),+c.z.toFixed(2),c.anim,h?h.toArray().map(n=>+n.toFixed(2)):null,world.cast.nodeOf(k).visible];}return o;},pick(){return world.pick();},
+ draws(){return world.drawStats();},castPos(bone='head'){const o={},v=new T.Vector3();for(const [k,c] of Object.entries(C()))if(c.vis){const h=world.cast.bonePos(k,bone,v);o[k]=[+c.x.toFixed(2),+c.z.toFixed(2),c.anim,h?h.toArray().map(n=>+n.toFixed(2)):null,world.cast.nodeOf(k).visible];}return o;},pick(){return world.pick();},texMem(){return world.texMem();},
  usage(){return {sound:audio.used,vo:vo.played};},
  fpBox(){const h=world.house.fp;if(!h)return null;const bx=new T.Box3().setFromObject(h.root),cam=world.camera,inv=cam.matrixWorldInverse,a=bx.min.clone().applyMatrix4(inv),b=bx.max.clone().applyMatrix4(inv);return {vis:h.root.visible,scale:h.root.scale.x,pos:h.root.position.toArray().map(v=>+v.toFixed(3)),min:a.toArray().map(v=>+v.toFixed(3)),max:b.toArray().map(v=>+v.toFixed(3)),parent:h.root.parent&&h.root.parent.type};},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
  fx(){const o={...world.fx};o.w=o.w&&o.w.state;o.enc=o.enc&&o.enc.type;o.her=o.her&&o.her.anim;o.lighter=!!o.lighter;o.lantern=!!o.lantern;return o;},

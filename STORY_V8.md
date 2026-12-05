@@ -243,7 +243,8 @@ Code: `game/src/main.js` (chapter sequences), `rules.js` (state, targets, collis
 | 6 The Room | Door creaks open. Inside: torch dims, frost vignette + breath puffs, gust sway, input frozen; the door moves behind you; whisper far, silence, whisper right beside you; heartbeat; she's in the torchlight, then (Jumpscares on) her face right there. "Step back…" → steps behind → **RUN**: she chases you down the hallway (3.55 m/s; you run 3.8, 3.2 in the dark section); within 1 m = a lunge = a life (restart the chase). Out of the hall: your scream. |
 | 7 Explanation | Dad, Mom, Alka and Cousin 2 burst in with their `run_in` clips (root motion driven by the game along the clip's curve), Dad and Alka with lanterns, Mom and Cousin 2 with phone torches; you lower your phone. Everyone runs in with a lantern, Dad + Cousin 2 check the room ("nobody"), Alka stands confused, the rooftop dialogue, silence. Dawn cards (3 narrator lines), the two final questions, end card with the credit. |
 
-Game over (3 lives) → "She found you." → **Try again** restarts at the midnight checkpoint (search, torch on). **Chapters** in the
+Game over (3 lives) → "She found you." → **Try again** restarts at the midnight checkpoint (search, torch on), or — when
+you were caught in the room or the chase — at the room (Chapter 6, puzzles kept). Every run clock restarts with the retry. **Chapters** in the
 menu: every chapter reached can be started directly (state is fast-forwarded).
 
 ### Scare system as built
@@ -277,6 +278,12 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   `watcher_chase_run` (time-scaled to her 3.55 m/s from the 3.2 m/s in watcher.json), `watcher_face_close`, `watcher_reach`, `watcher_bed_lean`,
   `watcher_floor_drag`; `watcher_wall_crawl` is loaded but no encounter uses it yet. Fallbacks (flipped crouch, frozen lunge, procedural
   wrong limbs) only run when a clip is missing. The restyle (nightgown, hollow eyes, head tilt) needs no code change.
+* **Robustness (audit fixes)**: pausing keeps the story (game time stops; the line that was cut off is said again on resume);
+  during a Hunt warning only hiding places can be used (open overlays close); zones loaded in a run stay loaded (no re-decode
+  at z=−9 or on the porch); shared baked textures are ref-counted and freed with their last scene.
+* **HD**: auto only for deviceMemory 8 + strong GPU (desktop: 4+ cores). HD albedo maps are capped at 1024² and normal/roughness
+  maps at 512² at load (ch5 hallway: ~1480 MB → ~870 MB estimated GPU textures; LIGHT ~180 MB). A lost WebGL context saves
+  LIGHT and reloads into the same chapter with a short message.
 * **First-person hands**: `hands_fp.glb` (camera space); the `led` bone is the torch origin. Its materials are exempt from the power-cut darkening (it carries its own baked light, dimmed ×0.62 in game). A missing `_hd` file falls back to LIGHT.
 * **Cast** in game: all six `characters_<id>.glb` are live (placeholders remain only as a fallback). Placement follows the clip
   contract: sit clips at the chair node (hips 0.10 m behind), `sit_floor` at the surface (Cousin 2 on his bed at y 0.52 with

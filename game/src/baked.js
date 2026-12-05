@@ -109,7 +109,7 @@ export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75, dim: 1 };
 export let TIER = 'light';
 export function setTier(t) { TIER = t === 'hd' ? 'hd' : 'light'; }
 const all = new Set();
-const shared = new Map();   // name|size -> texture   // every converted material, for global updates
+const shared = new Map();   // name|size -> {tex, refs}: an image embedded in several scenes is uploaded once; freed when the last scene using it is released
 
 function info(o) {
   const d = {};
@@ -117,16 +117,30 @@ function info(o) {
   return d;
 }
 
-function convert(mesh, lightmaps, man) {
+/* HD texture cap: the HD scenes ship 2048² albedo/detail maps; at midnight that was ~1.5 GB of GPU textures. Anything larger than
+   HD_CAP[kind] is redrawn smaller once at load (a canvas), which roughly halves the peak with little visible loss on a phone. */
+export const HD_CAP = { map: 1024, detail: 512 };
+function capTex(tex, max) {
+  const im = tex && tex.image; if (!im || !im.width || tex.userData.capped) return;
+  tex.userData.capped = 1; const m = Math.max(im.width, im.height); if (m <= max) return;
+  try {
+    const k = max / m, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); tex.image = c; tex.needsUpdate = true;
+  } catch (e) { /* keep the full-size image */ }
+}
+function convert(mesh, lightmaps, man, used) {
   const src = mesh.material, ud = src.userData || {}, { kind: okind, lightmap } = info(mesh);
   const kind = ud.kind || okind || 'lm';
   let map = src.map || null;
   /* the same named image embedded in several scenes (e.g. the leaf atlas) is uploaded to the GPU once */
   if (map && map.name && map.image) {
-    const key = `${map.name}|${map.image.width}x${map.image.height}`, have = shared.get(key);
-    if (have && have !== map) { map.dispose(); map = have; } else shared.set(key, map);
+    const key = `${map.name}|${map.image.width}x${map.image.height}`;
+    let e = shared.get(key);
+    if (e && e.tex !== map) { map.dispose(); map = e.tex; } else if (!e) { e = { tex: map, refs: 0 }; shared.set(key, e); }
+    if (!used.has(key)) { used.add(key); e.refs++; }
+    map.userData.sharedKey = key;
   }
-  if (map) { map.anisotropy = TIER === 'hd' ? 8 : 4; map.colorSpace = T.SRGBColorSpace; }
+  if (map) { map.anisotropy = TIER === 'hd' ? 8 : 4; map.colorSpace = T.SRGBColorSpace; if (TIER === 'hd') capTex(map, HD_CAP.map); }
   let m;
   const base = src.color ? src.color.clone() : new T.Color(1, 1, 1);
   if (ud.unlit_map && map) {
@@ -146,7 +160,8 @@ function convert(mesh, lightmaps, man) {
     const lm = lightmaps[lightmap];
     m = new T.MeshStandardMaterial({ map, color: base, lightMap: lm, lightMapIntensity: Math.PI * (man.lm_scale || 4) * LOOK.gain,
       roughness: src.roughness ?? .85, metalness: 0, roughnessMap: src.roughnessMap || null, normalMap: src.normalMap || null, envMapIntensity: .45, fog: true });
-    if (src.normalMap) { m.normalScale.copy(src.normalScale); src.normalMap.anisotropy = 8; }
+    if (src.normalMap) { m.normalScale.copy(src.normalScale); src.normalMap.anisotropy = 8; capTex(src.normalMap, HD_CAP.detail); }
+    if (src.roughnessMap && src.roughnessMap !== src.normalMap) capTex(src.roughnessMap, HD_CAP.detail);
     if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
   } else {
     const lm = lightmaps[lightmap];
@@ -220,11 +235,11 @@ export async function loadBaked(name) {
   }));
   /* an HD file that isn't there (yet) falls back to the LIGHT one */
   const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href).catch(e => { if (!hd) throw e; console.info('[baked] no HD file for', name, '- using LIGHT'); return loader.loadAsync(new URL(`${name}.glb`, BASE).href); });
-  const root = gltf.scene, nodes = {}, bones = {};
+  const root = gltf.scene, nodes = {}, bones = {}, used = new Set();
   const animated = gltf.animations && gltf.animations.length > 0;
   root.traverse(o => {
     /* skinned/animated scenes keep every matrix live (bones and animated nodes move every frame) */
-    if (o.isMesh) { convert(o, lightmaps, man); o.matrixAutoUpdate = animated || o.isSkinnedMesh || !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
+    if (o.isMesh) { convert(o, lightmaps, man, used); o.matrixAutoUpdate = animated || o.isSkinnedMesh || !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
     if (o.isBone && !bones[o.name]) bones[o.name] = o;
     if (o.userData && o.userData.dyn && !nodes[o.userData.dyn]) nodes[o.userData.dyn] = o;
   });
@@ -256,7 +271,13 @@ export async function loadBaked(name) {
   const dispose = () => {
     powered.delete(pb); if (offMaps) for (const tx of Object.values(offMaps)) tx.dispose();
     root.removeFromParent();
-    root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); all.delete(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); } });
+    root.traverse(o => { if (o.isMesh) { const m = o.material; o.geometry.dispose(); all.delete(m);
+      if (m.map && !m.map.userData.sharedKey) m.map.dispose();
+      for (const k of ['normalMap', 'roughnessMap']) if (m[k]) m[k].dispose();
+      m.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); } });
+    /* shared images: drop this scene's reference; the last one out frees the texture (a freed one is never handed out again) */
+    for (const key of used) { const e = shared.get(key); if (e && --e.refs <= 0) { e.tex.dispose(); shared.delete(key); } }
+    used.clear();
     for (const t of Object.values(lightmaps)) t.dispose();
   };
   return { root, nodes, bones, animations: gltf.animations || [], dispose, man };
