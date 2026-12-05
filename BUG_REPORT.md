@@ -160,3 +160,31 @@ Three more QA agents (QA6 gameplay and scares, QA7 touch/audio/performance, QA8 
 **Voices v2.** All 30 spoken lines were re-recorded with natural open-source voices: Dia (Apache-2.0) for 18 lines and Chatterbox (MIT) for 12, with Mum from Veena (Apache-2.0). Every take's words were checked against the script with speech recognition, and the best take was kept.
 
 **Verification.** Full playthroughs were run from the files inside the v6 APKs: HD landscape, LIGHT landscape and portrait, the 3-lives game over, and a 23-check regression suite covering every item above. A placement simulation (16 positions × 300 placements) found 0 invalid Watcher spots.
+
+## 7. Round 4: v8 story update (Om Sakalkar's account)
+
+Tested from the contents of the built APKs (`the-room-i-never-should-have-v8.apk`, `-v8-lite.apk`) in headless Chromium:
+
+| Suite | Tier | Result |
+|---|---|---|
+| Full playthrough, landscape | HD | 39 / 0 |
+| Full playthrough, landscape | LIGHT | 39 / 0 |
+| Full playthrough, portrait | LIGHT | 39 / 0 |
+| Game over / retry | LIGHT | 6 / 0 |
+| Roaming ghost scares, 300 s | LIGHT | 32 / 0 |
+
+No console errors in any run.
+
+Fixed in this round:
+- Evening guest bedroom and storage room were nearly black with the power still on: warm room-clipped bulb fill until the power cut.
+- Bed-lean scare was a jumble of limbs: now her face hangs straight above you, lit by lightning and a cold key light.
+- Ending showed only a door: Dad, Mom, Aunt Alka and Cousin 2 run in with lanterns and phone torches; every speaker is on screen. Their run-in movement is driven by the game, because the clip's root motion played backwards.
+- Chase never showed her: two over-the-shoulder glances show her running behind you.
+- Phone hand was a blob with a grey screen: real fingers, dark case, black glass, only the LED glows; excluded from the power-cut darkening.
+- Saree split between the legs when walking; floor sit read as a squat; Sister's fringe covered her face and she was 1.90 m tall (now 1.56 m); ghost hair read as flat ribbons.
+- Antakshari line said "Sister" instead of "Chhoti"; the kitchen line lost "Bhaiya"; "But I checked the rooftop" had 4 s of breath noise.
+- v7-only scenes, letters and 51 unused sounds removed from the APK.
+
+Known, accepted:
+- The car scene is over the HD triangle guideline (149k); LIGHT is fine.
+- 22 of the voice lines use the Dia model; the rest use Chatterbox-Turbo, because their Dia takes drifted off the character's voice.
