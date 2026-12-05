@@ -73,6 +73,7 @@ TARGETS = {
 MIN_AREA_CM2 = 2.0          # forbidden skin area (projected, per view) above this FAILs (~4 px at 224 px)
 GAP_MAX_CM2 = 60.0          # saree side-waist gap allowance per view (both sides together)
 NECK_FRONT, NECK_SIDE = .12, .07   # neckline allowance below neck_01 head (m, for a 0.5 m torso)
+MOUTH_ALLOW_M = 0.06        # ghost only: stretched skin this close to the jaw bone (the scream) is a WARN
 POKE_MAX_DEPTH = 0.03       # m: skin poking through cloth sits within this of the cloth surface
 GAP_ANGLE = 40.0            # deg from the pure side direction
 STRETCH_FAIL = 3.0          # posed/bind edge length ratio
@@ -441,6 +442,13 @@ def classify_skin_textures(meshes, minfo, outdir):
                     dil |= np.roll(np.roll(np.roll(keep, dx, 0), dy, 1), dz, 2)
         qb = binq(px)
         skin = dil[qb]
+        # thin-line removal: a 1-2 texel line (~1 mm on the body) of skin-coloured texels, e.g. the darkened stitch line
+        # of a maroon blouse hem on a dark skin tone, is paint detail, not skin (real skin areas are large UV blobs)
+        r0 = max(1, w // 1024)
+        k0 = 2 * r0 + 1
+        c0 = np.pad(skin.astype(np.float32), ((r0 + 1, r0), (r0 + 1, r0)), mode='edge').cumsum(0).cumsum(1)
+        b0 = (c0[k0:, k0:] - c0[:-k0, k0:] - c0[k0:, :-k0] + c0[:-k0, :-k0]) / (k0 * k0)
+        skin = skin & (b0[:h, :w] >= .45)
         # speckle fill (biased toward skin, the safe side): a texel is skin when >= 35 % of its neighbourhood is, so
         # darker knee/elbow/areola texels inside skin areas are not lost; painted cloth areas (~0 %) stay cloth
         r_ = max(2, w // 256)
@@ -742,8 +750,18 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                 FR['stretch_where'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]] + ' @' + vbone_all[edges_all[j, 0]]
             # sample points along the over-stretched edges; visibility is decided from the renders below
             spts_c = {}
-            for cat, cname_ in ((0, 'skin'), (1, 'cloth')):
-                bad_e = np.nonzero((ecat_all == cat) & (ratio > STRETCH_FAIL))[0]
+            ecat_f = ecat_all
+            if R['kind'] == 'ghost' and 'jaw' in B:
+                # explicit allowance, ghost only: the scream (jaw opened far too wide, by design) stretches the lips;
+                # skin edges within MOUTH_ALLOW_M of the jaw bone count with the cosmetic (WARN) category
+                ja, jb = B['jaw']
+                mid = (cur[edges_all[:, 0]] + cur[edges_all[:, 1]]) / 2
+                ab = jb - ja
+                tj = np.clip((mid - ja) @ ab / max(ab @ ab, 1e-12), 0, 1)
+                dj = np.linalg.norm(mid - (ja + tj[:, None] * ab), axis=1)
+                ecat_f = np.where((ecat_all == 0) & (dj < MOUTH_ALLOW_M * k), 3, ecat_all)
+            for cat, cname_ in ((0, 'skin'), (1, 'cloth'), (3, 'mouth')):
+                bad_e = np.nonzero((ecat_f == cat) & (ratio > STRETCH_FAIL))[0]
                 FR[f'stretch_n_{cname_}'] = int(len(bad_e))
                 FR[f'stretch_vis_{cname_}'] = 0
                 if len(bad_e):
@@ -1077,7 +1095,7 @@ def summarize_clip(C, kind, k, R):
                 worst.setdefault('sil', []).append((FR['frame'], vn, V['sil_extra_px']))
         if FR['stretch_max'] > worst.get('stretch', (0,))[0]:
             worst['stretch'] = (FR['stretch_max'], FR['frame'], FR['stretch_n_warn'], FR.get('stretch_where'))
-        for cname_ in ('skin', 'cloth'):
+        for cname_ in ('skin', 'cloth', 'mouth'):
             if FR.get(f'stretch_vis_{cname_}', 0) > worst.get(f'stretch_vis_{cname_}', (0,))[0]:
                 worst[f'stretch_vis_{cname_}'] = (FR[f'stretch_vis_{cname_}'], FR['frame'], FR[f'stretch_n_{cname_}'],
                                                   FR.get(f'stretch_max_{cname_}'), FR.get(f'stretch_where_{cname_}'))
@@ -1096,6 +1114,9 @@ def summarize_clip(C, kind, k, R):
         fails.append(f"VISIBLE stretched skin triangles: {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px on screen (frame {v[1]})")
     elif v and v[0]:
         warns.append(f"slightly visible stretched skin: {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px (frame {v[1]})")
+    v = worst.get('stretch_vis_mouth')
+    if v and v[0] >= STRETCH_VIS_PX:
+        warns.append(f"stretched lips in the ghost's scream (allowed, MOUTH_ALLOW_M): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}), {v[0]} px (frame {v[1]})")
     v = worst.get('stretch_vis_cloth')
     if v and v[0]:
         warns.append(f"stretched cloth (cosmetic): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px near them (frame {v[1]})")

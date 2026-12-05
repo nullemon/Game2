@@ -443,7 +443,9 @@ def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel
             lw = leg_weight(rig, clo.W, s)
             t = leg_t(rig, clo.v, s)
             bad = (lw > .5) & (t > cut)
-            cut_f |= np.array([bad[f].any() for f in clo.faces])
+            # a face goes only when ALL its corners are below the cut: with .any() one long inner-thigh triangle that
+            # crossed the cut line left a notch in the hem with thigh skin showing (checks/character_audit.py)
+            cut_f |= np.array([bad[f].all() for f in clo.faces])
             S, E = rig.head['thigh_' + s], rig.head['calf_' + s]
             ax = nrm(E - S)
             fl = np.clip((t - (cut - .35)) / .35, 0, 1) * (lw > .5)
