@@ -166,7 +166,7 @@ export function makeWorld(parent,cfg,tier='light'){
    composer.addPass(new UnrealBloomPass(new T.Vector2(256,256),.22,.35,.92));composer.addPass(new OutputPass());}
   else scene.environment=null;
   size();}
- function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();const pr=Math.min(window.devicePixelRatio||1,cfg.storm.pixel,budget);r.setPixelRatio(pr);r.setSize(w,h,false);if(composer){composer.setPixelRatio(pr);composer.setSize(w,h);}}
+ function size(){const w=parent.clientWidth||innerWidth,h=parent.clientHeight||innerHeight;camera.aspect=w/h;camera.fov=w>h?Math.max(50,2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(45))*h/w))):cfg.walk.lens;camera.updateProjectionMatrix();const pr=Math.min(window.devicePixelRatio||1,TIER==='low'?LOW.scale:cfg.storm.pixel,budget);r.setPixelRatio(pr);r.setSize(w,h,false);if(composer){composer.setPixelRatio(pr);composer.setSize(w,h);}}
  size();addEventListener('resize',size);cfg.on('walk.lens',size);cfg.on('storm.pixel',size);
  let isCar=false,light=0;
  const flashTint=new T.Color(0x72869b),offset=new T.Vector3();
