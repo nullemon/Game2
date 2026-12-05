@@ -567,12 +567,14 @@ def look_tile(rgba, nrm_, dif, d):
     return (out * 255).astype(np.uint8)
 
 
-def id_tile(look, skin, forb, gap):
+def id_tile(look, skin, forb, gap, poke=None):
     g = look.astype(np.float32).mean(-1, keepdims=True) * .8
     out = np.repeat(g, 3, -1)
     out[skin] = (255, 0, 0)
     out[gap] = (255, 150, 0)
     out[forb] = (255, 255, 0)
+    if poke is not None:
+        out[poke] = (0, 255, 255)
     return out.astype(np.uint8)
 
 
@@ -690,6 +692,9 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
             ratio_vis = ratio[ecat_all < 2]                 # skin + cloth edges (props/hidden excluded)
             FR['stretch_max'] = round(float(ratio_vis.max()) if len(ratio_vis) else 1, 3)
             FR['stretch_n_warn'] = int((ratio_vis > STRETCH_WARN).sum())
+            if FR['stretch_max'] > STRETCH_WARN:
+                j = np.nonzero(ecat_all < 2)[0][ratio_vis.argmax()]
+                FR['stretch_where'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]]
             # geometry: floating islands
             FR['floating'] = floating_islands(cur, isl_all, R['anatomy']['island_names'])
             # render
@@ -706,6 +711,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                 V = dict(fg_px=int(fg.sum()), skin_px=int(skin.sum()))
                 forb = np.zeros_like(skin)
                 gapm = np.zeros_like(skin)
+                forb_p = np.zeros_like(skin)
                 lab_img = None
                 if body is not None and body.ok and skin.any():
                     ys, xs = np.nonzero(skin)
@@ -720,7 +726,10 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     gapm[ys[Z['gap']], xs[Z['gap']]] = True
                     lab_img = (ys, xs, Z['names'])
                     # clipping: small enclosed skin blobs on limbs
-                    V['poke'] = poke_through(skin, fg, ys, xs, Z['names'], pa)
+                    V['poke'], pokem = poke_through(skin, fg, ys, xs, Z['names'], pa)
+                    gapm |= False
+                    if V['poke']:
+                        forb_p = pokem
                 # silhouette pieces
                 fl, nfl = label2d(fg)
                 if nfl > 1:
@@ -733,18 +742,18 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                 look = look_tile(rgba, nrm_, dif, dirs[vn]) if (vn == views[0] or fi == len(frames) // 2) else None
                 if vn == views[0]:
                     look_t.append(look)
-                    id_t.append(id_tile(look, skin, forb, gapm))
+                    id_t.append(id_tile(look, skin, forb, gapm, forb_p))
                 if fi == len(frames) // 2:
                     view_rows_tiles = view_rows[-1][1] if view_rows and view_rows[-1][0] == cname else None
                     if view_rows_tiles is None:
                         view_rows.append((cname, []))
                     view_rows[-1][1].append(id_tile(look, skin, forb, gapm) if False else look)
                 bad = (V.get('torso_cm2', 0) > MIN_AREA_CM2 or V.get('groin_cm2', 0) > MIN_AREA_CM2 or
-                       V.get('gap_cm2', 0) > GAP_MAX_CM2 * k * k)
+                       V.get('gap_cm2', 0) > GAP_MAX_CM2 * k * k or sum(p_['px'] for p_ in V.get('poke', [])) >= 12)
                 if bad and nfail_img < 60:
                     nfail_img += 1
                     lk = look_tile(rgba, nrm_, dif, dirs[vn])
-                    Image.fromarray(np.concatenate([lk, id_tile(lk, skin, forb, gapm)], 1)).resize((res * 4, res * 2), Image.NEAREST).save(
+                    Image.fromarray(np.concatenate([lk, id_tile(lk, skin, forb, gapm, forb_p)], 1)).resize((res * 4, res * 2), Image.NEAREST).save(
                         os.path.join(outdir, 'fails', f'{arm.name}_{cname}_{fi}_{vn}.png'))
                 if lab_img is not None and not label_saved and cname == 'rest' and vn == views[0]:
                     li = np.full((res, res, 3), 40, np.uint8)
@@ -772,8 +781,9 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
 def poke_through(skin, fg, ys, xs, names, pa):
     """skin blobs (>= POKE_MIN_PX) on arms/legs whose whole outline is foreground non-skin (cloth) = clipping"""
     lab, n = label2d(skin)
+    pm = np.zeros_like(skin)
     if n == 0:
-        return []
+        return [], pm
     H, W = skin.shape
     out = []
     li = lab[ys, xs]
@@ -792,7 +802,8 @@ def poke_through(skin, fg, ys, xs, names, pa):
         if (fg[ring] & ~skin[ring]).mean() > .97:
             vals, cnts = np.unique(names[sel], return_counts=True)
             out.append(dict(px=sz, cm2=round(sz * pa, 2), part=str(vals[cnts.argmax()])))
-    return out
+            pm |= m
+    return out, pm
 
 
 def floating_islands(cur, isl, names):
@@ -933,7 +944,7 @@ def summarize_clip(C, kind, k, R):
             if V.get('sil_extra_px'):
                 worst.setdefault('sil', []).append((FR['frame'], vn, V['sil_extra_px']))
         if FR['stretch_max'] > worst.get('stretch', (0,))[0]:
-            worst['stretch'] = (FR['stretch_max'], FR['frame'], FR['stretch_n_warn'])
+            worst['stretch'] = (FR['stretch_max'], FR['frame'], FR['stretch_n_warn'], FR.get('stretch_where'))
         if FR['floating']:
             worst.setdefault('floating', []).append((FR['frame'], FR['floating']))
     S['worst'] = worst
@@ -943,9 +954,9 @@ def summarize_clip(C, kind, k, R):
         if z in worst and worst[z][0] > thr:
             fails.append(f'{z[:-4]} skin {worst[z][0]} cm2 (frame {worst[z][1]}, view {worst[z][2]})')
     if 'stretch' in worst and worst['stretch'][0] > STRETCH_FAIL:
-        fails.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]})")
+        fails.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]}, {worst['stretch'][3]})")
     elif 'stretch' in worst and worst['stretch'][0] > STRETCH_WARN:
-        warns.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]}, {worst['stretch'][2]} edges > {STRETCH_WARN})")
+        warns.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]}, {worst['stretch'][2]} edges > {STRETCH_WARN}, {worst['stretch'][3]})")
     if 'floating' in worst:
         fails.append(f"detached parts {worst['floating'][:3]}")
     if 'poke' in worst:
