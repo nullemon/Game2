@@ -35,14 +35,17 @@ ANATOMY (geometry, from the glb itself):
     separate islands); any other skin island = duplicated/stray limb; eyes: same island count on both sides; two
     identical islands anywhere = duplicated mesh (unless their normals are opposite = a double-sided card)
   * detached/floating parts: every island must stay within ~2-6 cm of another island in every sampled frame
-  * stretched triangles: posed / bind edge length; FAIL over STRETCH_FAIL
+  * stretched triangles: posed / bind edge length. FAIL when edges stretched over STRETCH_FAIL (and longer than
+    STRETCH_MIN_LEN) lie under >= STRETCH_VIS_PX rendered pixels that read as SKIN; stretched cloth (incl. cloth
+    painted on the skin texture) is a cosmetic WARN
   * silhouette: extra disconnected silhouette pieces per view (WARN; cross-checked with the geometric test)
   * clipping: small skin blobs fully enclosed by cloth on upper arm/pelvis/thigh/calf that are nearer the camera
-    than the surrounding cloth (skin poking through clothes); hands/feet/forearms in front of cloth are excluded
+    than the surrounding cloth by 4 mm .. 3 cm (skin poking through clothes); hands/feet/forearms, and limbs far in
+    front of the cloth, are excluded
 Writes <out>/report.json, <out>/<file>_<tier>/<person>_{id,look,views}.png contact sheets, labels/fail images.
 Exit code 0 = all PASS, 1 = any FAIL.
 """
-import sys, os, json, math, time, argparse, shutil
+import sys, os, json, math, time, argparse, shutil, hashlib
 import numpy as np
 import bpy
 from mathutils import Vector
@@ -70,6 +73,7 @@ TARGETS = {
 MIN_AREA_CM2 = 2.0          # forbidden skin area (projected, per view) above this FAILs (~4 px at 224 px)
 GAP_MAX_CM2 = 60.0          # saree side-waist gap allowance per view (both sides together)
 NECK_FRONT, NECK_SIDE = .12, .07   # neckline allowance below neck_01 head (m, for a 0.5 m torso)
+POKE_MAX_DEPTH = 0.03       # m: skin poking through cloth sits within this of the cloth surface
 GAP_ANGLE = 40.0            # deg from the pure side direction
 STRETCH_FAIL = 3.0          # posed/bind edge length ratio
 STRETCH_WARN = 2.2
@@ -802,6 +806,12 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     for c0 in range(0, len(q), 4000):
                         dd = ((q[c0:c0 + 4000, None, :] - sp_[None]) ** 2).sum(-1).min(1)
                         near[c0:c0 + 4000] = dd < .008 ** 2
+                    if cname_ == 'skin':
+                        # only pixels that READ as skin: a stretched skin-mesh triangle painted as cloth (choli, kurti,
+                        # gown) looks like stretched cloth -> counted with the cosmetic cloth stretch
+                        sk_ = skin[fg]
+                        V['stretch_vis_painted'] = int((near & ~sk_).sum())
+                        near = near & sk_
                     V[f'stretch_vis_{cname_}'] = int(near.sum())
                     FR[f'stretch_vis_{cname_}'] = max(FR[f'stretch_vis_{cname_}'], V[f'stretch_vis_{cname_}'])
                 FR['views'][vn] = V
@@ -869,7 +879,10 @@ def poke_through(skin, fg, ys, xs, names, pa, depth, armw):
             continue
         if armw[m].mean() > .5:
             continue
-        if (fg[ring] & ~skin[ring]).mean() > .97 and np.median(depth[m]) > np.median(depth[ring]) + .004:
+        dd = np.median(depth[m]) - np.median(depth[ring])
+        # through the cloth surface: a little in front of it (4 mm .. 3 cm). Much further in front = a limb in front
+        # of the garment (e.g. a raised knee below the shorts seen from above), not clipping
+        if (fg[ring] & ~skin[ring]).mean() > .97 and .004 < dd < POKE_MAX_DEPTH:
             vals, cnts = np.unique(names[sel], return_counts=True)
             out.append(dict(px=sz, cm2=round(sz * pa, 2), part=str(vals[cnts.argmax()])))
             pm |= m
@@ -934,6 +947,11 @@ def anatomy_static(arm, mine, rest, minfo, R):
             fn = np.cross(co[tri_i[:, 1]] - co[tri_i[:, 0]], co[tri_i[:, 2]] - co[tri_i[:, 0]]).sum(0) if len(tri_i) else np.zeros(3)
             I = dict(obj=ob.name, n=int(len(vi)), normal=norm(fn), mats=sorted(fm), skin=bool(vskin[vi].any()), bone=str(vals[cnts.argmax()]),
                      centroid=[round(float(x), 4) for x in co[vi].mean(0)], ext=[round(float(x), 4) for x in np.ptp(co[vi], 0)])
+            # fingerprint of the vertex positions (mm grid, order independent): duplicates have the SAME points, not
+            # just the same centroid/extent (an X-cross hair card pair shares its path, centroid and nearly its box)
+            q = np.round(co[vi] * 1000).astype(np.int64)
+            q = q[np.lexsort(q.T[::-1])]
+            I['key'] = hashlib.md5(q.tobytes()).hexdigest()[:16]
             A['islands'].append(I)
             A['island_names'].append(f"{ob.name}#{i}:{'/'.join(sorted(fm))[:40]}:{I['bone']}")
         for b in set(dom[vskin]):
@@ -1029,7 +1047,7 @@ def anatomy_static(arm, mine, rest, minfo, R):
     # duplicated geometry: two islands with the same size, extents and centroid
     for i, a in enumerate(A['islands']):
         for b in A['islands'][i + 1:]:
-            if a['n'] == b['n'] and a['n'] > 8 and np.allclose(a['centroid'], b['centroid'], atol=1e-3) and np.allclose(a['ext'], b['ext'], atol=1e-3):
+            if a['n'] == b['n'] and a['n'] > 8 and a['key'] == b['key']:
                 if a['normal'] @ b['normal'] < -.5:
                     continue                     # front/back pair of a double-sided card: intentional
                 A['fails'].append(f"duplicated island {a['obj']}:{a['bone']} ({a['n']} verts)")

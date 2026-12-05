@@ -1922,26 +1922,37 @@ def blouse_mask(h, rig, p):
     fr = smoothstep(rig.head['spine_03'][2] - .3, rig.head['spine_03'][2] + .5, z)
     neck = (yn - .95 + .9 * x ** 2) * fr + (yn - .5 + .5 * x ** 2) * (1 - fr)
     m = smoothstep(bottom - .03, bottom + .03, y) * smoothstep(neck + .03, neck - .03, y)
+    # elbow-length sleeves on the arm texels only (arm = skin weights, not 'beside the arm axis': in the A-pose rest
+    # the hanging arm is beside the waist/hips and the old position test left the side waist bare)
+    am = arm_texel_mask(h, rig, p.shape[0]) if p.ndim == 3 else 0.0
+    sl = np.zeros_like(m)
     for s in ('l', 'r'):
         t = arm_t(rig, p, s)
-        side = (x > 1.2) if s == 'l' else (x < -1.2)
-        sl = smoothstep(.97, .91, t) * smoothstep(-.6, -.2, t)          # elbow-length sleeves
-        m = np.where(side & (t > -.2), sl, m)
+        side = (x > 0) if s == 'l' else (x <= 0)
+        sl = np.where(side, smoothstep(.97, .91, t) * smoothstep(-.6, -.2, t), sl)
+    m = m * (1 - am) + sl * am
     return np.clip(m, 0, 1)
 
 
 def blouse_under_mask(h, rig, p):
     """the body just below the choli hem, down under the skirt's waistband: painted as cloth (blouse/petticoat) so no
     midriff skin shows when the waist is seen from above or the skirt top gapes (sitting, lying, bending).
-    Covers a 12 cm band below the blouse hem; arms excluded."""
+    Covers a 12 cm band below the blouse hem (all round, incl. the side hips under the waistband); arms excluded."""
     x, y = p[..., 0], p[..., 1]
     bottom = rig.head['spine_01'][1] + .02
     m = smoothstep(bottom - 1.3, bottom - 1.1, y) * smoothstep(bottom + .06, bottom - .02, y)
-    for s in ('l', 'r'):
-        t = arm_t(rig, p, s)
-        side = (x > 1.2) if s == 'l' else (x < -1.2)
-        m = np.where(side & (t > -.2), 0, m)
-    return np.clip(m, 0, 1)
+    return np.clip(m * (1 - arm_texel_mask(h, rig, p.shape[0])), 0, 1)
+
+
+def arm_texel_mask(h, rig, size):
+    """1 on the arm/hand texels of the body skin texture (from the arm bone weights, rasterised in UV space).
+    (A position test such as 'beside the arm axis' also hits the hips/thighs: in the A-pose rest the arms hang
+    alongside them -- that left the side hips bare under the saree waistband; found by checks/character_audit.py)"""
+    aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
+    fids = h.body_faces
+    A_, _ = raster([h.base['faces'][i] for i in fids], [h.base['fuv'][i] for i in fids], h.base['vt'],
+                   np.stack([aw, np.zeros_like(aw), np.zeros_like(aw)], 1), size)
+    return smoothstep(.2, .45, blur(A_[..., 0], 2))
 
 
 def ellipsoid(c, rx, ry, rz, nu=16, nv=10, R=np.eye(3)):

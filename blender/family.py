@@ -228,10 +228,7 @@ def girl_skin_texture(h, rig, size, tone, name, y_top, kurti=(.30, .55, .60), le
     # under the kurti tube top: the waist band down to below the dropped (hidden) faces is painted as kurti lining, so no
     # midriff skin shows when looking down into the tube (found by blender/checks/character_audit.py)
     under = smoothstep(y_top - 1.15, y_top - .95, py) * smoothstep(y_top - .2, y_top - .4, py)
-    for s in ('l', 'r'):
-        t = arm_t(rig, Ph, s)
-        side = (px > 1.1) if s == 'l' else (px < -1.1)
-        under = np.where(side & (t > -.2), 0, under)
+    under = under * (1 - mh.arm_texel_mask(h, rig, size))
     lin = lin * (1 - under[..., None]) + kc * .7 * under[..., None]
     # churidar leggings: hip to the ankle, bunched (darker rings) at the shin
     ank = rig.head['foot_l'][1] + .35
@@ -454,7 +451,10 @@ def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel
         body = fit('data/proxymeshes/male1591/male1591.proxy', h)
         dmask = np.zeros(len(h.co), bool)
         dmask[list(dele)] = True
-        vdel = dmask[body.refs].all(1)
+        # as aggressive as the HD rule (a base face goes if ANY corner is under the garment): a proxy vertex goes if
+        # any of its base refs does. With .all() skin stayed under the tee and showed through the decimated sleeve
+        # at the armpit when the arm is raised (bed_relax; checks/character_audit.py)
+        vdel = dmask[body.refs].any(1)
         body = sub_asset(body, np.array([not vdel[f].all() for f in body.faces]))
     P.add('body', body, skin)
     ctex = suit_texture(clo, rig, T['clo'], f'{tag}_clothes_{T["clo"]}', tee, tee_print, pants, pants_col, cut=cut)

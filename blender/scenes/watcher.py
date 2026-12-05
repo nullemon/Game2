@@ -402,6 +402,11 @@ def build_body(tier):
     bW = rig.W
     aw = np.maximum(mh.arm_weight(rig, bW, 'l'), mh.arm_weight(rig, bW, 'r'))
     hidden = (h.co[:, 1] < y_w - .25 - (.6 if WET else 0)) & (h.co[:, 1] > rig.head['foot_l'][1] + .45) & (aw < .2)
+    if WET:
+        # the WET body is painted as gown everywhere below the collar (gown_top_mask), so keep the legs: in the
+        # wall/ceiling crawl the knees splay out of the gown tube and, with the legs deleted, the feet floated
+        # detached ~20 cm beyond the hem (character_audit 'detached parts')
+        hidden[:] = False
     skin = mh.tex_material(f'watcher_skin_{tier}', watcher_skin_texture(h, rig, T['skin']), rough=.4)
     if T['body'] == 'base':
         fids = [i for i in h.body_faces if not hidden[h.base['faces'][i]].all()]
