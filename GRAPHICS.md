@@ -25,8 +25,8 @@ The game ships two quality options. The **full APK** contains both; the **Lite A
 ## APKs
 | APK | Size | Contents |
 |---|---|---|
-| `the-room-i-never-should-have-v8.apk` | ~191 MB | LIGHT + HD (auto-detect, switch in Settings), landscape |
-| `the-room-i-never-should-have-v8-lite.apk` | ~56 MB | landscape, LIGHT only, HD switch hidden. For cheap phones and small downloads. |
+| `the-room-i-never-should-have-v8.apk` (v8.0) | ~191 MB | LIGHT + HD (auto-detect, switch in Settings), landscape |
+| `the-room-i-never-should-have-v8-lite.apk` (v8.0) | ~56 MB | landscape, LIGHT only, HD switch hidden. For cheap phones and small downloads. |
 
 Build them with `python3 android/build_apk.py --build-tools <dir>`. Add `--lite` for the LIGHT-only APK.
 

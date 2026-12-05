@@ -188,3 +188,37 @@ Fixed in this round:
 Known, accepted:
 - The car scene is over the HD triangle guideline (149k); LIGHT is fine.
 - 22 of the voice lines use the Dia model; the rest use Chatterbox-Turbo, because their Dia takes drifted off the character's voice.
+
+## 8. Round 5: full phone bug test (v8.0 release)
+
+Two parallel passes: a static APK/code audit, and phone emulation in headless Chromium (touch, mobile WebView user agent, real pixel density) on 640×360, 720×360, 800×360, 915×412, 960×384 (21:9), 1280×800 tablet and 412×915 portrait. No real Android device or emulator was available.
+
+Fixed:
+- Lock could not be pulled for minutes after a retry (stale game-time clocks); wind, radio knob, eyelids, footprints and slammed doors carried over between runs the same way.
+- Auto-HD enabled on 4 GB phones with ~1.5 GB of HD textures: auto-HD now needs 8 GB and a strong GPU, HD textures capped (~870 MB), and a lost WebGL context drops to LIGHT and restarts the chapter instead of a black screen.
+- Rooftop reloaded on every hallway crossing; hands vanished on the porch; HD hallway showed beige for ~2 s.
+- Texture leaks: CPU texture cache never freed; textures of released zones were still uploaded on slow frames.
+- USE worked during a hunt warning (could start the room cutscene mid-hunt); now only hiding spots.
+- Dying in the room/chase restarted the whole midnight search; now restarts Chapter 6.
+- Characters vanished after an HD/LIGHT switch mid-game.
+- Audio stayed off on menus after backgrounding; SFX resumed while paused; the line cut off by pausing is replayed.
+- Main menu: the "Some doors should stay closed." note swallowed taps on Settings on 640–800-wide phones.
+- Notched phones: Pause and USE could sit 15–26 px off-screen; HUD and menus now stay inside the safe area.
+- No-WebGL2 phones now get the full-screen "update Android System WebView" message.
+- Objective and checklist overlapped on short landscape screens.
+- Title font (Creepster) was missing from the APK.
+- versionCode/versionName were 1 / 1.1 for every build; now 8 / 8.0 so it installs as an update.
+- 12 recorded lines that never played are now in the game (Chapter 6 card, upstairs-window reaction, Alka's storage and photo lines, the shawl on the stair rail, etc.).
+
+Final run on the contents of the built APKs:
+
+| Suite | Result |
+|---|---|
+| Playthrough HD landscape / LIGHT landscape / LIGHT portrait | 39/0 each |
+| Game over, retry regression, 300 s roaming ghost | 6/0, 12/0, 32/0 |
+| Touch/HUD check 640×360 lite, 960×384 lite, 1280×800 full | 45/0, 45/0, 46/0 |
+| Menu tap test at 6 sizes | 0 dead tap points |
+| Notch safe area (32 px inset) | nothing off-screen |
+| No WebGL2 | full-screen update message |
+
+No console errors in any run. Known: full and lite share one package name, so installing one replaces the other; users of the first v1 build (different signing key) must uninstall it first.
