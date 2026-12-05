@@ -281,6 +281,8 @@ def woman_skin_texture_pal(h, rig, size, tone, pal, name, src, bindi=True, kajal
     bm = mh.blouse_mask(h, rig, Ph)
     n = noise2((size, size), size / 3, seed=21, octaves=1)
     bc = s2l(np.array(pal['blouse'], np.float32)) * (.88 + .24 * n)[..., None]
+    um = mh.blouse_under_mask(h, rig, Ph)                  # no midriff skin inside the waistband (audit)
+    lin = lin * (1 - um[..., None]) + bc * .7 * um[..., None]
     edge = smoothstep(.35, .05, np.abs(bm - .5) * 8) * (bm > .02)
     bc = bc * (1 - edge[..., None] * .6) + s2l(np.array(pal['zari'], np.float32)) * edge[..., None] * .6
     lin = lin * (1 - bm[..., None]) + bc * bm[..., None]
@@ -600,7 +602,9 @@ def build_saree_woman(tier, tag, human, pal, tone, skin_src, hair_grey=0.0, bun_
     skirt, y_w, y_h = mh.build_skirt(h, rig, nseg=P.nseg, nring=nring, flare=(.08, .17), hem=rig.head['foot_l'][1] - .12)
     skirt_follow_weights(skirt, rig, P.nseg)
     aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
-    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .45) & (aw < .2)
+    # legs under the saree are dropped down to just above the hem (1.5 cm), so a lifted calf (walk/run) cannot push
+    # skin out through the skirt (character_audit clipping check)
+    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .15) & (aw < .2)
     sk = woman_skin_texture_pal(h, rig, T['skin'], tone, pal, f'{tag}_skin_{T["skin"]}', skin_src)
     skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
     if T['body'] == 'base':

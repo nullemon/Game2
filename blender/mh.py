@@ -1903,6 +1903,8 @@ def woman_skin_texture(h, rig, size, tone=(.585, .415, .305)):
     bm = blouse_mask(h, rig, Ph)
     n = noise2((size, size), size / 3, seed=21, octaves=1)
     bc = s2l(np.array(SAREE['blouse'], np.float32)) * (.88 + .24 * n)[..., None]
+    um = blouse_under_mask(h, rig, Ph)                     # no midriff skin inside the waistband (audit)
+    lin = lin * (1 - um[..., None]) + bc * .7 * um[..., None]
     # hem / neckline piping in zari
     edge = smoothstep(.35, .05, np.abs(bm - .5) * 8) * (bm > .02)
     bc = bc * (1 - edge[..., None] * .6) + s2l(np.array(SAREE['zari'], np.float32)) * edge[..., None] * .6
@@ -1925,6 +1927,20 @@ def blouse_mask(h, rig, p):
         side = (x > 1.2) if s == 'l' else (x < -1.2)
         sl = smoothstep(.97, .91, t) * smoothstep(-.6, -.2, t)          # elbow-length sleeves
         m = np.where(side & (t > -.2), sl, m)
+    return np.clip(m, 0, 1)
+
+
+def blouse_under_mask(h, rig, p):
+    """the body just below the choli hem, down under the skirt's waistband: painted as cloth (blouse/petticoat) so no
+    midriff skin shows when the waist is seen from above or the skirt top gapes (sitting, lying, bending).
+    Covers a 12 cm band below the blouse hem; arms excluded."""
+    x, y = p[..., 0], p[..., 1]
+    bottom = rig.head['spine_01'][1] + .02
+    m = smoothstep(bottom - 1.3, bottom - 1.1, y) * smoothstep(bottom + .06, bottom - .02, y)
+    for s in ('l', 'r'):
+        t = arm_t(rig, p, s)
+        side = (x > 1.2) if s == 'l' else (x < -1.2)
+        m = np.where(side & (t > -.2), 0, m)
     return np.clip(m, 0, 1)
 
 

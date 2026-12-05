@@ -140,7 +140,7 @@ def setup_render(res, views):
     cy.filter_width = 0.01
     cy.seed = 1
     sc.render.threads_mode = 'FIXED'
-    sc.render.threads = 3
+    sc.render.threads = 2
     sc.render.film_transparent = True
     sc.render.use_persistent_data = True
     sc.render.resolution_x = sc.render.resolution_y = res
@@ -307,9 +307,9 @@ LIMB_PREFIX = ('head', 'jaw', 'neck', 'upperarm', 'lowerarm', 'hand', 'thumb', '
 
 def add_part_weights(ob, W, gn):
     """colour attribute aud_w: R = weight on limb/head/neck bones (skin there is never a forbidden zone),
-    G = spine/clavicle, B = pelvis/thigh"""
+    G = arm/hand (for the clipping test), B = pelvis/thigh"""
     lim = np.array([g.split('_')[0] in LIMB_PREFIX or g == 'neck_01' for g in gn])
-    tor = np.array([g.startswith(('spine', 'clavicle')) for g in gn])
+    tor = np.array([g.split('_')[0] in ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky') for g in gn])
     pel = np.array([g.startswith(('pelvis', 'thigh')) for g in gn])
     tot = np.maximum(W.sum(1), 1e-6)
     c = np.ones((len(W), 4), np.float32)
@@ -726,7 +726,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     gapm[ys[Z['gap']], xs[Z['gap']]] = True
                     lab_img = (ys, xs, Z['names'])
                     # clipping: small enclosed skin blobs on limbs
-                    V['poke'], pokem = poke_through(skin, fg, ys, xs, Z['names'], pa)
+                    V['poke'], pokem = poke_through(skin, fg, ys, xs, Z['names'], pa, pos @ dirs[vn], pw[..., 1])
                     gapm |= False
                     if V['poke']:
                         forb_p = pokem
@@ -778,8 +778,10 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
     return R
 
 
-def poke_through(skin, fg, ys, xs, names, pa):
-    """skin blobs (>= POKE_MIN_PX) on arms/legs whose whole outline is foreground non-skin (cloth) = clipping"""
+def poke_through(skin, fg, ys, xs, names, pa, depth, armw):
+    """skin blobs (>= POKE_MIN_PX) whose whole outline is foreground non-skin (cloth) AND which lie in front of that
+    cloth (nearer the camera: skin pushed out through the garment, not skin seen through an opening) = clipping.
+    Arms/hands in front of the body are excluded."""
     lab, n = label2d(skin)
     pm = np.zeros_like(skin)
     if n == 0:
@@ -799,7 +801,9 @@ def poke_through(skin, fg, ys, xs, names, pa):
         ring &= ~m
         if ring.sum() == 0:
             continue
-        if (fg[ring] & ~skin[ring]).mean() > .97:
+        if armw[m].mean() > .5:
+            continue
+        if (fg[ring] & ~skin[ring]).mean() > .97 and np.median(depth[m]) > np.median(depth[ring]) + .004:
             vals, cnts = np.unique(names[sel], return_counts=True)
             out.append(dict(px=sz, cm2=round(sz * pa, 2), part=str(vals[cnts.argmax()])))
             pm |= m
