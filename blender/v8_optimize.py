@@ -143,7 +143,15 @@ def optimize(path, flatten_textured):
 
 
 def compact(js, bin_, path):
-    """drop accessors / bufferViews / images / textures / materials nothing references any more, repack"""
+    """drop meshes / accessors / bufferViews / images / textures / materials nothing references any more, repack"""
+    # meshes no node uses any more (absorb() pops the mesh of emptied nodes) would keep their accessors alive
+    used_mesh = sorted({n['mesh'] for n in js['nodes'] if 'mesh' in n})
+    if len(used_mesh) < len(js['meshes']):
+        mesh_map = {o: n for n, o in enumerate(used_mesh)}
+        js['meshes'] = [js['meshes'][o] for o in used_mesh]
+        for n in js['nodes']:
+            if 'mesh' in n:
+                n['mesh'] = mesh_map[n['mesh']]
     used_acc = set()
     for me in js['meshes']:
         for pr in me['primitives']:

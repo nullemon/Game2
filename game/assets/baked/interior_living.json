@@ -195,8 +195,8 @@
  },
  "replaces": "interior_foyer",
  "tris": {
-  "hd": 24364,
-  "light": 21928
+  "hd": 29838,
+  "light": 27402
  },
  "draw_calls": {
   "HD": 36,

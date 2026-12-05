@@ -70,6 +70,7 @@ NECK_FRONT, NECK_SIDE = .12, .07   # neckline allowance below neck_01 head (m, f
 GAP_ANGLE = 40.0            # deg from the pure side direction
 STRETCH_FAIL = 3.0          # posed/bind edge length ratio
 STRETCH_WARN = 2.2
+STRETCH_MIN_LEN = .02       # only edges that end up longer than 2 cm count as stretched (a 1 mm edge x5 is invisible)
 FLOAT_VOX = .02             # voxel for the detached-part test (attached when within 1 voxel ring: 2..6 cm)
 POKE_MIN_PX = 3
 
@@ -369,7 +370,9 @@ def classify_skin_textures(meshes, minfo, outdir):
             continue
         hb = np.array([g.split('_')[0] in HAND_BONES[1:] for g in gnames])      # fingers (not the wrist)
         hd = np.array([g in ('head', 'jaw') for g in gnames])
-        ref_w = np.maximum(W[:, hb].sum(1) if hb.any() else 0, W[:, hd].sum(1) if hd.any() else 0)
+        ref_w = np.maximum(W[:, hb].sum(1) if hb.any() else np.zeros(len(W)), W[:, hd].sum(1) if hd.any() else np.zeros(len(W)))
+        if not hb.any() and not hd.any():
+            ref_w = np.ones(len(W))          # no face/hand bones (first-person hand): the whole skin is the reference
         for mi, m in enumerate(st['mats']):
             if m is None or not is_skin_material(m.name) or minfo[m.name]['image'] is None:
                 continue
@@ -691,6 +694,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
             # geometry: stretch
             ln = np.linalg.norm(cur[edges_all[:, 0]] - cur[edges_all[:, 1]], axis=1)
             ratio = np.where(e_ok, ln / np.maximum(rest_len, 1e-9), 1)
+            ratio = np.where(ln > STRETCH_MIN_LEN, ratio, np.minimum(ratio, 1.0))   # short edges cannot spike visibly
             ratio_vis = ratio[ecat_all < 2]                 # skin + cloth edges (props/hidden excluded)
             FR['stretch_max'] = round(float(ratio_vis.max()) if len(ratio_vis) else 1, 3)
             FR['stretch_n_warn'] = int((ratio_vis > STRETCH_WARN).sum())
@@ -866,7 +870,9 @@ def anatomy_static(arm, mine, rest, minfo, R):
                 if m is not None and np.isin(st['tri'][st['tmat'] == mi], vi).any():
                     fm.add(m.name)
             vals, cnts = np.unique(dom[vi], return_counts=True)
-            I = dict(obj=ob.name, n=int(len(vi)), mats=sorted(fm), skin=bool(vskin[vi].any()), bone=str(vals[cnts.argmax()]),
+            tri_i = st['tri'][np.isin(st['tri'][:, 0], vi)]
+            fn = np.cross(co[tri_i[:, 1]] - co[tri_i[:, 0]], co[tri_i[:, 2]] - co[tri_i[:, 0]]).sum(0) if len(tri_i) else np.zeros(3)
+            I = dict(obj=ob.name, n=int(len(vi)), normal=norm(fn), mats=sorted(fm), skin=bool(vskin[vi].any()), bone=str(vals[cnts.argmax()]),
                      centroid=[round(float(x), 4) for x in co[vi].mean(0)], ext=[round(float(x), 4) for x in np.ptp(co[vi], 0)])
             A['islands'].append(I)
             A['island_names'].append(f"{ob.name}#{i}:{'/'.join(sorted(fm))[:40]}:{I['bone']}")
@@ -964,6 +970,8 @@ def anatomy_static(arm, mine, rest, minfo, R):
     for i, a in enumerate(A['islands']):
         for b in A['islands'][i + 1:]:
             if a['n'] == b['n'] and a['n'] > 8 and np.allclose(a['centroid'], b['centroid'], atol=1e-3) and np.allclose(a['ext'], b['ext'], atol=1e-3):
+                if a['normal'] @ b['normal'] < -.5:
+                    continue                     # front/back pair of a double-sided card: intentional
                 A['fails'].append(f"duplicated island {a['obj']}:{a['bone']} ({a['n']} verts)")
     R['fails'] += ['anatomy: ' + f for f in A['fails']]
     R['warns'] += ['anatomy: ' + w for w in A['warns']]

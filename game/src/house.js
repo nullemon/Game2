@@ -27,7 +27,7 @@ function steelLathe(prof,seg=32){
   const g=new T.LatheGeometry(prof.map(([r,y])=>new T.Vector2(r,y)),seg);g.computeVertexNormals();
   const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(p.count*3),H=Math.max(...prof.map(q=>q[1]))||1;
   for(let i=0;i<p.count;i++){const ny=n.getY(i),side=1-Math.abs(ny),t=p.getY(i)/H,a=Math.atan2(p.getZ(i),p.getX(i));
-    let k=.50+.30*ny+side*(.34*Math.exp(-((t-.62)/.10)**2)-.16*Math.exp(-((t-.30)/.14)**2))+.05*Math.cos(a*2);
+    let k=.50+.30*ny+side*(.34*Math.exp(-(((t-.62)/.10)**2))-.16*Math.exp(-(((t-.30)/.14)**2)))+.05*Math.cos(a*2);
     k=Math.min(.98,Math.max(.16,k));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}
   g.setAttribute('color',new T.BufferAttribute(c,3));g.deleteAttribute('uv');return g;}
 /* Indian steel tumbler (rolled rim, two turned grooves, open top), thali with a raised rim, a spoon */

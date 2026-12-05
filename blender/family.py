@@ -229,7 +229,13 @@ def girl_skin_texture(h, rig, size, tone, name, y_top, kurti=(.30, .55, .60), le
     ank = rig.head['foot_l'][1] + .35
     hip = rig.head['pelvis'][1] + .2
     lg = smoothstep(ank - .05, ank + .05, py) * smoothstep(hip + .1, hip - .1, py)
+    # not on the arms/hands: in the A-pose rest the hands hang at thigh height and used to get striped legging
+    # paint on the fingers (found by blender/checks/character_audit.py)
     aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
+    fids = h.body_faces
+    A_, _ = raster([h.base['faces'][i] for i in fids], [h.base['fuv'][i] for i in fids], h.base['vt'],
+                   np.stack([aw, np.zeros_like(aw), np.zeros_like(aw)], 1), size)
+    lg = lg * smoothstep(.45, .2, blur(A_[..., 0], 2))
     lc = s2l(np.array(legging, np.float32)) * (.9 + .15 * n)[..., None]
     ring = (np.sin((py - ank) * 26) * .5 + .5) * smoothstep(ank + 2.2, ank + .2, py)
     lc = lc * (1 - .25 * ring[..., None])

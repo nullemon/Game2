@@ -75,7 +75,7 @@ uniform vec4 uDay, uDayVc, uCar; uniform vec2 uDayK; uniform float uDA;`)
   /* power off inside: whatever light the surface has (OFF bake = moon through windows) becomes faint, desaturated, cold */
   float offK = (1.0 - uPow) * inH * (1.0 - uPw) * (1.0 - uNoOff);
   vec3 base = outgoingLight * dk;
-  /* the drive by day: grey monsoon daylight over the night bake (outdoors only; softer inside the car) */
+  /* the drive by day: grey monsoon daylight over the night bake (outdoors; the cabin keeps its bake + a softer sky term) */
   float dayO = uDay.w * (1.0 - inH);
   if (dayO > .001) {
     vec2 cd = vDynW.xz - uCar.xy;
@@ -83,12 +83,12 @@ uniform vec4 uDay, uDayVc, uCar; uniform vec2 uDayK; uniform float uDA;`)
     float inCar = step(abs(clx), .99) * step(-1.42, clz) * step(clz, 1.75) * step(vDynW.y, 2.3);
 #if defined( USE_COLOR ) && defined( USE_MAP )
     /* textured vertex-lit (trees, poles, the car's small parts): the albedo is map x colour / (vc_scale x gain) = uDA */
-    if (uDA > 0.0) base = base * mix(1.0, uDayK.x, dayO) + clamp(sampledDiffuseColor.rgb * diffuse * uDA, 0.0, 1.0) * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
+    if (uDA > 0.0) base = base * mix(1.0, mix(uDayK.x, 1.0, inCar), dayO) + clamp(sampledDiffuseColor.rgb * diffuse * uDA, 0.0, 1.0) * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
     else base *= mix(vec3(1.0), uDayVc.rgb * mix(1.0, uDayVc.w, inCar), dayO);
 #elif defined( USE_COLOR )
     base *= mix(vec3(1.0), uDayVc.rgb * mix(1.0, uDayVc.w, inCar), dayO);
 #else
-    base = base * mix(1.0, uDayK.x, dayO) + alb * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
+    base = base * mix(1.0, mix(uDayK.x, 1.0, inCar), dayO) + alb * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
 #endif
   }
   float lum = dot(base, vec3(.3, .59, .11));
