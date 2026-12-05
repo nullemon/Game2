@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Editor</title>
+<style>
+  :root { --bg:#16171b; --panel:#1f2026; --line:#2e3038; --text:#e6e6ea; --dim:#9a9caa; --acc:#e2453c; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.4 system-ui, sans-serif; overflow:hidden; }
+  #app { display:grid; grid-template-columns: 240px 1fr 260px; grid-template-rows: 40px 1fr; height:100%; }
+  header { grid-column: 1 / 4; display:flex; gap:6px; align-items:center; padding:0 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header .title { font-weight:600; margin-right:12px; }
+  button, label.btn { background:#2a2c34; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
+  button:hover, label.btn:hover { border-color:#4a4d58; }
+  button.on { background:var(--acc); border-color:var(--acc); }
+  .sep { width:1px; height:22px; background:var(--line); margin:0 4px; }
+  aside { background:var(--panel); overflow:auto; padding:10px; }
+  aside.left { border-right:1px solid var(--line); }
+  aside.right { border-left:1px solid var(--line); }
+  h3 { margin:6px 0 8px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); }
+  #tree .row { display:flex; align-items:center; gap:6px; padding:3px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  #tree .row:hover { background:#272931; }
+  #tree .row.sel { background:#3a2326; outline:1px solid var(--acc); }
+  #tree .row .name { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  #tree .eye { opacity:.8; width:18px; text-align:center; }
+  #tree .hidden .name { opacity:.4; }
+  #view { position:relative; }
+  #view canvas { display:block; }
+  #drop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:15px; pointer-events:none; text-align:center; }
+  .field { display:grid; grid-template-columns: 90px 1fr 40px; gap:6px; align-items:center; margin:6px 0; }
+  .field input[type=range] { width:100%; }
+  .field input[type=color] { width:100%; height:24px; border:none; background:none; }
+  .field .v { color:var(--dim); text-align:right; font-variant-numeric: tabular-nums; }
+  .grid3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px; }
+  .grid3 input { width:100%; background:#14151a; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px; }
+  .muted { color:var(--dim); }
+  #status { margin-left:auto; color:var(--dim); }
+  .stack { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="title">Model Editor</span>
+    <label class="btn">Open…<input id="file" type="file" hidden multiple accept=".glb,.gltf,.obj,.fbx,.stl,.bin,.png,.jpg,.jpeg"></label>
+    <button id="export">Export GLB</button>
+    <span class="sep"></span>
+    <button id="mSelect" class="on" title="Q">Select</button>
+    <button id="mMove" title="W">Move</button>
+    <button id="mRotate" title="E">Rotate</button>
+    <button id="mScale" title="R">Scale</button>
+    <span class="sep"></span>
+    <button id="undo" title="Ctrl+Z">Undo</button>
+    <button id="redo" title="Ctrl+Shift+Z">Redo</button>
+    <span class="sep"></span>
+    <button id="frame" title="F">Frame</button>
+    <button id="wire">Wireframe</button>
+    <span id="status">Drop a .glb / .gltf / .obj / .fbx / .stl file</span>
+  </header>
+
+  <aside class="left">
+    <h3>Scene</h3>
+    <div id="tree" class="muted">Nothing loaded.</div>
+  </aside>
+
+  <div id="view"><div id="drop">Drag &amp; drop a 3D file here<br><span style="font-size:12px">GLB · GLTF · OBJ · FBX · STL</span></div></div>
+
+  <aside class="right">
+    <h3>Selection</h3>
+    <div id="props" class="muted">Click a part in the viewport or the scene list.</div>
+    <h3 style="margin-top:18px">View</h3>
+    <div class="field"><span>Light</span><input id="exposure" type="range" min="0.2" max="2.5" step="0.05" value="1"><span class="v" id="exposureV">1.00</span></div>
+    <div class="field"><span>Background</span><input id="bg" type="color" value="#16171b"><span></span></div>
+    <div class="stack"><button id="gridToggle" class="on">Grid</button></div>
+    <p class="muted" style="font-size:12px;margin-top:14px">
+      Keys: Q select · W move · E rotate · R scale · F frame · H hide · Del delete · Ctrl+D duplicate · Ctrl+Z undo.
+    </p>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view');
+
+// ---------- renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+view.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#16171b');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(2, 4, 3); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); scene.add(key);
+const grid = new THREE.GridHelper(10, 20, 0x444444, 0x2a2a2a); scene.add(grid);
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 1000);
+camera.position.set(0, 1.4, 4);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 1, 0); orbit.enableDamping = true;
+
+const gizmo = new TransformControls(camera, renderer.domElement);
+gizmo.addEventListener('dragging-changed', e => {
+  orbit.enabled = !e.value;
+  if (e.value) dragStart = snapshotTransform(selected);
+  else if (dragStart && selected) pushUndo(transformCommand(selected, dragStart, snapshotTransform(selected)));
+});
+gizmo.addEventListener('objectChange', () => renderProps(false));
+scene.add(gizmo.getHelper ? gizmo.getHelper() : gizmo);
+
+const root = new THREE.Group(); root.name = 'Scene'; scene.add(root);
+let selected = null, dragStart = null, mode = 'select', wire = false;
+
+function resize() {
+  const r = view.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  renderer.domElement.style.width = r.width + 'px'; renderer.domElement.style.height = r.height + 'px';
+  camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+
+// ---------- undo / redo
+const undoStack = [], redoStack = [];
+function pushUndo(cmd) { undoStack.push(cmd); redoStack.length = 0; }
+function undo() { const c = undoStack.pop(); if (c) { c.undo(); redoStack.push(c); refresh(); } }
+function redo() { const c = redoStack.pop(); if (c) { c.redo(); undoStack.push(c); refresh(); } }
+function snapshotTransform(o) { return o && { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }; }
+function applyTransform(o, t) { o.position.copy(t.p); o.quaternion.copy(t.q); o.scale.copy(t.s); }
+function transformCommand(o, a, b) { return { undo: () => applyTransform(o, a), redo: () => applyTransform(o, b) }; }
+function propCommand(apply, before, after) { return { undo: () => apply(before), redo: () => apply(after) }; }
+
+// ---------- loading
+const loadingManager = new THREE.LoadingManager();
+function loadFiles(files) {
+  const map = new Map([...files].map(f => [f.name, URL.createObjectURL(f)]));
+  loadingManager.setURLModifier(url => { const n = decodeURIComponent(url.split('/').pop()); return map.get(n) || url; });
+  const main = [...files].find(f => /\.(glb|gltf|obj|fbx|stl)$/i.test(f.name));
+  if (!main) return status('No 3D file in selection');
+  const url = map.get(main.name), ext = main.name.split('.').pop().toLowerCase();
+  status('Loading ' + main.name + '…');
+  const done = obj => {
+    obj.name = obj.name || main.name;
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+    root.add(obj);
+    pushUndo({ undo: () => root.remove(obj), redo: () => root.add(obj) });
+    frame(obj); refresh(); status('Loaded ' + main.name);
+    $('drop').style.display = 'none';
+  };
+  const fail = e => { console.error(e); status('Could not load ' + main.name); };
+  if (ext === 'glb' || ext === 'gltf') new GLTFLoader(loadingManager).load(url, g => done(g.scene), undefined, fail);
+  else if (ext === 'obj') new OBJLoader(loadingManager).load(url, done, undefined, fail);
+  else if (ext === 'fbx') new FBXLoader(loadingManager).load(url, done, undefined, fail);
+  else if (ext === 'stl') new STLLoader(loadingManager).load(url, geo => {
+    geo.computeVertexNormals();
+    done(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: .6 })));
+  }, undefined, fail);
+}
+$('file').onchange = e => loadFiles(e.target.files);
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
+
+// ---------- export
+$('export').onclick = () => {
+  gizmo.detach();
+  new GLTFExporter().parse(root, buf => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
+    a.download = 'edited.glb'; a.click();
+    status('Exported edited.glb');
+    if (selected && mode !== 'select') gizmo.attach(selected);
+  }, e => { console.error(e); status('Export failed'); }, { binary: true, onlyVisible: true });
+};
+
+// ---------- selection
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || gizmo.dragging) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(root, true).find(h => h.object.visible && h.object.isMesh);
+  select(hit ? hit.object : null);
+});
+let selBox = null;
+function select(o) {
+  selected = o;
+  if (selBox) { scene.remove(selBox); selBox.dispose?.(); selBox = null; }
+  if (o) { selBox = new THREE.BoxHelper(o, 0xe2453c); scene.add(selBox); }
+  if (o && mode !== 'select') gizmo.attach(o); else gizmo.detach();
+  refresh();
+}
+function setMode(m) {
+  mode = m;
+  for (const [id, mm] of [['mSelect', 'select'], ['mMove', 'translate'], ['mRotate', 'rotate'], ['mScale', 'scale']]) $(id).classList.toggle('on', m === mm);
+  if (m === 'select') gizmo.detach(); else { gizmo.setMode(m); if (selected) gizmo.attach(selected); }
+}
+$('mSelect').onclick = () => setMode('select'); $('mMove').onclick = () => setMode('translate');
+$('mRotate').onclick = () => setMode('rotate'); $('mScale').onclick = () => setMode('scale');
+
+// ---------- operations
+function frame(o = selected || root) {
+  const box = new THREE.Box3().setFromObject(o); if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+  const dir = camera.position.clone().sub(orbit.target).normalize();
+  const dist = (size / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15;
+  orbit.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist);
+  camera.near = size / 1000; camera.far = size * 100; camera.updateProjectionMatrix();
+}
+function toggleHide(o = selected) {
+  if (!o) return; const v = o.visible;
+  const apply = x => { o.visible = x; }; apply(!v); pushUndo(propCommand(apply, v, !v)); refresh();
+}
+function remove(o = selected) {
+  if (!o) return; const parent = o.parent, idx = parent.children.indexOf(o);
+  parent.remove(o); select(null);
+  pushUndo({ undo: () => { parent.children.splice(idx, 0, o); o.parent = parent; }, redo: () => parent.remove(o) });
+  refresh();
+}
+function duplicate(o = selected) {
+  if (!o) return; const c = o.clone();
+  if (c.isMesh) c.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+  c.name = o.name + ' copy'; c.position.x += 0.1; o.parent.add(c);
+  pushUndo({ undo: () => c.parent.remove(c), redo: () => o.parent.add(c) });
+  select(c);
+}
+$('undo').onclick = undo; $('redo').onclick = redo; $('frame').onclick = () => frame();
+$('wire').onclick = () => {
+  wire = !wire; $('wire').classList.toggle('on', wire);
+  root.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => m.wireframe = wire); });
+};
+$('gridToggle').onclick = () => { grid.visible = !grid.visible; $('gridToggle').classList.toggle('on', grid.visible); };
+$('exposure').oninput = e => { renderer.toneMappingExposure = +e.target.value; $('exposureV').textContent = (+e.target.value).toFixed(2); };
+$('bg').oninput = e => scene.background.set(e.target.value);
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicate(); }
+  else if (k === 'q') setMode('select'); else if (k === 'w') setMode('translate');
+  else if (k === 'e') setMode('rotate'); else if (k === 'r') setMode('scale');
+  else if (k === 'f') frame(); else if (k === 'h') toggleHide();
+  else if (k === 'delete' || k === 'backspace') remove();
+  else if (k === 'escape') select(null);
+});
+
+// ---------- UI: scene tree
+function refresh() { renderTree(); renderProps(true); if (selBox) selBox.update(); }
+function renderTree() {
+  const tree = $('tree'); tree.innerHTML = '';
+  if (!root.children.length) { tree.textContent = 'Nothing loaded.'; tree.className = 'muted'; return; }
+  tree.className = '';
+  const walk = (o, depth) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (o === selected ? ' sel' : '') + (o.visible ? '' : ' hidden');
+    row.style.paddingLeft = 6 + depth * 12 + 'px';
+    const eye = document.createElement('span'); eye.className = 'eye'; eye.textContent = o.visible ? '👁' : '–';
+    eye.onclick = ev => { ev.stopPropagation(); toggleHide(o); };
+    const name = document.createElement('span'); name.className = 'name';
+    name.textContent = (o.isMesh ? '▣ ' : '▸ ') + (o.name || o.type);
+    row.append(eye, name); row.onclick = () => select(o);
+    tree.appendChild(row);
+    o.children.forEach(c => walk(c, depth + 1));
+  };
+  root.children.forEach(c => walk(c, 0));
+}
+
+// ---------- UI: properties
+function renderProps(full) {
+  const p = $('props');
+  if (!selected) { p.className = 'muted'; p.textContent = 'Click a part in the viewport or the scene list.'; return; }
+  if (!full && p.dataset.for === selected.uuid) { syncTransformInputs(); return; }
+  p.className = ''; p.dataset.for = selected.uuid; p.innerHTML = '';
+  const o = selected;
+  const nameIn = Object.assign(document.createElement('input'), { value: o.name, style: 'width:100%;margin-bottom:8px;background:#14151a;color:inherit;border:1px solid #2e3038;border-radius:4px;padding:4px' });
+  nameIn.onchange = () => { o.name = nameIn.value; renderTree(); };
+  p.append(nameIn);
+  for (const [label, prop] of [['Position', 'position'], ['Rotation°', 'rotation'], ['Scale', 'scale']]) {
+    const wrap = document.createElement('div'); wrap.style.margin = '6px 0';
+    wrap.innerHTML = `<div class="muted" style="font-size:12px">${label}</div>`;
+    const g = document.createElement('div'); g.className = 'grid3';
+    for (const ax of ['x', 'y', 'z']) {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = prop === 'rotation' ? 1 : 0.01;
+      inp.dataset.prop = prop; inp.dataset.ax = ax;
+      inp.onchange = () => {
+        const before = snapshotTransform(o);
+        const v = +inp.value; o[prop][ax] = prop === 'rotation' ? THREE.MathUtils.degToRad(v) : v;
+        pushUndo(transformCommand(o, before, snapshotTransform(o))); selBox?.update();
+      };
+      g.append(inp);
+    }
+    wrap.append(g); p.append(wrap);
+  }
+  syncTransformInputs();
+  const btns = document.createElement('div'); btns.className = 'stack';
+  for (const [t, fn] of [['Hide', () => toggleHide()], ['Duplicate', () => duplicate()], ['Delete', () => remove()], ['Frame', () => frame()]]) {
+    const b = document.createElement('button'); b.textContent = t; b.onclick = fn; btns.append(b);
+  }
+  p.append(btns);
+  if (o.isMesh) {
+    const mats = [].concat(o.material);
+    mats.forEach((m, i) => {
+      const h = document.createElement('h3'); h.style.marginTop = '14px';
+      h.textContent = 'Material' + (mats.length > 1 ? ' ' + (i + 1) : '') + (m.name ? ' · ' + m.name : ''); p.append(h);
+      const slider = (label, key, min, max, step) => {
+        if (!(key in m)) return;
+        const f = document.createElement('div'); f.className = 'field';
+        f.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><span class="v"></span>`;
+        const inp = f.querySelector('input'), v = f.querySelector('.v');
+        inp.value = m[key]; v.textContent = (+m[key]).toFixed(2);
+        let before;
+        inp.onpointerdown = () => before = m[key];
+        inp.oninput = () => { m[key] = +inp.value; v.textContent = (+inp.value).toFixed(2); if (key === 'opacity') m.transparent = m.opacity < 1; m.needsUpdate = true; };
+        inp.onchange = () => { const after = m[key]; const apply = x => { m[key] = x; m.needsUpdate = true; }; pushUndo(propCommand(apply, before ?? after, after)); };
+        p.append(f);
+      };
+      if (m.color) {
+        const f = document.createElement('div'); f.className = 'field';
+        f.innerHTML = `<span>Color tint</span><input type="color"><span></span>`;
+        const inp = f.querySelector('input'); inp.value = '#' + m.color.getHexString();
+        let before;
+        inp.onfocus = () => before = m.color.getHex();
+        inp.oninput = () => m.color.set(inp.value);
+        inp.onchange = () => { const after = m.color.getHex(); pushUndo(propCommand(x => m.color.setHex(x), before ?? after, after)); };
+        p.append(f);
+      }
+      slider('Roughness', 'roughness', 0, 1, 0.01);
+      slider('Metalness', 'metalness', 0, 1, 0.01);
+      slider('Opacity', 'opacity', 0, 1, 0.01);
+      const tex = document.createElement('label'); tex.className = 'btn'; tex.style.display = 'inline-block'; tex.style.marginTop = '4px';
+      tex.textContent = 'Replace texture…';
+      const fi = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+      fi.onchange = () => {
+        const f = fi.files[0]; if (!f) return;
+        new THREE.TextureLoader().load(URL.createObjectURL(f), t => {
+          t.colorSpace = THREE.SRGBColorSpace; t.flipY = m.map ? m.map.flipY : false;
+          const before = m.map; const apply = x => { m.map = x; m.needsUpdate = true; };
+          apply(t); pushUndo(propCommand(apply, before, t)); status('Texture replaced');
+        });
+      };
+      tex.append(fi); p.append(tex);
+      if (m.map?.image) {
+        const dl = document.createElement('button'); dl.textContent = 'Download texture'; dl.style.marginLeft = '6px';
+        dl.onclick = () => {
+          const img = m.map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+          c.getContext('2d').drawImage(img, 0, 0);
+          c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (m.name || 'texture') + '.png'; a.click(); });
+        };
+        p.append(dl);
+      }
+    });
+    const geo = o.geometry;
+    const info = document.createElement('p'); info.className = 'muted'; info.style.fontSize = '12px';
+    info.textContent = `${geo.attributes.position.count.toLocaleString()} vertices · ${((geo.index ? geo.index.count : geo.attributes.position.count) / 3).toLocaleString()} triangles`;
+    p.append(info);
+  }
+}
+function syncTransformInputs() {
+  document.querySelectorAll('#props .grid3 input').forEach(inp => {
+    if (document.activeElement === inp) return;
+    const v = selected[inp.dataset.prop][inp.dataset.ax];
+    inp.value = inp.dataset.prop === 'rotation' ? THREE.MathUtils.radToDeg(v).toFixed(1) : (+v).toFixed(3);
+  });
+}
+function status(t) { $('status').textContent = t; }
+
+// open a model passed as ?model=URL (handy for testing / sharing)
+const qm = new URLSearchParams(location.search).get('model');
+if (qm) fetch(qm).then(r => r.blob()).then(b => loadFiles([new File([b], qm.split('/').pop())]));
+window.__editor = { root, select, setMode, remove, toggleHide, duplicate, undo, redo, scene };
+</script>
+</body>
+</html>
