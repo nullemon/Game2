@@ -455,8 +455,18 @@ def family_clips(ctx, p, skip=()):
             ad = nrm(np.array([-sx * 1.0, 0, .12 if s == 'l' else -.05]))
             ah = math.sqrt(max(b_ ** 2 - (ay - ky) ** 2, .01))
             ank = knee + np.array([ad[0] * ah, ay - ky, ad[2] * ah])
-            fR = rotm(Y, -sx * 1.45) @ rotm(Z, sx * .85) @ st.footR[s]
+            # (the right foot lies over the left shin: a little less roll, or its ankle skin stretched > x3 on the
+            # longer-legged cousin2 -- checks/character_audit.py)
+            fR = rotm(Y, -sx * 1.45) @ rotm(Z, sx * (.85 if s == 'l' else .65)) @ st.footR[s]
             ik_leg_pole(rig, s, ank, fR, knee - (H + ank) / 2)
+            if s == 'r':
+                # less pointed (dorsiflex about the ankle hinge): the fully pointed right foot stretched the front-of-
+                # ankle skin > x3 on the longer-legged cousin2 (checks/character_audit.py)
+                rig.fk()
+                kn_, an_, bl_ = rig.gpos('calf_r'), rig.gpos('foot_r'), rig.gpos('ball_r')
+                hinge = np.cross(nrm(an_ - kn_), nrm(bl_ - an_))
+                if np.linalg.norm(hinge) > 1e-6:
+                    rig.set_world('foot_r', rotm(nrm(hinge), .6) @ fR)
 
     def floor_base(rig):
         if 'floor' not in K.cache:

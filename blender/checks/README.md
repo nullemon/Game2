@@ -75,11 +75,14 @@ The material whose name contains `_skin_` is treated as skin. Everything else is
 ### Explicit allowances (all in the constants at the top of the script)
 
 - `GAP_MAX_CM2` / `GAP_ANGLE`: the side-waist saree gap, for kind `fs` only. Since the choli fix there is no bare midriff left, so this allowance is now unused and only a safety margin.
-- `MOUTH_ALLOW_M`: for the ghost only. Stretched lips in its deliberately over-wide scream (`watcher_face_close`) are reported as a WARN.
+- `MOUTH_JAW_W`: for the ghost only. Stretched skin edges that have a jaw-skinned vertex, i.e. the lips in its deliberately over-wide scream (`watcher_face_close`) are reported as a WARN.
+- `SHOULDER_ARM_W`: skin at the shoulder joint, skinned at least 40% to the upper arm, counts as arm. This is the deltoid seen inside a raised short sleeve. The chest is labelled from the spine capsules and is not affected.
 - `NECK_FRONT` / `NECK_SIDE`: a normal round neckline (12 cm at the front, 7 cm at the sides and back, below the base of the neck).
 
 ### Limits
 
 - The skin/cloth split is based on colour, using the character's own face and finger texels. Cloth painted in a skin-like colour on the skin texture would read as skin, and a skin tone outside the reference range would read as cloth. Check `texclass_*.png` whenever a skin texture changes.
+- Skin areas thinner than about w/512 texels in the texture, a few mm on the body, are treated as paint detail (morphological opening). A gap that thin cannot be seen at game distances.
+- Poke-through only counts skin surrounded by a separate garment mesh. Skin showing through a gap in cloth painted on the skin texture is caught by the torso and groin zones instead.
 - Stretched cloth is only a WARN, because sitting and cross-legged poses stretch cloth a lot without showing anything.
 - The metrics are not the final word. Always look through the `*_look.png` sheets too.

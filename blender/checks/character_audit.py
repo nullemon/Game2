@@ -11,7 +11,7 @@ materials are invisible from behind, alpha cards are clipped at 0.5.
 ID pass (Combined, pure emission, no lighting):
   red   = SKIN: a texel of a skin material (name contains '_skin_') whose colour matches that character's own skin.
           The reference skin colours are sampled from the texels under the face and fingers (luminance/chroma
-          histogram, near-neutral texels dropped, speckle-filled), so clothing painted onto the skin texture (choli, kurti yoke, leggings, the
+          histogram, near-neutral texels dropped, thin lines opened away, speckle-filled), so clothing painted onto the skin texture (choli, kurti yoke, leggings, the
           ghost's gown top) counts as cloth, not skin.
   green = cloth painted on a skin texture;  blue = every other material (clothes, hair, eyes, jewellery, props).
 Per pixel the Cycles Position pass gives the world point; it is labelled with the nearest bone capsule (torso, pelvis,
@@ -39,7 +39,7 @@ ANATOMY (geometry, from the glb itself):
     STRETCH_MIN_LEN) lie under >= STRETCH_VIS_PX rendered pixels that read as SKIN; stretched cloth (incl. cloth
     painted on the skin texture) is a cosmetic WARN
   * silhouette: extra disconnected silhouette pieces per view (WARN; cross-checked with the geometric test)
-  * clipping: small skin blobs fully enclosed by cloth on upper arm/pelvis/thigh/calf that are nearer the camera
+  * clipping: small skin blobs fully enclosed by a garment MESH on upper arm/pelvis/thigh/calf, nearer the camera
     than the surrounding cloth by 4 mm .. 3 cm (skin poking through clothes); hands/feet/forearms, and limbs far in
     front of the cloth, are excluded
 Writes <out>/report.json, <out>/<file>_<tier>/<person>_{id,look,views}.png contact sheets, labels/fail images.
@@ -73,7 +73,8 @@ TARGETS = {
 MIN_AREA_CM2 = 2.0          # forbidden skin area (projected, per view) above this FAILs (~4 px at 224 px)
 GAP_MAX_CM2 = 60.0          # saree side-waist gap allowance per view (both sides together)
 NECK_FRONT, NECK_SIDE = .12, .07   # neckline allowance below neck_01 head (m, for a 0.5 m torso)
-MOUTH_ALLOW_M = 0.06        # ghost only: stretched skin this close to the jaw bone (the scream) is a WARN
+MOUTH_JAW_W = 0.05          # ghost only: stretched skin edges with a jaw-skinned vertex (the scream) are a WARN
+SHOULDER_ARM_W = 0.4        # skin nearest the clavicle ('shoulder') capsule with this much arm/neck weight = arm
 POKE_MAX_DEPTH = 0.03       # m: skin poking through cloth sits within this of the cloth surface
 GAP_ANGLE = 40.0            # deg from the pure side direction
 STRETCH_FAIL = 3.0          # posed/bind edge length ratio
@@ -442,13 +443,19 @@ def classify_skin_textures(meshes, minfo, outdir):
                     dil |= np.roll(np.roll(np.roll(keep, dx, 0), dy, 1), dz, 2)
         qb = binq(px)
         skin = dil[qb]
-        # thin-line removal: a 1-2 texel line (~1 mm on the body) of skin-coloured texels, e.g. the darkened stitch line
-        # of a maroon blouse hem on a dark skin tone, is paint detail, not skin (real skin areas are large UV blobs)
-        r0 = max(1, w // 1024)
+        # thin-line removal: a line up to ~w/512 texels wide (a few mm on the body) of skin-coloured texels, e.g. the
+        # darkened stitch line of a maroon blouse hem on a dark skin tone, is paint detail, not skin (real skin areas,
+        # fingers included, are >= 30 texels wide at 2048)
+        # = morphological opening (erode, then dilate) with a (2*r0+1)^2 box: shapes thinner than that vanish, every
+        # larger skin region comes back exactly
+        r0 = max(1, w // 512)
         k0 = 2 * r0 + 1
-        c0 = np.pad(skin.astype(np.float32), ((r0 + 1, r0), (r0 + 1, r0)), mode='edge').cumsum(0).cumsum(1)
-        b0 = (c0[k0:, k0:] - c0[:-k0, k0:] - c0[k0:, :-k0] + c0[:-k0, :-k0]) / (k0 * k0)
-        skin = skin & (b0[:h, :w] >= .45)
+
+        def boxfrac(m):
+            c0 = np.pad(m.astype(np.float32), ((r0 + 1, r0), (r0 + 1, r0)), mode='edge').cumsum(0).cumsum(1)
+            return ((c0[k0:, k0:] - c0[:-k0, k0:] - c0[k0:, :-k0] + c0[:-k0, :-k0]) / (k0 * k0))[:h, :w]
+        er = boxfrac(skin) > .999
+        skin = skin & (boxfrac(er) > 1e-6)
         # speckle fill (biased toward skin, the safe side): a texel is skin when >= 35 % of its neighbourhood is, so
         # darker knee/elbow/areola texels inside skin areas are not lost; painted cloth areas (~0 %) stay cloth
         r_ = max(2, w // 256)
@@ -704,6 +711,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
     isl_cat = np.full(isl_all.max() + 1, 2)
     np.minimum.at(isl_cat, isl_all, vcat_all)          # 0 skin, 1 clothes/hair/eyes/jewellery, 2 props
     vbone_all = np.concatenate([np.array(gn)[W.argmax(1)] if len(gn) else np.array(['?'] * st['nv']) for (ob, st, W, gn) in mine])
+    jaww_all = np.concatenate([W[:, list(gn).index('jaw')] if 'jaw' in gn else np.zeros(st['nv']) for (ob, st, W, gn) in mine])
     edges_all = np.concatenate(edges_all)
     ecat_all = np.concatenate(ecat_all)
     rest_len = np.linalg.norm(allv[edges_all[:, 0]] - allv[edges_all[:, 1]], axis=1)
@@ -751,15 +759,11 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
             # sample points along the over-stretched edges; visibility is decided from the renders below
             spts_c = {}
             ecat_f = ecat_all
-            if R['kind'] == 'ghost' and 'jaw' in B:
-                # explicit allowance, ghost only: the scream (jaw opened far too wide, by design) stretches the lips;
-                # skin edges within MOUTH_ALLOW_M of the jaw bone count with the cosmetic (WARN) category
-                ja, jb = B['jaw']
-                mid = (cur[edges_all[:, 0]] + cur[edges_all[:, 1]]) / 2
-                ab = jb - ja
-                tj = np.clip((mid - ja) @ ab / max(ab @ ab, 1e-12), 0, 1)
-                dj = np.linalg.norm(mid - (ja + tj[:, None] * ab), axis=1)
-                ecat_f = np.where((ecat_all == 0) & (dj < MOUTH_ALLOW_M * k), 3, ecat_all)
+            if R['kind'] == 'ghost':
+                # explicit allowance, ghost only: the scream (jaw opened far too wide, by design) stretches the lips.
+                # Skin edges with a jaw-skinned vertex (stretched BY the jaw opening) count as 'mouth' (WARN)
+                jaw_e = (jaww_all[edges_all[:, 0]] > MOUTH_JAW_W) | (jaww_all[edges_all[:, 1]] > MOUTH_JAW_W)
+                ecat_f = np.where((ecat_all == 0) & jaw_e, 3, ecat_all)
             for cat, cname_ in ((0, 'skin'), (1, 'cloth'), (3, 'mouth')):
                 bad_e = np.nonzero((ecat_f == cat) & (ratio > STRETCH_FAIL))[0]
                 FR[f'stretch_n_{cname_}'] = int(len(bad_e))
@@ -797,6 +801,8 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     ys, xs = np.nonzero(skin)
                     Z = body.zones(pos[ys, xs].astype(np.float64), kind)
                     limb = pw[ys, xs, 0] > .5           # skinned to arm/hand/head/neck/lower leg: never a zone
+                    # the shoulder joint (deltoid: half upper arm, half clavicle) is arm, not torso
+                    limb |= (Z['names'] == 'shoulder') & (pw[ys, xs, 0] >= SHOULDER_ARM_W)
                     for zn in ('torso', 'chest', 'groin', 'gap'):
                         Z[zn] = Z[zn] & ~limb
                     for zn in ('torso', 'chest', 'groin', 'gap'):
@@ -806,7 +812,8 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     gapm[ys[Z['gap']], xs[Z['gap']]] = True
                     lab_img = (ys, xs, Z['names'])
                     # clipping: small enclosed skin blobs on limbs
-                    V['poke'], pokem = poke_through(skin, fg, ys, xs, Z['names'], pa, pos @ dirs[vn], pw[..., 1])
+                    garment = fg & (rgba[..., 2] > .5) & (rgba[..., 0] < .5) & (rgba[..., 1] < .5)   # OTHER_BLUE meshes
+                    V['poke'], pokem = poke_through(skin, fg, ys, xs, Z['names'], pa, pos @ dirs[vn], pw[..., 1], garment)
                     gapm |= False
                     if V['poke']:
                         forb_p = pokem
@@ -872,7 +879,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
     return R
 
 
-def poke_through(skin, fg, ys, xs, names, pa, depth, armw):
+def poke_through(skin, fg, ys, xs, names, pa, depth, armw, garment):
     """skin blobs (>= POKE_MIN_PX) whose whole outline is foreground non-skin (cloth) AND which lie in front of that
     cloth (nearer the camera: skin pushed out through the garment, not skin seen through an opening) = clipping.
     Arms/hands in front of the body are excluded."""
@@ -900,7 +907,9 @@ def poke_through(skin, fg, ys, xs, names, pa, depth, armw):
         dd = np.median(depth[m]) - np.median(depth[ring])
         # through the cloth surface: a little in front of it (4 mm .. 3 cm). Much further in front = a limb in front
         # of the garment (e.g. a raised knee below the shorts seen from above), not clipping
-        if (fg[ring] & ~skin[ring]).mean() > .97 and .004 < dd < POKE_MAX_DEPTH:
+        # the ring must be a real garment mesh: skin cannot poke through its own surface, and a skin speck inside
+        # skin-mesh texels that merely classify as cloth (dark knee texels, painted cloth) is not clipping
+        if garment[ring].mean() > .97 and .004 < dd < POKE_MAX_DEPTH:
             vals, cnts = np.unique(names[sel], return_counts=True)
             out.append(dict(px=sz, cm2=round(sz * pa, 2), part=str(vals[cnts.argmax()])))
             pm |= m
@@ -1116,7 +1125,7 @@ def summarize_clip(C, kind, k, R):
         warns.append(f"slightly visible stretched skin: {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px (frame {v[1]})")
     v = worst.get('stretch_vis_mouth')
     if v and v[0] >= STRETCH_VIS_PX:
-        warns.append(f"stretched lips in the ghost's scream (allowed, MOUTH_ALLOW_M): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}), {v[0]} px (frame {v[1]})")
+        warns.append(f"stretched lips in the ghost's scream (allowed, MOUTH_JAW_W): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}), {v[0]} px (frame {v[1]})")
     v = worst.get('stretch_vis_cloth')
     if v and v[0]:
         warns.append(f"stretched cloth (cosmetic): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px near them (frame {v[1]})")

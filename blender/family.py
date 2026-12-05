@@ -92,7 +92,7 @@ def male_skin_texture(h, size, tone, name, stubble=0.0, moustache=0.0, src='data
         top = rig.head['neck_01'][1] - (1.4 * fr + .9 * (1 - fr))        # well inside the tee's round neck
         bot = rig.head['pelvis'][1] - .3                                   # under the waistband
         m = smoothstep(top + .05, top - .05, y) * smoothstep(bot - .05, bot + .05, y)
-        m = m * (1 - mh.arm_texel_mask(h, rig, size, .5, .75))     # armpit (arm weight < .5) included
+        m = m * (1 - mh.arm_texel_mask(h, rig, size, .75, .95))    # whole armpit band (arm weight < .75) included
         c = s2l(np.array(col, np.float32)) * .45 * (.9 + .2 * n)[..., None]
         lin = lin * (1 - m[..., None]) + c * m[..., None]
     return save_img(l2s(lin), name)
@@ -452,12 +452,13 @@ def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel
             rel = clo.v - S
             radial = rel - np.outer(rel @ ax, ax)
             rl = np.linalg.norm(radial, axis=1, keepdims=True) + 1e-6
-            clo.v = clo.v + radial / rl * (fl * .10)[:, None]
+            clo.v = clo.v + radial / rl * (fl * .14)[:, None]      # flared hem clears the thigh when sitting
         clo = sub_asset(clo, ~cut_f)
         for s in ('l', 'r'):
             lw = leg_weight(rig, rig.W, s)
             t = leg_t(rig, h.co, s)
-            dele -= set(np.nonzero((lw > .5) & (t > cut - .16))[0].tolist())
+            # thigh skin kept only ~3.5 cm up inside the hem (was .16: it z-fought through the hem when seated)
+            dele -= set(np.nonzero((lw > .5) & (t > cut - .08))[0].tolist())
     sk = male_skin_texture(h, T['skin'], tone, f'{tag}_skin_{T["skin"]}', stubble=stubble, moustache=moustache, under=(rig, tee))
     skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
     if T['body'] == 'base':
