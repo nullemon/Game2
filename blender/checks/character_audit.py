@@ -875,34 +875,71 @@ def anatomy_static(arm, mine, rest, minfo, R):
     big = [I for I in skin_isl if I['n'] > 50]
     A['skin_islands'] = [f"{I['bone']}({I['n']})" for I in skin_isl]
     if R['kind'] != 'hand':
-        # allowed extra skin islands: mouth interior (head/jaw, small, inside the head) and, under a long skirt/gown
-        # whose hidden leg faces are removed, one foot per side
-        extra = skin_isl[1:]
-        feet = {'l': 0, 'r': 0}
-        bad = []
-        for I in extra:
-            hb = bone_head(arm, I['bone'])
-            if I['bone'] in ('head', 'jaw') and I['n'] < 400 and hb is not None and np.linalg.norm(np.array(I['centroid']) - hb) < .2:
+        # skin hidden under clothes is deleted, so hands/forearms and feet/shins are often islands of their own.
+        # Rule: the skin vertices of each limb end (hand chain, foot chain) and of the head must lie in exactly ONE
+        # island (two islands holding hand_l skin = a duplicated hand), and every skin island must be one of
+        # body / head-mouth / hand_l / hand_r / foot_l / foot_r (anything else = stray or duplicated body part).
+        allv_dom, allv_isl, base = [], [], 0
+        for (ob, st, W, gn), co in zip(mine, rest):
+            d = np.array(gn)[W.argmax(1)] if len(gn) else np.array(['?'] * st['nv'])
+            sk = np.zeros(st['nv'], bool)
+            for mi, m in enumerate(st['mats']):
+                if m is not None and is_skin_material(m.name):
+                    sk[np.unique(st['tri'][st['tmat'] == mi])] = True
+            allv_dom.append(np.where(sk, d, ''))
+            allv_isl.append(st['islands'] + base)
+            base += st['islands'].max() + 1
+        dom_all, isl_g = np.concatenate(allv_dom), np.concatenate(allv_isl)
+
+        def group(b):
+            p0 = b.split('_')[0]
+            if p0 in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'):
+                return 'hand_' + b[-1]
+            if p0 in ('foot', 'ball'):
+                return 'foot_' + b[-1]
+            if p0 in ('head', 'jaw'):
+                return 'head'
+            return None
+        grp = np.array([group(b) if b else None for b in dom_all], dtype=object)
+        A['limb_end_islands'] = {}
+        for g in ('head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'):
+            isls, cnt = np.unique(isl_g[grp == g], return_counts=True)
+            main = isls[cnt >= 5]
+            A['limb_end_islands'][g] = [int(c) for c in cnt]
+            if g == 'head':
+                # mouth interior (tongue/teeth skin) may be its own small island inside the head
+                main = isls[cnt >= 60]
+            if len(main) == 0:
+                A['fails'].append(f'no skin for {g} (missing)')
+            elif len(main) > 1:
+                A['fails'].append(f'{g} skin split over {len(main)} islands {sorted(int(c) for c in cnt)} (duplicated part?)')
+        main_isl = np.bincount(isl_g[dom_all != '']).argmax() if (dom_all != '').any() else -1
+        stray = []
+        for i in np.unique(isl_g[dom_all != '']):
+            if i == main_isl:
                 continue
-            side = I['bone'][-1]
-            if R['kind'] in ('fs', 'ghost') and I['bone'].split('_')[0] in ('foot', 'ball', 'calf') and feet.get(side, 9) == 0:
-                feet[side] = 1
-                continue
-            bad.append(I)
-        if not skin_isl or skin_isl[0]['n'] < 500:
-            A['fails'].append('no body skin island')
-        if bad:
-            A['fails'].append('extra skin islands (duplicated/stray body parts): ' + ', '.join(f"{I['bone']}({I['n']})" for I in bad))
-        need = ['head', 'neck_01'] + [f'{b}_{s}' for s in 'lr' for b in ('upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot')]
+            gs = set(grp[(isl_g == i) & (dom_all != '')]) - {None}
+            n_i = int(((isl_g == i) & (dom_all != '')).sum())
+            if not gs:
+                stray.append(f"{A['island_names'][i]}({n_i})")
+            elif len(gs) > 1 and 'head' in gs:
+                stray.append(f"{A['island_names'][i]}({n_i}, mixes {sorted(gs)})")
+        if stray:
+            A['fails'].append('stray skin islands not attached to a hand, foot or the body: ' + ', '.join(stray))
+        need = ['head'] + [f'{b}_{s}' for s in 'lr' for b in ('hand', 'foot')]
         for b in need:
-            if bone_cnt.get(b, 0) == 0 and not (b.startswith(('thigh', 'calf')) and R['kind'] in ('fs', 'ghost')):
+            if bone_cnt.get(b, 0) == 0:
                 A['fails'].append(f'no skin vertices on {b} (missing limb)')
+        A['limb_chains'] = {c: [s for s in 'lr' if all(f'{b}_{s}' in arm.pose.bones for b in bs)]
+                            for c, bs in (('arm', ('clavicle', 'upperarm', 'lowerarm', 'hand')), ('leg', ('thigh', 'calf', 'foot', 'ball')))}
+        if A['limb_chains'] != {'arm': ['l', 'r'], 'leg': ['l', 'r']}:
+            A['fails'].append(f"limb bone chains {A['limb_chains']} (expected 2 arms, 2 legs)")
         for s in 'lr':
             fing = [f for f in ('thumb', 'index', 'middle', 'ring', 'pinky') if any(bone_cnt.get(f'{f}_{i}_{s}', 0) for i in ('01', '02', '03'))]
             A[f'fingers_{s}'] = len(fing)
             if len(fing) != 5:
                 A['fails'].append(f'{len(fing)} fingers on hand_{s}')
-        for b in ('upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot'):
+        for b in ('hand', 'foot', 'lowerarm'):
             a_, c_ = bone_cnt.get(b + '_l', 0), bone_cnt.get(b + '_r', 0)
             if max(a_, c_) > 20 and min(a_, c_) / max(a_, c_) < .6:
                 A['fails'].append(f'{b} left/right skin vertex counts differ {a_}/{c_} (extra or missing limb)')

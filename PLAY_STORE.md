@@ -170,7 +170,7 @@ Contact: [your studio email]
 ## 8. Technical blockers before uploading
 
 1. **Google Play needs an Android App Bundle (.aab), not an .apk.** New apps must be uploaded as an AAB. The current builds are APKs (fine for gofile testing). We need to build an AAB.
-2. **Package name: decide now, because it can never be changed after the first upload.** It is currently `com.pixelfork.g.gamedfc88218bb224467` (inherited from the original Pixelfork export). Recommended: something like `com.ojgames.theroom`. Changing it means a fresh app on phones (old test installs won't update to it).
+2. **Package name: `com.horror.ojgames`** (chosen). It can never be changed after the first upload. Phones with the older test builds (old Pixelfork package) will install it as a separate app; uninstall the old one.
 3. **Size limit:** Play allows a 200 MB compressed download for the base app. The full build is about 192 MB, too close to the limit. The compression work in progress should bring it well below; otherwise the HD files go into a Play Asset Delivery pack.
 4. **Signing:** use Play App Signing (Google keeps the release key). Our keystore (`android/release.keystore`) becomes the **upload key**. Back it up somewhere safe outside this repo: losing it means you cannot update the app without a key reset.
 5. **New personal developer accounts must run a closed test first:** at least **12 testers** opted in for **14 days in a row** before you can apply for production. Organisation accounts are exempt. Your feedback round is a good fit for this.
