@@ -222,3 +222,21 @@ Final run on the contents of the built APKs:
 | No WebGL2 | full-screen update message |
 
 No console errors in any run. Known: full and lite share one package name, so installing one replaces the other; users of the first v1 build (different signing key) must uninstall it first.
+
+## 9. Final release check (v8, package com.horror.ojgames, 5 Dec 2026)
+
+Builds: `TheRoom-v8-full.apk` (106.7 MB), `TheRoom-v8-lite.apk` (36.8 MB), `TheRoom-v8-PlayStore.aab` (109 MB Play download, base limit 200 MB). versionCode 8 / versionName 8.0, new Scream icon.
+
+Character modesty and anatomy audit (`blender/checks/character_audit.py`): all 12 characters PASS in LIGHT and HD, every clip, 6–7 views. Fixed: saree waist/hip skin (Alka, Mom, car Mum), calves through the saree hem, Sister's midriff under the kurti and legging paint on her fingers, Cousin armpit (LIGHT), Cousin2 shorts hem and ankle, the ghost's floating feet in the crawls.
+
+Tests on the extracted APK contents:
+
+| Test | Result |
+|---|---|
+| Full playthrough, LITE / HD / LOW / portrait | 39/0 each |
+| Game over | 6/0 |
+| Retry | 12/0 |
+| Scares | 32/0 |
+| Phone sizes 640×360 / 960×384 / 1280×800 | 45/0, 45/0, 46/0 |
+| Safe area (notch), no-WebGL2 message, dead taps | OK, OK, 0 dead |
+| Console errors | none |
