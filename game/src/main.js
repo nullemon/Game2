@@ -570,7 +570,7 @@ addEventListener('keydown',e=>{
 let lockCursor=0;
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyC'||e.code==='Space')eyesKey=false;if(overlay==='radio'&&['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code))s.radio.dir=0;});addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';audio.suspend();}else{audio.unlock();if(page==='pause')sfxCtx('suspend');}/* menu, end, game over and pause too: their music/sounds come back; the SFX library's own context (it resumes itself on visible) stays asleep until Resume */});
-function sfxCtx(m){try{const c=window.SFX&&SFX.debug&&SFX.debug().context;if(c&&c.state!=='closed'&&(m==='resume'?c.state==='suspended':c.state==='running'))void c[m]().catch(()=>{});}catch(e){}}
+function sfxCtx(m){try{const c=window.SFX&&SFX.debug&&SFX.debug().context;/* no state test for suspend: SFX's own resume() was just queued and the state still reads 'suspended'; the calls run in order */if(c&&c.state!=='closed'&&(m==='suspend'||c.state==='suspended'))void c[m]().catch(()=>{});}catch(e){}}
 PF.on('restart',()=>start(0));PF.on('pause',()=>{resetInput();audio.bed('quiet',s.age);lastAudio='';});PF.on('mute',v=>audio.quiet(typeof v==='object'&&v!==null?!!v.muted:!!v));
 /* ---------- HUD ---------- */
 let lastChecks='';
