@@ -18,7 +18,7 @@ BASE_APK = os.path.join(ROOT, 'the-room-i-never-should-have-v1.apk')
 GAME = os.path.join(ROOT, 'game')
 import fnmatch, re
 # files the game never requests at runtime (measured over a full playthrough) - keep the APK lean
-KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker|cinzel)')
+KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker|cinzel|creepster)')
 EXCLUDE = ['packs/physics-3d/*', 'pixelfork/physics-3d.js', 'packs/sfx/*/files/packs/*', 'packs/sfx/*/files/casual.json', 'assets/screenshot_*',
            # v7-only scenes, letters, obsolete VO/SFX: never requested by the v8 game (measured over full playthroughs)
            'assets/baked/interior_foyer*',
@@ -82,8 +82,8 @@ def excluded(rel):
 ORIENTATIONS = {'portrait': 1, 'landscape': 6, 'any': 4}   # 6 = sensorLandscape (either way up), 4 = sensor
 
 
-def patch_orientation(axml, value):
-    """Set android:screenOrientation (attr 0x0101001e) on every element of a binary AndroidManifest.xml."""
+def patch_orientation(axml, value, attr=0x0101001e):
+    """Set an integer attribute (default android:screenOrientation 0x0101001e) on every element of a binary AndroidManifest.xml."""
     import struct
     b = bytearray(axml)
     off, res_ids, patched = 8, [], 0
@@ -97,11 +97,11 @@ def patch_orientation(axml, value):
             for i in range(acount):
                 a = ext + astart + i * asize
                 name = struct.unpack_from('<I', b, a + 4)[0]
-                if name < len(res_ids) and res_ids[name] == 0x0101001e:
+                if name < len(res_ids) and res_ids[name] == attr:
                     struct.pack_into('<I', b, a + 16, value)    # typedValue.data
                     patched += 1
         off += csize
-    assert patched, 'screenOrientation not found in manifest'
+    assert patched, 'attribute %#x not found in manifest' % attr
     return bytes(b)
 
 
@@ -114,6 +114,7 @@ def main():
     ap.add_argument('--out', default=os.path.join(ROOT, 'the-room-i-never-should-have-v2.apk'))
     ap.add_argument('--lite', action='store_true', help='LIGHT graphics only (no *_hd files): small APK for cheap phones')
     ap.add_argument('--orientation', default='landscape', choices=list(ORIENTATIONS), help='screen orientation (default landscape)')
+    ap.add_argument('--version-code', type=int, default=8, help='android:versionCode (bump every release so it installs as an update)')
     ap.add_argument('--keystore', default=os.path.join(ROOT, 'android', 'release.keystore'))
     a = ap.parse_args()
     pw = os.environ.get('APK_KS_PASS', 'changeit-room')
@@ -136,6 +137,11 @@ def main():
             data = src.read(info.filename)
             if info.filename == 'AndroidManifest.xml':
                 data = patch_orientation(data, ORIENTATIONS[a.orientation])
+                data = patch_orientation(data, a.version_code, attr=0x0101021b)   # android:versionCode
+                old = '\x031.1'.encode('utf-16-le')                                 # versionName "1.1" in the UTF-16 string pool
+                new = ('\x03' + (str(a.version_code) + '.0')[:3].ljust(3, '0')).encode('utf-16-le')
+                assert data.count(old) == 1, 'versionName "1.1" not found once'
+                data = data.replace(old, new)                                     # same length: "8.0" for versionCode 8
             zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
@@ -154,7 +160,8 @@ def main():
                     data = f.read()
                 if a.lite and rel.startswith('assets/baked/') and fn.endswith('.json') and fn != 'index.json':
                     man = json.loads(data)
-                    man.pop('hd', None); man.pop('lightmaps_hd', None)
+                    for k in ('hd', 'lightmaps_hd', 'lightmaps_on_hd', 'lightmaps_off_hd'):
+                        man.pop(k, None)
                     data = json.dumps(man).encode()
                 dst.writestr(zi, data)
                 count += 1
