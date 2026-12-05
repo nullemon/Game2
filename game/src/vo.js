@@ -12,7 +12,7 @@ export const SCRIPT={
  car_snack_cousin:["COUSIN","Who finished the chips? Bro, there were two packets!"],
  car_snack_sister:["SISTER","You finished them. Both. I watched you."],
  car_snack_mom:["MOM","There are bananas in the bag. Eat something proper, all of you."],
- car_sing_cousin:["COUSIN","Okay, antakshari! Last letter was 'na'. Sister, your turn. Go, go, go!"],
+ car_sing_cousin:["COUSIN","Okay, antakshari! Last letter was 'na'. Chhoti, your turn. Go, go, go!"],
  car_sing_sister:["SISTER","Fine. But if you sing again, I'm getting out of the car."],
  car_shayari_cousin:["COUSIN","Arz kiya hai… the road is long, the night is near… my sister's face is the scariest thing here!"],
  car_shayari_dad:["DAD","Wah, wah! Wah, wah!"],

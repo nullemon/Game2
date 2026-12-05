@@ -360,7 +360,7 @@
   "file": "n_ch0.mp3",
   "speaker": "NARRATOR",
   "text": "May 2016. We left home at eleven in the morning. My parents, my sister, my cousin and me, all in one car, on our way to my aunt's house.",
-  "duration": 11.275,
+  "duration": 7.865,
   "stereo": false
  },
  "car_flash_dad": {
@@ -394,8 +394,8 @@
  "car_sing_cousin": {
   "file": "car_sing_cousin.mp3",
   "speaker": "COUSIN",
-  "text": "Okay, antakshari! Last letter was 'na'. Sister, your turn. Go, go, go!",
-  "duration": 5.153,
+  "text": "Okay, antakshari! Last letter was 'na'. Chhoti, your turn. Go, go, go!",
+  "duration": 5.432,
   "stereo": false
  },
  "car_sing_sister": {
@@ -437,7 +437,7 @@
   "file": "n_ch1.mp3",
   "speaker": "NARRATOR",
   "text": "We reached my aunt's house at around eight thirty at night. It stood alone, with fields and trees all around, and nothing else for almost a kilometre.",
-  "duration": 10.718,
+  "duration": 9.982,
   "stereo": false
  },
  "arr_dad_call1": {
@@ -479,7 +479,7 @@
   "file": "arr_you_window.mp3",
   "speaker": "YOU",
   "text": "Was someone… up there?",
-  "duration": 2.265,
+  "duration": 1.771,
   "stereo": false
  },
  "arr_alka_come": {
@@ -507,7 +507,7 @@
   "file": "n_ch2.mp3",
   "speaker": "NARRATOR",
   "text": "Inside, everything seemed normal. The lights were on, the kitchen smelled of dinner, and my aunt had a job for everyone.",
-  "duration": 8.292,
+  "duration": 6.758,
   "stereo": false
  },
  "eve_alka_bags": {
@@ -850,7 +850,7 @@
   "file": "r_you_story_c.mp3",
   "speaker": "YOU",
   "text": "A boy wakes up in the middle of the night… and his whole family is gone.",
-  "duration": 4.304,
+  "duration": 4.594,
   "stereo": false
  },
  "r_c2_story": {
@@ -906,7 +906,7 @@
   "file": "n_ch5.mp3",
   "speaker": "NARRATOR",
   "text": "It was around midnight when I woke up. The rain hadn't stopped. And something had touched my face.",
-  "duration": 6.864,
+  "duration": 6.598,
   "stereo": false
  },
  "mid_you_hey": {
@@ -955,7 +955,7 @@
   "file": "mid_you_momdad.mp3",
   "speaker": "YOU",
   "text": "Mom? Dad?",
-  "duration": 1.697,
+  "duration": 1.559,
   "stereo": false
  },
  "mid_you_nobody": {
@@ -976,7 +976,7 @@
   "file": "mid_you_kitchen.mp3",
   "speaker": "YOU",
   "text": "Not in the kitchen either.",
-  "duration": 1.977,
+  "duration": 1.552,
   "stereo": false
  },
  "mid_you_c2room": {
@@ -1081,7 +1081,7 @@
   "file": "mid_sister_kitchen.mp3",
   "speaker": "SISTER",
   "text": "Bhaiya? Come to the kitchen…",
-  "duration": 3.003,
+  "duration": 2.76,
   "stereo": false
  },
  "mid_sister_awake": {
@@ -1109,7 +1109,7 @@
   "file": "n_ch6.mp3",
   "speaker": "NARRATOR",
   "text": "At the far end of the hallway, there was one room I hadn't checked. Its door was slightly open.",
-  "duration": 6.182,
+  "duration": 5.155,
   "stereo": false
  },
  "room_you_breath": {
@@ -1221,14 +1221,14 @@
   "file": "end_you_checked.mp3",
   "speaker": "YOU",
   "text": "But I checked the rooftop.",
-  "duration": 6.061,
+  "duration": 2.12,
   "stereo": false
  },
  "n_after_1": {
   "file": "n_after_1.mp3",
   "speaker": "NARRATOR",
   "text": "They told me I was probably half-asleep…",
-  "duration": 3.332,
+  "duration": 2.576,
   "stereo": false
  },
  "n_after_2": {
@@ -1242,7 +1242,7 @@
   "file": "n_after_3.mp3",
   "speaker": "NARRATOR",
   "text": "I remember the whisper. And I remember being absolutely certain that I wasn't alone.",
-  "duration": 5.239,
+  "duration": 5.869,
   "stereo": false
  },
  "n_end_1": {
@@ -1263,7 +1263,7 @@
   "file": "n_gameover.mp3",
   "speaker": "NARRATOR",
   "text": "She found you.",
-  "duration": 0.893,
+  "duration": 0.747,
   "stereo": false
  },
  "room_you_scream": {

@@ -219,8 +219,8 @@ NUMS = {"4": "four", "10": "ten", "11": "eleven", "5": "five", "3": "three", "2"
 
 def nwords(s):
     import re
-    s = re.sub(r"\b(buy|bye|by|bai|bhai)[ ,]*(a|ya|yeah|yah)\b", "bhaiya", s, flags=re.I)
-    s = re.sub(r"\b(bayah|baya|bhaiyya|bhaiyaa|bayya|baia|bhaia)\b", "bhaiya", s, flags=re.I)  # whisper-base.en on Hinglish words
+    s = re.sub(r"\b(buy|bye|by|bai|bhai)[ ,-]*(a|ya|yeah|yah)\b", "bhaiya", s, flags=re.I)
+    s = re.sub(r"\b(bayah|baya|bya|bhaiyya|bhaiyaa|bayya|baia|bhaia)\b", "bhaiya", s, flags=re.I)  # whisper-base.en on Hinglish words
     s = re.sub(r"\b(beda|bada|beida|beeta|baita|beta)\b", "beta", s, flags=re.I)
     s = s.replace("…", " ").replace("%", " percent").replace("-", " ")
     s = re.sub(r"(\d+)[.:](\d+)", r"\1 \2", s)

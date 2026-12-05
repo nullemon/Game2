@@ -47,5 +47,13 @@
  "end_you_checked": {
   "take": "tb0",
   "why": "Dia dia1 is ~1 s of speech inside 5.5 s of rising breath/noise (pause trimming cannot fix it) and dia0 is shrill (314 Hz); the Turbo take is clean, 1.8 s, every word right"
+ },
+ "car_sing_cousin": {
+  "take": "tb1",
+  "why": "re-recorded with 'Chhoti' (Turbo text 'Chhotee'); heard 'Chate, your turn': the nickname is there. Both Dia takes were shrill (270 Hz) and off-voice (sim 0.68)"
+ },
+ "mid_sister_kitchen": {
+  "take": "dia3",
+  "why": "the only take where 'Bhaiya' is clearly two syllables ('Bye-ya! Come to the kitchen!'); Dia dia0-dia2 drop or blur it"
  }
 }

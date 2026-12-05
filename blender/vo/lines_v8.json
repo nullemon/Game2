@@ -119,7 +119,8 @@
    "model": "dia",
    "dia": "Okay, antakshari! Last letter was na. Chhoti, your turn. Go, go, go!",
    "pace": "moderate",
-   "max_wer": 0.35
+   "max_wer": 0.35,
+   "turbo": "Okay, antakshari! Last letter was na. Chhotee, your turn! Go, go, go!"
   },
   {
    "id": "car_sing_sister",
