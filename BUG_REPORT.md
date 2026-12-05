@@ -161,7 +161,7 @@ Three more QA agents (QA6 gameplay and scares, QA7 touch/audio/performance, QA8 
 
 **Verification.** Full playthroughs were run from the files inside the v6 APKs: HD landscape, LIGHT landscape and portrait, the 3-lives game over, and a 23-check regression suite covering every item above. A placement simulation (16 positions × 300 placements) found 0 invalid Watcher spots.
 
-## 7. Round 4: v8 story update (Om Sakalkar's account)
+## 7. Round 4: v8 story update (Om S.'s account)
 
 Tested from the contents of the built APKs (`the-room-i-never-should-have-v8.apk`, `-v8-lite.apk`) in headless Chromium:
 

@@ -1,8 +1,8 @@
 # v8: the game follows the real story
 
-The source is *The Room I Never Should Have Entered*, a real-life account by **Om Sakalkar**, plus *Chapter 1* (the evening at the aunt's house). Both are the team's private material, for this game only: do not publish them outside the game and repo.
+The source is *The Room I Never Should Have Entered*, a real-life account by **Om S.**, plus *Chapter 1* (the evening at the aunt's house). Both are the team's private material, for this game only: do not publish them outside the game and repo.
 
-Credits line on the title card and end card: **"Based on a real-life experience by Om Sakalkar."**
+Credits line on the title card and end card: **"Based on a real-life experience by Om S.."**
 
 ## The account is the PREMISE, not a script (user, latest)
 The story revolves around Om's account, but the game is free to **add new scary elements and puzzles** on top of it. The account's beats are the spine: arrival, evening, dinner, power cut and stories, midnight touch, siblings won't wake, empty house, rooftop, the room, "we were on the rooftop".

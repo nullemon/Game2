@@ -8,7 +8,7 @@ export function makeUI(root,images){
  const el=document.createElement('div');el.className='tr-ui';el.innerHTML=`
  <section class="tr-page tr-menu" data-tr-page="menu" aria-label="Main menu">
   <div class="tr-cover"></div><div class="tr-cover-wash"></div><div class="tr-frame"></div>
-  <header class="tr-brand"><div class="tr-title"></div><div class="tr-rule"></div><div class="tr-chapter">A true story<span class="tr-credit">Based on a real-life experience by Om Sakalkar</span></div></header>
+  <header class="tr-brand"><div class="tr-title"></div><div class="tr-rule"></div><div class="tr-chapter">A true story<span class="tr-credit">Based on a real-life experience by Om S.</span></div></header>
   <div class="tr-menu-nav">${btn('start','Play',true)}${btn('chapters','Chapters')}${btn('settings','Settings')}<p class="tr-menu-record" hidden></p></div>
   <p class="tr-note tr-menu-note">Some doors<br>should stay closed.</p>
  </section>
@@ -39,7 +39,7 @@ export function makeUI(root,images){
  </section>
  <section class="tr-page tr-end" data-tr-page="end" hidden aria-label="Chapter complete">
   <div class="tr-frame"></div><div class="tr-end-lamp"></div><header class="tr-heading"><div class="tr-chapter">The Room I Never Should Have Entered</div><h1>The End</h1><div class="tr-rule"></div></header>
-  <div class="tr-end-body"><p class="tr-end-line tr-end-q1">If everyone was really on the rooftop…<br>then who was inside that room with me?</p><p class="tr-end-line tr-end-q2">I still don’t know if I was afraid of entering that room… or if something inside that room was waiting for me to enter.</p><p class="tr-end-credit">Based on a real-life experience by Om Sakalkar</p><p class="tr-end-hidden" hidden></p><output class="tr-number" hidden>0 / 8</output><div class="tr-end-label" hidden>Chapters</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
+  <div class="tr-end-body"><p class="tr-end-line tr-end-q1">If everyone was really on the rooftop…<br>then who was inside that room with me?</p><p class="tr-end-line tr-end-q2">I still don’t know if I was afraid of entering that room… or if something inside that room was waiting for me to enter.</p><p class="tr-end-credit">Based on a real-life experience by Om S.</p><p class="tr-end-hidden" hidden></p><output class="tr-number" hidden>0 / 8</output><div class="tr-end-label" hidden>Chapters</div><div class="tr-end-lives"></div><div class="tr-best"></div></div>
   <div class="tr-end-nav">${btn('start','Play Again',true)}${btn('menu','Main Menu')}</div><p class="tr-note tr-end-note">The door is still open.</p>
  </section>
  <section class="tr-page tr-end tr-over" data-tr-page="over" hidden aria-label="Game over">
