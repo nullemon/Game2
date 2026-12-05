@@ -109,7 +109,7 @@ export function sound(settings){
     in a row, with a little pitch spread. Unknown/missing → the procedural sound below. */
  /* exact ids from assets/audio/sfx (blender/vo/sfx_v7.md): logical name → [id or id prefix of numbered variants…, gain] */
  const FOLEY={
-  knock_answer:[['door_knock_inside'],1],
+  knock_answer:[['door_knock_inside'],1],knock:[['door_knock'],1],knock2:[['door_knock_hesitant'],1],handle_front:[['door_handle_rattle'],.9],
   step_road:[['step_road_'],.42],step_gravel:[['step_gravel_'],.42],step_grass:[['step_grass_mud_'],.45],step_stone:[['step_stone_'],.42],step_wood:[['step_wood_veranda_'],.45],
   step_tile:[['step_tile_'],.38],step_floor:[['step_wood_floor_'],.42],bare_step:[['bhootni_step_'],.6],breath:[['bhootni_breath'],.8],
   wallknock:[['wall_knock','bhootni_knock_wall_'],.9],floorcreak:[['floor_creak_'],.75],creak:[['floor_creak_'],.75],cloth_rustle:[['cloth_rustle_'],.7],

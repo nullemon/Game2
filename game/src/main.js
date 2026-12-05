@@ -182,9 +182,10 @@ function arrivalOut(){/* stepped out of the car: everyone gets out, Dad calls tw
 function arrivalGate(){/* the gate is open: Dad walks up (rules), the family follows */
  walk('mom',[[.9,9.6],[.7,6],[.6,3.4]],1.15,'idle',0);walk('cousin',[[-.4,9.6],[-.5,6],[-.8,3.5]],1.25,'idle',0);walk('sister',[[-.9,9.8],[-1.0,6],[-1.3,3.7]],1.15,'idle',0);
 }
-function arrivalDoor(){/* the door opens by itself; Aunt Alka steps out; the porch light flickers on */
- s.frozen=true;audio.play('frontopen',{x:0,z:0});s.frontOpen=true;s.dad.mode='gone';
- run('door',[1.2,()=>{put('alka',0,-.6,Math.PI,'idle');walk('alka',[[0,.4]],.8,'wave',Math.PI);},.7,['arr_alka_come',{x:0,z:.3}],()=>{F.flickUntil=s.age+1.6;F.power=1;audio.play('click',{x:0,z:.6});},.4,
+function arrivalDoor(){/* you knock (nothing), knock again, the handle rattles from inside… then the door opens by itself; Aunt Alka steps out; the porch light flickers on */
+ s.frozen=true;s.dad.mode='gone';
+ run('door',[.3,()=>{audio.play('knock',{x:0,z:.1});HAPTICS.tap();},1.7,()=>{audio.play('knock2',{x:0,z:.1});},1.5,()=>{audio.play('handle_front',{x:0,z:-.1});},.8,
+  ()=>{audio.play('frontopen',{x:0,z:0});s.frontOpen=true;},1.2,()=>{put('alka',0,-.6,Math.PI,'idle');walk('alka',[[0,.4]],.8,'wave',Math.PI);},.7,['arr_alka_come',{x:0,z:.3}],()=>{F.flickUntil=s.age+1.6;F.power=1;audio.play('click',{x:0,z:.6});},.4,
   ['mom_alka',{x:.6,z:3.4}],['arr_alka_welcome',{x:0,z:.3}],()=>{walk('alka',[[0,-1.4],[2.5,-2.2]],1.0,'idle');walk('mom',[[.3,1],[.4,-1.6],[1.8,-2.6]],1.1);walk('dad',[[1.2,1.4],[.6,-1.2],[-1.5,-2.6]],1.1);s.frozen=false;setPhase(s,'enter');}]);
 }
 function chEvening(fresh){
