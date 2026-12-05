@@ -120,7 +120,12 @@ for nm, mt, off in (('family_photo_day', pm, 0.0135), ('family_photo_night', pm2
 # glass over it (glossy, thin)
 PHOTO_POS = tilt(0, H_ / 2, 0.02)
 
-# ------------------------------------------------------------------ 5. lived-in bits: newspaper on the sofa, a cushion, slippers
+# ------------------------------------------------------------------ 5. lived-in bits: newspaper on the sofa, cushions, slippers
+# the foyer's faceted cushion spheres -> two block-printed cotton cushions leaning on the sofa back (v8props)
+import v8props as P
+kill(objs(lambda o: o.name in ('cushion1', 'cushion2', 'cushion3')))
+P.cushion('cushion_l', (2.80, 0.645, -4.60), S=0.42, T=0.15, rot=(math.pi / 2 - 0.30, 0.16, 0.07), pal='indigo', seed=1)
+P.cushion('cushion_r', (3.74, 0.635, -4.60), S=0.40, T=0.15, rot=(math.pi / 2 - 0.36, -0.12, -0.09), pal='madder', seed=2)
 bl.box('newspaper', M['paper'], (3.0, 0.47, -4.45), (0.45, 0.01, 0.32), rot=(0, 0.3, 0), kind='vc')
 bl.box('mobile_charger_lv', M['plastic_w'], (2.6, 0.80, -3.40), (0.05, 0.03, 0.08), kind='vc')
 V.switchboard('switch_living', (0.90, 1.30, -5.235), (0, 0, 1))

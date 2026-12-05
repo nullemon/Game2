@@ -689,21 +689,100 @@ for s in (-1, 1):
     # rain gutter
     ROD('drip_rail', CHROME, (s * .945, 2.19, -.93), (s * .945, 2.19, 1.45), .009, seg=6)
 
-# rear glass, windshield gasket + chrome
-mk('glass_back', G_GLASS, [(-.90, RW0, 1.665), (.90, RW0, 1.665), (.84, 2.17, 1.458), (-.84, 2.17, 1.458)],
-   [(0, 1, 2, 3)], lm='glass', kind='glow')
-sweep('rear_seal', RUBBER, [(-.905, RW0 - .005, 1.666), (.905, RW0 - .005, 1.666), (.845, 2.175, 1.459), (-.845, 2.175, 1.459)],
-      circle(.014, 6), closed=True)
-sweep('rear_frame', CHROME, [(-.91, RW0 - .008, 1.672), (.91, RW0 - .008, 1.672), (.85, 2.178, 1.465), (-.85, 2.178, 1.465)],
-      circle(.007, 6), closed=True)
-# heated-screen element lines on the rear glass (inside)
-for k in range(9):
-    t = .12 + k * .085
-    y = RW0 + (2.17 - RW0) * t
-    z = 1.665 + (1.458 - 1.665) * t
-    hw_ = .90 + (.84 - .90) * t - .08
-    hd(B('defog_line', M('defog', color=(.12, .07, .04)), (0, y, z - .006), (2 * hw_, .0025, .0015),
-         rot=(-math.atan2(1.665 - 1.458, 2.17 - RW0), 0, 0), kind='vc'))
+# rear window (v8 review: from the back seat the old full-width glass read as "no car behind you").
+# The rear screen sits in the same sloped plane as before but is now a framed, rounded opening (~1.3 x .68 m)
+# in a painted rear panel outside and a trimmed surround inside (vinyl frame, rubber gasket, reveal), so every
+# look back from the player's seat shows the parcel shelf, the C-pillars, the frame and the glass.
+RW_Y0, RW_Y1, RW_Z0, RW_Z1 = .985, 2.17, 1.665, 1.458          # old glass extents (plane through these lines)
+RW_T = Vector((0, RW_Y1 - RW_Y0, RW_Z1 - RW_Z0)).normalized()    # up the slope
+RW_N = Vector((0, -(RW_Z1 - RW_Z0), RW_Y1 - RW_Y0)).normalized()  # outward (+z, toward the boot)
+
+
+def rwp(x, y, off=0.0):
+    """point on the rear-screen plane at height y (game), pushed `off` metres outward (negative = into the cabin)"""
+    z = RW_Z0 + (y - RW_Y0) * (RW_Z1 - RW_Z0) / (RW_Y1 - RW_Y0)
+    return tuple(Vector((x, y, z)) + RW_N * off)
+
+
+def rw_open(grow=0.0, n=5):
+    """the opening outline (x, y), CCW seen from behind the car: a rounded trapezoid, wider at the bottom"""
+    yb, yt, wb, wt, r = 1.285 - grow, 1.965 + grow, .66 + grow, .60 + grow, .10 + grow
+    out = []
+    for cx, cy, a0 in ((wt - r, yt - r, 0), (-wt + r, yt - r, pi / 2), (-wb + r, yb + r, pi), (wb - r, yb + r, 1.5 * pi)):
+        for i in range(n + 1):
+            a = a0 + (pi / 2) * i / n
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def rw_outer(m, x0=.90, x1=.84, y0=RW_Y0, y1=RW_Y1):
+    """outline of the old aperture with m points per side, matching rw_open's point count (4 corners x (n+1))"""
+    pts = []
+    k = m
+    corners = [((x1, y1), (-x1, y1)), ((-x1, y1), (-x0, y0)), ((-x0, y0), (x0, y0)), ((x0, y0), (x1, y1))]
+    for (ax, ay), (bx, by) in corners:
+        for i in range(k):
+            t = i / (k - 1)
+            pts.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+    return pts
+
+
+def rw_ring(name, m, outer, inner, off, facing, **kw):
+    """planar quad strip between two outlines (same count) on the rear-screen plane, facing +-RW_N"""
+    n = len(outer)
+    verts = [rwp(x, y, off) for x, y in outer] + [rwp(x, y, off) for x, y in inner]
+    faces = []
+    for i in range(n):
+        j = (i + 1) % n
+        f = (i, j, n + j, n + i)
+        a, b, c = (Vector(verts[q]) for q in f[:3])
+        if (b - a).cross(c - a).dot(RW_N * facing) < 0:
+            f = f[::-1]
+        faces.append(f)
+    return mk(name, m, verts, faces, **kw)
+
+
+_op = rw_open()
+_np = len(_op) // 4
+# glass: the rounded opening (a fan), a little larger than the visible hole so the gaskets overlap it
+_g = rw_open(.012)
+mk('glass_back', G_GLASS, [rwp(x, y) for x, y in _g], [tuple(range(len(_g)))], lm='glass', kind='glow')
+# outside: painted rear panel round the screen (closes the old full-width aperture), chrome trim + rubber seal
+rw_ring('rear_panel', PAINT, rw_outer(_np, .905, .845, RW_Y0 - .005, RW_Y1 + .006), rw_open(.004), .004, 1)
+sweep('rear_seal', RUBBER, [rwp(x, y, .006) for x, y in rw_open(.006)], circle(.011, 6), closed=True)
+sweep('rear_frame', CHROME, [rwp(x, y, .012) for x, y in rw_open(.018)], circle(.0065, 6), closed=True)
+# inside: vinyl surround from the C-pillar trims / headliner to the opening, a black reveal down to the glass and a
+# rubber gasket lip; the headliner colour band across the top continues the roof lining down to the screen
+RW_IN = -.035
+rw_ring('rear_surround', VINYL, rw_outer(_np, .925, .87, 1.20, 2.165), rw_open(), RW_IN, -1)
+_hv = [rwp(x, y, RW_IN - .003) for x, y in ((-.87, 1.995), (.87, 1.995), (.925, 2.165), (-.925, 2.165))]
+_hf = [(0, 1, 2, 3)]
+if (Vector(_hv[1]) - Vector(_hv[0])).cross(Vector(_hv[2]) - Vector(_hv[0])).dot(-RW_N) < 0:
+    _hf = [(3, 2, 1, 0)]
+mk('rear_header_in', HEADL, _hv, _hf)
+_rv_v, _rv_f = [], []
+for k, (x, y) in enumerate(_op):
+    _rv_v += [rwp(x, y, RW_IN), rwp(x, y, -.002)]
+for k in range(len(_op)):
+    k2 = (k + 1) % len(_op)
+    f = (2 * k, 2 * k2, 2 * k2 + 1, 2 * k + 1)
+    a, b, c = (Vector(_rv_v[q]) for q in f[:3])
+    ctr = Vector(rwp(0, 1.62, -.02))
+    if (b - a).cross(c - a).dot(ctr - a) < 0:      # the reveal faces the middle of the opening
+        f = f[::-1]
+    _rv_f.append(f)
+mk('rear_reveal', BLACK, _rv_v, _rv_f)
+sweep('rear_gasket', RUBBER, [rwp(x, y, RW_IN - .002) for x, y in rw_open(-.004)], circle(.009, 6), closed=True)
+# heated-screen element lines on the rear glass (inside), now spanning the smaller screen
+for k in range(8):
+    t = .10 + k * .105
+    y = 1.285 + (1.965 - 1.285) * t
+    hw_ = .66 + (.60 - .66) * t - .06
+    hd(B('defog_line', M('defog', color=(.12, .07, .04)), rwp(0, y, -.004), (2 * hw_, .0025, .0015),
+         rot=(-math.atan2(RW_Z0 - RW_Z1, RW_Y1 - RW_Y0), 0, 0), kind='vc'))
+for sx in (-1, 1):
+    hd(B('defog_bus', M('defog', color=(.12, .07, .04)), rwp(sx * .60, 1.625, -.004), (.012, .55, .0025),
+         rot=(-math.atan2(RW_Z0 - RW_Z1, RW_Y1 - RW_Y0), 0, 0), kind='vc'))
 WS = [(-.942, .993, -1.32), (.942, .993, -1.32), (.879, 2.18, -.893), (-.879, 2.18, -.893)]
 sweep('ws_gasket', BLACK, WS, circle(.016, 6), closed=True)
 sweep('ws_chrome', CHROME, [(x * 1.018, y + (.012 if y > 2 else -.004), z - .004) for x, y, z in WS],
@@ -1390,6 +1469,7 @@ shots = [   # name, eye, look, lens, res, exposure (photo only), exterior fill l
     ('hd_car_3', EYE, (3.0, .55, .10), 18, (540, 960), 3.0, False),             # back seat, looking right
     ('hd_car_4', (-3.0, 1.55, -4.0), (0, .80, -.25), 32, (960, 540), .8, True),  # exterior 3/4 front
     ('hd_car_5', (2.9, 1.55, 4.1), (0, .80, .30), 32, (960, 540), .8, True),     # exterior 3/4 rear
+    ('hd_car_6', EYE, (-.055, 1.50, 4.0), 18, (960, 540), 3.0, False),           # back seat, looking back (rear screen)
 ]
 if os.environ.get('NOPREVIEW') != '1':
     # in the game the side/rear glass is 40% see-through: mimic that for the photos only

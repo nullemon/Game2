@@ -367,7 +367,7 @@ def classify_skin_textures(meshes, minfo, outdir):
     for ob, st, W, gnames in meshes:
         if st['uv'] is None:
             continue
-        hb = np.array([g.split('_')[0] in HAND_BONES for g in gnames])
+        hb = np.array([g.split('_')[0] in HAND_BONES[1:] for g in gnames])      # fingers (not the wrist)
         hd = np.array([g in ('head', 'jaw') for g in gnames])
         ref_w = np.maximum(W[:, hb].sum(1) if hb.any() else 0, W[:, hd].sum(1) if hd.any() else 0)
         for mi, m in enumerate(st['mats']):
@@ -378,7 +378,8 @@ def classify_skin_textures(meshes, minfo, outdir):
                 continue
             luv = st['uv'][st['tloop'][sel]]                          # (T,3,2)
             k = 6
-            bw = rng.dirichlet((1, 1, 1), size=(len(luv), k))         # (T,k,3)
+            bw = .5 * rng.dirichlet((1, 1, 1), size=(len(luv), k)) + .5 / 3   # inner half of each triangle: never
+                                                                          # the island border / texture padding
             pts = np.einsum('tkc,tcd->tkd', bw, luv).reshape(-1, 2)
             refs.setdefault(m.name, []).append(pts)
     cls_imgs, report = {}, {}
@@ -399,7 +400,7 @@ def classify_skin_textures(meshes, minfo, outdir):
         order = np.argsort(hist.ravel())[::-1]
         cum = np.cumsum(hist.ravel()[order]) / hist.sum()
         keep = np.zeros(Q ** 3, bool)
-        keep[order[:np.searchsorted(cum, .99) + 1]] = True
+        keep[order[:np.searchsorted(cum, .97) + 1]] = True
         keep = keep.reshape(Q, Q, Q)
         dil = keep.copy()
         for dx in (-1, 0, 1):
@@ -652,6 +653,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
         edges_all.append(e + sum(len(r) for r in rest[:len(edges_all)]))
         ecat_all.append(st['vcat'][e[:, 0]])
     isl_all = np.concatenate(isl_all)
+    vbone_all = np.concatenate([np.array(gn)[W.argmax(1)] if len(gn) else np.array(['?'] * st['nv']) for (ob, st, W, gn) in mine])
     edges_all = np.concatenate(edges_all)
     ecat_all = np.concatenate(ecat_all)
     rest_len = np.linalg.norm(allv[edges_all[:, 0]] - allv[edges_all[:, 1]], axis=1)
@@ -694,7 +696,7 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
             FR['stretch_n_warn'] = int((ratio_vis > STRETCH_WARN).sum())
             if FR['stretch_max'] > STRETCH_WARN:
                 j = np.nonzero(ecat_all < 2)[0][ratio_vis.argmax()]
-                FR['stretch_where'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]]
+                FR['stretch_where'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]] + ' @' + vbone_all[edges_all[j, 0]]
             # geometry: floating islands
             FR['floating'] = floating_islands(cur, isl_all, R['anatomy']['island_names'])
             # render
@@ -948,9 +950,12 @@ def anatomy_static(arm, mine, rest, minfo, R):
         heads = 1 if bone_cnt.get('head', 0) else 0
         A['counts'] = dict(heads=heads, hands=arms, feet=legs, bone_chains=[b for b in arm.pose.bones.keys() if b.startswith(('hand_', 'foot_', 'head'))])
         eyes = [I for I in A['islands'] if any('_eyes_' in m for m in I['mats'])]
-        A['eye_islands'] = len(eyes)
-        if len(eyes) != 2:
-            A['fails'].append(f'{len(eyes)} eye islands (expected 2)')
+        hx = bone_head(arm, 'head')
+        sides = [int(np.sign(I['centroid'][0] - hx[0])) for I in eyes] if hx is not None else []
+        A['eye_islands'] = dict(left=sides.count(-1), right=sides.count(1), centre=sides.count(0))
+        # an eye may be eyeball + cornea (2 islands): need the same count on both sides and nothing in the middle
+        if not eyes or sides.count(-1) != sides.count(1) or sides.count(0) or sides.count(1) > 2:
+            A['fails'].append(f"eye islands {A['eye_islands']} (expected one eye per side)")
     else:
         A['counts'] = dict(hands=len(big))
         if len(big) != 1:
@@ -1013,7 +1018,7 @@ def summarize_clip(C, kind, k, R):
 
 def audit_file(stem, tier, args):
     fn = f'{stem}.glb' if tier == 'light' else f'{stem}_hd.glb'
-    path = os.path.join(BAKED, fn)
+    path = os.path.join(args.baked, fn)
     tag = f'{stem}_{tier}'
     outdir = os.path.join(args.out, tag)
     if os.path.isdir(outdir):
@@ -1081,6 +1086,7 @@ def main():
     ap.add_argument('--res', type=int, default=224)
     ap.add_argument('--views', default='F,B,L,R,Q,T')
     ap.add_argument('--out', default=os.path.join(ROOT, 'blender', 'out', 'audit'))
+    ap.add_argument('--baked', default=BAKED, help='folder with the glbs (default game/assets/baked)')
     args = ap.parse_args([a for a in sys.argv[1:] if a != '--'] if '--' not in sys.argv else sys.argv[sys.argv.index('--') + 1:])
     args.views = args.views.split(',')
     stems = [s for s in args.only.split(',') if s] or list(TARGETS)

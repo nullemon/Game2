@@ -6,6 +6,7 @@ store_box_1..5, fuse_2, switch_kitchen, window_kitchen. See blender/LAYOUT_V8.md
 import math
 import bpy
 import v8kit as V
+import v8props as P
 import v8art
 import hd_kit as K
 
@@ -49,8 +50,8 @@ for i, (x, z) in enumerate(spots):
     bl.cyl(f'plate_spot_{i + 1}', M['jute'], (x, 0.766, z), 0.17, 0.004, seg=16, kind='vc', dyn=f'plate_spot_{i + 1}', pivot=(x, 0.766, z))
     SPOTS[f'plate_spot_{i + 1}'] = [x, 0.77, z]
 # a water jug + pickle jar in the middle
-K.lathe('jug', M['steel'], (TX_, 0.765, TZ_), [(0, 0), (0.07, 0), (0.08, 0.10), (0.06, 0.20), (0.065, 0.24), (0.0, 0.24)], seg=12, kind='vc')
-bl.cyl('pickle_jar', M['glass_cup'], (TX_ + 0.3, 0.82, TZ_ + 0.05), 0.05, 0.11, seg=10, kind='vc')
+P.steel_jug('jug', (TX_ - 0.02, 0.765, TZ_ - 0.02))
+P.pickle_jar('pickle_jar', (TX_ + 0.30, 0.765, TZ_ + 0.05))
 
 # ------------------------------------------------------------------ kitchen counters (L along the left + back wall)
 CT = 0.90     # counter top

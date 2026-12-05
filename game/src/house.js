@@ -21,6 +21,22 @@ function litBox(x0,y0,z0,x1,y1,z1,color,lvl=0,shade=1){
   for(let i=0;i<p.count;i++){const L=lightAt(p.getX(i)+n.getX(i)*.05,p.getY(i),p.getZ(i)+n.getZ(i)*.05,lvl)*shade*(n.getY(i)>.5?1.05:n.getY(i)<-.5?.8:.92);c[i*3]=_c.r*L;c[i*3+1]=_c.g*L;c[i*3+2]=_c.b*L;}
   g.setAttribute('color',new T.BufferAttribute(c,3));g.deleteAttribute('normal');g.deleteAttribute('uv');return g;}
 const VCM=()=>dynify(new T.MeshBasicMaterial({vertexColors:true,fog:true}),1);
+/* polished steel (thali, tumbler, spoon) without real reflections: a lathe whose vertex colours carry a fake room
+   reflection - bright where the surface looks up at the tube light, a pale horizon band on the walls, dark underneath */
+function steelLathe(prof,seg=32){
+  const g=new T.LatheGeometry(prof.map(([r,y])=>new T.Vector2(r,y)),seg);g.computeVertexNormals();
+  const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(p.count*3),H=Math.max(...prof.map(q=>q[1]))||1;
+  for(let i=0;i<p.count;i++){const ny=n.getY(i),side=1-Math.abs(ny),t=p.getY(i)/H,a=Math.atan2(p.getZ(i),p.getX(i));
+    let k=.50+.30*ny+side*(.34*Math.exp(-((t-.62)/.10)**2)-.16*Math.exp(-((t-.30)/.14)**2))+.05*Math.cos(a*2);
+    k=Math.min(.98,Math.max(.16,k));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}
+  g.setAttribute('color',new T.BufferAttribute(c,3));g.deleteAttribute('uv');return g;}
+/* Indian steel tumbler (rolled rim, two turned grooves, open top), thali with a raised rim, a spoon */
+const TUMBLER=[[0,0],[.0285,0],[.031,.0025],[.0312,.007],[.0322,.03],[.0318,.032],[.0326,.034],[.0350,.090],[.0346,.092],[.0354,.094],[.0362,.106],[.0372,.1095],[.0366,.1115],[.0350,.1100],[.0342,.1060],[.0298,.010],[.0270,.007],[0,.007]];
+const THALI=[[0,0],[.098,0],[.103,.0025],[.124,.017],[.1305,.0205],[.1295,.0222],[.1235,.0195],[.102,.0045],[0,.0045]];
+function spoonGeo(){const b=new T.SphereGeometry(1,16,8);b.scale(.019,.0045,.027);b.translate(0,.004,-.075);const h=new T.CylinderGeometry(.0035,.005,.13,8);h.rotateX(Math.PI/2);h.scale(1.6,.55,1);h.translate(0,.006,.02);
+  const g=mergeGeometries([b.toNonIndexed(),h.toNonIndexed()]);g.deleteAttribute('uv');g.computeVertexNormals();const n=g.attributes.normal,c=new Float32Array(n.count*3);
+  for(let i=0;i<n.count;i++){const k=Math.min(.95,Math.max(.25,.58+.32*n.getY(i)));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}g.setAttribute('color',new T.BufferAttribute(c,3));return g;}
+function stackGeo(prof,n,dy){const one=steelLathe(prof);return mergeGeometries(Array.from({length:n},(_,i)=>one.clone().translate(0,i*dy,0)));}
 export function makeHouse(scene,camera,glow){
   const root=new T.Group();scene.add(root);const vcm=VCM();
   /* ---------- placeholder rooms (one merged mesh per room) ---------- */
@@ -64,15 +80,16 @@ export function makeHouse(scene,camera,glow){
   const bagM=[bm(0x30406a),bm(0x6a2e2a),bm(0x3d3d3a)];
   const bags=[1,2,3].map(i=>{const t=targets['bag_'+i],g=new T.Group();g.position.set(t.x,0,t.z);mk(BOXG,bagM[i-1],0,.22,0,i===3?.5:.42,i===3?.44:.32,.26,g);mk(BOXG,bm(0x111111),0,.42,0,.18,.05,.04,g);root.add(g);return g;});
   const LUG=[[1.70,.55,-7.15],[2.95,.55,-7.15],[4.20,.55,-7.15]];
-  const steel=bm(0xc4c8cc),glassM=dynify(new T.MeshBasicMaterial({color:0xbfd3dc,transparent:true,opacity:.55,fog:true}),1);
+  const steel=bm(0xc4c8cc),steelM=dynify(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:true}),1);
+  const TUMG=steelLathe(TUMBLER),THG=steelLathe(THALI,40),SPG=spoonGeo(),THS=stackGeo(THALI,4,.011),TUS=stackGeo(TUMBLER,2,.012);
   const SPOTS=[[-2.9,-6.48],[-1.7,-6.48],[-2.9,-7.02],[-1.7,-7.02]];
-  const sets=SPOTS.map(([x,z])=>{const g=new T.Group();g.position.set(x,.765,z);const plate=mk(CYLG,steel,0,.008,0,.13,.012,.13,g),spoon=mk(BOXG,steel,.17,.01,0,.025,.008,.16,g),glass=mk(CYLG,glassM,-.17,.06,-.08,.035,.11,.035,g);root.add(g);
+  const sets=SPOTS.map(([x,z])=>{const g=new T.Group();g.position.set(x,.765,z);const plate=mk(THG,steelM,0,.0,0,1,1,1,g),spoon=mk(SPG,steelM,.17,.0,0,1,1,1,g),glass=mk(TUMG,steelM,-.17,.0,-.08,1,1,1,g);root.add(g);
     const ring=new T.Mesh(new T.RingGeometry(.14,.16,24),new T.MeshBasicMaterial({color:0xe8c890,transparent:true,opacity:.35,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.002;g.add(ring);return {g,plate,spoon,glass,ring};});
-  const stack=new T.Group();stack.position.set(-1.3,.93,-9.25);root.add(stack);const stP=mk(CYLG,steel,0,.04,0,.13,.08,.13,stack),stS=mk(BOXG,steel,.2,.02,0,.08,.04,.16,stack),stG=mk(CYLG,glassM,-.2,.06,0,.05,.12,.05,stack);
+  const stack=new T.Group();stack.position.set(-1.3,.93,-9.25);root.add(stack);const stP=mk(THS,steelM,0,0,0,1,1,1,stack),stS=mk(BOXG,steel,.2,.02,0,.08,.04,.16,stack),stG=mk(TUS,steelM,-.2,0,0,1,1,1,stack);
   const food=mk(CYLG,bm(0xc07a2a),-1.7,.785,-7.02,.09,.02,.09);food.visible=false;
   /* carried things: in front of the camera, low */
   const carry=new T.Group();camera.add(carry);carry.position.set(.0,-.42,-.55);
-  const cBag=new T.Group();carry.add(cBag);mk(BOXG,bagM[0],0,0,0,.36,.26,.2,cBag);const cPlates=mk(CYLG,steel,0,.04,0,.12,.06,.12,carry),cPlate=mk(CYLG,steel,0,.02,0,.13,.012,.13,carry);
+  const cBag=new T.Group();carry.add(cBag);mk(BOXG,bagM[0],0,0,0,.36,.26,.2,cBag);const cPlates=mk(THS,steelM,0,.01,0,.95,1,.95,carry),cPlate=mk(THG,steelM,0,.014,0,1,1,1,carry);
   /* real luggage (props_luggage.glb, pivot = base centre on the floor, front -Z): every bag slot and the carry hold one clone
      of each kind and show the one that matches the bag (porch: bag i; cots / hands: the bags in the order they were picked up).
      The boxes above stay as the fallback until (or unless) the file loads. */

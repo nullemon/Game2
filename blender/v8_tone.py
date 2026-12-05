@@ -71,12 +71,13 @@ def tone_vc(scene, path):
     glbtool.write_glb(path, js, bytes(bin_))
 
 
-def tone(scene):
+def tone(scene, lightmaps=True):
+    """lightmaps=False: the ON lightmaps are already toned (a vertex-colour-only rebake reused them)"""
     mp = os.path.join(B, scene + '.json')
     m = json.load(open(mp))
     if m.get('tone'):
         print(scene, 'already toned'); return
-    for key in ('lightmaps_on', 'lightmaps_on_hd'):
+    for key in (('lightmaps_on', 'lightmaps_on_hd') if lightmaps else ()):
         for grp, f in m[key].items():
             tone_img(os.path.join(B, f), K[(scene, grp)])
     for suf in ('', '_hd'):

@@ -571,8 +571,10 @@ def skirting(owner, walls=WALLS, h=0.09, t=0.012):
 
 
 # ---------------------------------------------------------------------------------------------- furniture
-def cot(name, cx, cz, w=0.90, L=1.95, h=0.50, along='z', mattress=True, clear=0.38):
-    """wooden single cot: 4 legs, side rails at `clear` above the floor (hide underneath), plank deck, mattress, pillow"""
+def cot(name, cx, cz, w=0.90, L=1.95, h=0.50, along='z', mattress=True, clear=0.38, pillow=('blue', 'pinstripe')):
+    """wooden single cot: 4 legs, side rails at `clear` above the floor (hide underneath), plank deck, mattress, pillow
+    (pillow = (palette, style) of its cotton case, see v8props.pillow)"""
+    import v8props as P
     M = mats()
     lw, lz = (w, L) if along == 'z' else (L, w)
     obs = []
@@ -589,8 +591,10 @@ def cot(name, cx, cz, w=0.90, L=1.95, h=0.50, along='z', mattress=True, clear=0.
     if mattress:
         mt = bl.box(name + '_mattress', M['mattress'], (cx, ry + 0.04 + 0.07, cz), (lw - 0.04, 0.14, lz - 0.06), bevel=0.04, kind='vc')
         obs.append(mt)
-        po = (cx, ry + 0.26, cz + (lz / 2 - 0.25)) if along == 'z' else (cx + lw / 2 - 0.25, ry + 0.26, cz)
-        obs.append(bl.sphere(name + '_pillow', M['pillow'], po, (0.28, 0.06, 0.16) if along == 'z' else (0.16, 0.06, 0.28), seg=10, rings=5, kind='vc'))
+        po = (cx, ry + 0.175, cz + (lz / 2 - 0.25)) if along == 'z' else (cx + lw / 2 - 0.25, ry + 0.175, cz)
+        pw = min(0.62, (lw if along == 'z' else lz) - 0.30)
+        obs += P.pillow(name + '_pillow', po, L=pw, W=0.36, T=0.13, yaw=0.0 if along == 'z' else math.pi / 2,
+                        tilt=(0.0, 0.03), pal=pillow[0], style=pillow[1], seed=len(name))
     return obs
 
 
@@ -647,14 +651,15 @@ def dabba(name, x, y, z, r=0.06, h=0.12, mat=None, seg=10):
 
 
 def plate(name, x, y, z, r=0.14, mat=None, **kw):
-    M = mats()
-    return K.lathe(name, mat or M['steel'], (x, y, z), [(0.0, 0), (r * 0.72, 0), (r * 0.75, 0.004), (r, 0.018), (r * 0.97, 0.02), (r * 0.72, 0.006), (0.0, 0.006)],
-                   seg=14, kind='vc', **kw)
+    """steel thali (smooth, rolled rim, fake-reflection bands: v8props)"""
+    import v8props as P
+    return P.thali(name, (x, y, z), r=r, seg=28, **kw)
 
 
 def glass_tumbler(name, x, y, z, mat=None, **kw):
-    M = mats()
-    return K.lathe(name, mat or M['steel'], (x, y, z), [(0.0, 0), (0.030, 0), (0.036, 0.11), (0.033, 0.11), (0.027, 0.006), (0.0, 0.006)], seg=10, kind='vc', **kw)
+    """Indian steel tumbler (v8props)"""
+    import v8props as P
+    return P.tumbler(name, (x, y, z), seg=24, **kw)
 
 
 def spoon(name, x, y, z, yaw=0.0, **kw):
@@ -778,10 +783,18 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
            'lightmaps_on': {}, 'lightmaps_on_hd': {}, 'lightmaps_off': {}, 'lightmaps_off_hd': {},
            'vertex_colors': {'COLOR_0': 'on', 'COLOR_1': 'off'}}
     vc_store = {}
+    # REUSE_LM=1: only the vertex-lit props changed (lightmapped geometry and its UV1 pack are identical to the shipped
+    # bake - compare the new TEXCOORD_1 with the shipped glb): keep the shipped (already toned) lightmaps, bake vertex colours only
+    reuse = os.environ.get('REUSE_LM') == '1'
+    if reuse:
+        old = json.load(open(os.path.join(bl.GAME_DIR, f'{scene_name}.json')))
+        for k in ('lightmaps_on', 'lightmaps_on_hd', 'lightmaps_off', 'lightmaps_off_hd'):
+            man[k] = dict(old[k])
+        print(f'[bake] {scene_name}: REUSE_LM - keeping the shipped lightmaps', flush=True)
     for state in ('on', 'off'):
         set_state(state)
         scale = bl.LM_SCALE if state == 'on' else LM_SCALE_OFF
-        for grp, objs in groups.items():
+        for grp, objs in ({} if reuse else groups).items():
             size = lm_size if not isinstance(lm_size, dict) else lm_size.get(grp, 1024)
             if bl.QUICK:
                 size = min(size, 512)
@@ -885,7 +898,7 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
     import v8_optimize                      # fold vc material colours into the vertex colours + merge (draw calls)
     man['draw_calls'] = v8_optimize.run_all(scene_name)
     import v8_tone                          # ON exposure matched to the approved foyer (+ highlight knee)
-    v8_tone.tone(scene_name)
+    v8_tone.tone(scene_name, lightmaps=not reuse)
     print(f'[export] {path} ({os.path.getsize(path) // 1024} KB) + HD {os.path.getsize(path_hd) // 1024} KB, tris HD {tris} LIGHT {tris_l}', flush=True)
     return man
 

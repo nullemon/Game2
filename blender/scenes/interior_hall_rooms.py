@@ -11,6 +11,7 @@ import math
 import numpy as np
 import bpy
 import v8kit as V
+import v8props as P
 import v8art
 import hd_kit as K
 
@@ -115,8 +116,9 @@ bl.box('floor_cloth', M['jute'], (0.0, 0.004, -5.75), (0.70, 0.008, 0.45), kind=
 
 # ------------------------------------------------------------------ GUEST BEDROOM (x .85..5.425, z -5.5..-9.3), blue
 beds = {'bed_you': 1.70, 'bed_cousin': 2.95, 'bed_sister': 4.20}
+cases = {'bed_you': ('blue', 'pinstripe'), 'bed_cousin': ('green', 'border'), 'bed_sister': ('pink', 'dots')}
 for nm, x in beds.items():
-    for ob in V.cot(nm, x, -6.55):
+    for ob in V.cot(nm, x, -6.55, pillow=cases[nm]):
         pass
     SPOTS[nm] = [x, 0.55, -6.55]
     SPOTS['luggage_spot_' + str(list(beds).index(nm) + 1)] = [x, 0.60, -7.15]
@@ -175,7 +177,7 @@ fan('fan_cousin2', 3.1, -11.0, 'bed')
 fan('fan_parents', 1.95, -15.8, 'hall')
 
 # ------------------------------------------------------------------ COUSIN 2's ROOM (x .85..5.425, z -9.45..-12.55), green
-for ob in V.cot('bed_cousin2', 4.33, -11.88, w=1.15, L=1.95, along='x', clear=0.30):
+for ob in V.cot('bed_cousin2', 4.33, -11.88, w=1.15, L=1.95, along='x', clear=0.30, pillow=('grey', 'pinstripe')):
     pass
 bl.box('bed_cousin2_blanket', M['cloth2'], (4.2, 0.63, -11.80), (1.3, 0.05, 1.0), kind='vc', bevel=0.02)
 SPOTS['bed_cousin2'] = [4.33, 0.55, -11.88]
@@ -198,7 +200,8 @@ V.window('window_cousin2', 'x', 5.5875 - 0.1625, -10.40, 1.0, 0.95, 2.10, -1, ra
 V.chair('plastic_chair', 1.25, -12.05, 0.4, mat=M['plastic_w'])
 bl.box('clothes_c', M['cloth2'], (1.25, 0.60, -12.05), (0.40, 0.08, 0.40), rot=(0, 0.4, 0), kind='vc', bevel=0.02)
 bl.box('bat', M['wood_vc'], (2.30, 0.42, -12.45), (0.10, 0.84, 0.04), rot=(0, 0, 0.15), kind='vc')
-bl.sphere('bag_c', M['plastic_b'], (2.65, 0.18, -12.30), (0.20, 0.18, 0.12), seg=10, rings=6, kind='vc')
+# Cousin 2's cricket kit bag on the floor by the bat (was a faceted blue blob)
+P.kit_bag('bag_c', (2.86, 0.0, -12.28), yaw=0.06)
 
 # ------------------------------------------------------------------ PARENTS' ROOM (x .85..3.05, z -12.9..-18.0), peach
 # double bed against the right wall
@@ -208,7 +211,7 @@ bl.box('bed_parents_head', M['wood'], (BX, 0.70, BZ - 0.99), (1.52, 0.70, 0.05),
 bl.box('bed_parents_mattress', M['mattress'], (BX, 0.49, BZ + 0.03), (1.46, 0.18, 1.88), bevel=0.04, kind='vc')
 bl.box('bed_parents_sheet', M['cloth2'], (BX, 0.585, BZ + 0.35), (1.50, 0.03, 1.15), kind='vc')
 for k in (-1, 1):
-    bl.sphere(f'pillow_p{k}', M['pillow'], (BX + k * 0.36, 0.64, BZ - 0.72), (0.28, 0.06, 0.16), seg=10, rings=5, kind='vc')
+    P.pillow(f'pillow_p{k}', (BX + k * 0.36, 0.583, BZ - 0.70), L=0.60, W=0.38, T=0.14, yaw=k * 0.04, tilt=(-0.05, 0.0), pal='floral', style='dots', seed=3 + k)
 SPOTS['bed_parents'] = [BX, 0.5, BZ]
 # steel almirah (Godrej), dressing table with a mirror, suitcases on top of the almirah
 bl.box('almirah_parents', M['metal'], (1.40, 0.95, -17.68), (0.90, 1.90, 0.55), kind='vc', bevel=0.01)
