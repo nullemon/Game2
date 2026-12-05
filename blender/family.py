@@ -225,6 +225,14 @@ def girl_skin_texture(h, rig, size, tone, name, y_top, kurti=(.30, .55, .60), le
     edge = smoothstep(.4, .05, np.abs(top - .5) * 8) * (top > .02)
     kc = kc * (1 - edge[..., None] * .35)
     lin = lin * (1 - top[..., None]) + kc * top[..., None]
+    # under the kurti tube top: the waist band down to below the dropped (hidden) faces is painted as kurti lining, so no
+    # midriff skin shows when looking down into the tube (found by blender/checks/character_audit.py)
+    under = smoothstep(y_top - 1.15, y_top - .95, py) * smoothstep(y_top - .2, y_top - .4, py)
+    for s in ('l', 'r'):
+        t = arm_t(rig, Ph, s)
+        side = (px > 1.1) if s == 'l' else (px < -1.1)
+        under = np.where(side & (t > -.2), 0, under)
+    lin = lin * (1 - under[..., None]) + kc * .7 * under[..., None]
     # churidar leggings: hip to the ankle, bunched (darker rings) at the shin
     ank = rig.head['foot_l'][1] + .35
     hip = rig.head['pelvis'][1] + .2
@@ -608,20 +616,23 @@ def build_saree_woman(tier, tag, human, pal, tone, skin_src, hair_grey=0.0, bun_
     skirt, y_w, y_h = mh.build_skirt(h, rig, nseg=P.nseg, nring=nring, flare=(.08, .17), hem=rig.head['foot_l'][1] - .12)
     skirt_follow_weights(skirt, rig, P.nseg)
     aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
-    # legs under the saree are dropped down to just above the hem (1.5 cm), so a lifted calf (walk/run) cannot push
-    # skin out through the skirt (character_audit clipping check)
-    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .15) & (aw < .2)
+    hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .45) & (aw < .2)
     sk = woman_skin_texture_pal(h, rig, T['skin'], tone, pal, f'{tag}_skin_{T["skin"]}', skin_src)
     skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
+    # below the hips a face is dropped as soon as ONE corner is hidden: the long faces of the LIGHT proxy otherwise
+    # kept the calf up to mid-shin and it poked out behind the hem when walking (blender/checks/character_audit.py)
+    legs = h.co[:, 1] < y_w - .6
     if T['body'] == 'base':
-        fids = [i for i in h.body_faces if not hidden[h.base['faces'][i]].all()]
+        fids = [i for i in h.body_faces if not (hidden[h.base['faces'][i]].all() or
+                                                (hidden[h.base['faces'][i]].any() and legs[h.base['faces'][i]].all()))]
         body = body_asset(h, fids)
         body = sub_asset(body, np.arange(len(body.faces)))
         body.W = rig.W[body.vmap]
     else:
         body = fit('data/proxymeshes/female1605/female1605.proxy', h)
         vh = hidden[body.refs].all(1)
-        body = sub_asset(body, np.array([not vh[f].all() for f in body.faces]))
+        vl = legs[body.refs].all(1)
+        body = sub_asset(body, np.array([not (vh[f].all() or (vh[f].any() and vl[f].all())) for f in body.faces]))
     P.add('body', body, skin)
     sar = tex_material(f'{tag}_saree_{tier}', saree_texture_pal(T['clo'], pal, f'{tag}_saree_{T["clo"]}'), rough=.75, double=True, spec=.15)
     P.saree_mat = sar

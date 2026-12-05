@@ -27,15 +27,20 @@ function steelLathe(prof,seg=32){
   const g=new T.LatheGeometry(prof.map(([r,y])=>new T.Vector2(r,y)),seg);g.computeVertexNormals();
   const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(p.count*3),H=Math.max(...prof.map(q=>q[1]))||1;
   for(let i=0;i<p.count;i++){const ny=n.getY(i),side=1-Math.abs(ny),t=p.getY(i)/H,a=Math.atan2(p.getZ(i),p.getX(i));
-    let k=.50+.30*ny+side*(.34*Math.exp(-(((t-.62)/.10)**2))-.16*Math.exp(-(((t-.30)/.14)**2)))+.05*Math.cos(a*2);
-    k=Math.min(.98,Math.max(.16,k));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}
+    const r=Math.hypot(p.getX(i),p.getZ(i)),up=Math.max(ny,0);
+    /* polished steel: mid-dark grey, a sharp pale band (the tube light) and a dark one on the walls, faint turned rings
+       and a soft streak on the flat well, the red tablecloth caught low on the walls */
+    let k=.24+.14*up+side*(.46*Math.exp(-(((t-.64)/.07)**2))-.16*Math.exp(-(((t-.32)/.12)**2)))+.07*Math.cos(a*2)
+      +up*(.05*Math.sin(r*170)+.16*Math.exp(-(((r-.05)/.025)**2))*Math.max(Math.cos(a-.6),0));
+    k=Math.min(.92,Math.max(.07,k));const red=side*.10*Math.exp(-(((t-.10)/.14)**2));
+    c[i*3]=k*.93+red;c[i*3+1]=k*.96;c[i*3+2]=k;}
   g.setAttribute('color',new T.BufferAttribute(c,3));g.deleteAttribute('uv');return g;}
 /* Indian steel tumbler (rolled rim, two turned grooves, open top), thali with a raised rim, a spoon */
 const TUMBLER=[[0,0],[.0285,0],[.031,.0025],[.0312,.007],[.0322,.03],[.0318,.032],[.0326,.034],[.0350,.090],[.0346,.092],[.0354,.094],[.0362,.106],[.0372,.1095],[.0366,.1115],[.0350,.1100],[.0342,.1060],[.0298,.010],[.0270,.007],[0,.007]];
 const THALI=[[0,0],[.098,0],[.103,.0025],[.124,.017],[.1305,.0205],[.1295,.0222],[.1235,.0195],[.102,.0045],[0,.0045]];
 function spoonGeo(){const b=new T.SphereGeometry(1,16,8);b.scale(.019,.0045,.027);b.translate(0,.004,-.075);const h=new T.CylinderGeometry(.0035,.005,.13,8);h.rotateX(Math.PI/2);h.scale(1.6,.55,1);h.translate(0,.006,.02);
   const g=mergeGeometries([b.toNonIndexed(),h.toNonIndexed()]);g.deleteAttribute('uv');g.computeVertexNormals();const n=g.attributes.normal,c=new Float32Array(n.count*3);
-  for(let i=0;i<n.count;i++){const k=Math.min(.95,Math.max(.25,.58+.32*n.getY(i)));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}g.setAttribute('color',new T.BufferAttribute(c,3));return g;}
+  for(let i=0;i<n.count;i++){const k=Math.min(.88,Math.max(.12,.36+.36*n.getY(i)));c[i*3]=k*.93;c[i*3+1]=k*.96;c[i*3+2]=k;}g.setAttribute('color',new T.BufferAttribute(c,3));return g;}
 function stackGeo(prof,n,dy){const one=steelLathe(prof);return mergeGeometries(Array.from({length:n},(_,i)=>one.clone().translate(0,i*dy,0)));}
 export function makeHouse(scene,camera,glow){
   const root=new T.Group();scene.add(root);const vcm=VCM();
@@ -80,7 +85,7 @@ export function makeHouse(scene,camera,glow){
   const bagM=[bm(0x30406a),bm(0x6a2e2a),bm(0x3d3d3a)];
   const bags=[1,2,3].map(i=>{const t=targets['bag_'+i],g=new T.Group();g.position.set(t.x,0,t.z);mk(BOXG,bagM[i-1],0,.22,0,i===3?.5:.42,i===3?.44:.32,.26,g);mk(BOXG,bm(0x111111),0,.42,0,.18,.05,.04,g);root.add(g);return g;});
   const LUG=[[1.70,.55,-7.15],[2.95,.55,-7.15],[4.20,.55,-7.15]];
-  const steel=bm(0xc4c8cc),steelM=dynify(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:true}),1);
+  const steel=bm(0xc4c8cc),steelM=dynify(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:true}),.35);
   const TUMG=steelLathe(TUMBLER),THG=steelLathe(THALI,40),SPG=spoonGeo(),THS=stackGeo(THALI,4,.011),TUS=stackGeo(TUMBLER,2,.012);
   const SPOTS=[[-2.9,-6.48],[-1.7,-6.48],[-2.9,-7.02],[-1.7,-7.02]];
   const sets=SPOTS.map(([x,z])=>{const g=new T.Group();g.position.set(x,.765,z);const plate=mk(THG,steelM,0,.0,0,1,1,1,g),spoon=mk(SPG,steelM,.17,.0,0,1,1,1,g),glass=mk(TUMG,steelM,-.17,.0,-.08,1,1,1,g);root.add(g);

@@ -29,9 +29,9 @@ def mat(key):
         for k, c, r in (('pc_white', (0.80, 0.79, 0.74), .9), ('pc_cream', (0.78, 0.72, 0.58), .9), ('pc_blue', (0.20, 0.30, 0.52), .9),
                         ('pc_pink', (0.80, 0.62, 0.62), .9), ('pc_maroon', (0.42, 0.10, 0.10), .9), ('pc_green', (0.26, 0.44, 0.30), .9),
                         ('pc_grey', (0.52, 0.54, 0.56), .9), ('pc_mustard', (0.72, 0.52, 0.14), .9),
-                        ('ck_indigo', (0.10, 0.14, 0.32), .9), ('ck_madder', (0.55, 0.13, 0.08), .9), ('ck_cream', (0.82, 0.74, 0.56), .9),
-                        ('ck_ochre', (0.70, 0.46, 0.12), .9),
-                        ('st_base', (0.46, 0.47, 0.47), .25), ('st_hi', (0.80, 0.81, 0.82), .2), ('st_lo', (0.17, 0.17, 0.18), .3),
+                        ('ck_indigo', (0.10, 0.14, 0.32), .9), ('ck_madder', (0.46, 0.11, 0.07), .9), ('ck_cream', (0.66, 0.58, 0.44), .9),
+                        ('ck_ochre', (0.56, 0.37, 0.10), .9),
+                        ('st_base', (0.13, 0.135, 0.14), .25), ('st_hi', (0.46, 0.47, 0.49), .2), ('st_lo', (0.035, 0.035, 0.04), .3),
                         ('jar_pickle', (0.50, 0.20, 0.04), .5), ('jar_glass', (0.36, 0.40, 0.38), .1), ('jar_lid', (0.55, 0.08, 0.06), .5),
                         ('bag_navy', (0.07, 0.11, 0.25), .8), ('bag_grey', (0.33, 0.34, 0.36), .8), ('bag_black', (0.03, 0.03, 0.035), .6),
                         ('bag_white', (0.75, 0.75, 0.72), .7)):
@@ -76,10 +76,16 @@ def _build(name, verts, faces, fmats, smooth=True, weld=True, **kw):
         bm.from_mesh(me)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # recalc can still pick 'inward' for the dented / pinched cushions: closed shell -> signed volume must be > 0
+        vol = sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in bm.faces for i in range(1, len(f.verts) - 1))
+        if vol < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(me)
         bm.free()
     if 'UVMap' not in me.uv_layers:
         me.uv_layers.new(name='UVMap')
+    fa = me.attributes.new('v8p', 'INT', 'FACE')     # v8kit smooths the baked vertex colours of these faces
+    fa.data.foreach_set('value', [1] * len(me.polygons))
     for p in me.polygons:
         p.use_smooth = smooth
     me.update()

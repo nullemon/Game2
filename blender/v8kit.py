@@ -713,6 +713,41 @@ def _encode_srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
 
 
+def _smooth_props_vc(o, arr):
+    """v8props faces (face attribute 'v8p' = 1) are dense grids: a corner-domain vertex-colour bake at 32 spp gives every
+    corner its own noisy sample (blotchy triangles). Average the corners per vertex, then two light Laplacian passes
+    over the prop's edges. arr = (n_loops, 4) colours, modified in place. Other vc geometry is left untouched."""
+    me = o.data
+    if 'v8p' not in me.attributes:
+        return
+    npoly, nloop = len(me.polygons), len(me.loops)
+    flag = np.zeros(npoly, np.int32)
+    me.attributes['v8p'].data.foreach_get('value', flag)
+    if not flag.any():
+        return
+    tot = np.zeros(npoly, np.int32)
+    me.polygons.foreach_get('loop_total', tot)
+    lv = np.zeros(nloop, np.int32)
+    me.loops.foreach_get('vertex_index', lv)
+    mask = np.repeat(flag, tot) > 0
+    nv = len(me.vertices)
+    acc = np.zeros((nv, 3)); cnt = np.zeros(nv)
+    np.add.at(acc, lv[mask], arr[mask, :3]); np.add.at(cnt, lv[mask], 1)
+    used = cnt > 0
+    col = np.zeros((nv, 3)); col[used] = acc[used] / cnt[used, None]
+    ev = np.zeros(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get('vertices', ev)
+    ev = ev.reshape(-1, 2)
+    ev = ev[used[ev[:, 0]] & used[ev[:, 1]]]
+    for _ in range(2):
+        s = np.zeros((nv, 3)); c = np.zeros(nv)
+        np.add.at(s, ev[:, 0], col[ev[:, 1]]); np.add.at(c, ev[:, 0], 1)
+        np.add.at(s, ev[:, 1], col[ev[:, 0]]); np.add.at(c, ev[:, 1], 1)
+        k = used & (c > 0)
+        col[k] = .5 * col[k] + .5 * s[k] / c[k, None]
+    arr[mask, :3] = col[lv[mask]]
+
+
 def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=None, previews=None):
     """Bake every lm group TWICE on the same UV1 (power on / power off) and vertex colours into COLOR_0 (on) /
     COLOR_1 (off); export HD + LIGHT glbs and the manifest. Objects with ob['blocker'] only occlude."""
@@ -851,6 +886,7 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
                 arr = arr.reshape(-1, 4)
                 arr[:, :3] = np.clip(arr[:, :3] / vs, 0, 1)
                 arr[:, 3] = 1
+                _smooth_props_vc(o, arr)
                 ca.data.foreach_set('color', arr.ravel())
     set_state('on')
     man['lightmaps'] = dict(man['lightmaps_on'])
@@ -861,6 +897,8 @@ def bake_two(scene_name, lm_size, samples=128, denoise=2, margin=0.004, extra=No
             o['lightmap'] = o.get('lm', 'main')
     for o in vcs:
         me = o.data
+        if 'v8p' in me.attributes:                  # bake-only marker (see _smooth_props_vc), not exported
+            me.attributes.remove(me.attributes['v8p'])
         # COLOR_0 must be the ON set: keep 'Col' first in the list and active
         me.color_attributes.active_color = me.color_attributes['Col']
         try:

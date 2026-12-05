@@ -70,6 +70,8 @@ NECK_FRONT, NECK_SIDE = .12, .07   # neckline allowance below neck_01 head (m, f
 GAP_ANGLE = 40.0            # deg from the pure side direction
 STRETCH_FAIL = 3.0          # posed/bind edge length ratio
 STRETCH_WARN = 2.2
+STRETCH_VIS_PX = 20         # stretched SKIN FAILs when at least this many rendered pixels (any view, 224 px frame)
+                            # lie within 8 mm of edges stretched > STRETCH_FAIL; stretched cloth is reported as WARN
 STRETCH_MIN_LEN = .02       # only edges that end up longer than 2 cm count as stretched (a 1 mm edge x5 is invisible)
 FLOAT_VOX = .02             # voxel for the detached-part test (attached when within 1 voxel ring: 2..6 cm)
 POKE_MIN_PX = 3
@@ -308,9 +310,9 @@ LIMB_PREFIX = ('head', 'jaw', 'neck', 'upperarm', 'lowerarm', 'hand', 'thumb', '
 
 def add_part_weights(ob, W, gn):
     """colour attribute aud_w: R = weight on limb/head/neck bones (skin there is never a forbidden zone),
-    G = arm/hand (for the clipping test), B = pelvis/thigh"""
+    G = arm/hand/foot (excluded from the clipping test), B = pelvis/thigh"""
     lim = np.array([g.split('_')[0] in LIMB_PREFIX or g == 'neck_01' for g in gn])
-    tor = np.array([g.split('_')[0] in ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky') for g in gn])
+    tor = np.array([g.split('_')[0] in ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'foot', 'ball') for g in gn])
     pel = np.array([g.startswith(('pelvis', 'thigh')) for g in gn])
     tot = np.maximum(W.sum(1), 1e-6)
     c = np.ones((len(W), 4), np.float32)
@@ -395,23 +397,32 @@ def classify_skin_textures(meshes, minfo, outdir):
         pts = np.concatenate(pts)
         xi = np.clip((pts[:, 0] % 1.0) * w, 0, w - 1).astype(int)
         yi = np.clip((pts[:, 1] % 1.0) * h, 0, h - 1).astype(int)
-        Q = 32
-        q = lambda c: np.clip((c * Q).astype(int), 0, Q - 1)
-        rc = q(px[yi, xi])
-        hist = np.zeros((Q, Q, Q))
-        np.add.at(hist, (rc[:, 0], rc[:, 1], rc[:, 2]), 1)
+        # bins in (luminance, blue chroma, red chroma): coarse in luminance (shading), fine in chroma, so near-neutral
+        # cloth (the ghost's white gown, off-white leggings) separates from even very desaturated skin
+        def binq(c):
+            L_ = c.mean(-1)
+            cb, cr = c[..., 2] - L_, c[..., 0] - L_
+            return (np.clip((L_ / .04).astype(int), 0, 25), np.clip(((cb + .3) / .01).astype(int), 0, 59),
+                    np.clip(((cr + .3) / .01).astype(int), 0, 59))
+        SH = (26, 60, 60)
+        rc = px[yi, xi]
+        # near-neutral reference texels (eye pits, teeth, nails, the ghost's black sockets) are not skin tone
+        rc = rc[(rc.max(1) - rc.min(1)) >= .015]
+        rb = binq(rc)
+        hist = np.zeros(SH)
+        np.add.at(hist, rb, 1)
         order = np.argsort(hist.ravel())[::-1]
         cum = np.cumsum(hist.ravel()[order]) / hist.sum()
-        keep = np.zeros(Q ** 3, bool)
+        keep = np.zeros(hist.size, bool)
         keep[order[:np.searchsorted(cum, .97) + 1]] = True
-        keep = keep.reshape(Q, Q, Q)
+        keep = keep.reshape(SH)
         dil = keep.copy()
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     dil |= np.roll(np.roll(np.roll(keep, dx, 0), dy, 1), dz, 2)
-        qc = q(px)
-        skin = dil[qc[..., 0], qc[..., 1], qc[..., 2]]
+        qb = binq(px)
+        skin = dil[qb]
         cls = np.zeros((h, w, 4), np.float32)
         cls[..., 3] = 1
         cls[skin, 0] = 1
@@ -656,6 +667,9 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
         edges_all.append(e + sum(len(r) for r in rest[:len(edges_all)]))
         ecat_all.append(st['vcat'][e[:, 0]])
     isl_all = np.concatenate(isl_all)
+    vcat_all = np.concatenate([st['vcat'] for (ob, st, W, gn) in mine])
+    isl_cat = np.full(isl_all.max() + 1, 2)
+    np.minimum.at(isl_cat, isl_all, vcat_all)          # 0 skin, 1 clothes/hair/eyes/jewellery, 2 props
     vbone_all = np.concatenate([np.array(gn)[W.argmax(1)] if len(gn) else np.array(['?'] * st['nv']) for (ob, st, W, gn) in mine])
     edges_all = np.concatenate(edges_all)
     ecat_all = np.concatenate(ecat_all)
@@ -701,8 +715,25 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
             if FR['stretch_max'] > STRETCH_WARN:
                 j = np.nonzero(ecat_all < 2)[0][ratio_vis.argmax()]
                 FR['stretch_where'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]] + ' @' + vbone_all[edges_all[j, 0]]
+            # sample points along the over-stretched edges; visibility is decided from the renders below
+            spts_c = {}
+            for cat, cname_ in ((0, 'skin'), (1, 'cloth')):
+                bad_e = np.nonzero((ecat_all == cat) & (ratio > STRETCH_FAIL))[0]
+                FR[f'stretch_n_{cname_}'] = int(len(bad_e))
+                FR[f'stretch_vis_{cname_}'] = 0
+                if len(bad_e):
+                    tt = np.linspace(0, 1, 7)
+                    sp_ = (cur[edges_all[bad_e, 0]][:, None] * (1 - tt[None, :, None]) + cur[edges_all[bad_e, 1]][:, None] * tt[None, :, None]).reshape(-1, 3)
+                    if len(sp_) > 3000:
+                        sp_ = sp_[np.random.default_rng(0).choice(len(sp_), 3000, replace=False)]
+                    spts_c[cname_] = sp_
+                    j = bad_e[ratio[bad_e].argmax()]
+                    FR[f'stretch_max_{cname_}'] = round(float(ratio[j]), 2)
+                    FR[f'stretch_where_{cname_}'] = R['anatomy']['island_names'][isl_all[edges_all[j, 0]]] + ' @' + vbone_all[edges_all[j, 0]]
             # geometry: floating islands
-            FR['floating'] = floating_islands(cur, isl_all, R['anatomy']['island_names'])
+            fl_ = floating_islands(cur, isl_all, R['anatomy']['island_names'])
+            FR['floating'] = [n_ for n_ in fl_ if isl_cat[R['anatomy']['island_names'].index(n_)] < 2]
+            FR['floating_props'] = [n_ for n_ in fl_ if n_ not in FR['floating']]
             # render
             pts = cur[np.isfinite(cur).all(1)]
             place_cameras(cams, dirs, pts)
@@ -744,6 +775,14 @@ def audit_person(arm, kind, meshes_all, minfo, cams, views, args, outdir, tmp):
                     extra = [int(c) for c in cnt if c != big and c >= max(15, .004 * fg.sum())]
                     if extra:
                         V['sil_extra_px'] = extra
+                for cname_, sp_ in spts_c.items():
+                    q = pos[fg].astype(np.float64)
+                    near = np.zeros(len(q), bool)
+                    for c0 in range(0, len(q), 4000):
+                        dd = ((q[c0:c0 + 4000, None, :] - sp_[None]) ** 2).sum(-1).min(1)
+                        near[c0:c0 + 4000] = dd < .008 ** 2
+                    V[f'stretch_vis_{cname_}'] = int(near.sum())
+                    FR[f'stretch_vis_{cname_}'] = max(FR[f'stretch_vis_{cname_}'], V[f'stretch_vis_{cname_}'])
                 FR['views'][vn] = V
                 look = look_tile(rgba, nrm_, dif, dirs[vn]) if (vn == views[0] or fi == len(frames) // 2) else None
                 if vn == views[0]:
@@ -795,7 +834,7 @@ def poke_through(skin, fg, ys, xs, names, pa, depth, armw):
     H, W = skin.shape
     out = []
     li = lab[ys, xs]
-    limb = np.isin(names, ['uarm', 'thigh', 'calf', 'torso', 'pelvis', 'shoulder'])
+    limb = np.isin(names, ['uarm', 'thigh', 'calf', 'pelvis'])      # torso skin is judged by the zones
     for c in range(n):
         sel = li == c
         sz = int(sel.sum())
@@ -999,20 +1038,36 @@ def summarize_clip(C, kind, k, R):
                 worst.setdefault('sil', []).append((FR['frame'], vn, V['sil_extra_px']))
         if FR['stretch_max'] > worst.get('stretch', (0,))[0]:
             worst['stretch'] = (FR['stretch_max'], FR['frame'], FR['stretch_n_warn'], FR.get('stretch_where'))
+        for cname_ in ('skin', 'cloth'):
+            if FR.get(f'stretch_vis_{cname_}', 0) > worst.get(f'stretch_vis_{cname_}', (0,))[0]:
+                worst[f'stretch_vis_{cname_}'] = (FR[f'stretch_vis_{cname_}'], FR['frame'], FR[f'stretch_n_{cname_}'],
+                                                  FR.get(f'stretch_max_{cname_}'), FR.get(f'stretch_where_{cname_}'))
         if FR['floating']:
             worst.setdefault('floating', []).append((FR['frame'], FR['floating']))
+        if FR.get('floating_props'):
+            worst.setdefault('floating_props', []).append((FR['frame'], FR['floating_props']))
     S['worst'] = worst
     cn = C.get('name', '')
     fails, warns = [], []
     for z, thr in (('torso_cm2', MIN_AREA_CM2), ('groin_cm2', MIN_AREA_CM2), ('gap_cm2', GAP_MAX_CM2 * k * k)):
         if z in worst and worst[z][0] > thr:
             fails.append(f'{z[:-4]} skin {worst[z][0]} cm2 (frame {worst[z][1]}, view {worst[z][2]})')
-    if 'stretch' in worst and worst['stretch'][0] > STRETCH_FAIL:
-        fails.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]}, {worst['stretch'][3]})")
-    elif 'stretch' in worst and worst['stretch'][0] > STRETCH_WARN:
+    v = worst.get('stretch_vis_skin')
+    if v and v[0] >= STRETCH_VIS_PX:
+        fails.append(f"VISIBLE stretched skin triangles: {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px on screen (frame {v[1]})")
+    elif v and v[0]:
+        warns.append(f"slightly visible stretched skin: {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px (frame {v[1]})")
+    v = worst.get('stretch_vis_cloth')
+    if v and v[0]:
+        warns.append(f"stretched cloth (cosmetic): {v[2]} edges > x{STRETCH_FAIL} (max x{v[3]}, {v[4]}), {v[0]} px near them (frame {v[1]})")
+    if not any(k_.startswith('stretch_vis') for k_ in worst) and 'stretch' in worst and worst['stretch'][0] > STRETCH_FAIL:
+        warns.append(f"stretched edges x{worst['stretch'][0]} hidden from every view (frame {worst['stretch'][1]}, {worst['stretch'][3]})")
+    elif 'stretch' in worst and STRETCH_FAIL >= worst['stretch'][0] > STRETCH_WARN:
         warns.append(f"stretched edges x{worst['stretch'][0]} (frame {worst['stretch'][1]}, {worst['stretch'][2]} edges > {STRETCH_WARN}, {worst['stretch'][3]})")
     if 'floating' in worst:
         fails.append(f"detached parts {worst['floating'][:3]}")
+    if 'floating_props' in worst:
+        warns.append(f"detached prop pieces {worst['floating_props'][:3]}")
     if 'poke' in worst:
         tot = sum(p['px'] for _, _, ps in worst['poke'] for p in ps)
         (fails if tot >= 12 else warns).append(f"skin poking through cloth {worst['poke'][:4]}")
@@ -1049,6 +1104,9 @@ def audit_file(stem, tier, args):
             add_part_weights(o, W, gn)
             meshes.append((o, st, W, gn))
     cls_imgs, texrep = classify_skin_textures(meshes, minfo, outdir)
+    if args.classify_only:
+        log(tag, 'skin texture classes:', texrep)
+        return dict(file=fn, tier=tier, verdict='SKIPPED', persons={})
     matlist = {}
     for m in bpy.data.materials:
         if m.name not in minfo:
@@ -1094,6 +1152,7 @@ def main():
     ap.add_argument('--res', type=int, default=224)
     ap.add_argument('--views', default='F,B,L,R,Q,T')
     ap.add_argument('--out', default=os.path.join(ROOT, 'blender', 'out', 'audit'))
+    ap.add_argument('--classify-only', action='store_true', help='only write the texclass_*.png skin/cloth maps')
     ap.add_argument('--baked', default=BAKED, help='folder with the glbs (default game/assets/baked)')
     args = ap.parse_args([a for a in sys.argv[1:] if a != '--'] if '--' not in sys.argv else sys.argv[sys.argv.index('--') + 1:])
     args.views = args.views.split(',')
