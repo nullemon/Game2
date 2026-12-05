@@ -10,9 +10,9 @@
   "sister_carry_bag": 0.85
  },
  "run_in_dist": 2.973,
- "height": 1.902,
+ "height": 1.556,
  "seat": {
-  "chair_seat_y": 0.418,
+  "chair_seat_y": 0.4,
   "chair_hip_z": 0.1
  }
 }

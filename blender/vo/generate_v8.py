@@ -273,7 +273,9 @@ def stage_score(only=None):
                                + max(0, 0.80 - d["sim"]) * 6 + max(0, d["f0_med"] - F0_MAX[v]) / 40.0
                                - min(d["f0_sd"], 6.0) * 0.04 + (5 if d["dur"] > exp * 2.6 + 2 else 0), 3)
             mw = r.get("max_wer", MAX_WER)
-            d["ok"] = bool(d["wer"] <= mw and d["sim"] >= MIN_SIM[v] and 0.45 <= ratio <= 2.2 and d["tail"] < 0.5
+            rw, hw = nwords(r["text"]), nwords(d["asr"])
+            d["end_ok"] = bool(not rw or rw[-1] in hw[-3:])  # last word present: not cut off at the end
+            d["ok"] = bool(d["end_ok"] and d["wer"] <= mw and d["sim"] >= MIN_SIM[v] and 0.45 <= ratio <= 2.2 and d["tail"] < 0.5
                            and d["f0_med"] <= F0_MAX[v] + (35 if v == "YOU" else 15))
             cands.append(d)
         if not cands:
