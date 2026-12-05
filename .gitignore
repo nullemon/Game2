@@ -3,3 +3,4 @@ the-room-i-never-should-have-v[3-9]*.apk
 *.apk.idsig
 the-room-i-never-should-have-v*.aab
 aab-work-*/
+final/
