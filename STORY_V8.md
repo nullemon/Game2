@@ -281,6 +281,11 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
 * **Robustness (audit fixes)**: pausing keeps the story (game time stops; the line that was cut off is said again on resume);
   during a Hunt warning only hiding places can be used (open overlays close); zones loaded in a run stay loaded (no re-decode
   at z=−9 or on the porch); shared baked textures are ref-counted and freed with their last scene.
+* **Phone UI (emulation fixes)**: the menu note never takes taps and the short-landscape menu is laid out so note, buttons and
+  record line never overlap (640×360 … 1280×800); HUD and pages shrink inside the display cutout (safe-area insets); no WebGL 2 →
+  the full-screen "update Android System WebView" message at boot; the interior streams in once the gate is open (no placeholder
+  hall at the doorway in HD); a zone released before its textures were pre-uploaded no longer leaks GL textures; the SFX
+  library's audio stays suspended while paused.
 * **HD**: auto only for deviceMemory 8 + strong GPU (desktop: 4+ cores). HD albedo maps are capped at 1024² and normal/roughness
   maps at 512² at load (ch5 hallway: ~1480 MB → ~870 MB estimated GPU textures; LIGHT ~180 MB). A lost WebGL context saves
   LIGHT and reloads into the same chapter with a short message.

@@ -80,8 +80,13 @@ const style=`
 @media(max-height:720px){.tr-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 196px)}.tr-use-tooltip{max-width:min(270px,calc(100vw - 117px - 64px))}}
 @media(orientation:landscape) and (max-height:620px){.tr-end .tr-heading h1{font-size:min(4.6vw,40px)}.tr-hint{top:36%}.tr-dialog{bottom:22px}.tr-use-tooltip{max-width:calc(25vw - 24px)}}
 /* landscape phones: keep HUD and controls clear of the camera notch on the left/right edge */
-.tr-hud{position:absolute;top:0;bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
-.tr-menu-nav,.tr-pause-nav,.tr-end-nav{margin-left:env(safe-area-inset-left,0px)}
+/* width:auto, or the earlier width:100% over-constrains left/right and pushes USE/Pause past the cutout; pages and menus shrink the same way */
+.tr-hud,.tr-page{top:0;bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);width:auto;height:auto}
+/* main menu: the note is decoration only (never eats a tap), and the short-landscape layout keeps note, buttons and record apart */
+.tr-menu-note{pointer-events:none}
+@media(orientation:landscape) and (max-height:620px){.tr-menu-nav{top:50%;transform:translate(-50%,-50%);gap:8px}.tr-menu-nav .tr-btn{min-height:44px;font-size:21px!important}.tr-menu-nav .tr-primary{min-height:54px;font-size:28px!important}.tr-menu-record{font-size:12px;line-height:1.25}
+ .tr-menu-note{right:auto;left:27%;bottom:calc(env(safe-area-inset-bottom,0px) + 6%);transform:translateX(-50%) rotate(-5deg);font-size:22px;white-space:nowrap}}
+@media(orientation:portrait) and (max-height:700px){.tr-menu-note{display:none}}
 /* ---- horror redesign: lives, close-your-eyes, jumpscare, puzzles, game over ---- */
 .tr-lives{display:flex;gap:2px;margin-right:2px}.tr-lives svg{width:17px;height:17px;transition:opacity .4s,filter .4s}.tr-lives .tr-bowl,.tr-over-lamps .tr-bowl{fill:#c08c48}.tr-lives .tr-foot,.tr-over-lamps .tr-foot{fill:#8e6533}.tr-lives .tr-flame{fill:#f2a44a;filter:drop-shadow(0 0 3px #ffb35a)}.tr-lives .tr-flame-core{fill:#ffe9b0}
 .tr-lives svg.tr-out .tr-flame,.tr-lives svg.tr-out .tr-flame-core{display:none}.tr-lives svg.tr-out{opacity:.5;filter:grayscale(.7)}.tr-lives svg.tr-snuff{animation:tr-snuff 1.1s ease-out}

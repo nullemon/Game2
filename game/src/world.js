@@ -145,7 +145,9 @@ export function makeWorld(parent,cfg,tier='light'){
    else if(n==='landscape_road'||n==='landscape_house'){exterior.add(b.root);if(AVAILABLE.has('landscape_road')&&AVAILABLE.has('landscape_house'))yard.shell.visible=false;}
    else scene.add(b.root);
   },
-  (n,rb)=>{delete baked[n];housev8.release(n);if(n==='hands_fp')housev8.setHand(null);cast.release(n,rb);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
+  (n,rb)=>{delete baked[n];/* drop its textures from the upload queue: initTexture() on a texture disposed with the zone re-creates a GL texture nothing frees (HD tablet: +~70 per chapter-select pass when frames were slow) */
+   if(rb&&rb.root&&uploads.length)rb.root.traverse(o=>{if(o.isMesh)for(const t of [o.material.map,o.material.lightMap]){const i=t?uploads.indexOf(t):-1;if(i>=0)uploads.splice(i,1);}});
+   housev8.release(n);if(n==='hands_fp')housev8.setHand(null);cast.release(n,rb);if(actors[n]){actors[n].dispose();delete actors[n];}if(n==='alka_props')props.releaseAlka();if((n==='props'||n==='alka_props')&&rb&&rb.moved){if(n==='props')props.release();if(rb&&rb.moved)for(const c of rb.moved){c.removeFromParent();c.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}}
    if(n==='exterior'){house.shell.visible=true;}
   });
  const hemi=new T.HemisphereLight(0xd1e2f7,0x7f756d,.77);scene.add(hemi);
@@ -207,7 +209,8 @@ export function makeWorld(parent,cfg,tier='light'){
   {const inside=s.z<-.2&&!isCar,deep=s.z<-9||s.lvl===1;if(s.z>-5)api.nearFront=true;else if(s.z<-9)api.nearFront=false;
    /* zones only grow during a run (v6 BUG #1/#2: dropping the road re-downloaded it at every doorway crossing) — except at
      midnight: the front door stays shut, so the road + car are released (HD memory) */
-   const now=isCar?['road','yard','cast']:!inside?['road','yard','living','cast','fp']:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];
+   const now=isCar?['road','yard','cast']:!inside?['road','yard','living','cast','fp',...(s.gateOpen?['dining','hall','room']:[])]:['road','yard','living','dining','hall','room','cast',...(s.ch>=5||deep?['roof']:[]),'fp'];
+   /* the interior starts streaming once the gate is open (the walk up the path hides the HD decode; at the doorway it showed the beige placeholder hall) */
    /* sticky for the run: crossing z=-9 or stepping onto the porch never drops (and re-decodes) a scene, the hands stay */
    for(const z of now)stickyZones.add(z);if(s.ch>=5)stickyZones.delete('road');
    const want=[...stickyZones];zones.want(want);api.zonesWanted=want;}

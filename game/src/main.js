@@ -103,7 +103,7 @@ function surface(next){
  if(next==='game'&&from!=='game'&&s.w){audio.unlock();WATCH.resumed(s.w);gasped=Math.max(gasped,s.age+.2);if(pausedLine){const l=pausedLine;pausedLine=null;voice(l.id,{...l.o,cut:true});}}
  for(const view of ui.pages)view.hidden=view.dataset.trPage!==next;
  hud.hidden=next!=='game';
- if(next==='game'){loop.resume();needsFrame=true;}else{loop.pause();audio.bed('quiet',s.age);lastAudio='';}
+ if(next==='game'){loop.resume();needsFrame=true;sfxCtx('resume');}else{loop.pause();audio.bed('quiet',s.age);lastAudio='';}
  if(next==='menu'){const rec=q('.tr-menu-record');rec.hidden=!reached;rec.textContent=reached?`Reached · ${CHAPTERS[Math.min(reached,7)].name}`:'';}
  if(next==='settings')syncSettings();
  if(next==='chapters')drawChapters();
@@ -114,7 +114,7 @@ function livesHud(){if(s.lives===lastLives)return;const was=lastLives;lastLives=
 const KEEP_IDS=['watcher_breath','watcher_pass','watcher_scream','g_whisper_2','mid_child_tank','you_who','you_saw','you_nothing','you_behind','watcher_laugh_soft','watcher_hum_close'];
 function start(ch=0){
  audio.unlock();audio.play('tap');HAPTICS.tap();
- try{bootWorld();}catch(e){q('.tr-menu-record').hidden=false;q('.tr-menu-record').textContent='This phone can\'t run WebGL 2 graphics. Updating "Android System WebView" in the Play Store may help.';console.warn(String(e));return;}
+ try{bootWorld();}catch(e){console.warn(String(e));if(window.__bootFail)window.__bootFail('This phone could not start the 3D graphics.',true);return;}
  if(loading)return;loading=true;
  const btns=[...ui.el.querySelectorAll('[data-tr-action=start],[data-tr-action=retry],[data-tr-action=chapter]')],labels=btns.map(b=>b.innerHTML);for(const b of btns){b.textContent='Loading…';b.disabled=true;}
  const zones=ch===0?['road','yard','cast']:ch===1?['road','yard','living','cast']:['yard','living','dining','hall','room','cast','fp',...(ch>=5?['roof']:[])];
@@ -569,7 +569,8 @@ addEventListener('keydown',e=>{
 });
 let lockCursor=0;
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyC'||e.code==='Space')eyesKey=false;if(overlay==='radio'&&['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code))s.radio.dir=0;});addEventListener('blur',resetInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';audio.suspend();}else audio.unlock();/* menu, end, game over and pause too: their music/sounds come back */});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(page==='game')surface('pause');resetInput();audio.bed('quiet',s.age);lastAudio='';audio.suspend();}else{audio.unlock();if(page==='pause')sfxCtx('suspend');}/* menu, end, game over and pause too: their music/sounds come back; the SFX library's own context (it resumes itself on visible) stays asleep until Resume */});
+function sfxCtx(m){try{const c=window.SFX&&SFX.debug&&SFX.debug().context;if(c&&c.state!=='closed'&&(m==='resume'?c.state==='suspended':c.state==='running'))void c[m]().catch(()=>{});}catch(e){}}
 PF.on('restart',()=>start(0));PF.on('pause',()=>{resetInput();audio.bed('quiet',s.age);lastAudio='';});PF.on('mute',v=>audio.quiet(typeof v==='object'&&v!==null?!!v.muted:!!v));
 /* ---------- HUD ---------- */
 let lastChecks='';

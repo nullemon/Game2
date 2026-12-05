@@ -12,12 +12,15 @@
 /* Readable message instead of a black screen on an old WebView / a failed boot */
 (function(){
   var MSG='This game needs an up-to-date Android System WebView with WebGL 2. Please update "Android System WebView" and "Chrome" in the Play Store, then reopen the game.';
-  function fail(extra){ if(window.__gameReady||document.getElementById('pf-unsupported'))return; var d=document.createElement('div'); d.id='pf-unsupported';
+  function fail(extra,force){ if((window.__gameReady&&!force)||document.getElementById('pf-unsupported'))return; var d=document.createElement('div'); d.id='pf-unsupported';
     d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:#0c0c0c;color:#d8c8b4;font:16px/1.45 sans-serif;text-align:center';
     d.textContent=(extra?extra+' ':'')+MSG; (document.body||document.documentElement).appendChild(d); }
   window.__bootFail=fail;
   var ok=typeof HTMLScriptElement!=='undefined'&&typeof HTMLScriptElement.supports==='function'&&HTMLScriptElement.supports('importmap');
   if(!ok){ document.addEventListener('DOMContentLoaded',function(){fail('');}); return; }
+  /* three.js needs WebGL 2: probe once up front (and free the probe context) so an old WebView gets the message, not a dead menu */
+  var gl2=null; try{ var cv=document.createElement('canvas'); gl2=cv.getContext('webgl2'); var lc=gl2&&gl2.getExtension('WEBGL_lose_context'); if(lc)lc.loseContext(); }catch(e){}
+  if(!gl2){ window.__noWebGL2=true; var show=function(){fail('',true);}; if(document.body)show(); else document.addEventListener('DOMContentLoaded',show); return; }
   setTimeout(function(){ fail('The game could not start.'); },20000);
 })();
 </script>
