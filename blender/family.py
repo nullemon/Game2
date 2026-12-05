@@ -92,7 +92,7 @@ def male_skin_texture(h, size, tone, name, stubble=0.0, moustache=0.0, src='data
         top = rig.head['neck_01'][1] - (1.4 * fr + .9 * (1 - fr))        # well inside the tee's round neck
         bot = rig.head['pelvis'][1] - .3                                   # under the waistband
         m = smoothstep(top + .05, top - .05, y) * smoothstep(bot - .05, bot + .05, y)
-        m = m * (1 - mh.arm_texel_mask(h, rig, size))
+        m = m * (1 - mh.arm_texel_mask(h, rig, size, .5, .75))     # armpit (arm weight < .5) included
         c = s2l(np.array(col, np.float32)) * .45 * (.9 + .2 * n)[..., None]
         lin = lin * (1 - m[..., None]) + c * m[..., None]
     return save_img(l2s(lin), name)

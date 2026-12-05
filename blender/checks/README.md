@@ -72,6 +72,12 @@ Add the glb stem and its armature node to `TARGETS` at the top of the script. Se
 
 The material whose name contains `_skin_` is treated as skin. Everything else is treated as cloth or props.
 
+### Explicit allowances (all in the constants at the top of the script)
+
+- `GAP_MAX_CM2` / `GAP_ANGLE`: the side-waist saree gap, for kind `fs` only. Since the choli fix there is no bare midriff left, so this allowance is now unused and only a safety margin.
+- `MOUTH_ALLOW_M`: for the ghost only. Stretched lips in its deliberately over-wide scream (`watcher_face_close`) are reported as a WARN.
+- `NECK_FRONT` / `NECK_SIDE`: a normal round neckline (12 cm at the front, 7 cm at the sides and back, below the base of the neck).
+
 ### Limits
 
 - The skin/cloth split is based on colour, using the character's own face and finger texels. Cloth painted in a skin-like colour on the skin texture would read as skin, and a skin tone outside the reference range would read as cloth. Check `texclass_*.png` whenever a skin texture changes.

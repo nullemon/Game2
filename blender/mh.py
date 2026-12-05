@@ -1944,15 +1944,16 @@ def blouse_under_mask(h, rig, p):
     return np.clip(m * (1 - arm_texel_mask(h, rig, p.shape[0])), 0, 1)
 
 
-def arm_texel_mask(h, rig, size):
+def arm_texel_mask(h, rig, size, lo=.2, hi=.45):
     """1 on the arm/hand texels of the body skin texture (from the arm bone weights, rasterised in UV space).
     (A position test such as 'beside the arm axis' also hits the hips/thighs: in the A-pose rest the arms hang
     alongside them -- that left the side hips bare under the saree waistband; found by checks/character_audit.py)"""
     aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
     fids = h.body_faces
-    A_, _ = raster([h.base['faces'][i] for i in fids], [h.base['fuv'][i] for i in fids], h.base['vt'],
-                   np.stack([aw, np.zeros_like(aw), np.zeros_like(aw)], 1), size)
-    return smoothstep(.2, .45, blur(A_[..., 0], 2))
+    A_, M_ = raster([h.base['faces'][i] for i in fids], [h.base['fuv'][i] for i in fids], h.base['vt'],
+                    np.stack([aw, np.zeros_like(aw), np.zeros_like(aw)], 1), size)
+    A_ = dilate(A_, M_, 8)              # into the UV padding too (else paint bleeds round the arm/hand island edges)
+    return smoothstep(lo, hi, blur(A_[..., 0], 2))
 
 
 def ellipsoid(c, rx, ry, rz, nu=16, nv=10, R=np.eye(3)):
