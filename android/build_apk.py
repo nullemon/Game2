@@ -326,6 +326,22 @@ def stored(name):
     return name.lower().endswith(STORED)
 
 
+# launcher icon (mipmap/ic_launcher) PNGs inside the Pixelfork shell, by density size
+ICON_FILES = {'res/9w.png': 48, 'res/yn.png': 72, 'res/FS.png': 96, 'res/RJ.png': 144, 'res/o-.png': 192}
+
+
+def icon_png(a, name, data):
+    """Replace a launcher icon with android/icon/ic_launcher_<size>.png (same size as the shell's)."""
+    size = ICON_FILES[name]
+    w, h = struct.unpack('>II', data[16:24])
+    assert (w, h) == (size, size), 'unexpected launcher icon size %s: %dx%d' % (name, w, h)
+    path = os.path.join(a.icon_dir, 'ic_launcher_%d.png' % size)
+    with open(path, 'rb') as f:
+        new = f.read()
+    assert new[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', new[16:24]) == (size, size), 'bad icon ' + path
+    return new
+
+
 def shell_entries(a):
     """The Pixelfork shell minus assets/game/ and its old signature, with manifest + resources.arsc patched."""
     out = []
@@ -342,6 +358,8 @@ def shell_entries(a):
                 print('manifest: package %s -> %s, versionCode %d, versionName %s' % (old_pkg, a.package, a.version_code, a.version_name))
             elif n == 'resources.arsc':
                 data = patch_arsc_package(data, a.package)
+            elif n in ICON_FILES and a.icon_dir:
+                data = icon_png(a, n, data)
             out.append((info, data))
     return out
 
@@ -590,6 +608,8 @@ def main():
     ap.add_argument('--orientation', default='landscape', choices=list(ORIENTATIONS), help='screen orientation (default landscape)')
     ap.add_argument('--version-code', type=int, default=8, help='android:versionCode (bump every release so it installs as an update)')
     ap.add_argument('--version-name', help='android:versionName (default "<versionCode>.0")')
+    ap.add_argument('--icon-dir', default=os.path.join(ROOT, 'android', 'icon'),
+                    help='launcher icons ic_launcher_{48,72,96,144,192}.png ("" keeps the shell icon)')
     ap.add_argument('--keystore', default=os.path.join(ROOT, 'android', 'release.keystore'))
     ap.add_argument('--hd-pack', default='auto', choices=['auto', 'on', 'off'],
                     help='AAB: put HD files in an install-time asset pack: auto = only if the base module would exceed --base-limit-mb')
