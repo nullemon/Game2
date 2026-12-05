@@ -154,7 +154,7 @@ export function makeHouse(scene,camera,glow){
     for(const k of owned){const m=rooms[k];if(!m)continue;const ownedByBaked=(k==='roof'&&live.rooftop)||(['kitchen','storage'].includes(k)&&live.interior_dining_kitchen)||(!['kitchen','storage','roof'].includes(k)&&live.interior_hall_rooms);
       m.visible=!ownedByBaked&&(k===me||near.includes(k)||(me==='out'&&k==='hall')||(me==='living'&&k==='hall'));}
     /* doors: open (rest) unless a slam sequence shuts them; they creak back open */
-    for(const k in doors){const d=doors[k];d.open+=(d.want-d.open)*Math.min(1,dt*(d.want<d.open?14:.8));const ang=1.35*d.open;if(d.node)d.node.rotation.y=d.rest+ang;else d.g.rotation.y=ang;}
+    for(const k in doors){const d=doors[k];if(d.reopenAt&&s.age>=d.reopenAt){d.reopenAt=0;d.want=1;}d.open+=(d.want-d.open)*Math.min(1,dt*(d.want<d.open?14:.8));const ang=1.35*d.open;if(d.node)d.node.rotation.y=d.rest+ang;else d.g.rotation.y=ang;}
     /* ceiling fans turn only with the power; hinged doors (LAYOUT §4 signs: fusebox + cupboard-left open with NEGATIVE y) */
     const pw=fx.power*(fx.flick||1);for(const f of fans)f.rotation.y+=dt*9*pw;
     const H=(n,a)=>{const o=hinged[n];if(o)o.rotation.y+=(o.userData.rest+a-o.rotation.y)*Math.min(1,dt*6);};
@@ -209,6 +209,10 @@ export function makeHouse(scene,camera,glow){
   }
   /** slam the hallway doors one after another (returns their positions, far → near, for the sounds) */
   function slamDoors(px,pz){const list=Object.entries(doors).map(([k,d])=>{const p=d.node?d.node.getWorldPosition(new T.Vector3()):d.g.position;return [k,p.x,p.z,Math.hypot(p.x-px,p.z-pz)];}).sort((a,b)=>b[3]-a[3]);return list;}
-  function shut(name,v){if(doors[name])doors[name].want=v?0:1;}
-  return {get fp(){return fpHand;},root,apply,attach,release,setHand,footprints,slamDoors,shut,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
+  /** shut a door (v=true) or open it; reopenAt (s.age) reopens it by itself, so a slammed door never stays shut when the
+      game's timers are cleared (hunt, retry) */
+  function shut(name,v,reopenAt=0){const d=doors[name];if(!d)return;d.want=v?0:1;d.reopenAt=v?reopenAt:0;}
+  /** a new run: doors open, footprints gone */
+  function reset(){for(const k in doors){const d=doors[k];d.want=1;d.reopenAt=0;}for(const f of fps)f.visible=false;fpAt=-99;fpM.opacity=0;}
+  return {get fp(){return fpHand;},root,apply,attach,release,setHand,footprints,slamDoors,shut,reset,rooms,doors,get placeholderRooms(){return Object.keys(rooms).filter(k=>rooms[k].visible);}};
 }

@@ -316,7 +316,7 @@ export function makeWorld(parent,cfg,tier='light'){
   r.toneMappingExposure=.74+brightness*.63;
   if(composer)composer.render();else r.render(scene,camera);
  }
- function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;}
+ function reset(){for(const o of [...yard.gateParts,inn.front,inn.room])o.rotation.y=0;housev8.reset();}
  const DUSTN=70,dustSeed=Array.from({length:DUSTN},(_,i)=>((i*0.6180339)%1)),dust=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(DUSTN*3),3)),new T.PointsMaterial({color:0xcfc2a8,size:.018,transparent:true,depthWrite:false,fog:true}));dust.frustumCulled=false;dust.visible=false;scene.add(dust);
  let reflRT=null;
  function reflTexture(){const bw=baked.watcher,aw=actors.watcher;if(!bw)return;try{

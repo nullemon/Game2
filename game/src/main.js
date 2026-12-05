@@ -43,7 +43,7 @@ let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',sett
 let voiceGen=0,queued=new Set(),speakUntil=0,speaker='',timers=[],overlay='',eyesPointer=false,eyesKey=false,eyesStudio=null,eyelid=0,lidShown=-1,respawnFade=0,shakeUntil=0,shakeAmp=0,heartLevel=0,
  blackT=0,cine=0,seq=null,lineWait=false,cardEl=null,cardUntil=0,choiceCb=null,stepAcc=0,windNext=0,runSpeed=1,breath=1,gasped=0,tyaw=0,tpitch=0,mvx=0,mvy=0,loading=false,held=false,stepping=false,lastLabelAt=-1;
 const eyesIds=new Set();const fxT={crow:-1,key:-1,win:-1,door:-1};
-const F={/* per-run visual/story flags read by visuals() */torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0};
+const F={/* per-run visual/story flags read by visuals() */torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0,sleep:0,rear:0,rearPos:null};
 if(!HD_AVAILABLE){const r=ui.el.querySelector('[data-tr-setting=hd]');if(r)r.closest('label').style.display='none';}
 const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),hint=q('.tr-hint'),cinema=q('.tr-black'),
  lives=[...q('.tr-lives').children],eyesBox=q('.tr-eyes'),eyesBtn=q('.tr-eyes-btn'),lid=q('.tr-eyelid'),pulse=q('.tr-pulse'),scare=q('.tr-scare'),scareFace=q('.tr-scare-face'),
@@ -115,9 +115,11 @@ function begin(ch){
  world.reset();s=newRun();s.w=WATCH.newWatcher();s.r=ROAM.newRoam();s.e=ENC.newEncounters();s.a=ALKA.newAlka();s.radio=newRadio(rand);s.lockDigits=[0,0,0,0];
  yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastLives=-1;lastTarget=lastPhase=lastObj='';lastThunder=-1;dialog=null;chatter.hidden=true;cinema.style.opacity='1';blackT=.4;curInput='';knownUse='';
  hushVoice();speakUntil=0;speaker='';timers=[];overlay='';eyesStudio=null;eyelid=0;lidShown=-1;respawnFade=0;shakeUntil=shakeAmp=0;heartLevel=0;seq=null;lineWait=false;breath=1;gasped=0;runSpeed=1;
- Object.assign(F,{torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0});
+ Object.assign(F,{torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0,sleep:0,rear:0,rearPos:null});
  hud.classList.remove('tr-scared','tr-touch','tr-cine');quietLoops();for(const k in fxT)fxT[k]=-1;vo.stop();puzzles.show('');eyesBox.hidden=true;scare.hidden=true;vlog.length=0;closeChoice();hideCard();card.hidden=true;
  runEl.hidden=true;breathEl.hidden=true;frostEl.style.opacity='0';
+ /* every module-level clock compared with s.age restarts with the run (s.age is 0 again after a retry) */
+ pullReady=0;knobNext=0;windNext=0;cardUntil=0;stepAcc=0;bsAt=-1;bsCache=null;reflectT=0;lockCursor=0;emptyLine=0;lightning=0;seq2=null;if(phoneH){phoneH.stop(.05);phoneH=null;}
  for(const id in world.cast.state)world.cast.state[id].vis=false;
  vo.fetchAll();vo.prefetch(KEEP_IDS);
  surface('game');chapter(ch,true);refresh(true);livesHud();PF.report('started');
@@ -394,7 +396,7 @@ function setupPass(n){
  if(n===3){s.stare=0;world.house.footprints(0,-13.8,0,-1,s.age,.8);F.her={vis:true,x:STANDS[0][0],z:STANDS[0][1],y:0,anim:'stand',t:0,loop:true};}
 }
 function doorSlams(){/* down the hallway, toward you, one after another */
- const list=world.house.slamDoors(s.x,s.z);list.forEach(([name,x,z],i)=>later(i*.42,()=>{world.house.shut(name,true);audio.play('slam',{x,z,gain:.9});shake(.012,.15);later(5+i*.6,()=>{world.house.shut(name,false);audio.play('creak',{x,z,gain:.4});});}));HAPTICS.bump();}
+ const list=world.house.slamDoors(s.x,s.z);list.forEach(([name,x,z],i)=>later(i*.42,()=>{world.house.shut(name,true,s.age+5+i*.6);audio.play('slam',{x,z,gain:.9});shake(.012,.15);later(5+i*.6,()=>audio.play('creak',{x,z,gain:.4}));}));HAPTICS.bump();}
 /* ---------- puzzle overlays: the radio (Mom's voice) and the lock on the room's door ---------- */
 function openOverlay(which){overlay=which;s.radio.time=0;s.radio.dir=0;puzzles.show(which);resetInput();refresh(true);}
 function closeOverlay(){if(!overlay)return;overlay='';if(s.radio)s.radio.dir=0;puzzles.show('');refresh(true);}
