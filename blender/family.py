@@ -65,7 +65,11 @@ def aunt_human():
 
 # ================================================================== textures
 
-def male_skin_texture(h, size, tone, name, stubble=0.0, moustache=0.0, src='data/skins/young_asian_male/young_lightskinned_male_diffuse3.png'):
+def male_skin_texture(h, size, tone, name, stubble=0.0, moustache=0.0, src='data/skins/young_asian_male/young_lightskinned_male_diffuse3.png',
+                      under=None):
+    """under=(rig, srgb): paint the torso under the t-shirt (neckline .. below the waistband, arms excluded) in a dark
+    shirt-lining colour, so a gap in the (decimated) tee never shows torso skin -- e.g. inside the raised sleeve at
+    the armpit (checks/character_audit.py)"""
     pm = body_posmap(h, size)
     P, M = pm
     lin = tone_skin(src, tone, size, pm)
@@ -79,6 +83,18 @@ def male_skin_texture(h, size, tone, name, stubble=0.0, moustache=0.0, src='data
     if moustache:
         mm = mh.moustache_mask(P)
         lin *= 1 - (moustache * mm * (.6 + .4 * n))[..., None]
+    if under is not None:
+        rig, col = under
+        Ph, Mh_ = raster([h.base['faces'][i] for i in h.body_faces], [h.base['fuv'][i] for i in h.body_faces], h.base['vt'], h.co, size)
+        Ph = dilate(Ph, Mh_, 6)
+        y, z = Ph[..., 1], Ph[..., 2]
+        fr = smoothstep(rig.head['spine_03'][2] - .3, rig.head['spine_03'][2] + .5, z)
+        top = rig.head['neck_01'][1] - (1.4 * fr + .9 * (1 - fr))        # well inside the tee's round neck
+        bot = rig.head['pelvis'][1] - .3                                   # under the waistband
+        m = smoothstep(top + .05, top - .05, y) * smoothstep(bot - .05, bot + .05, y)
+        m = m * (1 - mh.arm_texel_mask(h, rig, size))
+        c = s2l(np.array(col, np.float32)) * .45 * (.9 + .2 * n)[..., None]
+        lin = lin * (1 - m[..., None]) + c * m[..., None]
     return save_img(l2s(lin), name)
 
 
@@ -440,7 +456,7 @@ def build_boy(tier, tag, human, tone, tee, tee_print, pants, pants_col, hair_rel
             lw = leg_weight(rig, rig.W, s)
             t = leg_t(rig, h.co, s)
             dele -= set(np.nonzero((lw > .5) & (t > cut - .16))[0].tolist())
-    sk = male_skin_texture(h, T['skin'], tone, f'{tag}_skin_{T["skin"]}', stubble=stubble, moustache=moustache)
+    sk = male_skin_texture(h, T['skin'], tone, f'{tag}_skin_{T["skin"]}', stubble=stubble, moustache=moustache, under=(rig, tee))
     skin = tex_material(f'{tag}_skin_{tier}', sk, rough=.55)
     if T['body'] == 'base':
         fids = [i for i in h.body_faces if not any(v in dele for v in h.base['faces'][i])]
