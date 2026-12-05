@@ -8,10 +8,33 @@
 */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const BASE = new URL('assets/baked/', document.baseURI);
 const loader = new GLTFLoader();
 const texLoader = new T.TextureLoader();
+/* phone build (android/compress_assets): glb textures + LIGHT lightmaps are KTX2 (Basis Universal, transcoded to ASTC/ETC2 on the
+   phone: 4-8x less GPU memory than PNG/JPG decoded to RGBA) and geometry is meshopt-compressed. Plain glb/webp still load. */
+loader.setMeshoptDecoder(MeshoptDecoder);
+let ktx2 = null;
+/** call once with the renderer (KTX2 needs to know which compressed formats the GPU supports) */
+export function initLoaders(renderer) {
+  if (ktx2) return;
+  ktx2 = new KTX2Loader().setTranscoderPath(new URL('packs/render-3d/three@0.186.0/files/addons/libs/basis/', document.baseURI).href).setWorkerLimit(2).detectSupport(renderer);
+  loader.setKTX2Loader(ktx2);
+}
+/** texture size caps per tier, applied to KTX2 textures by dropping their top mip levels (no re-decode, no extra files).
+    LOW keeps faces (characters / watcher) and lightmaps sharp: the baked light is the look of the game. */
+export const TEX_CAP = { low: { map: 256, face: 512, lm: 1024 }, light: { map: 1024, face: 1024, lm: 1024 }, hd: { map: 1024, face: 2048, lm: 2048 } };
+function capMips(t, max) {
+  if (!t || !t.isCompressedTexture || !t.mipmaps || t.mipmaps.length < 2 || t.userData.mipCapped) return;
+  t.userData.mipCapped = 1;
+  while (t.mipmaps.length > 1 && Math.max(t.mipmaps[0].width, t.mipmaps[0].height) > max) t.mipmaps.shift();
+  t.image = { width: t.mipmaps[0].width, height: t.mipmaps[0].height }; t.needsUpdate = true;
+}
+const loadTex = url => (/\.ktx2$/.test(url) && ktx2 ? ktx2 : texLoader).loadAsync(url);
+function lmSetup(t) { t.flipY = false; t.channel = 1; t.colorSpace = T.SRGBColorSpace; if (!t.isCompressedTexture) t.generateMipmaps = true; else capMips(t, TEX_CAP[TIER].lm); return t; }
 
 /** v8 scenes from the env/character pipelines (LAYOUT_V8.md §1 + the cast): used as soon as their manifest exists */
 export const V8_SCENES = ['interior_living', 'interior_dining_kitchen', 'interior_hall_rooms', 'interior_room', 'rooftop',
@@ -130,7 +153,8 @@ export function setPower(on) {
 export const LOOK = { exposure: 1.0, flash: 0, gain: 1.75, dim: 1 };
 /** 'light' = unlit baked look for every phone; 'hd' = PBR detail maps + wet reflections for good phones */
 export let TIER = 'light';
-export function setTier(t) { TIER = t === 'hd' ? 'hd' : 'light'; }
+/** 'low' = LIGHT assets at a lower render scale / texture cap / 30 fps for 2-3 GB phones */
+export function setTier(t) { TIER = t === 'hd' || t === 'low' ? t : 'light'; }
 const all = new Set();
 const shared = new Map();   // name|size -> {tex, refs}: an image embedded in several scenes is uploaded once; freed when the last scene using it is released
 
@@ -144,14 +168,14 @@ function info(o) {
    HD_CAP[kind] is redrawn smaller once at load (a canvas), which roughly halves the peak with little visible loss on a phone. */
 export const HD_CAP = { map: 1024, detail: 512 };
 function capTex(tex, max) {
-  const im = tex && tex.image; if (!im || !im.width || tex.userData.capped) return;
+  const im = tex && tex.image; if (!im || !im.width || tex.userData.capped || tex.isCompressedTexture) return;   /* KTX2: capped at build time */
   tex.userData.capped = 1; const m = Math.max(im.width, im.height); if (m <= max) return;
   try {
     const k = max / m, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); tex.image = c; tex.needsUpdate = true;
   } catch (e) { /* keep the full-size image */ }
 }
-function convert(mesh, lightmaps, man, used) {
+function convert(mesh, lightmaps, man, used, face) {
   const src = mesh.material, ud = src.userData || {}, { kind: okind, lightmap } = info(mesh);
   const kind = ud.kind || okind || 'lm';
   let map = src.map || null;
@@ -163,7 +187,8 @@ function convert(mesh, lightmaps, man, used) {
     if (!used.has(key)) { used.add(key); e.refs++; }
     map.userData.sharedKey = key;
   }
-  if (map) { map.anisotropy = TIER === 'hd' ? 8 : 4; map.colorSpace = T.SRGBColorSpace; if (TIER === 'hd') capTex(map, HD_CAP.map); }
+  if (map) capMips(map, TEX_CAP[TIER][face ? 'face' : 'map']);
+  if (map) { map.anisotropy = TIER === 'hd' ? 8 : TIER === 'low' ? 2 : 4; map.colorSpace = T.SRGBColorSpace; if (TIER === 'hd') capTex(map, HD_CAP.map); }
   let m;
   const base = src.color ? src.color.clone() : new T.Color(1, 1, 1);
   if (ud.unlit_map && map) {
@@ -254,9 +279,7 @@ export async function loadBaked(name) {
   const lightmaps = {};
   const hd = TIER === 'hd' && !!man.hd;
   await Promise.all(Object.entries((hd && (man.lightmaps_on_hd || man.lightmaps_hd)) || man.lightmaps_on || man.lightmaps || {}).map(async ([g, file]) => {
-    const t = await texLoader.loadAsync(new URL(file, BASE).href);
-    t.flipY = false; t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true;
-    lightmaps[g] = t;
+    lightmaps[g] = lmSetup(await loadTex(new URL(file, BASE).href));
   }));
   /* an HD file that isn't there (yet) falls back to the LIGHT one */
   const gltf = await loader.loadAsync(new URL(hd ? man.hd : `${name}.glb`, BASE).href).catch(e => { if (!hd) throw e; console.info('[baked] no HD file for', name, '- using LIGHT'); return loader.loadAsync(new URL(`${name}.glb`, BASE).href); });
@@ -264,7 +287,7 @@ export async function loadBaked(name) {
   const animated = gltf.animations && gltf.animations.length > 0;
   root.traverse(o => {
     /* skinned/animated scenes keep every matrix live (bones and animated nodes move every frame) */
-    if (o.isMesh) { convert(o, lightmaps, man, used); o.matrixAutoUpdate = animated || o.isSkinnedMesh || !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
+    if (o.isMesh) { convert(o, lightmaps, man, used, /^(characters_|watcher|hands_fp)/.test(name)); o.matrixAutoUpdate = animated || o.isSkinnedMesh || !!info(o).dyn; if (!o.matrixAutoUpdate) o.updateMatrix(); }
     if (o.isBone && !bones[o.name]) bones[o.name] = o;
     if (o.userData && o.userData.dyn && !nodes[o.userData.dyn]) nodes[o.userData.dyn] = o;
   });
@@ -287,7 +310,7 @@ export async function loadBaked(name) {
       const was = o.material.lightMap; o.material.lightMap = isOn ? lightmaps[g] : offMaps[g]; if (was && was !== o.material.lightMap) unused.add(was); const b = baseOn.get(o.material); if (b) o.material.userData.base.lmi = b.lmi * (isOn ? 1 : lmOff); if (o.material.userData.dyn) o.material.userData.dyn.uSelf.value = isOn ? 0 : 1; }
   }
   const pb = { power(on) { isOn = !!on; if (!isOn && hasOff && !offMaps && !offLoading) { offLoading = true;
-      Promise.all(Object.entries(man[offKey]).map(async ([g, file]) => { const tx = await texLoader.loadAsync(new URL(file, BASE).href); tx.flipY = false; tx.channel = 1; tx.colorSpace = T.SRGBColorSpace; return [g, tx]; }))
+      Promise.all(Object.entries(man[offKey]).map(async ([g, file]) => { return [g, lmSetup(await loadTex(new URL(file, BASE).href))]; }))
         .then(list => { offMaps = Object.fromEntries(list); applyPower(); freeUnused(); }).catch(e => console.warn('[baked] off lightmaps', name, String(e))); }
     applyPower(); freeUnused(); } };
   /* only one lightmap set lives on the GPU at a time (ON or OFF): halves the HD texture memory */

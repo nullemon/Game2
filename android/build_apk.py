@@ -7,7 +7,9 @@ This script keeps that shell (classes.dex, resources) and
   * rewrites the binary AndroidManifest.xml: package name (default com.horror.ojgames, via a real
     AXML string-pool rewrite), versionCode, versionName, screenOrientation; the package name in
     resources.arsc is renamed too,
-  * replaces assets/game/ with the current game/ folder,
+  * stages game/ through android/compress/compress_assets.mjs (KTX2/Basis GPU textures, meshopt geometry, leaner audio;
+    cached, so only changed files are converted) into android/.tools/stage/game and packages that as assets/game/
+    (--no-compress packages game/ as it is),
   * APK: zipaligns and signs it with apksigner,
   * AAB: converts the shell to a bundletool base module (aapt2 convert --output-format proto), puts the
     big *_hd.* files in an install-time asset pack when the base module would exceed Play's size limit,
@@ -26,12 +28,16 @@ KEEP THAT FILE SAFE and never commit it: Android only installs updates signed wi
 and for Play it is the upload key.
 Passwords come from $APK_KS_PASS (default 'changeit-room').
 bundletool: --bundletool <jar> or $BUNDLETOOL_JAR, else downloaded once to android/.tools/.
+Asset stage: node 18+ and ffmpeg; `npm ci` in android/compress is run when node_modules is missing; toktx (KTX-Software 4.4.2)
+is downloaded once to android/.tools/ktx/ (sha256-pinned) unless --toktx is given.
 """
 import argparse, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_APK = os.path.join(ROOT, 'the-room-i-never-should-have-v1.apk')
-GAME = os.path.join(ROOT, 'game')
+SRC_GAME = os.path.join(ROOT, 'game')
+GAME = SRC_GAME          # what gets packaged: the compressed stage (see stage_game) or game/ itself with --no-compress
+COMPRESS = os.path.join(ROOT, 'android', 'compress')
 import fnmatch, re
 # files the game never requests at runtime (measured over a full playthrough) - keep the APK lean
 KEEP_FONTS = re.compile(r'(barlow-condensed|caveat|permanent-marker|cinzel|creepster)')
@@ -94,8 +100,10 @@ def excluded(rel):
     return rel.startswith('packs/fonts/') and rel.endswith('.woff2') and not KEEP_FONTS.search(rel)
 ORIENTATIONS = {'portrait': 1, 'landscape': 6, 'any': 4}   # 6 = sensorLandscape (either way up), 4 = sensor
 DEFAULT_PACKAGE = 'com.horror.ojgames'
-# files stored uncompressed (already compressed media): in the APK zip and, via BundleConfig, in Play's APKs
-STORED = ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.woff2', '.ogg', '.mp3', '.m4a', '.arsc')
+# files stored uncompressed (already compressed media): in the APK zip and, via BundleConfig, in Play's APKs.
+# .glb is NOT here: meshopt-compressed geometry deflates another ~30-40% (the lite APK went 46.5 -> 37.5 MB);
+# .ktx2 is (Basis ETC1S is already entropy-coded, UASTC lightmaps are zstd-supercompressed: deflate gains ~nothing)
+STORED = ('.png', '.jpg', '.jpeg', '.webp', '.ktx2', '.woff2', '.ogg', '.mp3', '.m4a', '.arsc')
 # Google Play: max compressed download size of the base module (and of each feature module) is 200 MB;
 # each asset pack may be up to 1.5 GB; base + install-time asset packs together up to 4 GB.
 PLAY_BASE_LIMIT_MB = 200
@@ -260,7 +268,7 @@ def patch_arsc_package(arsc, package):
 # ---------- inputs ----------
 def write_baked_index():
     """List of baked scenes so the game doesn't have to probe for them (game/assets/baked/index.json)."""
-    baked = os.path.join(GAME, 'assets', 'baked')
+    baked = os.path.join(SRC_GAME, 'assets', 'baked')
     if not os.path.isdir(baked):
         return
     names = sorted(f[:-5] for f in os.listdir(baked) if f.endswith('.json') and f != 'index.json'
@@ -275,6 +283,22 @@ def write_baked_index():
         with open(path, 'w') as f:
             f.write(text)
     print('baked scenes:', names)
+
+
+def stage_game(a):
+    """Run the asset compressor into the stage dir; returns the folder to package."""
+    if a.no_compress:
+        return SRC_GAME
+    if not os.path.isdir(os.path.join(COMPRESS, 'node_modules')):
+        subprocess.check_call(['npm', 'ci', '--no-audit', '--no-fund'], cwd=COMPRESS)
+    dst = os.path.join(os.path.abspath(a.stage_dir), 'game')
+    cmd = ['node', os.path.join(COMPRESS, 'compress_assets.mjs'), '--src', SRC_GAME, '--dst', dst, '--jobs', str(a.jobs)]
+    if a.lite:
+        cmd.append('--light-only')               # *_hd files are not shipped: don't spend time converting them
+    if a.toktx:
+        cmd += ['--toktx', a.toktx]
+    subprocess.check_call(cmd)
+    return dst
 
 
 def game_files(lite):
@@ -577,6 +601,10 @@ def main():
     ap.add_argument('--bundletool', help='bundletool-all jar (default $BUNDLETOOL_JAR or android/.tools/, downloaded if missing)')
     ap.add_argument('--verify', action='store_true', help='AAB: build universal + arm64/xxhdpi/sdk33 APKs from it, check them, print sizes')
     ap.add_argument('--keep-work', action='store_true', help='AAB: keep the intermediate work dir')
+    ap.add_argument('--no-compress', action='store_true', help='package game/ as it is (no KTX2/meshopt/audio stage)')
+    ap.add_argument('--stage-dir', default=os.path.join(ROOT, 'android', '.tools', 'stage'), help='where the compressed copy of game/ is built')
+    ap.add_argument('--jobs', type=int, default=min(4, os.cpu_count() or 1), help='asset stage: parallel encoder threads')
+    ap.add_argument('--toktx', help='asset stage: toktx binary (default: pinned KTX-Software in android/.tools/ktx, downloaded once)')
     a = ap.parse_args()
     a.version_name = a.version_name or '%d.0' % a.version_code
     a.hd_pack_glob = a.hd_pack_glob or ['*_hd.*']
@@ -589,6 +617,9 @@ def main():
     pw = os.environ.get('APK_KS_PASS', 'changeit-room')
 
     write_baked_index()
+    global GAME
+    GAME = stage_game(a)
+    print('packaging', GAME)
     ensure_keystore(a, pw)
     shell = shell_entries(a)
     if a.out:

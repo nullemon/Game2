@@ -31,7 +31,9 @@ const images={cover:ASSETS.image('menu_farmhouse'),title:ASSETS.image('title'),l
 const ui=makeUI(root,images),q=ui.q;
 ui.el.style.setProperty('--tr-pause-art',`url("${images.cover.src}")`);
 const settings={master:.72,ambience:.61,effects:.73,sensitivity:.55,invert:false,vibration:HAPTICS.enabled,brightness:.60,jumpscares:true,...SAVE.get('settings',{})};
-const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';if(!HD_AVAILABLE)settings.hd=false;console.info('[quality]',probe.tier,'·',probe.reason);
+const probe=detectTier();if(typeof settings.hd!=='boolean')settings.hd=probe.tier==='hd';if(typeof settings.low!=='boolean')settings.low=probe.tier==='low';
+{const m=/[?&]tier=(low|light|hd)/.exec(location.search);if(m){settings.hd=m[1]==='hd';settings.low=m[1]==='low';}}
+const tierOf=()=>settings.hd?'hd':settings.low?'low':'light';if(!HD_AVAILABLE)settings.hd=false;console.info('[quality]',probe.tier,'·',probe.reason);
 const audio=sound(settings);
 const NAMES={DAD:'Dad',MOM:'Mom',MUM:'Mom',YOU:'You',ALKA:'Aunt Alka',COUSIN:'Cousin',SISTER:'Sister',COUSIN2:'Cousin 2',NARRATOR:'',HER:'',WATCHER:'',CHILD:'',ALL:''};
 const CASTOF={DAD:'dad',MOM:'mom',MUM:'mom',COUSIN:'cousin',SISTER:'sister',ALKA:'alka',COUSIN2:'cousin2'};
@@ -87,9 +89,9 @@ function choose(title,opts,cb){choiceCb=cb;choiceEl.hidden=false;q('.tr-choice-t
  opts.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='tr-btn';b.textContent=o.label;b.disabled=!!o.used;if(o.used)b.classList.add('tr-used');b.dataset.trChoice=String(i);box.append(b);});resetInput();refresh(true);}
 function closeChoice(){choiceEl.hidden=true;choiceCb=null;refresh(true);}
 choiceEl.addEventListener('click',e=>{const b=/** @type {HTMLElement} */(e.target).closest('[data-tr-choice]');if(!b||!choiceCb||page!=='game')return;audio.play('tap');const cb=choiceCb;closeChoice();cb(+b.dataset.trChoice);});
-function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,settings.hd?'hd':'light');world.onTooSlow=()=>{settings.hd=false;SAVE.set('settings',settings);world.setGraphics('light');syncSettings();say('Graphics','Switched to Light graphics for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);
+function bootWorld(){if(world)return;world=makeWorld(root,CONFIG,tierOf());world.onTooSlow=()=>{const wasHd=world.tier==='hd';if(wasHd)settings.hd=false;else settings.low=true;SAVE.set('settings',settings);world.setGraphics(tierOf());syncSettings();say('Graphics',wasHd?'Switched to Light graphics for smoother play.':'Switched to Low-end mode for smoother play.',3.2);};canvas=world.canvas;canvas.setAttribute('aria-label','Drag to look around');canvas.addEventListener('pointerdown',lookDown);canvas.addEventListener('pointermove',lookMove);for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,lookUp);
  /* the phone ran out of GPU memory (HD): don't leave a black screen — save LIGHT and come back at this chapter */
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();const ch=page==='game'||page==='pause'?s.ch:-1;const wasHd=!!settings.hd;settings.hd=false;SAVE.set('settings',settings);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();const ch=page==='game'||page==='pause'?s.ch:-1;const wasHd=!!settings.hd;if(!wasHd)settings.low=true;settings.hd=false;SAVE.set('settings',settings);
   SAVE.set('ctxlost',{ch,cp:s.cp,hd:wasHd,at:Date.now()});const m=document.createElement('div');m.className='tr-ctxlost';m.textContent=wasHd?'Out of graphics memory — restarting with Light graphics…':'Graphics were reset — restarting…';
   m.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#000;color:#ddd;font:16px sans-serif;z-index:99;padding:16px;text-align:center';document.body.append(m);setTimeout(()=>location.reload(),1200);},false);}
 function resetInput(){keys.clear();aimId=null;stickId=null;jx=jy=0;eyesPointer=eyesKey=false;eyesIds.clear();if(s.radio)s.radio.dir=0;nub.style.removeProperty('--tr-jx');nub.style.removeProperty('--tr-jy');}
@@ -542,7 +544,7 @@ function action(name,el){
 }
 let retryFlag=false,bootMsg='';
 ui.el.addEventListener('click',e=>{if(!(e.target instanceof Element))return;const b=e.target.closest('[data-tr-action]');if(b instanceof HTMLButtonElement)action(b.dataset.trAction,b);});
-ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if(k==='hd'&&world)world.setGraphics(t.checked?'hd':'light');if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
+ui.el.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;const k=t.dataset.trSetting;if(!k)return;settings[k]=t.type==='checkbox'?t.checked:Number(t.value);if(k==='vibration')HAPTICS.on(t.checked);if((k==='hd'||k==='low')&&world)world.setGraphics(tierOf());if(t.type!=='checkbox')t.style.setProperty('--tr-range',`${settings[k]*100}%`);SAVE.set('settings',settings);audio.volume();});
 eyesBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(page!=='game')return;eyesIds.add(e.pointerId);eyesPointer=true;try{eyesBtn.setPointerCapture(e.pointerId);}catch(x){}});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])eyesBtn.addEventListener(ev,e=>{eyesIds.delete(e.pointerId);eyesPointer=eyesIds.size>0;});
 eyesBtn.addEventListener('contextmenu',e=>e.preventDefault());

@@ -1,4 +1,4 @@
-/* Graphics tier: 'light' (every phone) or 'hd' (good phones).
+/* Graphics tier: 'low' (2-3 GB / entry GPU phones), 'light' (every other phone) or 'hd' (good phones).
    Auto-detected once from the GPU, memory and CPU; the player can override it in Settings.
 
    HD needs: navigator.deviceMemory 8 (i.e. 8 GB+), 6+ CPU cores and a 2020+ mid/high-end GPU
@@ -24,5 +24,9 @@ export function detectTier() {
   /* HD peaks at ~1 GB of GPU textures at midnight (even after the HD texture cap): only phones reporting the maximum
      deviceMemory (8 = 8 GB or more) AND a strong GPU get it by default; everyone else starts in LIGHT (Settings can still switch) */
   const hd = maxTex >= 4096 && ((desktop && cores >= 4) || (strong && mem >= 8 && cores >= 6));
-  return { tier: hd ? 'hd' : 'light', reason: `${gpu || 'unknown GPU'} · ${mem} GB · ${cores} cores` };
+  /* LOW: 2-3 GB phones (Chrome reports deviceMemory rounded down to a power of two: 3 GB -> 2) or an entry-level GPU
+     (Adreno 3xx-5xx / 600-616, Mali-4xx/T/G31/G51/G52, PowerVR GE/Rogue): lower render scale + 30 fps cap */
+  const weak = (adreno && (+adreno[1] < 618)) || (mali && +mali[1] <= 52) || /mali-[4t]|powervr rogue|ge8\d{3}|ge7\d{3}/.test(g);
+  const low = !hd && !desktop && (mem <= 2 || weak || cores <= 4);
+  return { tier: hd ? 'hd' : low ? 'low' : 'light', reason: `${gpu || 'unknown GPU'} · ${mem} GB · ${cores} cores` };
 }

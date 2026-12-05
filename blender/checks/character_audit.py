@@ -10,8 +10,8 @@ materials are invisible from behind, alpha cards are clipped at 0.5.
 
 ID pass (Combined, pure emission, no lighting):
   red   = SKIN: a texel of a skin material (name contains '_skin_') whose colour matches that character's own skin.
-          The reference skin colours are sampled from the texels under the face and hands (vertices weighted to
-          head/jaw or hand/finger bones), so clothing painted onto the skin texture (choli, kurti yoke, leggings, the
+          The reference skin colours are sampled from the texels under the face and fingers (luminance/chroma
+          histogram, near-neutral texels dropped, speckle-filled), so clothing painted onto the skin texture (choli, kurti yoke, leggings, the
           ghost's gown top) counts as cloth, not skin.
   green = cloth painted on a skin texture;  blue = every other material (clothes, hair, eyes, jewellery, props).
 Per pixel the Cycles Position pass gives the world point; it is labelled with the nearest bone capsule (torso, pelvis,
@@ -30,12 +30,15 @@ CONTENT rules (FAIL if the visible skin area in any view exceeds MIN_AREA_CM2):
 ANATOMY (geometry, from the glb itself):
   * bone chains: head, neck, 2 arms (upperarm/lowerarm/hand), 5 fingers per hand, 2 legs (thigh/calf/foot) must each
     own skin vertices; left/right counts must match within 40 % (missing / extra limb)
-  * mesh islands (vertices welded by position): exactly one large skin island (the body); any extra skin island
-    = duplicated/stray limb; eyes = 2 islands; two identical islands anywhere = duplicated mesh
+  * mesh islands (vertices welded by position): each limb end (head, both hands, both feet) must lie in exactly one
+    skin island and every skin island must carry a limb end (clothes delete the hidden body, so hands/feet may be
+    separate islands); any other skin island = duplicated/stray limb; eyes: same island count on both sides; two
+    identical islands anywhere = duplicated mesh (unless their normals are opposite = a double-sided card)
   * detached/floating parts: every island must stay within ~2-6 cm of another island in every sampled frame
   * stretched triangles: posed / bind edge length; FAIL over STRETCH_FAIL
   * silhouette: extra disconnected silhouette pieces per view (WARN; cross-checked with the geometric test)
-  * clipping: small skin blobs fully enclosed by cloth on arms/legs (skin poking through clothes)
+  * clipping: small skin blobs fully enclosed by cloth on upper arm/pelvis/thigh/calf that are nearer the camera
+    than the surrounding cloth (skin poking through clothes); hands/feet/forearms in front of cloth are excluded
 Writes <out>/report.json, <out>/<file>_<tier>/<person>_{id,look,views}.png contact sheets, labels/fail images.
 Exit code 0 = all PASS, 1 = any FAIL.
 """
@@ -215,11 +218,22 @@ def material_info(m):
         col = tuple(pr.inputs['Base Color'].default_value)
         bc = pr.inputs['Base Color']
         if bc.is_linked and tn is None:
-            fn = bc.links[0].from_node
-            if fn.type == 'RGB':
-                col = tuple(fn.outputs[0].default_value)
-            elif 'Color' in fn.inputs and not fn.inputs['Color'].is_linked:
-                col = tuple(fn.inputs['Color'].default_value)
+            # flat colour behind a mix (vertex colour x factor): first RGB node / non-white colour input upstream
+            stack, seen = [bc.links[0].from_node], set()
+            while stack:
+                fn = stack.pop()
+                if fn.name in seen:
+                    continue
+                seen.add(fn.name)
+                if fn.type == 'RGB':
+                    col = tuple(fn.outputs[0].default_value)
+                    break
+                hit = [tuple(i.default_value) for i in fn.inputs if i.type == 'RGBA' and not i.is_linked
+                       and tuple(i.default_value)[:3] != (1.0, 1.0, 1.0)]
+                if hit:
+                    col = hit[0]
+                    break
+                stack += [l.from_node for i in fn.inputs for l in i.links]
         alpha = pr.inputs['Alpha'].is_linked
     return dict(image=img, color=col, alpha=alpha, double=not m.use_backface_culling)
 
@@ -423,6 +437,13 @@ def classify_skin_textures(meshes, minfo, outdir):
                     dil |= np.roll(np.roll(np.roll(keep, dx, 0), dy, 1), dz, 2)
         qb = binq(px)
         skin = dil[qb]
+        # speckle fill (biased toward skin, the safe side): a texel is skin when >= 35 % of its neighbourhood is, so
+        # darker knee/elbow/areola texels inside skin areas are not lost; painted cloth areas (~0 %) stay cloth
+        r_ = max(2, w // 256)
+        cs = np.pad(skin.astype(np.float32), ((r_ + 1, r_), (r_ + 1, r_)), mode='edge').cumsum(0).cumsum(1)
+        k_ = 2 * r_ + 1
+        box = (cs[k_:, k_:] - cs[:-k_, k_:] - cs[k_:, :-k_] + cs[:-k_, :-k_]) / (k_ * k_)
+        skin = skin | (box[:h, :w] >= .35)
         cls = np.zeros((h, w, 4), np.float32)
         cls[..., 3] = 1
         cls[skin, 0] = 1
