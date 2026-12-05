@@ -1831,7 +1831,7 @@ def driver_node(tier):
 # ================================================================== Mum
 
 def woman_human():
-    return Human(gender=0, age_years=42, muscle=.42, weight=.62, height=.36, race=RACE_IN, cup=.62, firmness=.42,
+    return Human(gender=0, age_years=42, muscle=.42, weight=.62, height=.36, race=RACE_IN, cup=.52, firmness=.78,
                  details={'nose/nose-flaring-incr': .35, 'nose/nose-width1-incr': .15, 'nose/nose-point-down': .15,
                           'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .2,
                           'cheek/l-cheek-volume-incr': .25, 'cheek/r-cheek-volume-incr': .25,
@@ -1916,14 +1916,14 @@ def blouse_mask(h, rig, p):
     W = rig.W
     yn = rig.head['neck_01'][1]
     ys = rig.head['spine_03'][1]
-    bottom = ys + .55                                             # just under the bust
+    bottom = rig.head['spine_01'][1] + .02                        # modest: down past the lower ribs to the saree waist (no midriff)
     fr = smoothstep(rig.head['spine_03'][2] - .3, rig.head['spine_03'][2] + .5, z)
     neck = (yn - .95 + .9 * x ** 2) * fr + (yn - .5 + .5 * x ** 2) * (1 - fr)
     m = smoothstep(bottom - .03, bottom + .03, y) * smoothstep(neck + .03, neck - .03, y)
     for s in ('l', 'r'):
         t = arm_t(rig, p, s)
         side = (x > 1.2) if s == 'l' else (x < -1.2)
-        sl = smoothstep(.48, .44, t) * smoothstep(-.6, -.2, t)
+        sl = smoothstep(.97, .91, t) * smoothstep(-.6, -.2, t)          # elbow-length sleeves
         m = np.where(side & (t > -.2), sl, m)
     return np.clip(m, 0, 1)
 
@@ -2111,7 +2111,7 @@ def build_pallu(rig, surf, n=34, cols=11, torso=None):
     t = L / L[-1]
     # width: wide on the front, gathered on the shoulder, wide down the back
     sh_t = t[np.argmax(path @ up)]
-    width = 2.5 - 1.3 * np.exp(-((t - sh_t) / .1) ** 2) + 1.2 * smoothstep(sh_t, 1, t)
+    width = 3.4 - 2.2 * np.exp(-((t - sh_t) / .1) ** 2) + .3 * smoothstep(sh_t, 1, t)   # wide over the chest (covers the front)
     vs = []
     for i in range(n):
         tg = nrm(path[min(i + 1, n - 1)] - path[max(i - 1, 0)])

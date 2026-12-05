@@ -1,0 +1,25 @@
+{
+ "scene": "props_luggage",
+ "lm_scale": 1.5,
+ "vc_scale": 3.0,
+ "lightmaps": {},
+ "hd": "props_luggage_hd.glb",
+ "nodes": {
+  "luggage_duffel": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "luggage_backpack": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "luggage_suitcase": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "pivot": "each node: centre of its base on the floor, front toward -Z, metres"
+}

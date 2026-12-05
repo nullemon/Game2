@@ -54,7 +54,7 @@ def sister_human():
 
 def aunt_human():
     """~50, female, warm: short, plump, round soft face"""
-    return Human(gender=0, age_years=50, muscle=.40, weight=.88, height=.34, race=RACE_IN, cup=.68, firmness=.3,
+    return Human(gender=0, age_years=50, muscle=.40, weight=.88, height=.34, race=RACE_IN, cup=.55, firmness=.78,
                  details={'nose/nose-flaring-incr': .4, 'nose/nose-width1-incr': .25, 'nose/nose-point-down': .2,
                           'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .15, 'mouth/mouth-angles-up': .2,
                           'cheek/l-cheek-volume-incr': .4, 'cheek/r-cheek-volume-incr': .4, 'head/head-round': .45,

@@ -5,7 +5,7 @@
    placeholders and on baked art. Per-room groups are culled to the room you're in and its neighbours. */
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dynify, DYN } from './baked.js';
+import { dynify, DYN, loadBaked } from './baked.js';
 import { ROOMS, WALLS0, WALLS1, FURN, BEDS, LAMPS, DARK, STAIR, ROOF_Y, CEIL, roomAt } from './layout.js';
 import { targets } from './rules.js';
 import { tex } from './scenery.js';
@@ -72,7 +72,17 @@ export function makeHouse(scene,camera,glow){
   const food=mk(CYLG,bm(0xc07a2a),-1.7,.785,-7.02,.09,.02,.09);food.visible=false;
   /* carried things: in front of the camera, low */
   const carry=new T.Group();camera.add(carry);carry.position.set(.0,-.42,-.55);
-  const cBag=mk(BOXG,bagM[0],0,0,0,.36,.26,.2,carry),cPlates=mk(CYLG,steel,0,.04,0,.12,.06,.12,carry),cPlate=mk(CYLG,steel,0,.02,0,.13,.012,.13,carry);
+  const cBag=new T.Group();carry.add(cBag);mk(BOXG,bagM[0],0,0,0,.36,.26,.2,cBag);const cPlates=mk(CYLG,steel,0,.04,0,.12,.06,.12,carry),cPlate=mk(CYLG,steel,0,.02,0,.13,.012,.13,carry);
+  /* real luggage (props_luggage.glb, pivot = base centre on the floor, front -Z): every bag slot and the carry hold one clone
+     of each kind and show the one that matches the bag (porch: bag i; cots / hands: the bags in the order they were picked up).
+     The boxes above stay as the fallback until (or unless) the file loads. */
+  const LUGK=['luggage_duffel','luggage_backpack','luggage_suitcase'],LUGS=[1,1,.82],LUGR=[.3,-.4,.15];const bagOrder=[];let lugOK=false;
+  const lugSet=(g,k)=>{if(!g.userData.lug)return;g.userData.lug.forEach((o,j)=>o.visible=j===k);};
+  loadBaked('props_luggage').then(b=>{const put=(g,sc,ry,y)=>{for(const c of [...g.children])c.visible=false;g.userData.lug=LUGK.map((n,j)=>{const o=b.nodes[n].clone(true);o.position.set(0,y,0);o.rotation.set(0,ry[j]||0,0);o.scale.setScalar(sc*LUGS[j]);o.traverse(m=>{m.matrixAutoUpdate=true;});g.add(o);return o;});};
+    bags.forEach((g,i)=>{put(g,1,LUGR,0);lugSet(g,i);});
+    /* in the hands: about the size of the old carry box, turned a little so the top and the handles read */
+    cBag.children[0].visible=false;const h=new T.Group();h.rotation.set(.3,.5,0);cBag.add(h);put(h,.72,[0,0,0],0);h.userData.lug.forEach((o,j)=>o.position.y=[.04,-.07,-.11][j]);lugSet(h,0);cBag.userData.h=h;lugOK=true;})
+    .catch(e=>console.warn('[house] luggage',String(e)));
   /* fuses + fuse box sockets */
   const fuseM=bm(0xd8d2c0),fuses={k:mk(CYLG,fuseM,-2.75,.8,-9.15,.02,.07,.02),p:mk(CYLG,fuseM,-3.95,.82,-12.25,.02,.07,.02),r:mk(CYLG,fuseM,.75,ROOF_Y+.03,-21.1,.02,.07,.02)};
   for(const f of Object.values(fuses))f.rotation.z=Math.PI/2;
@@ -160,7 +170,10 @@ export function makeHouse(scene,camera,glow){
     const H=(n,a)=>{const o=hinged[n];if(o)o.rotation.y+=(o.userData.rest+a-o.rotation.y)*Math.min(1,dt*6);};
     H('door_roof',1.3);H('fusebox_door',s.fuseboxSeen||s.fused?-1.6:0);H('cupboard_hide_door_l',s.hidden==='cupboard'?-.35:0);H('cupboard_hide_door_r',s.hidden==='cupboard'?.35:0);
     /* chores */
-    for(let i=0;i<3;i++){const b=bags[i],taken=s.bagTaken&&s.bagTaken[i+1];if(!taken)b.position.set(targets['bag_'+(i+1)].x,0,targets['bag_'+(i+1)].z);b.visible=(s.ch===1||s.ch===2)&&!taken||(i<s.bags);if(i<s.bags){b.position.set(LUG[i][0],LUG[i][1]-.05,LUG[i][2]);}}
+    if(!s.bagTaken)bagOrder.length=0;else for(let k=1;k<=3;k++)if(s.bagTaken[k]&&!bagOrder.includes(k-1))bagOrder.push(k-1);
+    /* cot slot n holds the n-th bag picked up (bag i keeps its own model); the hands show the one picked up last */
+    if(lugOK)lugSet(cBag.userData.h,bagOrder[s.bags]??bagOrder[bagOrder.length-1]??0);
+    for(let i=0;i<3;i++){const b=bags[i],taken=s.bagTaken&&s.bagTaken[i+1],o=bagOrder.indexOf(i),slot=bagOrder.length?(o>=0&&o<s.bags?o:-1):(i<s.bags?i:-1);if(!taken)b.position.set(targets['bag_'+(i+1)].x,0,targets['bag_'+(i+1)].z);b.visible=(s.ch===1||s.ch===2)&&!taken||slot>=0;if(slot>=0){b.position.set(LUG[slot][0],LUG[slot][1]-.05,LUG[slot][2]);}}
     for(let i=0;i<4;i++){const st=sets[i],have=s.seats[i]||[];st.plate.visible=have.includes('plates')||s.ch===3||s.ch===4;st.spoon.visible=have.includes('spoons')||s.ch===3;st.glass.visible=have.includes('glasses')||s.ch===3;
       st.ring.visible=s.phase==='chores'&&!!s.carrying&&s.carrying!=='bag'&&!have.includes(s.carrying);st.ring.material.opacity=.25+.15*Math.sin(age*4);
       if(i===3&&s.ch===3&&s.plateClear)st.plate.visible=st.spoon.visible=st.glass.visible=false;}
