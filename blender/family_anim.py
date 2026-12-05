@@ -437,21 +437,33 @@ def family_clips(ctx, p, skip=()):
     TF = 6.0
 
     def floor_legs(rig):
+        """cross-legged (sukhasana): thighs out wide and low, knees near the floor, each shin crossing in front of the
+        body with its ankle tucked under the OPPOSITE knee; soles turned up/back"""
         rig.fk()
         g = K.ground
-        Hm = (rig.gpos('thigh_l') + rig.gpos('thigh_r')) / 2
         for s, sx in (('l', 1), ('r', -1)):
-            # each ankle tucked under the opposite knee; knees out and forward
-            ank = np.array([Hm[0] - sx * 1.05, g + .5, Hm[2] + 2.3 + (.3 if s == 'l' else -.1)])
-            fR = rotm(Y, -sx * 1.35) @ rotm(Z, sx * .7) @ st.footR[s]
-            ik_leg_pole(rig, s, ank, fR, np.array([sx * 1.0, .3, .2]))
+            H = rig.gpos('thigh_' + s)
+            a_ = np.linalg.norm(rig.head['calf_' + s] - rig.head['thigh_' + s])
+            b_ = np.linalg.norm(rig.head['foot_' + s] - rig.head['calf_' + s])
+            # knee: out to the side and forward, low (about a hand above the floor)
+            kd = nrm(np.array([sx * .68, 0, .73]))
+            ky = g + 1.15
+            kh = math.sqrt(max(a_ ** 2 - (ky - H[1]) ** 2, .01))
+            knee = np.array([H[0] + kd[0] * kh, ky, H[2] + kd[2] * kh])
+            # ankle: from the knee in toward the middle and slightly forward, resting on the floor/other shin
+            ay = g + (.55 if s == 'l' else .95)          # the left shin lies in front/under, the right one over it
+            ad = nrm(np.array([-sx * 1.0, 0, .12 if s == 'l' else -.05]))
+            ah = math.sqrt(max(b_ ** 2 - (ay - ky) ** 2, .01))
+            ank = knee + np.array([ad[0] * ah, ay - ky, ad[2] * ah])
+            fR = rotm(Y, -sx * 1.45) @ rotm(Z, sx * .85) @ st.footR[s]
+            ik_leg_pole(rig, s, ank, fR, knee - (H + ank) / 2)
 
     def floor_base(rig):
         if 'floor' not in K.cache:
             A.restore(rig, K.bind)
-            hips(rig, shift=(0, -(st.ank['l'][1] - K.ground) * 0 - 7.6, 0))
+            hips(rig, shift=(0, -7.6, 0))
             floor_legs(rig)
-            T = K.lift_to(rig, K.m_seat & (K.bv[:, 1] < rig.head['pelvis'][1] + .5), K.ground + .15, 0.0)
+            K.lift_to(rig, K.m_seat & (K.bv[:, 1] < rig.head['pelvis'][1] + .5), K.ground + .15, 0.0)
             K.cache['floor'] = rig.T.copy()
         rig.T = K.cache['floor'].copy()
         rig.fk()
@@ -466,10 +478,13 @@ def family_clips(ctx, p, skip=()):
         look(rig, yaw=-.4 * gl + .05 * A.loop_noise(t, TF, 8, .5), pitch=-.05 + .04 * A.loop_noise(t, TF, 6, .4))
         rig.fk()
         for s, sx in (('l', 1), ('r', -1)):
-            kn = rig.gpos('calf_' + s)
-            wr = kn + np.array([-sx * .5, 1.05, -.6])
-            A.apply_world(rig, s, A.ArmPose(wr, nrm(np.array([-sx * .5, -.35, 1])), nrm(np.array([sx * .2, -1, .1])),
-                                            np.array([sx * 1, -.2, -.5]), K.open_hand(s, 1.7)))
+            # palms resting on the thighs half-way to the knees, fingers pointing in toward the lap, elbows relaxed
+            H, kn = rig.gpos('thigh_' + s), rig.gpos('calf_' + s)
+            hd = nrm(np.array([-sx * .55, -.30, .75]))
+            q = H + (kn - H) * .55 + np.array([0, .85, 0])
+            wr = q - hd * .70
+            A.apply_world(rig, s, A.ArmPose(wr, hd, nrm(np.array([sx * .15, -1, .1])), np.array([sx * .6, -.6, -.3]),
+                                            K.open_hand(s, 1.5)))
     add('sit_floor', TF, sit_floor)
 
     # ------------------------------------------------------------------ bed_relax (6 s): reclined on a bed, hand behind head

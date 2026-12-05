@@ -45,7 +45,7 @@ def cousin2_human():
 
 def sister_human():
     """~15, female, sensible: slim, oval face"""
-    return Human(gender=0, age_years=15, muscle=.38, weight=.40, height=.92, proportions=.6, race=RACE_IN, cup=.32, firmness=.6,
+    return Human(gender=0, age_years=15, muscle=.38, weight=.40, height=.64, proportions=.6, race=RACE_IN, cup=.32, firmness=.6,
                  details={'nose/nose-flaring-incr': .2, 'nose/nose-point-down': .1, 'nose/nose-width1-decr': .1,
                           'mouth/mouth-lowerlip-volume-incr': .25, 'mouth/mouth-upperlip-volume-incr': .1,
                           'head/head-oval': .45, 'chin/chin-prominent-decr': .1, 'eyes/l-eye-scale-incr': .15,
@@ -481,6 +481,32 @@ def build_cousin2(tier):
 SIS = dict(kurti=(.25, .50, .58), motif=(.92, .90, .82), border=(.55, .12, .18), legging=(.80, .77, .70))
 
 
+def pull_back_fringe(P, lift=.22, clear=.05):
+    """the braid01 side-swept fringe hangs over the right eye: squash every hair vertex in front of the face that hangs
+    below the hairline up into a band just under it (swept back off the forehead), then push it out of the skull"""
+    h, rig = P.h, P.rig
+    pc = {p.name: p.asset for p in P.pieces}
+    hair, eyes, brows = pc['hair'], pc['eyes'], pc['brows']
+    ev = eyes.v
+    eyc = ev.mean(0)
+    brow_top = brows.v[:, 1].max()
+    hl = brow_top + .42                         # hairline height
+    v = hair.v.copy()
+    front = smoothstep(eyc[2] - 1.0, eyc[2] - .45, v[:, 2]) * smoothstep(1.45, 1.0, np.abs(v[:, 0] - eyc[0]))
+    low = v[:, 1] < hl
+    k = front * low
+    ny = hl - (hl - v[:, 1]) * lift
+    v[:, 1] = v[:, 1] * (1 - k) + ny * k
+    hs = np.nonzero(rig.W[:, rig.bi['head']] > .5)[0]
+    remap = {int(x): i for i, x in enumerate(hs)}
+    hf = [[remap[x] for x in h.base['faces'][i]] for i in h.body_faces if all(x in remap for x in h.base['faces'][i])]
+    surf = mh.Surf(h.co[hs], hf)
+    moved = k > .01
+    v[moved] = surf.push(v[moved], clear)
+    print(f'[fam] fringe: {int(moved.sum())} hair verts pulled up above y={hl:.2f} (eyes at {eyc[1]:.2f})', flush=True)
+    hair.v = v
+
+
 def build_sister(tier):
     T = TIERS[tier]
     tag = 'sister'
@@ -532,7 +558,34 @@ def build_sister(tier):
     P.add('jewels', gen_asset(jv, jf, np.zeros((len(jv), 2)), onehot(rig, len(jv), 'head'), 'jewels'),
           flat_material('gold', (.55, .38, .12), rough=.3))
     add_face_kit(P, tier, tag, brows='eyebrow011', lashes='eyelashes03')
+    pull_back_fringe(P)
     return P
+
+
+def skirt_follow_weights(a, rig, nseg, start=.12):
+    """saree skirt that stays CLOSED between the legs: below the hips each ring vertex is skinned to the pelvis plus
+    BOTH thighs (and a little of the calves near the hem), the left/right share blending smoothly across the front and
+    back centre lines, so the cloth stretches between the legs instead of following one leg each (the split)."""
+    nr = len(a.v) // nseg
+    V = a.v.reshape(nr, nseg, 3)
+    W0 = a.W.reshape(nr, nseg, -1)
+    out = np.zeros_like(W0)
+    bi = rig.bi
+    for j in range(nr):
+        t = j / (nr - 1)
+        k = float(smoothstep(start, start + .25, t))
+        x = V[j, :, 0] - V[j, :, 0].mean()
+        xr = np.abs(x).max()
+        wl = smoothstep(-.5 * xr, .5 * xr, x)            # +x = her left
+        g = .30 + .50 * t                                  # leg share grows toward the hem
+        cf = .28 * float(smoothstep(.6, 1.0, t))           # of which the calves near the hem
+        P = np.zeros_like(W0[j])
+        P[:, bi['pelvis']] = 1 - g
+        for s, ws in (('l', wl), ('r', 1 - wl)):
+            P[:, bi['thigh_' + s]] = g * (1 - cf) * ws
+            P[:, bi['calf_' + s]] = g * cf * ws
+        out[j] = W0[j] * (1 - k) + P * k
+    a.W = (out / out.sum(-1, keepdims=True)).reshape(-1, a.W.shape[-1]).astype(np.float32)
 
 
 def build_saree_woman(tier, tag, human, pal, tone, skin_src, hair_grey=0.0, bun_scale=1.0, mangalsutra=True, bangles=('green', 'gold')):
@@ -545,7 +598,7 @@ def build_saree_woman(tier, tag, human, pal, tone, skin_src, hair_grey=0.0, bun_
     P.nseg = 48 if tier == 'hd' else 32
     nring = 24 if tier == 'hd' else 16
     skirt, y_w, y_h = mh.build_skirt(h, rig, nseg=P.nseg, nring=nring, flare=(.08, .17), hem=rig.head['foot_l'][1] - .12)
-    smooth_ring_weights(skirt, P.nseg, ramp=.4, start=.15)
+    skirt_follow_weights(skirt, rig, P.nseg)
     aw = np.maximum(arm_weight(rig, rig.W, 'l'), arm_weight(rig, rig.W, 'r'))
     hidden = (h.co[:, 1] < y_w - .25) & (h.co[:, 1] > y_h + .45) & (aw < .2)
     sk = woman_skin_texture_pal(h, rig, T['skin'], tone, pal, f'{tag}_skin_{T["skin"]}', skin_src)

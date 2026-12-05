@@ -529,15 +529,56 @@ def build_front_hair(P, tier, full, surf):
     rng = np.random.default_rng(11)
     layers = ((.10, 15, 1.0), (.28, 12, .93)) if tier == 'hd' else ((.12, 9, 1.0), (.30, 7, .93))
     if WET:   # v8: more, thinner, tapered wet strands, a parting in the middle so both eyes show
-        layers = ((.08, 34, 1.0), (.18, 28, .96), (.30, 20, .9)) if tier == 'hd' else ((.10, 18, 1.0), (.26, 14, .94))
+        layers = ((.08, 30, 1.0), (.18, 24, .96), (.30, 18, .9)) if tier == 'hd' else ((.10, 16, 1.0), (.26, 12, .94))
     nseg = 14 if tier == 'hd' else 9
     vs, fs, uv, tt, side = [], [], [], [], []
     hc = rig.gpos('head')
+    down = np.array([0, -1.0, 0])
+
+    def card(pts, wdir, width, taper, ucol, uspan, sgn_side, twist=0.0, phase=0.0):
+        """one alpha card along pts; the cross direction twists along the length (no flat ribbons)"""
+        base = len(vs)
+        npt = len(pts)
+        c0 = nrm(wdir - down * wdir.dot(down))
+        for k in range(npt):
+            t = k / (npt - 1)
+            w = width * (1 - taper * t ** 1.3) * (1 + .15 * math.sin(k * 1.7 + phase))
+            cross = rotm(down, twist * t) @ c0
+            for sg in (-1, 1):
+                vs.append(pts[k] + cross * sg * w / 2)
+                uv.append(((ucol + .5 + .5 * sg * uspan) / 4, 1 - t * .98))
+                tt.append(t)
+                side.append(sgn_side)
+        for k in range(npt - 1):
+            a_ = base + 2 * k
+            fs.append([a_, a_ + 1, a_ + 3, a_ + 2])
+
+    def path(p0, out, wdir, length, n, push, wave=0.0, drift=0.0, bulge=0.0, ph=0.0):
+        """root on the scalp, then hanging down past the face with a lateral S-wave, a sideways drift (strands cross
+        their neighbours) and a slight forward bulge; kept clear of the head surface"""
+        lat = nrm(wdir - down * wdir.dot(down))
+        pts = [p0 - out * .03]
+        p = p0 + out * .05 + np.array([0, -.15, 0])
+        pts.append(p)
+        for k in range(n):
+            t = (k + 1) / n
+            p = p + down * (length / n) + out * .03 * (1 - k / n)
+            off = lat * (wave * math.sin(t * 5.5 + ph) * t + drift * t * t) + out * bulge * math.sin(t * math.pi)
+            pts.append(p + off)
+        pts = np.array(pts)
+        pts[1] = surf.push(pts[1:2], .05)[0]
+        pts[2:] = surf.push(pts[2:], push + .08)
+        for _ in range(2):
+            pts[2:-1] = (pts[1:-2] + 2 * pts[2:-1] + pts[3:]) / 4
+            pts[2:] = surf.push(pts[2:], push + .06)
+        return pts
+
     for li, (push, n, lenk) in enumerate(layers):
-        roots = hairline_roots(h, rig, n, spread=1.2 - .15 * li)
+        sp_ = 1.2 - .15 * li
+        roots = hairline_roots(h, rig, n, spread=sp_)
         R = full[roots]
         for i in range(n):
-            a_i = -(1.2 - .15 * li) + 2 * (1.2 - .15 * li) * i / (n - 1)
+            a_i = -sp_ + 2 * sp_ * i / (n - 1)
             if WET and abs(a_i) < .55:
                 continue
             p0 = R[i]
@@ -545,34 +586,42 @@ def build_front_hair(P, tier, full, surf):
             wdir = nrm(nb)
             out = nrm(p0 - hc)
             length = ((7.6 if WET else 6.2) + rng.uniform(-.6, .8)) * lenk
-            width = (np.linalg.norm(nb) * .5 * 1.45 + .05) * (.75 if WET else 1)
-            pts = [p0 - out * .03]
-            p = p0 + out * .05 + np.array([0, -.15, 0])
-            pts.append(p)
-            for k in range(nseg):
-                p = p + np.array([0, -1, 0]) * (length / nseg) + out * .03 * (1 - k / nseg)
-                pts.append(p)
-            pts = np.array(pts)
-            pts[1] = surf.push(pts[1:2], .05)[0]
-            pts[2:] = surf.push(pts[2:], push + .08)
-            for _ in range(2):
-                pts[2:-1] = (pts[1:-2] + 2 * pts[2:-1] + pts[3:]) / 4
-                pts[2:] = surf.push(pts[2:], push + .06)
+            width = (np.linalg.norm(nb) * .5 * 1.45 + .05) * (.62 if WET else 1)
+            if WET:
+                pts = path(p0, out, wdir, length, nseg, push, wave=rng.uniform(.05, .14), drift=rng.uniform(-.25, .25),
+                           bulge=rng.uniform(0, .12), ph=rng.uniform(0, 6.28))
+                card(pts, wdir, width, .8, rng.integers(0, 4), .96, 1 if p0[0] > 0 else -1, twist=rng.uniform(-.9, .9), phase=i)
+            else:
+                pts = path(p0, out, wdir, length, nseg, push)
+                card(pts, wdir, width, .45, rng.integers(0, 4), .96, 1 if p0[0] > 0 else -1, phase=i)
+    if WET:
+        # fine wet strands: many thin, tapered cards that wave, cross over their neighbours and twist; every other one
+        # is an X-cross (a second card at 90 deg) so a clump reads round, not flat, at face distance (0.45 m)
+        nf, fseg = (46, 10) if tier == 'hd' else (16, 7)
+        roots = hairline_roots(h, rig, nf * 2, spread=1.15)
+        R = full[roots]
+        made = 0
+        for i in rng.permutation(nf * 2):
+            a_i = -1.15 + 2.3 * i / (nf * 2 - 1)
+            if abs(a_i) < .5 or made >= nf:
+                continue
+            made += 1
+            p0 = R[i]
+            nb = R[min(i + 1, nf * 2 - 1)] - R[max(i - 1, 0)]
+            wdir = nrm(nb)
+            out = nrm(p0 - hc)
+            sx = 1 if p0[0] > 0 else -1
+            length = rng.uniform(5.5, 8.8)
+            # drift toward the outside mostly (keeps the parting open), some cross inward a little
+            pts = path(p0, out, wdir, length, fseg, rng.uniform(.04, .34), wave=rng.uniform(.08, .22),
+                       drift=sx * rng.uniform(-.15, .45) * (1 if wdir[0] * sx >= 0 else -1), bulge=rng.uniform(.02, .2),
+                       ph=rng.uniform(0, 6.28))
+            w = rng.uniform(.07, .13)
             col = rng.integers(0, 4)
-            base = len(vs)
-            npt = len(pts)
-            for k in range(npt):
-                t = k / (npt - 1)
-                w = width * (1 - (.8 if WET else .45) * t ** 1.3) * (1 + .15 * math.sin(k * 1.7 + i))
-                cross = nrm(wdir - np.array([0, 1, 0]) * wdir[1])
-                for sgn in (-1, 1):
-                    vs.append(pts[k] + cross * sgn * w / 2)
-                    uv.append(((col + (.5 + .5 * sgn * .96)) / 4, 1 - t * .98))
-                    tt.append(t)
-                    side.append(1 if p0[0] > 0 else -1)
-            for k in range(npt - 1):
-                a = base + 2 * k
-                fs.append([a, a + 1, a + 3, a + 2])
+            tw = rng.uniform(-1.4, 1.4)
+            card(pts, wdir, w, .85, col, .35, sx, twist=tw, phase=i)
+            if made % 2 == 0:
+                card(pts, out, w * .85, .85, (col + 1) % 4, .3, sx, twist=tw, phase=i + 1)
     return np.array(vs), fs, np.array(uv), np.array(tt), np.array(side)
 
 
