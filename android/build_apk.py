@@ -415,7 +415,7 @@ def build_aab(a, pw, shell, work):
 
     # 2. base module: manifest/ dex/ res/ resources.pb assets/ root/
     base_zip, pack_zip = os.path.join(work, 'base.zip'), os.path.join(work, a.hd_pack_name + '.zip')
-    est_base = os.path.getsize(shell_apk)                     # rough compressed-download estimate
+    est_base = os.path.getsize(shell_apk)       # download-size estimate: gzip-like, as bundletool get-size / Play
     est_hd, n_base, n_hd = 0, 0, 0
     with zipfile.ZipFile(base_zip, 'w', zipfile.ZIP_STORED) as base, zipfile.ZipFile(pack_zip, 'w', zipfile.ZIP_STORED) as pack:
         with zipfile.ZipFile(proto_apk) as p:
@@ -431,14 +431,14 @@ def build_aab(a, pw, shell, work):
                     dst = 'root/' + n                         # kotlin/*.kotlin_builtins, META-INF/*.version ...
                 base.writestr(dst, p.read(n))
         for rel, data in game_files(a.lite):
-            size = len(data) if stored(rel) else len(zlib.compress(data, 6))
+            size = len(zlib.compress(data, 6))
             if a.hd_pack != 'off' and in_hd_pack(a, rel):
                 pack.writestr('assets/game/' + rel, data)
                 est_hd += size; n_hd += 1
             else:
                 base.writestr('assets/game/' + rel, data)
                 est_base += size; n_base += 1
-    mb = 1024 * 1024
+    mb = 1000 * 1000
     use_pack = n_hd > 0 and (a.hd_pack == 'on' or est_base + est_hd > a.base_limit_mb * mb)
     print('estimated download: base %.1f MB + HD %.1f MB (%d files) -> limit %d MB: %s' % (
         est_base / mb, est_hd / mb, n_hd, a.base_limit_mb,
@@ -465,10 +465,13 @@ def build_aab(a, pw, shell, work):
     bundletool(a, 'build-bundle', '--modules=' + ','.join(modules), '--config=' + cfg, '--output=' + out, '--overwrite')
 
     # 4. sign with the upload key (jarsigner, like Android Studio / Gradle do for bundles)
-    subprocess.check_call(['jarsigner', '-keystore', a.keystore, '-storepass', pw, '-keypass', pw,
-                           '-sigalg', 'SHA256withRSA', '-digestalg', 'SHA-256', out, KS_ALIAS])
-    print(subprocess.run(['jarsigner', '-verify', out], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout.strip())
-    bundletool(a, 'validate', '--bundle=' + out)
+    subprocess.run(['jarsigner', '-keystore', a.keystore, '-storepass', pw, '-keypass', pw, '-sigalg', 'SHA256withRSA',
+                    '-digestalg', 'SHA-256', out, KS_ALIAS], check=True, stdout=subprocess.DEVNULL)
+    v = subprocess.run(['jarsigner', '-verify', out], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+    assert 'jar verified.' in v, v
+    print('jarsigner -verify: jar verified.')
+    v = bundletool(a, 'validate', '--bundle=' + out, capture=True)
+    print('bundletool validate: OK -', ', '.join(re.findall(r'^\s*((?:Feature module|Asset pack): \S+)', v, re.M)))
     print('AAB ready:', out, os.path.getsize(out) // 1024, 'KB', '(modules: %s)' % ', '.join(
         os.path.basename(m)[:-4] for m in modules))
     return use_pack
@@ -516,14 +519,24 @@ def verify_aab(a, pw, work, use_pack):
     if use_pack:
         assert any('_hd.' in n for n in seen), 'no HD files in device APKs'
     print('  device APK set has assets/game/index.html' + (' and HD files' if use_pack else ''))
-    print('\n== download sizes (bundletool get-size total) ==')
-    print('device spec, all modules:\n' + bundletool(a, 'get-size', 'total', '--apks=' + dev, capture=True))
+    # get-size --modules=<asset pack> counts the base module too (its dependency): pack alone = that - base
+    print('\n== compressed download sizes (bundletool get-size total) ==')
     allapks = os.path.join(work, 'all.apks')
     bundletool(a, 'build-apks', '--bundle=' + aab, '--output=' + allapks, '--overwrite', *ks_args(a, pw))
-    mods = ['base'] + ([a.hd_pack_name] if use_pack else [])
-    for m in mods:
-        print('all device configs, module %s:\n' % m + bundletool(a, 'get-size', 'total', '--apks=' + allapks, '--modules=' + m, capture=True))
-    print('all device configs, total:\n' + bundletool(a, 'get-size', 'total', '--apks=' + allapks, capture=True))
+    b_dev, (b_lo, b_hi) = get_size(a, dev, 'base')[1], get_size(a, allapks, 'base')
+    print('  %-10s arm64/xxhdpi/sdk33: %6.1f MB   all devices: %6.1f - %6.1f MB   (Play limit for base: %d MB)' % (
+        'base', b_dev / 1e6, b_lo / 1e6, b_hi / 1e6, PLAY_BASE_LIMIT_MB))
+    if use_pack:
+        t_dev, (t_lo, t_hi) = get_size(a, dev, a.hd_pack_name)[1], get_size(a, allapks, a.hd_pack_name)
+        print('  %-10s arm64/xxhdpi/sdk33: %6.1f MB   all devices: %6.1f - %6.1f MB   (asset pack limit 1.5 GB)' % (
+            a.hd_pack_name, (t_dev - b_dev) / 1e6, (t_lo - b_lo) / 1e6, (t_hi - b_hi) / 1e6))
+        print('  %-10s arm64/xxhdpi/sdk33: %6.1f MB   all devices: %6.1f - %6.1f MB' % ('TOTAL', t_dev / 1e6, t_lo / 1e6, t_hi / 1e6))
+
+
+def get_size(a, apks, module):
+    out = bundletool(a, 'get-size', 'total', '--apks=' + apks, '--modules=' + module, capture=True)
+    lo, hi = out.strip().splitlines()[-1].split(',')
+    return int(lo), int(hi)
 
 
 def check_apk(a, apk, expect_hd):
@@ -558,8 +571,9 @@ def main():
                     help='AAB: put HD files in an install-time asset pack: auto = only if the base module would exceed --base-limit-mb')
     ap.add_argument('--hd-pack-name', default='hd_assets')
     ap.add_argument('--hd-pack-glob', action='append', help='file-name glob of files for the HD pack (default *_hd.*; repeatable)')
-    ap.add_argument('--base-limit-mb', type=int, default=PLAY_BASE_LIMIT_MB - 10,
-                    help='AAB: estimated base download size above which --hd-pack auto splits (Play limit %d MB; default %%(default)s)' % PLAY_BASE_LIMIT_MB)
+    ap.add_argument('--base-limit-mb', type=int, default=150,
+                    help='AAB, --hd-pack auto: split when the estimated compressed download of everything exceeds this many MB '
+                         '(Play hard limit for the base module: %d MB; default %%(default)s leaves headroom for estimate error and growth)' % PLAY_BASE_LIMIT_MB)
     ap.add_argument('--bundletool', help='bundletool-all jar (default $BUNDLETOOL_JAR or android/.tools/, downloaded if missing)')
     ap.add_argument('--verify', action='store_true', help='AAB: build universal + arm64/xxhdpi/sdk33 APKs from it, check them, print sizes')
     ap.add_argument('--keep-work', action='store_true', help='AAB: keep the intermediate work dir')

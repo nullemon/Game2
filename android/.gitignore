@@ -1,3 +1,4 @@
 release.keystore
 *.apk.unsigned
 *.apk.aligned
+.tools/
