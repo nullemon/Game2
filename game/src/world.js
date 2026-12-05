@@ -257,7 +257,7 @@ export function makeWorld(parent,cfg,tier='light'){
    if(src){const an=src.anim||'stand';let x=src.x,y=src.y||0,z=src.z;
     const face=Math.atan2(-(camera.position.x-x),-(camera.position.z-z)),own=['glimpse','peek','crawl','drag','reach','run','snap','turn','wall'].includes(an);let yw=own?src.yaw:face;
     const CL={glimpse:['watcher_glimpse_walk','watcher_walk'],drag:['watcher_floor_drag','watcher_crouch'],stand:['watcher_stand','watcher_idle'],crouch:['watcher_crouch','watcher_idle'],peek:['watcher_peek','watcher_idle'],turn:['watcher_turn_away','watcher_idle'],
-     face:['watcher_face_close','watcher_lunge','watcher_stand'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_bed_lean','watcher_stand'],
+     face:['watcher_face_close','watcher_lunge','watcher_stand'],crawl:['watcher_ceiling_crawl','watcher_crouch'],snap:['watcher_ceiling_crawl','watcher_crouch'],reach:['watcher_reach','watcher_stand'],lean:['watcher_face_close','watcher_lunge','watcher_stand'],
      run:['watcher_chase_run','watcher_walk'],lunge:['watcher_lunge'],wall:['watcher_wall_crawl','watcher_crouch'],idle:['watcher_idle']}[an]||['watcher_idle'];
     let clip='';if(aw)for(const c of CL)if(aw.has(c)){clip=c;break;}const native=clip===CL[0];fx.herClip=clip;
     const ceiling=an==='crawl'||an==='snap'||(an==='wall');
@@ -269,12 +269,16 @@ export function makeWorld(parent,cfg,tier='light'){
     if(an==='turn'){const m=Math.max(0,src.t-src.tt-.95)*.67;obj.position.x+=Math.sin(yw)*m;obj.position.z+=Math.cos(yw)*m;}
     if(wr&&aw){if(clip)aw.play(clip,an==='face'?0:.12);const A=aw.actions;
      /* her face close-up without its own clip: the lunge, frozen where her face is clearest (hair parted) */
-     if(an==='face'&&clip==='watcher_lunge'){A.watcher_lunge.time=.42;A.watcher_lunge.paused=true;}else if(A.watcher_lunge&&A.watcher_lunge.paused)A.watcher_lunge.paused=false;
+     if((an==='face'||an==='lean')&&clip==='watcher_lunge'){A.watcher_lunge.time=.42;A.watcher_lunge.paused=true;}else if(A.watcher_lunge&&A.watcher_lunge.paused)A.watcher_lunge.paused=false;
      if(A.watcher_glimpse_walk)A.watcher_glimpse_walk.timeScale=2.2/1.6;if(A.watcher_walk)A.watcher_walk.timeScale=an==='run'?3.4:an==='glimpse'?3.2:1;if(A.watcher_crouch)A.watcher_crouch.timeScale=ceiling?2.4:1;
      /* native locomotion clips are authored at watcher.json speeds (in place): match her real speed */
      if(A.watcher_chase_run)A.watcher_chase_run.timeScale=3.55/3.2;if(A.watcher_ceiling_crawl)A.watcher_ceiling_crawl.timeScale=Math.min(3,(src.phase==='flee'?4.2:1.25)/.55);if(A.watcher_floor_drag)A.watcher_floor_drag.timeScale=(src.speed||.9)/.45;
      talk[0][0]=null;talk[1][0]=null;aw.update(dt,talk);
      /* face close: whatever the clip does, her face right in front of the lens */
+     /* the bed lean: she hangs face-down over you; her face fills the middle of the view ~0.4 m from your eyes, the rest of her
+        (shoulders, gown, hair) falls away behind it, so no limbs cross the lens */
+     if(an==='lean'){camera.getWorldDirection(wdir);wup.set(0,1,0).applyQuaternion(camera.quaternion);wx.crossVectors(wup,wdir).normalize();wbasis.makeBasis(wx,wup,wdir);wr.quaternion.setFromRotationMatrix(wbasis);
+      const hd=aw.rigOf(wr).head;if(hd){wr.updateMatrixWorld(true);hd.getWorldPosition(wpos);wgoal.copy(camera.position).addScaledVector(wdir,src.dist||.42).addScaledVector(wup,-.03);wr.position.add(wgoal.sub(wpos));}}
      if(an==='face'||an==='lunge'){const hd=aw.rigOf(wr).head;if(hd){wr.updateMatrixWorld(true);hd.getWorldPosition(wpos);camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,src.dist||.42);wgoal.y+=.02;wr.position.add(wgoal.sub(wpos));}}
      wrongLimbs(aw,wr,an,src,age,native);}
     else if(!wr){obj.rotation.set(0,Math.atan2(camera.position.x-x,camera.position.z-z),ceiling?Math.PI:0);}}
@@ -289,7 +293,7 @@ export function makeWorld(parent,cfg,tier='light'){
       camera.getWorldDirection(wdir);wgoal.copy(camera.position).addScaledVector(wdir,d);wgoal.y+=.03;wr.position.add(wgoal.sub(wpos));}}}
    if(!bw)props.figMat.opacity=1;
    /* her face close-ups (face, lunge) are always readable: the darkness doesn't swallow her when she's right at the lens */
-   if(bw&&bw.mats){const close=(show&&w.state==='caught')||(src&&(src.anim==='face'||src.anim==='lunge'));for(const m of bw.mats)if(m.userData.dyn){m.userData.dyn.uNoOff.value=close?1:0;m.userData.dyn.uKey.value=close?1.15:0;}}}
+   if(bw&&bw.mats){const close=(show&&w.state==='caught')||(src&&(src.anim==='face'||src.anim==='lunge'||src.anim==='lean')),key=close?1.15:src&&src.key||0;for(const m of bw.mats)if(m.userData.dyn){m.userData.dyn.uNoOff.value=key?1:0;m.userData.dyn.uKey.value=key;}}}
   /* reflections in the black TV screen / the guest window (props.js does the photo glass) */
   for(const [k,m] of Object.entries(reflQ)){m.visible=fx.reflect===k;if(m.visible){m.material.opacity=Math.min(.55,(fx.reflectT||0)*1.4);if(fx.reflTex&&m.material.map!==fx.reflTex){m.material.map=fx.reflTex;m.material.needsUpdate=true;}}}
   /* her figure for glass reflections: rendered once from the real model (falls back to the painted stand-in) */
@@ -321,7 +325,7 @@ export function makeWorld(parent,cfg,tier='light'){
   if(aw){aw.play('watcher_stand')||aw.play('watcher_idle');aw.update(.5,[[null,0],[null,0]]);}tmp.updateMatrixWorld(true);
   const cc=r.getClearColor(new T.Color()),ca=r.getClearAlpha();r.setRenderTarget(reflRT);r.setClearColor(0,0);r.clear();r.render(tmp,cam);r.setRenderTarget(null);r.setClearColor(cc,ca);
   wr.position.copy(p0);wr.rotation.copy(r0);par.add(bw.root);bw.root.visible=vis;}catch(e){console.warn('reflection texture',String(e));reflRT=null;}}
- const talk=[[null,0],[null,0]],wdir=new T.Vector3(),wpos=new T.Vector3(),wgoal=new T.Vector3();
+ const talk=[[null,0],[null,0]],wup=new T.Vector3(),wx=new T.Vector3(),wbasis=new T.Matrix4(),wdir=new T.Vector3(),wpos=new T.Vector3(),wgoal=new T.Vector3();
  const reflQ={};for(const m of MIRRORS){if(m[5]==='photo')continue;const pl=new T.Mesh(new T.PlaneGeometry(m[5]==='tv'?.32:.6,m[5]==='tv'?.42:1.2),new T.MeshBasicMaterial({map:props.figMat.map,transparent:true,opacity:0,depthWrite:false,fog:true,color:0xbfc6c6}));
   pl.position.set(m[0]+m[3]*.012,m[1],m[2]+m[4]*.012);pl.rotation.y=Math.atan2(m[3],m[4]);pl.visible=false;pl.renderOrder=4;scene.add(pl);reflQ[m[5]]=pl;}
  /* her limbs move wrong: the head turned too far / snapping, arms twitching, neck bent — layered on any clip */
@@ -350,6 +354,8 @@ export function makeWorld(parent,cfg,tier='light'){
  function drawStats(){const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),out={};
   const count=(name,root)=>{let n=0;root.traverseVisible(o=>{if(o.isMesh||o.isSprite||o.isPoints||o.isLineSegments){if(!o.frustumCulled||(o.geometry&&(o.geometry.boundingSphere||o.geometry.computeBoundingSphere(),true)&&fr.intersectsObject(o)))n++;}});if(n)out[name]=n;};
   for(const n in baked)count(n,baked[n].root);count('house(placeholder)',housev8.root);count('cast(placeholder)',cast.figs?{traverseVisible:f=>{for(const k in cast.figs)cast.figs[k].root.traverseVisible(f);}}:housev8.root);count('props(placeholder)',props.root);return out;}
- const api={drawStats,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasLean(){return !!(actors.watcher&&actors.watcher.has('watcher_bed_lean'));},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
+ /** dev: what the centre of the view hits (name, material, lightmap scale) */
+ function pick(){const rc=new T.Raycaster();rc.setFromCamera(new T.Vector2(0,0),camera);return rc.intersectObjects(scene.children,true).filter(h=>h.object.visible&&h.object.isMesh).slice(0,4).map(h=>{let r=h.object,sc='';while(r){if(r.parent===scene){for(const n in baked)if(baked[n].root===r)sc=n;break;}r=r.parent;}let g='';for(let q=h.object;q&&!g;q=q.parent)g=q.userData&&q.userData.lightmap||'';const m=h.object.material;return {g,d:+h.distance.toFixed(2),o:h.object.name,m:m.name,sc,lmi:m.lightMap?+m.lightMapIntensity.toFixed(2):null,col:m.color&&m.color.getHexString()};});}
+ const api={drawStats,pick,cast,house:housev8,power:1,nearFront:true,zonesWanted:[],get baked(){return Object.keys(baked);},alkaSpot:(n,o)=>props.alkaSpot(n,o),get hasAlka(){return !!baked.alka_props;},vis,renderer:r,camera,draw,reset,preload,setGraphics,fx,apparitionImage,get hasWatcher(){return !!baked.watcher;},get hasLean(){return !!(actors.watcher&&actors.watcher.has('watcher_bed_lean'));},get hasProps(){return !!baked.props;},get anims(){const o={};for(const [n,a] of Object.entries(actors))if(a)o[n]=Object.keys(a.actions);return o;},get tier(){return TIER;},onTooSlow:null,canvas:r.domElement,lockQuality(v){lockQ=v;budget=1.35;size();}};
  return api;
 }

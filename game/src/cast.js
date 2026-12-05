@@ -58,7 +58,12 @@ export function makeCast(scene){
   const root=new T.Group();scene.add(root);const figs={},glbs={},state={};
   for(const id of IDS){figs[id]=figure(LOOK[id]);root.add(figs[id].root);figs[id].root.visible=false;state[id]={x:0,z:0,y:0,yaw:0,anim:'idle',vis:false,t:0,car:null};}
   /** a characters_* scene loaded: take over every cast member whose root node it carries */
-  function attach(name,b){const actor=makeActor(b);let used=false;
+  /* run_in clips: their root motion (Root.position z, run_in_dist → 0) is taken out of the clip and kept as a curve, so the
+     game moves the character itself (main.js runIn) and the legs run in place: no dependence on how the skin binds the Root */
+  function fixRunIn(b){for(const c of b.animations||[]){if(!/_run_in$/.test(c.name)||c.rootCurve)continue;
+    for(const t of c.tracks){if(!/(^|\/)Root\.position$/.test(t.name))continue;const v=t.values,n=v.length/3,z1=v[(n-1)*3+2];
+      c.rootCurve={t:Array.from(t.times),z:Array.from({length:n},(_,i)=>v[i*3+2]-z1)};for(let i=0;i<n;i++)v[i*3+2]=z1;}}}
+  function attach(name,b){fixRunIn(b);const actor=makeActor(b);let used=false;
     for(const id of IDS){const n=b.nodes[id];if(!n)continue;if(name==='characters_dad'&&id!=='dad')continue;glbs[id]={node:n,actor,b};figs[id].root.visible=false;used=true;}
     if(used)scene.add(b.root);return used;}
   function release(name){for(const id of IDS)if(glbs[id]&&glbs[id].b===glbs[id].b&&glbs[id].name===name)delete glbs[id];for(const id of IDS)if(glbs[id]&&!glbs[id].b.root.parent)delete glbs[id];}
@@ -72,7 +77,7 @@ export function makeCast(scene){
       obj.visible=c.vis;if(!c.vis){continue;}
       if(c.car&&carRoot&&!g){obj.position.set(c.car[0],c.car[1],c.car[2]);obj.rotation.set(0,c.car[3]||0,0);}else{obj.position.set(c.x,c.y||0,c.z);obj.rotation.set(0,c.yaw,0);}
       const a=speaker===id?amp:0;
-      if(g){const fl=g.b.nodes[id+'_flame'];if(fl)fl.visible=c.anim==='lighter';const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,.25);const act=g.actor.actions[clip],sp=(g.b.man&&g.b.man.speeds)||{};if(act&&/_(walk|run|carry_bag)$/.test(clip))act.timeScale=c.speed?Math.min(2.5,c.speed/(sp[clip]||(/run/.test(clip)?3:1))):1;
+      if(g){const fl=g.b.nodes[id+'_flame'];if(fl)fl.visible=c.anim==='lighter';const clip=clipFor(id,c.anim,g.actor);if(clip)g.actor.play(clip,c.snap?0:.25);c.snap=false;const act=g.actor.actions[clip],sp=(g.b.man&&g.b.man.speeds)||{};if(act&&/_(walk|run|carry_bag)$/.test(clip))act.timeScale=c.speed?Math.min(2.5,c.speed/(sp[clip]||(/run/.test(clip)?3:1))):1;
         if(!done.has(g.actor)){talk[0][0]=obj;talk[0][1]=a;talk[1][0]=null;g.actor.update(dt,talk);done.add(g.actor);}
         if(!clip||!g.actor.mixer){/* static glb: lie/sit by rotating the root */if(/lie|bed/.test(c.anim))obj.rotation.x=-Math.PI/2;}}
       else pose(f,c.anim,c.t,a,id);}
@@ -80,6 +85,13 @@ export function makeCast(scene){
   const vis=()=>{const o={};for(const id of IDS)o[id]=state[id].vis?(glbs[id]?'glb':'placeholder'):false;return o;};
   /** world position of a character's node (e.g. cousin2_flame) when its glb is loaded */
   function nodePos(id,name,out){const g=glbs[id],n=g&&(g.b.bones[name.replace(/^\w+_/,'')]||g.b.nodes[name]);if(!n)return null;n.getWorldPosition(out);return out;}
+  /** world position of one bone of a character (e.g. hand_r), null without its glb */
+  function bonePos(id,bn,out){const g=glbs[id],b=g&&g.b.bones[bn];if(!b)return null;b.getWorldPosition(out);return out;}
+  /** the run_in clip: its length and how far its root motion carries the character (manifest run_in_dist) */
+  function runIn(id){const g=glbs[id],a=g&&g.actor.actions[id+'_run_in'];if(!a)return null;const cl=a.getClip(),rc=cl.rootCurve;
+    /* at(τ): how far behind the arrival spot the character still is, τ seconds into the clip */
+    const at=τ=>{if(!rc)return Math.max(0,1-τ/cl.duration)*((g.b.man&&g.b.man.run_in_dist)||3);const T=rc.t;if(τ<=T[0])return rc.z[0];for(let i=1;i<T.length;i++)if(τ<=T[i]){const k=(τ-T[i-1])/(T[i]-T[i-1]);return rc.z[i-1]+(rc.z[i]-rc.z[i-1])*k;}return rc.z[rc.z.length-1];};
+    return {dur:cl.duration,at};}
   const nodeOf=id=>glbs[id]?glbs[id].node:figs[id].root;
-  return {state,apply,attach,release,vis,figs,nodePos,nodeOf,get glb(){return Object.keys(glbs);}};
+  return {state,apply,attach,release,vis,figs,nodePos,bonePos,runIn,nodeOf,get glb(){return Object.keys(glbs);}};
 }

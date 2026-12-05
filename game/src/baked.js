@@ -40,7 +40,12 @@ await Promise.all(['watcher', 'props', 'alka_props', ...V8_SCENES].filter(n => !
 export const DYN = {
   uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 }, uOffGain: { value: .35 },
   uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .93) },
-  uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) }
+  uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) },
+  /* power-ON room fill: the env tone pass left the storage room (one 14 W bulb) and the bedrooms too dark to read, so their
+     bulbs get a little real-time warm light, clipped to the room's box so it never leaks through a wall.
+     uFillBox[i] = (x0, x1, z0, z1), uFillPt[i] = (bulb x, y, z, strength) */
+  uFillBox: { value: [new T.Vector4(-5.49, -.79, -12.61, -9.69), new T.Vector4(.79, 5.49, -9.36, -5.44), new T.Vector4(.79, 5.49, -12.61, -9.39)] },
+  uFillPt: { value: [new T.Vector4(-3.0, 2.5, -11.1, .85), new T.Vector4(3.1, 2.4, -7.4, .5), new T.Vector4(3.2, 2.4, -11.0, .25)] }
 };
 const NODYN = /[?&]nodyn/.test(location.search);
 export function dynify(m, alb = 1, pw = false, self = false) {
@@ -54,7 +59,7 @@ export function dynify(m, alb = 1, pw = false, self = false) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDynW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDynW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff, uKey; uniform vec4 uTorch, uTorchDir, uPt0, uPt1;`)
+varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff, uKey; uniform vec4 uTorch, uTorchDir, uPt0, uPt1, uFillBox[3], uFillPt[3];`)
       .replace('#include <opaque_fragment>', `{
   /* the power only matters inside the house (main shell + rear extension, under the ceiling) */
   float inH = min(1.0, step(abs(vDynW.x), 5.65) * step(vDynW.z, -.1) * step(-12.9, vDynW.z) + step(abs(vDynW.x), 3.25) * step(vDynW.z, -12.9) * step(-23.1, vDynW.z)) * step(vDynW.y, 3.05);
@@ -65,6 +70,12 @@ varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGai
   vec3 base = outgoingLight * dk;
   float lum = dot(base, vec3(.3, .59, .11));
   base = mix(base, vec3(lum) * vec3(.5, .62, .95) * uOffGain, offK);
+  /* power ON: warm bulb fill in the rooms the bake left dim (gated to each room's box) */
+  if (uPow > .01 && uPw < .5) for (int i = 0; i < 3; i++) {
+    vec4 bx = uFillBox[i]; float inB = step(bx.x, vDynW.x) * step(vDynW.x, bx.y) * step(bx.z, vDynW.z) * step(vDynW.z, bx.w) * step(vDynW.y, 3.0);
+    vec3 fv = vDynW - uFillPt[i].xyz;
+    base += alb * vec3(1.0, .78, .52) * uFillPt[i].w * uPow * inB * (1.0 - uSelf) / (1.0 + dot(fv, fv) * .12);
+  }
   /* lightning still reveals the whole room for a moment */
   base += alb * uFlashD * vec3(.72, .8, 1.0) * offK;
   /* the phone LED: cool white, ~25-30 deg core falling to ~45 deg, real distance falloff */

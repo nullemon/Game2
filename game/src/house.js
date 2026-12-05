@@ -120,9 +120,13 @@ export function makeHouse(scene,camera,glow){
   const puffTex=tex(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);g.addColorStop(0,'rgba(230,236,240,.5)');g.addColorStop(1,'rgba(230,236,240,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const puff=new T.Sprite(new T.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:0}));camera.add(puff);puff.position.set(0,-.12,-.5);
   const lantern=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xffb060,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));lantern.scale.set(.4,.4,1);lantern.visible=false;root.add(lantern);
-  const _cool=new T.Color(.85,.9,1);let fpHand=null;const ledPos=new T.Vector3(),swayV=new T.Vector3();
+  const lantern2=lantern.clone();lantern2.material=lantern.material;root.add(lantern2);
+  const phoneGlows=[0,1].map(()=>{const g=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xdfe8ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));g.scale.set(.2,.2,1);g.visible=false;root.add(g);return g;});
+  const _cool=new T.Color(.85,.9,1);let fpHand=null,lowK=0;const ledPos=new T.Vector3(),swayV=new T.Vector3();
   const ledDot=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xeef4ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));ledDot.scale.set(.025,.025,1);
-  function setHand(b){fpHand=b;}
+  /* the hand + phone carry their own light (baked soft light with a skin floor, the LED + flare are emissive): the power cut
+     and the cold OFF look must not black them out */
+  function setHand(b){fpHand=b;if(b)b.root.traverse(o=>{const u=o.isMesh&&o.material.userData.dyn;if(u){u.uNoOff.value=1;u.uSelf.value=1;const m=o.material;if(!m.userData.glow&&!m.userData.handDim){m.userData.handDim=1;m.color.multiplyScalar(.62);if(m.userData.base)m.userData.base.color.multiplyScalar(.62);}}});}
   /* baked v8 scenes take over: their nodes drive the doors/photo/TV/fuses, placeholders hide */
   const live={};let bakedStack=null;const fans=[],hinged={};
   function attach(name,b){live[name]=b;
@@ -187,6 +191,8 @@ export function makeHouse(scene,camera,glow){
         /* we see the BACK of the phone: hide a lit SCREEN (a big glow plane), keep a small LED glow; no game-side darkening of the hand */
         const g=fpHand.nodes.fp_phone_glow;if(g){const bb=new T.Box3().setFromObject(g),sz=bb.getSize(new T.Vector3());if(Math.max(sz.x,sz.y,sz.z)>.03)g.visible=false;}}
       r.position.copy(r.userData.p0).add(swayV.set(.035+Math.sin(age*1.3)*.004,.012+Math.sin(age*2.1)*.004,0));
+      /* phone lowered (the ending: the family's lanterns light the room), still lighting the floor ahead */
+      lowK+=((fx.phoneLow?1:0)-lowK)*Math.min(1,dt*3);if(lowK>.001){r.position.y-=.2*lowK;r.position.x+=.03*lowK;}
       const L=fpHand.bones.led||fpHand.nodes.led;if(L){if(ledDot.parent!==L)L.add(ledDot);ledDot.visible=showPhone&&tOn>0;}}
     else phone.visible=true;
     const led=fpHand&&(fpHand.bones.led||fpHand.nodes.led);if(led&&showPhone){led.getWorldPosition(ledPos);DYN.uTorch.value.set(ledPos.x,ledPos.y,ledPos.z,tOn*2.2*flick);}
@@ -195,6 +201,9 @@ export function makeHouse(scene,camera,glow){
     if(fx.lighter){flame.visible=true;flame.position.copy(fx.lighter);const fl=1+.18*Math.sin(age*23)*Math.sin(age*7.7)+.08*Math.sin(age*51);flame.scale.set(.045*fl,.085*fl,1);
       DYN.uPt0.value.set(fx.lighter.x,fx.lighter.y+.05,fx.lighter.z,.75*fl);}else{flame.visible=false;DYN.uPt0.value.w=0;}
     if(fx.lantern){lantern.visible=true;lantern.position.copy(fx.lantern);const fl=1+.06*Math.sin(age*13);DYN.uPt1.value.set(fx.lantern.x,fx.lantern.y,fx.lantern.z,1.6*fl);}else{lantern.visible=false;DYN.uPt1.value.w=0;}
+    /* the ending: a second lantern (it borrows the lighter's light) and the phone torches in the family's hands */
+    lantern2.visible=!!fx.lantern2;if(fx.lantern2){lantern2.position.copy(fx.lantern2);if(!fx.lighter)DYN.uPt0.value.set(fx.lantern2.x,fx.lantern2.y,fx.lantern2.z,1.1*(1+.07*Math.sin(age*11+1)));}
+    phoneGlows.forEach((g,i)=>{const p=fx.phones&&fx.phones[i];g.visible=!!p;if(p)g.position.copy(p);});
     /* breath puff in the cold */
     if(fx.cold>0){const ph=(age%2.6)/2.6;puff.material.opacity=fx.cold*.5*Math.max(0,Math.sin(Math.min(1,ph/.45)*Math.PI));const k=ph/.45;puff.position.set(0,-.12+k*.04,-.45-k*.15);puff.scale.setScalar(.12+k*.2);}else puff.material.opacity=0;
   }

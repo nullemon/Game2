@@ -43,7 +43,7 @@ let s=newRun(),world,canvas,yaw=0,pitch=0,bob=0,travel=0,foot=0,page='menu',sett
 let voiceGen=0,queued=new Set(),speakUntil=0,speaker='',timers=[],overlay='',eyesPointer=false,eyesKey=false,eyesStudio=null,eyelid=0,lidShown=-1,respawnFade=0,shakeUntil=0,shakeAmp=0,heartLevel=0,
  blackT=0,cine=0,seq=null,lineWait=false,cardEl=null,cardUntil=0,choiceCb=null,stepAcc=0,windNext=0,runSpeed=1,breath=1,gasped=0,tyaw=0,tpitch=0,mvx=0,mvy=0,loading=false,held=false,stepping=false,lastLabelAt=-1;
 const eyesIds=new Set();const fxT={crow:-1,key:-1,win:-1,door:-1};
-const F={/* per-run visual/story flags read by visuals() */torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0};
+const F={/* per-run visual/story flags read by visuals() */torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0};
 if(!HD_AVAILABLE){const r=ui.el.querySelector('[data-tr-setting=hd]');if(r)r.closest('label').style.display='none';}
 const keys=new Set(),hud=q('.tr-hud'),stick=q('.tr-stick'),nub=stick.querySelector('b'),usebox=q('.tr-usebox'),tip=q('.tr-use-tooltip'),way=q('.tr-way'),chatter=q('.tr-dialog'),hint=q('.tr-hint'),cinema=q('.tr-black'),
  lives=[...q('.tr-lives').children],eyesBox=q('.tr-eyes'),eyesBtn=q('.tr-eyes-btn'),lid=q('.tr-eyelid'),pulse=q('.tr-pulse'),scare=q('.tr-scare'),scareFace=q('.tr-scare-face'),
@@ -115,7 +115,7 @@ function begin(ch){
  world.reset();s=newRun();s.w=WATCH.newWatcher();s.r=ROAM.newRoam();s.e=ENC.newEncounters();s.a=ALKA.newAlka();s.radio=newRadio(rand);s.lockDigits=[0,0,0,0];
  yaw=pitch=bob=travel=foot=tyaw=tpitch=mvx=mvy=0;lastLives=-1;lastTarget=lastPhase=lastObj='';lastThunder=-1;dialog=null;chatter.hidden=true;cinema.style.opacity='1';blackT=.4;curInput='';knownUse='';
  hushVoice();speakUntil=0;speaker='';timers=[];overlay='';eyesStudio=null;eyelid=0;lidShown=-1;respawnFade=0;shakeUntil=shakeAmp=0;heartLevel=0;seq=null;lineWait=false;breath=1;gasped=0;runSpeed=1;
- Object.assign(F,{torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0});
+ Object.assign(F,{torch:0,torchFlick:0,power:1,flick:1,flickUntil:0,lighter:false,lantern:false,cold:0,her:null,eye:EYE,lean:0,stretch:0,bolt:0,tvOn:0,storm:0,winArm:0,glance:0});
  hud.classList.remove('tr-scared','tr-touch','tr-cine');quietLoops();for(const k in fxT)fxT[k]=-1;vo.stop();puzzles.show('');eyesBox.hidden=true;scare.hidden=true;vlog.length=0;closeChoice();hideCard();card.hidden=true;
  runEl.hidden=true;breathEl.hidden=true;frostEl.style.opacity='0';
  for(const id in world.cast.state)world.cast.state[id].vis=false;
@@ -125,11 +125,11 @@ function begin(ch){
 function reach(ch){if(ch>reached){reached=ch;SAVE.set('chapter',reached);}}
 /* ---------- the cast: where everyone is, per beat ---------- */
 const C=()=>world.cast.state;
-function put(id,x,z,yaw_,anim='idle',y=0){const c=C()[id];Object.assign(c,{x,z,yaw:yaw_,anim,y,vis:true,car:null,path:null});c.t=0;}
+function put(id,x,z,yaw_,anim='idle',y=0){const c=C()[id];Object.assign(c,{x,z,yaw:yaw_,anim,y,vis:true,car:null,path:null,runIn:null});c.t=0;}
 const hideCast=(...ids)=>{for(const id of ids.length?ids:Object.keys(C()))C()[id].vis=false;};
 /** walk a cast member along points (m/s), then the end anim */
-function walk(id,pts,speed=1.25,end='idle',endYaw){const c=C()[id];c.vis=true;c.car=null;c.path={pts:pts.slice(),speed,end,endYaw};c.anim=speed>2.2?'run':'walk';}
-function castTick(dt){for(const id in C()){const c=C()[id];if(!c.path)continue;const p=c.path,tgt=p.pts[0];if(!tgt){c.path=null;c.anim=p.end;if(p.endYaw!==undefined)c.yaw=p.endYaw;continue;}
+function walk(id,pts,speed=1.25,end='idle',endYaw){const c=C()[id];c.vis=true;c.car=null;c.runIn=null;c.path={pts:pts.slice(),speed,end,endYaw};c.anim=speed>2.2?'run':'walk';}
+function castTick(dt){for(const id in C()){const c=C()[id];if(c.runIn){const R=c.runIn;R.t+=dt;const b=Math.abs(R.r.at(R.t));c.x=R.x+Math.sin(R.yaw)*b;c.z=R.z+Math.cos(R.yaw)*b;if(R.t>=R.r.dur){c.runIn=null;c.x=R.x;c.z=R.z;if(c.anim==='run_in'){c.anim=R.end;c.snap=true;c.t=0;}}continue;}if(!c.path)continue;const p=c.path,tgt=p.pts[0];if(!tgt){c.path=null;c.anim=p.end;if(p.endYaw!==undefined)c.yaw=p.endYaw;continue;}
   const dx=tgt[0]-c.x,dz=tgt[1]-c.z,d=Math.hypot(dx,dz),st=p.speed*dt;c.yaw=Math.atan2(-dx,-dz);c.speed=p.speed;if(d<=st){c.x=tgt[0];c.z=tgt[1];p.pts.shift();}else{c.x+=dx/d*st;c.z+=dz/d*st;}}
  /* Dad's walk in chapter 1 comes from rules (s.dad) */
  if(s.ch===1&&C().dad.vis&&!C().dad.path&&['stand','in'].includes(s.dad.mode)){const c=C().dad;c.x=s.dad.x;c.z=s.dad.z;c.yaw=s.dad.yaw;c.anim=s.dad.anim==='walk'?'walk':speaker==='DAD'?'talk':'idle';}
@@ -232,7 +232,7 @@ function chMidnight(fresh){
   touch,1.8,()=>{eyesPrompt('Ignore it','Hold to close your eyes');return ()=>eyesClosed();},()=>{eyesBox.hidden=true;eyesStudio=true;say('','A few minutes pass…',2.4,true);return 3.2;},
   touch,1.2,()=>{eyesPrompt('Open your eyes','Tap');const t0=s.age;eyesPointer=eyesKey=false;eyesIds.clear();return ()=>eyesPointer||eyesKey||eyesStudio===false||s.age-t0>9;},()=>{eyesBox.hidden=true;eyesStudio=null;eyesPointer=eyesKey=false;eyesIds.clear();
    /* she's leaning over you, for a beat, lit by the lightning */
-   /* watcher_bed_lean: head ≈ node + (0,.57,−.58) → her face ~0.4 m over yours */F.her={vis:true,x:2.28,z:-5.95,y:world.hasLean?.48:0,yaw:Math.PI/2,anim:'lean',lean:.95,t:0};F.bolt=1;later(.12,()=>{F.bolt=.6;});later(.35,()=>{F.bolt=0;});
+   /* you're looking straight up: her face hangs ~0.4 m over yours (world.js frames it face-down at the centre of the view) */pitch=tpitch=1.3;F.her={vis:true,x:2.28,z:-5.95,y:0,yaw:Math.PI/2,anim:'lean',dist:.5,t:0};F.bolt=1;later(.12,()=>{F.bolt=.6;});later(.35,()=>{F.bolt=0;});
    audio.play(settings.jumpscares?'sting_big':'sting',{gain:settings.jumpscares?1.1:.5});shake(.05,.6);HAPTICS.heavy();soundLine('watcher_breath','coldbreath',{x:2.0,z:-6.0,gain:1});},1.0,
   ()=>{F.her=null;audio.play('cloth_rustle',{x:2.4,z:-6.6});},2.2,()=>{/* sit up, stand */pitch=tpitch=.1;F.eye=EYE;s.seated=false;place(s,'midnight');yaw=tyaw=Math.PI;setPhase(s,'siblings');'';}]);
 }
@@ -260,7 +260,7 @@ function chRoom(fresh){
 }
 function startChase(){setPhase(s,'chase');s.cp='chase';F.cold=0;runEl.hidden=false;voice('room_you_help');s.roomOpen=true;
  /* she comes out of the dark behind you, fast */
- s.chase={x:0,z:Math.min(-21.2,s.z-2.6),started:s.age};F.her={vis:true,x:s.chase.x,z:s.chase.z,y:0,yaw:Math.PI,anim:'run',t:0};heartLevel=1;}
+ s.chase={x:0,z:Math.min(-21.2,s.z-2.6),started:s.age,z0:s.z,glances:0,g:-1,ga:0};F.her={vis:true,x:s.chase.x,z:s.chase.z,y:0,yaw:Math.PI,anim:'run',t:0};heartLevel=1;}
 function chaseTick(dt){
  const c=s.chase;if(!c||WATCH.active(s.w))return;
  /* she runs the hall straight at you; the hallway stretches in the dark */
@@ -268,21 +268,30 @@ function chaseTick(dt){
  if(d>.01){const st=Math.min(d,sp*dt);c.x+=dx/d*st;c.z+=dz/d*st;}
  F.stretch=Math.abs(s.x)<.75&&s.z<-6?Math.min(1,F.stretch+dt*.8):Math.max(0,F.stretch-dt*2);
  F.her={vis:true,x:c.x,z:c.z,y:0,yaw:Math.atan2(-dx,-dz),anim:'run',t:0};
+ /* twice on the run the camera snaps over your shoulder: she's right there in the torch spill, then back to the hall
+    (camera only: your feet keep running the way you face) */
+ if(c.g<0&&c.glances<2&&d<7&&s.z-c.z0>(c.glances?8.5:3.2)&&Math.cos(Math.atan2(dx,dz)-yaw)<-.3){c.g=0;c.ga=Math.atan2(Math.sin(Math.atan2(dx,dz)-yaw),Math.cos(Math.atan2(dx,dz)-yaw));c.glances++;audio.play('sting',{gain:.7});soundLine('watcher_breath','coldbreath',{x:c.x,z:c.z,gain:1});HAPTICS.bump();}
+ if(c.g>=0){c.g+=dt;const g=c.g,e=x=>x*x*(3-2*x),k=g<.22?e(g/.22):g<.82?1:Math.max(0,1-e(Math.min(1,(g-.82)/.26)));F.glance=c.ga*k;F.her.key=k>.5?.9:0;runEl.style.opacity=k>.3?'0':'';if(g>1.08){c.g=-1;F.glance=0;runEl.style.opacity='';}}
  stepAcc+=sp*dt;if(stepAcc>.62){stepAcc=0;audio.play('bare_step',{x:c.x,z:c.z,vol:1.1});}
- if(d<1.05&&s.age-c.started>1){/* too slow: the lunge (telegraphed by her steps + the RUN) */F.her=null;s.w.state='caught';s.w.t=0;s.w.caught++;presenceEvent('caught');return;}
- if(s.z>-5.6){/* out of the hallway: the scream */s.chase=null;F.stretch=0;F.her=null;runEl.hidden=true;hushVoice();voice('room_you_scream',{cut:true});soundLine('room_you_scream','scream');blackT=3.2;F.torch=0;later(2.6,()=>chapter(7));}
+ if(d<1.05&&s.age-c.started>1){F.glance=0;runEl.style.opacity='';/* too slow: the lunge (telegraphed by her steps + the RUN) */F.her=null;s.w.state='caught';s.w.t=0;s.w.caught++;presenceEvent('caught');return;}
+ if(s.z>-5.6){/* out of the hallway: the scream */s.chase=null;F.glance=0;runEl.style.opacity='';F.stretch=0;F.her=null;runEl.hidden=true;hushVoice();voice('room_you_scream',{cut:true});soundLine('room_you_scream','scream');blackT=3.2;F.torch=0;later(2.6,()=>chapter(7));}
 }
+/** the ending: a family member bursts in with their run_in clip (legs in place; castTick moves them along the clip's own
+    root-motion curve, from its run_in_dist behind (x,z) to (x,z), facing yaw) */
+function runIn(id,x,z,yaw,end){const r=world.cast.runIn(id),c=C()[id];
+ if(!r){put(id,x+Math.sin(yaw)*3,z+Math.cos(yaw)*3,yaw,'run');walk(id,[[x,z]],2.6,end,yaw);return;}
+ put(id,x,z,yaw,'run_in');c.runIn={x,z,yaw,end,r,t:0};castTick(0);}
 function chEnd(fresh){
  if(fresh){prep(6);s.torch=true;}
  setPhase(s,'ending');s.cp='room';F.power=0;F.torch=1;s.frozen=true;s.r.on=false;s.e.enabled=false;F.her=null;runEl.hidden=true;
- s.x=0;s.z=-6.4;s.lvl=0;s.y=0;yaw=tyaw=Math.PI;pitch=tpitch=0;
+ s.x=0;s.z=-5.7;s.lvl=0;s.y=0;yaw=tyaw=Math.PI;pitch=tpitch=0;
  /* everyone runs in with lanterns and phone torches */
- run('end',[()=>{showCard(7,vo.entry('n_ch7').text,3.4);},'n_ch7',()=>{hideCard();blackT=0;},()=>{put('dad',0,-1.2,0,'run');walk('dad',[[0,-4.8]],2.6,'look_worried',0);put('mom',.8,-.8,0,'run');walk('mom',[[.4,-4.6]],2.4,'look_worried',0);put('alka',-1.2,-1.4,0,'run');walk('alka',[[-.5,-4.9]],2.3,'look_worried',0);
-   put('cousin2',1.6,-2,0,'run');walk('cousin2',[[.2,-4.4]],2.6,'idle',0);put('cousin',1.6,-8.5,Math.PI/2,'run');walk('cousin',[[.3,-8.3],[.3,-7.4]],2.6,'look_worried',Math.PI);put('sister',1.6,-8.9,Math.PI/2,'run');walk('sister',[[-.3,-8.5],[-.3,-7.6]],2.4,'look_worried',Math.PI);
-   F.lantern=true;},.6,['end_mom_what',{x:.4,z:-4.6}],.5,
-  ()=>{walk('dad',[[0,-6.0],[0,-17.6],[0,-19.4]],2.2,'look_worried',0);walk('cousin2',[[.3,-6.2],[.3,-17.6],[.4,-19.0]],2.2,'idle',0);say('Dad','Wait here. I’ll check.',2.4);},3.0,()=>{yaw=tyaw=0;},4.2,
-  ()=>{voice('end_c2_nobody',{x:C().cousin2.x,z:C().cousin2.z});walk('dad',[[0,-17.0],[0,-7.4]],1.4,'look_worried',Math.PI);walk('cousin2',[[.3,-17.0],[.5,-7.8]],1.4,'idle',Math.PI);},3.4,
-  ()=>{yaw=tyaw=Math.PI;walk('alka',[[-.3,-5.4]],.8,'stand_confused',Math.PI-.1);},1.6,['end_alka_beta',{x:-.3,z:-5.4}],()=>()=>!C().dad.path,
+ run('end',[()=>{showCard(7,vo.entry('n_ch7').text,3.4);},2.6,()=>{hideCard();blackT=0;},()=>{/* staggered in the living room, all inside the view down the hall */runIn('dad',.45,-4.4,0,'look_worried');later(.35,()=>runIn('mom',-.35,-4.0,-.1,'look_worried'));later(.7,()=>runIn('alka',-1.05,-4.2,-.3,'look_worried'));later(.2,()=>runIn('cousin2',1.15,-3.7,.3,'idle'));
+   put('cousin',1.6,-8.5,Math.PI/2,'run');walk('cousin',[[.3,-8.3],[.3,-7.4]],2.6,'look_worried',Math.PI);put('sister',1.6,-8.9,Math.PI/2,'run');walk('sister',[[-.3,-8.5],[-.3,-7.6]],2.4,'look_worried',Math.PI);
+   F.lantern=true;},'n_ch7',.3,['end_mom_what',{x:-.35,z:-4.0}],.5,
+  ()=>{walk('dad',[[.3,-5.2],[0,-6.4],[0,-17.6],[0,-19.4]],2.2,'look_worried',0);walk('cousin2',[[.5,-5.2],[.3,-6.6],[.3,-17.6],[.4,-19.0]],2.2,'idle',0);say('Dad','Wait here. I’ll check.',2.4);},3.0,()=>{yaw=tyaw=0;},4.2,
+  ()=>{voice('end_c2_nobody',{x:C().cousin2.x,z:C().cousin2.z});/* they come back past you and stand where you can see them talk */walk('dad',[[0,-17.0],[.5,-7.0],[.5,-4.45]],1.4,'look_worried',.1);walk('cousin2',[[.3,-17.0],[.45,-7.2],[.55,-5.0],[1.1,-3.8]],1.4,'idle',.3);},3.4,
+  ()=>{yaw=tyaw=Math.PI;walk('alka',[[-.8,-4.55]],.8,'stand_confused',-.25);},1.6,['end_alka_beta',{x:-.8,z:-4.55}],()=>()=>!C().dad.path,
   'end_dad_where','end_you_looking','end_dad_roof','end_you_checked',()=>{audio.silence(3);},3.2,
   /* the aftermath: dawn */
   ()=>{blackT=99;F.lantern=false;showCard(-1,{title:'Morning',text:vo.entry('n_after_1').text},6);},'n_after_1',.6,()=>{q('.tr-card-text').textContent=vo.entry('n_after_2').text;},'n_after_2',.6,()=>{q('.tr-card-text').textContent=vo.entry('n_after_3').text;},'n_after_3',1.2,
@@ -649,15 +658,18 @@ function visuals(){
  fx.road=F.rear&&age-F.rear<6?F.rearPos:null;
  /* power + flicker (the porch light, the fuse box, the guttering when she's near) */
  fx.power=F.power;fx.flick=age<F.flickUntil?(Math.sin(age*47)*Math.sin(age*13)>-.1?1:.15):1;if(warnOn&&F.power)fx.flick*=dim;
- fx.torch=torchK();fx.phoneOut=s.torch&&s.ch>=5;fx.lighter=F.lighter&&s.ch===4?(world.cast.nodePos('cousin2','cousin2_flame',lighterPos)||lighterPos.set(C().cousin2.x-.3,1.25,C().cousin2.z)):null;
- fx.lantern=F.lantern?lanternPos.set(C().dad.x+.25,1.1,C().dad.z-.2):null;fx.cold=F.cold;fx.tv=s.e.type==='tvstatic'?s.e.tv:0;fx.bolt=F.bolt;
+ fx.torch=torchK();fx.phoneOut=s.torch&&s.ch>=5;fx.phoneLow=!!F.lantern;fx.lighter=F.lighter&&s.ch===4?(world.cast.nodePos('cousin2','cousin2_flame',lighterPos)||lighterPos.set(C().cousin2.x-.3,1.25,C().cousin2.z)):null;
+ fx.lantern=F.lantern?lanternPos.set(C().dad.x+.25,1.1,C().dad.z-.2):null;
+ /* the ending: Alka's lantern + Mom's and Cousin 2's phone torches */fx.lantern2=F.lantern?lantern2Pos.set(C().alka.x-.22,1.0,C().alka.z+.1):null;fx.phones=F.lantern?[world.cast.bonePos('mom','hand_r',phonePos[0])||handPos(C().mom,phonePos[0]),world.cast.bonePos('cousin2','hand_r',phonePos[1])||handPos(C().cousin2,phonePos[1])]:null;fx.cold=F.cold;fx.tv=s.e.type==='tvstatic'?s.e.tv:0;fx.bolt=F.bolt;
  fx.her=F.her;fx.eye=F.eye;fx.lean=F.lean*Math.sin(age*3)+(F.cold>0?Math.sin(age*1.7)*.01:0);fx.stretch=F.stretch;fx.wy=0;
  lightning=fx.bolt;frostEl.style.opacity=String(F.cold*.9);
  const lv=Math.round(eyelid*100);if(lv!==lidShown){lidShown=lv;lid.style.opacity=String(lv/100);}
  const pv=warnOn?(w.state==='warn'?(.45+.4*Math.sin(age*Math.PI*2*1.6)*Math.sin(age*Math.PI*2*1.6)).toFixed(2):'.3'):s.phase==='chase'?'.35':'0';if(pv!==lastPulse){lastPulse=pv;pulse.style.opacity=pv;}
  const heldNow=eyesClosed();if(heldNow!==lastHeld){lastHeld=heldNow;eyesBox.classList.toggle('tr-held',heldNow);}
 }
-const lighterPos=new T.Vector3(),lanternPos=new T.Vector3();
+const lighterPos=new T.Vector3(),lanternPos=new T.Vector3(),lantern2Pos=new T.Vector3(),phonePos=[new T.Vector3(),new T.Vector3()];
+/** a phone held out at chest height, a little toward you */
+function handPos(c,v){const dx=s.x-c.x,dz=s.z-c.z,d=Math.hypot(dx,dz)||1;return v.set(c.x+dx/d*.32+.12,1.22,c.z+dz/d*.32);}
 function marker(){
  const id=guide(s);if(!id||overlay||WATCH.active(s.w)||(targets[id].lvl||0)!==s.lvl){way.hidden=true;return;}
  const a=targets[id],d=Math.hypot(s.x-a.x,s.z-a.z);
@@ -668,7 +680,7 @@ function marker(){
  const left=angle>0;way.hidden=false;way.style.left=`${off?(left?24:76):Math.min(79,Math.max(21,50+proj.x*50))}%`;way.style.top=`${off?45:50-proj.y*50}%`;
  const name=d>3.7?`${a.label} · ${Math.round(d)} m`:a.label;way.querySelector('span').textContent=off?(left?`‹ ${name}`:`${name} ›`):name;
 }
-function render(){if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){visuals();world.draw(s,yaw,pitch,bob,settings.brightness);marker();needsFrame=false;}}
+function render(){if(world&&page==='game'&&(!loop.paused||needsFrame)&&(!held||needsFrame)){visuals();world.draw(s,yaw+F.glance,pitch,bob,settings.brightness);marker();needsFrame=false;}}
 const loop=startLoop({update,render});surface('menu');window.__gameReady=true;
 PF.on('before-shot',()=>{needsFrame=true;render();});
 const alog=[];
@@ -701,7 +713,7 @@ if(PF.inDashboard)Object.assign(window,{__studio:{
  pause(){if(page==='game')surface('pause');},resume(){if(page==='pause')surface('game');},lives(n){s.lives=n;livesHud();},
  _pose(x,z,lvl=0){s.x=x;s.z=z;s.lvl=lvl;s.y=lvl?3.3:0;},_set(o){Object.assign(s,o);},F:()=>({...F,her:!!F.her}),
  seed(n){rand=seeded(n);},voice(id){return voice(id);},dialog(){return chatter.hidden?'':chatter.textContent;},
- draws(){return world.drawStats();},
+ draws(){return world.drawStats();},castPos(bone='head'){const o={},v=new T.Vector3();for(const [k,c] of Object.entries(C()))if(c.vis){const h=world.cast.bonePos(k,bone,v);o[k]=[+c.x.toFixed(2),+c.z.toFixed(2),c.anim,h?h.toArray().map(n=>+n.toFixed(2)):null,world.cast.nodeOf(k).visible];}return o;},pick(){return world.pick();},
  usage(){return {sound:audio.used,vo:vo.played};},
  fpBox(){const h=world.house.fp;if(!h)return null;const bx=new T.Box3().setFromObject(h.root),cam=world.camera,inv=cam.matrixWorldInverse,a=bx.min.clone().applyMatrix4(inv),b=bx.max.clone().applyMatrix4(inv);return {vis:h.root.visible,scale:h.root.scale.x,pos:h.root.position.toArray().map(v=>+v.toFixed(3)),min:a.toArray().map(v=>+v.toFixed(3)),max:b.toArray().map(v=>+v.toFixed(3)),parent:h.root.parent&&h.root.parent.type};},gl(){const i=world.renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,tex:i.memory.textures};},
  fx(){const o={...world.fx};o.w=o.w&&o.w.state;o.enc=o.enc&&o.enc.type;o.her=o.her&&o.her.anim;o.lighter=!!o.lighter;o.lantern=!!o.lantern;return o;},

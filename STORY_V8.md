@@ -241,7 +241,7 @@ Code: `game/src/main.js` (chapter sequences), `rules.js` (state, targets, collis
 | 4 Cousin 2 | Seated on the floor. Topic picker (Games/Cars/Smartphones/Movies, 3 lines each; storm builds). After 3: click, 1.5 s black, the lighter (real point light on everything). Story round: Cousin's silly one + laugh, your pick of 3 openings, Cousin 2's creepy one. Prank BOO (not her), then one knock from the hallway nobody made. Eyes droop; "Stay awake" ×2; sleep wins; narrator. |
 | 5 Midnight | Wake in the dark. Touch → hold "Ignore it" → minutes pass → touch again → "Open your eyes": she leans over the bed in a lightning flash, then gone. Siblings: wake ×2 each (Hey / shake / alarm); Sister's voice calls from the kitchen while she sleeps beside you. Window closed. Phone: missed call from Mom at 3 AM, ringtone from the end of the hall; torch on. **Search checklist**: Living, Parents', Kitchen, Cousin 2's, Rooftop + **3 fuses** (kitchen drawer, storage rack, rooftop by the tank) + **the radio** (tune → Mom: "We're on the roof, beta"; roof: empty, child's laugh from the water tank). Fuse box (dark section): lights flicker on — she stands at the end of the hall — everything blows. **Hallway loop**: the dark section repeats (doors slam in sequence → wet footprints → she waits at the end); looking at her snaps her head and restarts the pass; walk on looking at the footprints to escape. **Lock** on the room's door: code **1974** = calendar date 19 · 7 in the evening photo · 4 plates (the midnight photo shows 8: a trap). Hunts all through, with **hide** (under the guest bed / in the cupboard) + **hold breath** (7 s meter, gasp when it runs out); once, she's under the bed with you. |
 | 6 The Room | Door creaks open. Inside: torch dims, frost vignette + breath puffs, gust sway, input frozen; the door moves behind you; whisper far, silence, whisper right beside you; heartbeat; she's in the torchlight, then (Jumpscares on) her face right there. "Step back…" → steps behind → **RUN**: she chases you down the hallway (3.55 m/s; you run 3.8, 3.2 in the dark section); within 1 m = a lunge = a life (restart the chase). Out of the hall: your scream. |
-| 7 Explanation | Everyone runs in with a lantern, Dad + Cousin 2 check the room ("nobody"), Alka stands confused, the rooftop dialogue, silence. Dawn cards (3 narrator lines), the two final questions, end card with the credit. |
+| 7 Explanation | Dad, Mom, Alka and Cousin 2 burst in with their `run_in` clips (root motion driven by the game along the clip's curve), Dad and Alka with lanterns, Mom and Cousin 2 with phone torches; you lower your phone. Everyone runs in with a lantern, Dad + Cousin 2 check the room ("nobody"), Alka stands confused, the rooftop dialogue, silence. Dawn cards (3 narrator lines), the two final questions, end card with the credit. |
 
 Game over (3 lives) → "She found you." → **Try again** restarts at the midnight checkpoint (search, torch on). **Chapters** in the
 menu: every chapter reached can be started directly (state is fast-forwarded).
@@ -255,9 +255,17 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   comes back on her face), TV static with her in the snow (closer each time you look away), Hunts.
 * Fake-outs: creaks, wall knocks, whisper, giggle, wet footprints ahead of the torch, doors slamming in sequence, the rocker,
   breath, ceiling scratching, three knocks from the room, Sister's voice.
+* Power ON (ch0–4): the env tone pass left the storage room (one 14 W bulb) and the bedrooms dim, so `baked.js` adds a small
+  warm real-time bulb fill there (uFillBox/uFillPt, clipped to each room's box so it never leaks through walls; off at the cut).
 * Darkness: at power-off every surface inside the house becomes faint, desaturated, cold moonlight (uOffGain 0.35, ~3–6 % outside
   the beam). The phone LED is a cool-white beam (bright core ~28°, falling off to ~45°, real distance falloff); lightning still reveals
   the whole room. She is only visible in the beam or a flash, except her face close-ups, which are always readable.
+* Bed lean (ch5): on "Open your eyes" you look straight up; she hangs face-down over you (`watcher_face_close`, framed by world.js
+  so her head sits at the centre of the view 0.5 m from your eyes, the rest of her falls away behind it), lit by the forced
+  lightning + the cold face key light.
+* Chase (ch6): she runs the hall behind you (`watcher_chase_run`); twice (≈3 m and ≈8.5 m into the run) the camera snaps over your
+  shoulder for ~1 s and she is right there in the torch spill with the cold key light (camera only: you keep running; RUN hides
+  meanwhile).
 * Fairness: only Hunts and the chase lunge cost lives; both are telegraphed (eye button / RUN, steps, breath, heartbeat).
   Jumpscares OFF: no face close-ups/lunges/shakes (torch-out shows her standing 3 m away, the under-bed scare is softer).
 
@@ -269,7 +277,7 @@ menu: every chapter reached can be started directly (state is fast-forwarded).
   `watcher_chase_run` (time-scaled to her 3.55 m/s from the 3.2 m/s in watcher.json), `watcher_face_close`, `watcher_reach`, `watcher_bed_lean`,
   `watcher_floor_drag`; `watcher_wall_crawl` is loaded but no encounter uses it yet. Fallbacks (flipped crouch, frozen lunge, procedural
   wrong limbs) only run when a clip is missing. The restyle (nightgown, hollow eyes, head tilt) needs no code change.
-* **First-person hands**: `hands_fp.glb` (camera space); the `led` bone is the torch origin. A missing `_hd` file falls back to LIGHT.
+* **First-person hands**: `hands_fp.glb` (camera space); the `led` bone is the torch origin. Its materials are exempt from the power-cut darkening (it carries its own baked light, dimmed ×0.62 in game). A missing `_hd` file falls back to LIGHT.
 * **Cast** in game: all six `characters_<id>.glb` are live (placeholders remain only as a fallback). Placement follows the clip
   contract: sit clips at the chair node (hips 0.10 m behind), `sit_floor` at the surface (Cousin 2 on his bed at y 0.52 with
   `cousin2_lighter`, flicker light on bone `flame`), `bed_relax` with the mattress top at node y, `lie_sleep` node at the pelvis with the

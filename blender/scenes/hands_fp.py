@@ -1,8 +1,9 @@
 """First-person hand for YOU (Om, 16): the right hand + forearm holding a 2016 smartphone with the torch on.
 CAMERA SPACE: parent the node `fp_phone` to the camera (origin = the eye, -Z = view direction, +Y up, +X right); at
 identity it sits low-right in a portrait view, screen toward the eye, the torch LED on the back pointing forward.
-Meshes: `fp_phone_hand` (arm + phone body + metal rim; vertex-coloured, baked soft light with a ~0.085 floor so it reads in
-the dark), `fp_phone_glow` (screen glow + LED, kind glow), `fp_phone_flare` (torch bloom discs behind the phone at the LED,
+Meshes: `fp_phone_hand` (arm with slim jointed fingers + knuckle shading, dark phone case, black glass front (screen off),
+thin metal rim; vertex-coloured, baked soft light with a per-vertex floor (skin ~0.085) so it reads in the dark),
+`fp_phone_glow` (the torch LED on the back, kind glow), `fp_phone_flare` (torch bloom discs behind the phone at the LED,
 peeking over the top edge toward the eye; kind glow: flicker/scale it with the torch). The empty bone `led` (child of `root`) sits at the torch LED, pointing forward:
 attach the torch SpotLight there. Tiers: hands_fp.glb (LIGHT) / hands_fp_hd.glb (HD).
 MakeHuman CC0 data via blender/mh.py (the COUSIN-like 16-year-old body, YOU's skin tone)."""
@@ -23,6 +24,78 @@ def you_human():
     return mh.Human(gender=1, age_years=16, muscle=.42, weight=.42, height=.6, race=mh.RACE_IN)
 
 
+FINGERS = ('index', 'middle', 'ring', 'pinky')
+
+
+def fmask(rig, W, f, s='r'):
+    return W[:, [rig.bi[f'{f}_0{k}_{s}'] for k in (1, 2, 3)]].sum(1)
+
+
+def slim_fingers(rig, a, s='r', k=.78, kt=.86):
+    """rest space: pull the finger verts toward their bone axes (slimmer fingers, the length kept)"""
+    v = a.v.copy()
+    for f in FINGERS + ('thumb',):
+        w = np.clip(fmask(rig, a.W, f, s), 0, 1)
+        sel = np.nonzero(w > .05)[0]
+        P = v[sel]
+        best, off = np.full(len(sel), 1e9), np.zeros_like(P)
+        for kk in (1, 2, 3):
+            b = f'{f}_0{kk}_{s}'
+            A_, d = rig.head[b], rig.tail[b] - rig.head[b]
+            t = (P - A_) @ d / d.dot(d)
+            dist = np.linalg.norm(P - (A_ + np.clip(t, 0, 1)[:, None] * d), axis=1)
+            o = P - (A_ + t[:, None] * d)
+            m = dist < best
+            best[m], off[m] = dist[m], o[m]
+        kf = kt if f == 'thumb' else k
+        v[sel] = P - off * ((1 - kf) * w[sel])[:, None]
+    a.v = v
+
+
+def knuckle_shade(rig, a, pos, s='r'):
+    """per-vertex light multiplier: darker joint creases on the palm side, lighter knuckles + nails on the back"""
+    kn = np.ones(len(a.v), np.float32)
+    _, hd0, pn0 = mh.hand_rest(rig, s)
+    for f in FINGERS + ('thumb',):
+        w = np.clip(fmask(rig, a.W, f, s), 0, 1)
+        sel = np.nonzero(w > .2)[0]
+        P = a.v[sel]
+        joints = [rig.head[f'{f}_0{k}_{s}'] for k in (1, 2, 3)]
+        tipb = f'{f}_03_{s}'
+        dd = nrm(rig.tail[tipb] - rig.head[tipb])
+        side = nrm(np.cross(dd, pn0))
+        up = nrm(np.cross(side, dd))         # roughly the palm side of this finger (rest)
+        if up.dot(pn0) < 0:
+            up = -up
+        for k, J in enumerate(joints):
+            r = P - J
+            ax = nrm(rig.tail[f'{f}_0{k + 1}_{s}'] - J)
+            along = r @ ax
+            g = np.exp(-(along / .07) ** 2)
+            rp = r - np.outer(along, ax)
+            palm = np.clip(nrm_rows(rp) @ up, -1, 1)
+            kn[sel] *= 1 - (.38 if k else .25) * g * np.clip(palm, 0, 1) * w[sel]
+            kn[sel] *= 1 + .18 * g * np.clip(-palm, 0, 1) * w[sel] * (k > 0)
+        # nail: back of the distal phalanx, outer half
+        r = P - rig.head[tipb]
+        L3 = np.linalg.norm(rig.tail[tipb] - rig.head[tipb])
+        along = (r @ dd) / L3
+        rp = r - np.outer(r @ dd, dd)
+        back = np.clip(-(nrm_rows(rp) @ up), 0, 1)
+        nail = smoothstep(.35, .6, along) * smoothstep(.55, .85, back)
+        kn[sel] *= 1 + .30 * nail * w[sel]
+    return kn
+
+
+def nrm_rows(x):
+    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def build(tier):
     import bpy
     T = mh.TIERS[tier]
@@ -34,98 +107,176 @@ def build(tier):
     W = rig.W
     aw = mh.arm_weight(rig, W, 'r') - W[:, rig.bi['upperarm_r']]
     keep = aw > .45
-    if T['body'] == 'base':
-        fids = [i for i in h.body_faces if keep[h.base['faces'][i]].all()]
-        body = mh.body_asset(h, fids)
-        body = mh.sub_asset(body, np.arange(len(body.faces)))
-        body.W = W[body.vmap]
-    else:
-        body = mh.fit('data/proxymeshes/male1591/male1591.proxy', h)
-        kv = keep[body.refs].all(1)
-        body = mh.sub_asset(body, np.array([kv[f].all() for f in body.faces]))
+    # both tiers use the base-mesh hand (the proxy's fingers are mittens; the whole arm is only ~2k tris)
+    fids = [i for i in h.body_faces if keep[h.base['faces'][i]].all()]
+    body = mh.body_asset(h, fids)
+    body = mh.sub_asset(body, np.arange(len(body.faces)))
+    body.W = W[body.vmap]
+    slim_fingers(rig, body)
     P.add('body', body, skin)
-    # pose: palm toward the eye, fingers pointing to his left across the phone back, curled round its left edge
+    # pose: palm toward the eye, the phone lying in the fingers; the fingers run behind it and curl round its left edge,
+    # the thumb on the right edge
     rig.fk()
     s = 'r'
     sh = rig.gpos('upperarm_r')
     hd = nrm(np.array([1.0, .2, .1]))             # MH: +x = his left
     pn = nrm(np.array([0, -.1, -1.0]))            # palm faces back (toward his eyes)
-    for f, a, sp in (('index', (.55, .8, .6), -.06), ('middle', (.6, .85, .6), 0), ('ring', (.65, .85, .6), .05),
-                     ('pinky', (.7, .85, .55), .1), ('thumb', (.15, .25, .2), 0)):
-        mh.curl(rig, s, f, a, spread=sp)
     wr = sh + np.array([-1.0, -.6, 3.4])
     mh.ik_arm(rig, s, wr, (-1, -.8, -.3), hd, pn, twist_share=.6)
     rig.fk()
-    pos = P.posed()['body']
     c0 = F.palm_centre(P, s)
     hdw, pnw, ltw = F.hand_frame(rig, s)
     N = pnw
     td = F.thumb_dir(rig, s, c0)
     L = nrm(td - N * td.dot(N))                   # phone long axis = the thumb side (up)
+    D = nrm(hdw - N * hdw.dot(N) - L * hdw.dot(L))   # across the phone, toward the fingertips
     Wd = np.cross(N, L)
-    c = c0 + N * (PH[2] / 2 + .05) - nrm(hdw - N * hdw.dot(N)) * .22
-    # clearance against the PALM only (the fingers are meant to wrap round the edge)
-    pw = W[body.vmap, rig.bi['hand_r']] if hasattr(body, 'vmap') else rig.asset_weights(body)[:, rig.bi['hand_r']]
+    # phone placement: its left edge (finger side) at the middle finger's middle joint, centre a bit above the palm
+    pip = rig.gpos('middle_02_r')
+    e = (pip - c0) @ D
+    c = c0 + D * (e - PH[1] / 2 - .06) + L * .22 + N * (PH[2] / 2 + .10)
+    pos = P.posed()['body']
+    pw = body.W[:, rig.bi['hand_r']]
     rel = pos - c
-    inside = (np.abs(rel @ L) < PH[0] / 2 - .1) & (np.abs(rel @ Wd) < PH[1] / 2 - .1) & (pw > .6)
+    inside = (np.abs(rel @ L) < PH[0] / 2) & (np.abs(rel @ D) < PH[1] / 2) & (pw > .5)
     if inside.any():
-        pen = (rel[inside] @ N).max() + PH[2] / 2
-        if pen > -.01:
-            c = c + N * (pen + .01)
-    # camera mapping: phone screen centre at camera (.105,-.115,-.30) m, screen normal toward the eye, top tilted away
+        pen = (rel[inside] @ -N).min()
+        c = c + N * max(0.0, PH[2] / 2 + .02 - pen)
+    half = np.array([PH[0] / 2, PH[1] / 2, PH[2] / 2]) + .015
+
+    def penetration(v):
+        r = v - c
+        q = np.abs(np.stack([r @ L, r @ D, r @ N], 1))
+        d = half[None] - q
+        ins = (d > 0).all(1)
+        return d[ins].min(1).sum() if ins.any() else 0.0
+
+    # per finger: a small search over the three joint curls -> fingertip just past the left edge, level with the front
+    for f in FINGERS:
+        idx = np.nonzero(fmask(rig, body.W, f) > .3)[0]
+        Wf = body.W[idx]
+        tipb = f'{f}_03_r'
+        tip_i = idx[np.argmax((body.v[idx] - rig.head[tipb]) @ nrm(rig.tail[tipb] - rig.head[tipb]))]
+        best = None
+        sp = dict(index=.03, middle=0, ring=-.03, pinky=-.05)[f]
+        for a1 in np.linspace(-.1, 1.1, 13):
+            for a2 in np.linspace(.2, 1.9, 15):
+                for rr in (.5, .7, .9):
+                    mh.curl(rig, s, f, (a1, a2, a2 * rr), spread=sp)
+                    v = rig.skin(body.v[idx], Wf)
+                    tip = rig.skin(body.v[tip_i:tip_i + 1], body.W[tip_i:tip_i + 1])[0]
+                    r = tip - c
+                    tgt_d, tgt_n = PH[1] / 2 + .07, PH[2] / 2 + .04
+                    cost = (r @ D - tgt_d) ** 2 + (r @ N - tgt_n) ** 2 + 40 * penetration(v) + .02 * abs(rr - .7)
+                    if best is None or cost < best[0]:
+                        best = (cost, a1, a2, rr)
+        _, a1, a2, rr = best
+        mh.curl(rig, s, f, (a1, a2, a2 * rr), spread=sp)
+        print(f'[fp] {f}: curls {a1:.2f} {a2:.2f} {a2 * rr:.2f} cost {best[0]:.3f}', flush=True)
+    # thumb: aimed up along the right edge, its tip over the front bezel at the top corner
+    idx = np.nonzero(body.W[:, [rig.bi['thumb_02_r'], rig.bi['thumb_03_r']]].sum(1) > .5)[0]   # the free part of the thumb
+    Wt = body.W[idx]
+    tb = 'thumb_03_r'
+    tip_i = idx[np.argmax((body.v[idx] - rig.head[tb]) @ nrm(rig.tail[tb] - rig.head[tb]))]
+    best = None
+
+    def rot_between(u, v):
+        u, v = nrm(u), nrm(v)
+        ax = np.cross(u, v)
+        sn = np.linalg.norm(ax)
+        if sn < 1e-8:
+            return np.eye(3)
+        return rotm(ax / sn, math.atan2(sn, u.dot(v)))
+
+    for tgt_d, tgt_n in ((-.27, .13), (-.22, .13), (-.32, .12), (-.40, .06)):
+        for tl in (.2, .4, .55, .65):
+            target = c + D * tgt_d + N * tgt_n + L * tl
+            for a2 in np.linspace(0, 1.4, 8):
+                for a3 in np.linspace(0, 1.2, 5):
+                    mh.curl(rig, s, 'thumb', (0, a2, a3))
+                    for _ in range(4):
+                        base = rig.gpos('thumb_01_r')
+                        tip = rig.skin(body.v[tip_i:tip_i + 1], body.W[tip_i:tip_i + 1])[0]
+                        rig.set_world('thumb_01_r', rot_between(tip - base, target - base) @ rig.grot('thumb_01_r'))
+                    v = rig.skin(body.v[idx], Wt)
+                    tip = rig.skin(body.v[tip_i:tip_i + 1], body.W[tip_i:tip_i + 1])[0]
+                    cost = np.sum((tip - target) ** 2) + 40 * penetration(v) + 4 * max(0, (tip - c) @ L - .62) ** 2
+                    if best is None or cost < best[0]:
+                        best = (cost, a2, a3, target, rig.R['thumb_01_r'].copy())
+                        r = tip - c
+                        bres = (r @ L, r @ D, r @ N)
+    cost_, a2, a3, target, R1 = best
+    mh.curl(rig, s, 'thumb', (0, a2, a3))
+    rig.R['thumb_01_r'] = R1
+    rig.fk()
+    print('[fp] thumb tip rel phone (L, D, N):', np.round(bres, 3), f'curls {a2:.2f} {a3:.2f} cost {cost_:.3f}', flush=True)
+    rig.fk()
+    pos = P.posed()['body']
+    print('[fp] hand/phone penetration (dm, summed):', round(float(penetration(pos)), 3), flush=True)
+    kn = knuckle_shade(rig, body, pos)
+    # camera mapping: phone screen centre at camera (.075,-.12,-.31) m, screen normal toward the eye, top tilted away
     target_c = np.array([.075, -.12, -.31])
     n_cam = nrm(np.array([-.25, .32, 1.0]))       # game camera space: toward the eye (+Z), from below-right
     l_cam = nrm(np.array([-.12, 1.0, -.30]))
     l_cam = nrm(l_cam - n_cam * l_cam.dot(n_cam))
-    w_cam = np.cross(n_cam, l_cam)
-    # MH-space frame (L, Wd, N) -> game camera frame. to_game flips x,z, so build in game coords
     G = lambda v: mh.to_game(np.atleast_2d(v))[0] - mh.to_game(np.zeros((1, 3)))[0]
-    Lg, Wg, Ng = nrm(G(L)), nrm(G(Wd)), nrm(G(N))
+    Lg, Ng = nrm(G(L)), nrm(G(N))
     Rm = np.stack([l_cam, np.cross(n_cam, l_cam), n_cam], 1) @ np.linalg.inv(np.stack([Lg, np.cross(Ng, Lg), Ng], 1))
     cg = mh.to_game(c[None])[0]
     xf = lambda gv: (gv - cg) @ Rm.T + target_c
     objs = []
+
+    def tag(o, flr, kn_v=None):
+        """per-vertex light floor (readable in the dark) + knuckle multiplier, applied after the bake"""
+        n = len(o.data.vertices)
+        a1 = o.data.attributes.new('flr', 'FLOAT', 'POINT')
+        a1.data.foreach_set('value', np.full(n, flr, np.float32))
+        a2 = o.data.attributes.new('knm', 'FLOAT', 'POINT')
+        a2.data.foreach_set('value', (np.ones(n, np.float32) if kn_v is None else kn_v.astype(np.float32)) - 1.0)
+        return o
+
     ob = mh.make_mesh('fp_arm', xf(mh.to_game(pos)), body.faces, body.fuv, body.vt, skin)
-    objs.append(ob)
+    objs.append(tag(ob, .085, kn))
+    # phone: dark back + sides (case), black glass front (screen off: the torch app runs with the display dimmed)
     pv, pf = mh.box_mesh(c, L, Wd, N, PH)
-    case = mh.flat_material('phone_case', (.05, .052, .056), rough=.35)
+    case = mh.flat_material('phone_case', (.045, .047, .05), rough=.35)
     o = mh.make_mesh('fp_phone_body', xf(mh.to_game(pv)), pf, mat=case, smooth=False)
     mh._recalc(o)
-    objs.append(o)
-    # metal rim round the front face (reads as a phone, not a hole) + a lighter bezel line
-    rim = mh.flat_material('phone_rim', (.50, .50, .52), rough=.25)
+    objs.append(tag(o, .05))
+    glass = mh.flat_material('phone_glass', (.008, .009, .011), rough=.45)
+    glass.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .15
+    gv_, gf = mh.box_mesh(c + N * (PH[2] / 2 + .002), L, Wd, N, (PH[0] - .05, PH[1] - .05, .004))
+    o = mh.make_mesh('fp_phone_glass', xf(mh.to_game(gv_)), gf, mat=glass, smooth=False)
+    mh._recalc(o)
+    objs.append(tag(o, .04))
+    # thin metal rim round the front face: a soft edge highlight, not a frame
+    rim = mh.flat_material('phone_rim', (.24, .24, .25), rough=.3)
     fz = c + N * (PH[2] / 2 - .005)
     for d, ext, ax in ((L, PH[1], Wd), (-L, PH[1], Wd), (Wd, PH[0], L), (-Wd, PH[0], L)):
-        half = (PH[0] if ax is Wd else PH[1]) / 2
-        bv, bf = mh.box_mesh(fz + d * (half - .012), ax, np.cross(N, ax), N, (ext, .03, .02))
+        hf = (PH[0] if ax is Wd else PH[1]) / 2
+        bv, bf = mh.box_mesh(fz + d * (hf - .008), ax, np.cross(N, ax), N, (ext, .018, .014))
         o = mh.make_mesh('fp_rim', xf(mh.to_game(bv)), bf, mat=rim, smooth=False)
         mh._recalc(o)
-        objs.append(o)
+        objs.append(tag(o, .07))
     # camera bump on the BACK, top (away from the player)
     cb, cf = mh.box_mesh(c - N * (PH[2] / 2 + .01) + L * (PH[0] / 2 - .17) - Wd * .12, L, Wd, N, (.16, .12, .02))
     o = mh.make_mesh('fp_phone_cam', xf(mh.to_game(cb)), cf, mat=mh.flat_material('phone_cam', (.10, .10, .11), rough=.2), smooth=False)
     mh._recalc(o)
-    objs.append(o)
+    objs.append(tag(o, .05))
     hand = bl.join(objs, 'fp_phone_hand')
     hand['kind'] = 'vc'
     hand['lm'] = 'main'
-    glow = []
-    sv, sf = mh.box_mesh(c + N * (PH[2] / 2 + .002), L, Wd, N, (PH[0] * .88, PH[1] * .9, .004))
-    scr = mh.flat_material('phone_screen_on', (0, 0, 0), emit=(.16, .22, .30), strength=1.0)
-    glow.append(mh.make_mesh('fp_screen', xf(mh.to_game(sv)), sf, mat=scr, smooth=False))
+    # glow: the torch LED only (on the back, top)
     led_p = c - N * (PH[2] / 2 + .012) + L * (PH[0] / 2 - .17) + Wd * .05
     lv, lf, _ = mh.ellipsoid(led_p, .035, .035, .012, 8, 4, frame(L, Wd))
     ledm = mh.flat_material('phone_led', (1, 1, 1), emit=(1.0, .97, .9), strength=3.0)
-    glow.append(mh.make_mesh('fp_led', xf(mh.to_game(lv)), lf, mat=ledm))
-    gl = bl.join(glow, 'fp_phone_glow')
+    gl = mh.make_mesh('fp_led', xf(mh.to_game(lv)), lf, mat=ledm)
+    gl = bl.join([gl], 'fp_phone_glow')
     gl['kind'] = 'glow'
     # torch bloom: a soft disc behind the phone at the LED, peeking over the top edge toward the eye (node fp_phone_flare)
-    fl = []
-    for k, (r, st) in enumerate(((.16, 2.0),)):
-        hv, hf, _ = mh.ellipsoid(led_p - N * .03 + L * .06, r, r, .004, 16, 4, frame(L, Wd))
-        fm = mh.flat_material(f'phone_flare{k}', (1, 1, 1), emit=(1.0, .96, .88), strength=st)
-        fl.append(mh.make_mesh(f'fp_flare{k}', xf(mh.to_game(hv)), hf, mat=fm))
-    flare = bl.join(fl, 'fp_phone_flare')
+    hv, hf, _ = mh.ellipsoid(led_p - N * .03 + L * .06, .16, .16, .004, 16, 4, frame(L, Wd))
+    fm = mh.flat_material('phone_flare0', (1, 1, 1), emit=(1.0, .96, .88), strength=2.0)
+    flare = bl.join([mh.make_mesh('fp_flare0', xf(mh.to_game(hv)), hf, mat=fm)], 'fp_phone_flare')
     flare['kind'] = 'glow'
     led_g = xf(mh.to_game(led_p[None]))[0]
     fwd = -n_cam
@@ -164,13 +315,26 @@ def run(tier):
     bl.area((-.6, .6, .2), (1, 1), (.1, -.1, -.3), color=(.5, .55, .7), power=4, name='room_fill')
     if os.environ.get('NOBAKE') != '1':
         A.bake_vc([hand])
-        # readable in the dark: an emissive-like floor in the baked light (~0.08 of full brightness after vc_scale x gain)
-        ca = hand.data.color_attributes['Col']
+        # readable in the dark: a per-vertex floor in the baked light (skin ~0.085: ~0.08 of full brightness after
+        # vc_scale x gain), then the knuckle/crease multiplier
+        me = hand.data
+        ca = me.color_attributes['Col']
         arr = np.zeros(len(ca.data) * 4, np.float32)
         ca.data.foreach_get('color', arr)
         arr = arr.reshape(-1, 4)
-        arr[:, :3] = np.maximum(arr[:, :3], .085)
+        lv = np.zeros(len(me.loops), np.int64)
+        me.loops.foreach_get('vertex_index', lv)
+        fl = np.zeros(len(me.vertices), np.float32)
+        me.attributes['flr'].data.foreach_get('value', fl)
+        km = np.zeros(len(me.vertices), np.float32)
+        me.attributes['knm'].data.foreach_get('value', km)
+        if ca.domain == 'POINT':
+            lv = np.arange(len(me.vertices))
+        arr[:, :3] = np.clip(np.maximum(arr[:, :3], fl[lv, None]) * (1 + km[lv, None]), 0, 1)
         ca.data.foreach_set('color', arr.ravel())
+    for k in ('flr', 'knm'):
+        if k in hand.data.attributes:
+            hand.data.attributes.remove(hand.data.attributes[k])
     if tier == 'hd' or os.environ.get('PREV_LIGHT') == '1':
         tag = '' if tier == 'hd' else '_light'
         moon = bl.area((-.4, .5, .3), (.6, .6), (.07, -.1, -.3), color=(.5, .6, .85), power=.6, name='prev_moon')
