@@ -242,5 +242,131 @@ def main():
     print('preview', pv.size)
 
 
+# ---------------------------------------------------------------- portrait (vertical) store screenshots, 1080 x 1920
+def text_lines(lines, sub, width, y, cap_max=112, sub_size=50):
+    """centred multi-line caption + subline as an RGBA layer (width x H); returns (layer, bottom y)"""
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    f9 = font_path(900)
+    s = cap_max
+    while s > 40 and max(ImageFont.truetype(f9, s).getlength(l) for l in lines) > width - 120:
+        s -= 2
+    f = ImageFont.truetype(f9, s)
+    for l in lines:
+        bb = f.getbbox(l)
+        d.text(((W - f.getlength(l)) / 2, y - bb[1]), l, font=f, fill=(248, 242, 234, 255))
+        y += (bb[3] - bb[1]) + int(s * .32)
+    y += 10
+    if sub:
+        fs_ = sub_size
+        while fs_ > 24 and ImageFont.truetype(font_path(600), fs_).getlength(sub) > width - 100:
+            fs_ -= 2
+        fs = ImageFont.truetype(font_path(600), fs_)
+        sb = fs.getbbox(sub)
+        d.text(((W - fs.getlength(sub)) / 2, y - sb[1]), sub, font=fs, fill=(255, 150, 130, 255))
+        y += sb[3] - sb[1]
+    a = lay.split()[3]
+    glow = Image.new('RGBA', (W, H), (255, 30, 20, 0))
+    glow.putalpha(a.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * .8)))
+    ink = Image.new('RGBA', (W, H), (8, 0, 0, 0))
+    ink.putalpha(a.filter(ImageFilter.MaxFilter(5)))
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    for l_ in (glow, ink, lay):
+        out.alpha_composite(l_)
+    return out, y
+
+
+def split_caption(cap):
+    w = cap.split()
+    best = min(range(1, len(w)), key=lambda k: abs(len(' '.join(w[:k])) - len(' '.join(w[k:])))) if len(w) > 1 else 1
+    return [' '.join(w[:best]), ' '.join(w[best:])] if len(w) > 1 else [cap]
+
+
+def phone_layer(shot, scr_w, tilt):
+    ph, _, _ = phone(shot, scr_w)
+    a = ph.split()[3]
+    rim = Image.new('RGBA', ph.size, (255, 40, 24, 0))
+    rim.putalpha(a.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(22 * SS)).point(lambda v: int(v * .85)))
+    shadow = Image.new('RGBA', ph.size, (0, 0, 0, 0))
+    shadow.putalpha(a.filter(ImageFilter.GaussianBlur(26 * SS)).point(lambda v: int(v * .8)))
+    layer = Image.new('RGBA', ph.size, (0, 0, 0, 0))
+    layer.alpha_composite(shadow, (0, int(26 * SS)))
+    layer.alpha_composite(rim)
+    layer.alpha_composite(ph)
+    if tilt:
+        layer = layer.rotate(tilt, resample=Image.BICUBIC, expand=True)
+    return layer.resize((layer.width // SS, layer.height // SS), Image.LANCZOS)
+
+
+def screen_portrait(caption, sub, shot_path, tilt=0.0, seed=1):
+    """1080 x 1920: two-line caption on top, a big landscape phone, a close-up of the moment, and the game's logo"""
+    global W, H
+    W0, H0 = W, H
+    W, H = 1080, 1920
+    try:
+        shot = Image.open(shot_path).convert('RGB')
+        base = img(background(shot, seed)).convert('RGBA')
+        txt, tb = text_lines(split_caption(caption), sub, W, 96)
+        # close-up of the moment, cut out of the same shot: a torn-photo style panel behind the phone
+        cw, ch = 900, 640
+        crop = shot.crop((int(shot.width * .27), int(shot.height * .22), int(shot.width * .73), int(shot.height * .745)))  # subject, no HUD/subtitles
+        crop = cover(crop, cw, ch).convert('RGB')
+        c = arr(crop)
+        c = c * .82 + c.mean(-1, keepdims=True) * np.array([.25, .05, .05]) * .5
+        yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
+        fade = smooth(.0, .16, yy / ch) * smooth(1.0, .7, yy / ch) * smooth(.0, .08, xx / cw) * smooth(1.0, .92, xx / cw)
+        pan = img(c).convert('RGBA')
+        pan.putalpha(Image.fromarray((fade * 235).astype(np.uint8)))
+        py = 1060
+        base.alpha_composite(pan, ((W - cw) // 2, py))
+        # the phone, overlapping the top of the close-up
+        layer = phone_layer(shot, 960, tilt)
+        cy = tb + 70 + layer.height / 2 - 40
+        base.alpha_composite(layer, (int(W / 2 - layer.width / 2), int(cy - layer.height / 2)))
+        base.alpha_composite(txt)
+        # logo at the bottom: icon + title
+        icon = Image.open(os.path.join(REPO, 'android', 'store', 'play_icon_512.png')).convert('RGBA').resize((132, 132), Image.LANCZOS)
+        m = Image.new('L', icon.size, 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, 131, 131), radius=30, fill=255)
+        icon.putalpha(m)
+        ft = ImageFont.truetype(font_path(900), 50)
+        fs = ImageFont.truetype(font_path(600), 30)
+        t1, t2 = 'THE ROOM', 'I NEVER SHOULD HAVE ENTERED'
+        tw = max(ft.getlength(t1), fs.getlength(t2))
+        total = 132 + 28 + tw
+        x = (W - total) / 2
+        y = H - 132 - 86
+        base.alpha_composite(icon, (int(x), int(y)))
+        lg, _ = Image.new('RGBA', (W, H), (0, 0, 0, 0)), None
+        d = ImageDraw.Draw(lg)
+        d.text((x + 160, y + 14), t1, font=ft, fill=(248, 242, 234, 255))
+        d.text((x + 160, y + 82), t2, font=fs, fill=(255, 150, 130, 255))
+        gl = Image.new('RGBA', (W, H), (255, 30, 20, 0))
+        gl.putalpha(lg.split()[3].filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(12)).point(lambda v: int(v * .7)))
+        base.alpha_composite(gl)
+        base.alpha_composite(lg)
+        return base.convert('RGB').filter(ImageFilter.UnsharpMask(1.2, 30, 2))
+    finally:
+        W, H = W0, H0
+
+
+def main_portrait():
+    mp = load_map(None)
+    out_dir = os.path.join(REPO, 'android', 'store', 'screens_vertical')
+    os.makedirs(out_dir, exist_ok=True)
+    outs = []
+    for i, (cap, v) in enumerate(mp.items(), 1):
+        im = screen_portrait(cap, v['sub'], v['shot'], v['tilt'] * .8, seed=i)
+        p = os.path.join(out_dir, f'screen_v{i}.png')
+        im.save(p)
+        outs.append(im)
+        print('vertical', i, cap, im.size, os.path.getsize(p) // 1024, 'KB', flush=True)
+    tw, th = 360, 640
+    pv = Image.new('RGB', (6 * tw + 7 * 16, th + 32), (18, 18, 22))
+    for i, im in enumerate(outs):
+        pv.paste(im.resize((tw, th), Image.LANCZOS), (16 + i * (tw + 16), 16))
+    pv.save(os.path.join(out_dir, 'preview_vertical.png'))
+
+
 if __name__ == '__main__':
-    main()
+    main_portrait() if '--vertical' in sys.argv else main()
