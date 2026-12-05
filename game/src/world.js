@@ -168,6 +168,8 @@ export function makeWorld(parent,cfg,tier='light'){
  size();addEventListener('resize',size);cfg.on('walk.lens',size);cfg.on('storm.pixel',size);
  let isCar=false,light=0;
  const flashTint=new T.Color(0x72869b),offset=new T.Vector3();
+ /* chapter 0 by day: grey monsoon afternoon until the time-skip card (8:30 PM), then the night (STORY_V8 ch0) */
+ const daySky=new T.Color(0x8a969c),DAY={sky:[.62,.66,.68],keep:.40,cabin:.30,vc:[3.4,3.3,3.0],vcCabin:.55};let day=0;
  const fx=api_fx();
  function draw(s,yaw,pitch,bob,brightness){
   const frame=performance.now(), gap=frame-lastFrame;lastFrame=frame;const dt=Math.min(.1,Math.max(0,gap)/1000);
@@ -178,7 +180,11 @@ export function makeWorld(parent,cfg,tier='light'){
   const age=s.age, rev=s.phase==='reveal'?s.t:s.phase==='done'?5.2:0;
   isCar=['ride','parked'].includes(s.phase);let f=isCar?T.MathUtils.clamp(s.phase==='ride'?s.t/(s.rideLen||cfg.story.drive):1,0,1):1;
   const cc=14.45+35*(1-f*f*(3-2*f));car.root.position.set(isCar?Math.sin(f*11)*.53*(1-f):2.87,0,cc+.5);car.root.rotation.y=isCar?Math.cos(f*11)*.085*(1-f):.31;
-  car.root.visible=s.z>-5.40;car.cab.intensity=isCar?2.0:0;car.beam.material.opacity=isCar?.5:.16;car.head.intensity=isCar?196:17;car.apply(age,isCar);
+  /* daylight strength: full at the start of the drive, a little duskier toward the skip; night once the skip card is up */
+  day=s.phase==='ride'&&(!s.skipAt||s.t<s.skipAt+.9)?1-.3*T.MathUtils.clamp(s.t/(s.skipAt||60),0,1):0;
+  {const ry=car.root.rotation.y;DYN.uDay.value.set(DAY.sky[0],DAY.sky[1],DAY.sky[2],day);DYN.uDayK.value.set(DAY.keep,DAY.cabin);DYN.uDayVc.value.set(DAY.vc[0],DAY.vc[1],DAY.vc[2],DAY.vcCabin);
+   DYN.uCar.value.set(car.root.position.x,car.root.position.z,Math.cos(ry),Math.sin(ry));}
+  car.root.visible=s.z>-5.40;car.cab.intensity=isCar?2.0:0;car.beam.material.opacity=isCar?.5*(1-.65*day):.16;car.head.intensity=isCar?196:17;car.apply(age,isCar);
   const indoor=s.z<-.19&&!isCar;
   const cycle=((age+4.9)%(s.ch>=4&&s.ch<=6?7.3:11.4));light=(cycle<.36?Math.sin(cycle/.36*Math.PI)*(.82+.18*Math.sin(cycle*85)):(cycle>.48&&cycle<.67?Math.sin((cycle-.48)/.19*Math.PI)*.43:0))*cfg.storm.flash;
   if(s.ch===0||s.ch===1&&s.phase!=='walk'&&s.phase!=='door'&&s.phase!=='enter'&&s.phase!=='gate')light*=.4;if(fx.bolt>0)light=Math.max(light,fx.bolt*cfg.storm.flash);
@@ -188,7 +194,7 @@ export function makeWorld(parent,cfg,tier='light'){
   else {const push=rev?T.MathUtils.smoothstep(rev,0,1.45)*Math.min(.59,Math.max(0,s.z+11.13)) :0;camera.position.set(s.x-Math.sin(yaw)*push,(s.y||0)+fx.eye+bob+(s.z<2.62&&s.z>-.2?.07:0)+lift*.036,s.z-Math.cos(yaw)*push);camera.rotation.set(pitch+lift*.09+Math.sin(age*.93)*.0035+shy,yaw+lift*.09+Math.sin(age*.61)*.003+shx,lift*.10+bob*.09+shx*.5+fx.lean);}
   {const base=camera.userData.fov0||(camera.userData.fov0=camera.fov),want=base*(1+fx.stretch*.32);if(Math.abs(camera.fov-want)>.05){camera.fov=want;camera.updateProjectionMatrix();}}
   camera.updateMatrixWorld();
-  fog.color.copy(sky.set(cfg.storm.sky)).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
+  fog.color.copy(sky.set(cfg.storm.sky)).lerp(daySky,day).lerp(flashTint,Math.min(.55,light*.23));backdrop.copy(fog.color);vault.material.color.copy(fog.color);vault.rotation.y=age*.010;fog.density=indoor?cfg.storm.fog*.72:cfg.storm.fog;
   insideGroup.visible=!isCar&&(s.entered||s.z<4.5||s.ch>=2);{/* deep inside (no see-through windows) the yard and the landscape are skipped: fewer draw calls */const out=isCar||s.z>-5.6||(s.y||0)>1.2;exterior.visible=houseGroup.visible=out;for(const n of ['exterior','landscape_house','landscape_road'])if(baked[n])baked[n].root.visible=out;vault.visible=true;}
   /* power: ON/OFF scenes swap their lighting, everything else darkens; a flicker multiplies; lightning shows through */
   if(api.power!==fx.power){api.power=fx.power;setPower(fx.power>0);}DYN.uPow.value=fx.power*fx.flick;DYN.uFlashD.value=fx.power?0:Math.max(light*.32*(indoor?.7:1),fx.bolt*.85);/* a forced bolt (the bed lean) really lights the room */

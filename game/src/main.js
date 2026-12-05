@@ -580,7 +580,7 @@ function refreshChecks(force=false){const c=checklist(s),key=c?JSON.stringify(c)
  c.rows.forEach(([label,done],i)=>{const li=document.createElement('li');li.textContent=label;if(done)li.classList.add('tr-done');if(done&&old[i]&&!old[i][1])li.classList.add('tr-new');ul.append(li);});}
 function refresh(force=false){
  const phase=s.phase,still=['ride','parked','door','c2','wake','ending'].includes(phase)||!!overlay||!!choiceCb||s.frozen||s.seated;
- if(lastPhase!==phase+still||force){lastPhase=phase+still;q('.tr-clock').textContent=phase==='ride'?(s.t<(s.skipAt||99)?'4:10 PM':'8:20 PM'):(CHAPTERS[s.ch]||CHAPTERS[0]).time.replace(/^May 2016 · /,'');
+ if(lastPhase!==phase+still+!!s.skipped||force){lastPhase=phase+still+!!s.skipped;q('.tr-clock').textContent=phase==='ride'?(!s.skipped?'4:10 PM':'8:30 PM'):(CHAPTERS[s.ch]||CHAPTERS[0]).time.replace(/^May 2016 · /,'');
   stick.hidden=still;usebox.hidden=['ride','door','c2','wake','ending','room','chase'].includes(phase)&&!s.hidden||!!overlay||!!choiceCb;q('.tr-cross').hidden=still&&!s.seated;hud.classList.toggle('tr-cine',['door','wake','ending'].includes(phase));}
  const ob=objective(s);if(ob!==lastObj){lastObj=ob;q('.tr-objective').textContent=ob;q('.tr-obj').hidden=!ob;}
  const id=overlay||choiceCb?'':findTarget(s,yaw,CONFIG.walk.reach,pitch);

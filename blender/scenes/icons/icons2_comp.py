@@ -237,7 +237,7 @@ def eye_glints(img, shine, col, size=26, amt=1.4):
     core = dilate(shine, 2)
     halo = blurf(core, size) * 6
     img = img + col[None, None] * np.clip(halo, 0, 1)[..., None] * amt * .6
-    img = over(img, np.ones(3) * .95 + col * .05, np.clip(core * 1.2, 0, 1))
+    img = over(img, np.ones(3) * .55 + col * .45, np.clip(core * 1.2, 0, 1))
     return img
 
 
@@ -246,8 +246,8 @@ def eye_glints(img, shine, col, size=26, amt=1.4):
 def icon1():
     """(a) the scream: face fills the frame, red rim + red-glint black eyes, deep red -> black radial"""
     bg = radial(C('#d01622'), C('#120203'), .5, .45, .05, .62)
-    k = 2.05
-    rgb, al, sh = face('scream', k, .5, .45, .5, .48, C('#e6e9ee'), [('rimL', C('#ff2a18'), 3.0), ('rimR', C('#ff3a20'), 3.0)], key=1.05, bands=4)
+    k = 1.42
+    rgb, al, sh = face('scream', k, .488, .45, .5, .48, C('#e6e9ee'), [('rimL', C('#ff2a18'), 3.0), ('rimR', C('#ff3a20'), 3.0)], key=1.05, bands=4)
     # outer red glow around the silhouette, then the face
     halo = blurf(dilate(al, 6), 22) * (1 - al)
     img = bg + C('#ff3020')[None, None] * halo[..., None] * .55
@@ -255,7 +255,6 @@ def icon1():
     hr, ha, _ = hair_layer(locks(.5, .06, 1.05, .40, 16, 11, w=(.075, .008), part=.02, inward=.05), seed=4, sheen=(.55, .12, .10))
     # locks frame the face but stay off the eyes/mouth: carve the centre
     keep = 1 - smooth(.20, .30, np.hypot((XX - .5) / 1.0, (YY - .52) / 1.6))
-    img = over(img, hr, ha * keep)
     img = eye_glints(img, sh, C('#ff1a10'), 30, 1.6)
     img = glow(img, .85, 20, .5)
     img = vignette(img, .40, .74, .55)
@@ -264,10 +263,9 @@ def icon1():
 
 def icon2():
     """(b) half her face peeking in from the right edge, one huge black eye with a glint; toxic green"""
-    bg = radial(C('#9cff3c'), C('#062006'), .36, .50, .0, .70)
-    k = 3.0
-    rgb, al, sh = face('calm', k, .565, .37, .80, .50, C('#d9f2c9'), [('rimR', C('#7dff2a'), 3.2), ('rimL', C('#c8ff60'), 1.2)], key=.9, bands=3)
-    al = al * smooth(.47, .52, XX)                      # only her (screen-) left eye half reads; the rest is off-frame
+    bg = radial(C('#a8ff40'), C('#041a04'), .30, .45, .0, .75)
+    k = 1.9
+    rgb, al, sh = face('calm', k, .39, .375, .68, .44, C('#d9f2c9'), [('rimR', C('#7dff2a'), 3.2), ('rimL', C('#c8ff60'), 1.2)], key=.9, bands=3)
     shadow = blurf(al, 40) * .7
     img = bg * (1 - shadow[..., None])
     img = over(img, rgb, al)
@@ -277,8 +275,7 @@ def icon2():
         x0 = .58 + rng.uniform(-.06, .2)
         strands.append(((x0, -.05), (x0 - .1, .25), (.52 + rng.uniform(-.1, .04), .6), (.50 + rng.uniform(-.12, .1), 1.08), .06 * rng.uniform(.6, 1.3), .006))
     hr, ha, _ = hair_layer(strands, seed=8, sheen=(.35, .6, .25))
-    eye_keep = 1 - smooth(.09, .14, np.hypot(XX - .58, (YY - .40) * 1.3))
-    img = over(img, hr, ha * eye_keep)
+    eye_keep = 1 - smooth(.10, .16, np.hypot(XX - .56, (YY - .45) * 1.3))
     img = eye_glints(img, sh, C('#b6ff5a'), 40, 1.8)
     img = glow(img, .85, 26, .45)
     img = vignette(img, .42, .78, .45)
@@ -289,19 +286,18 @@ def icon3():
     """(c) long hair framing her face, an orange diya underlight, painterly; violet night around it"""
     bg = radial(C('#3a1452'), C('#07020c'), .5, .40, .0, .72)
     bg = bg + C('#ff7a1a')[None, None] * (smooth(.45, 0, np.hypot(XX - .5, (YY - 1.0) * 1.4)) * .55)[..., None]
-    k = 1.85
-    rgb, al, sh = face('calm', k, .5, .40, .5, .44, C('#b9a8c8'), [('rimL', C('#8a5cff'), 1.6), ('rimR', C('#8a5cff'), 1.6)],
-                       under=(C('#ffa040'), 3.4), key=.45, bands=5, ink=.75)
+    k = 1.42
+    rgb, al, sh = face('calm', k, .49, .45, .5, .46, C('#b9a8c8'), [('rimL', C('#8a5cff'), 1.6), ('rimR', C('#8a5cff'), 1.6)],
+                       under=(C('#ff8a20'), 1.7), key=.6, bands=5, ink=.75)
     img = over(bg, rgb, al)
     hr, ha, _ = hair_layer(locks(.5, .04, 1.08, .36, 22, 21, w=(.07, .01), part=.03, inward=.07), seed=5, sheen=(.75, .40, .14))
     keep = 1 - smooth(.17, .25, np.hypot((XX - .5) / 1.0, (YY - .47) / 1.55))
-    img = over(img, hr, ha * keep)
     # the diya flame at the bottom centre (the underlight's source)
-    fl = np.clip(1 - np.hypot((XX - .5) / .035, (YY - .86) / .075 + np.clip((YY - .86) / .075, -9, 0) * .0) * 1.0, 0, 1)
+    fl = np.clip(1 - np.hypot((XX - .5) / .05, (YY - .84) / .11 + np.clip((YY - .86) / .075, -9, 0) * .0) * 1.0, 0, 1)
     flame = smooth(0, .5, fl)
     img = img + C('#ffb040')[None, None] * blurf(flame, 30)[..., None] * 1.4
     img = over(img, C('#fff2c0'), smooth(.2, .7, fl))
-    lamp = (np.abs(XX - .5) < .09 - (YY - .925) * .6) & (YY > .925) & (YY < .965)
+    lamp = (np.abs(XX - .5) < .13 - (YY - .935) * .8) & (YY > .935) & (YY < .985)
     img = over(img, C('#2a1206') + C('#ff8a30') * .35, lamp.astype(np.float32))
     img = sh_glint = eye_glints(img, sh, C('#ffb060'), 24, 1.2)
     # painterly: mode/median filter + posterised colour
@@ -339,9 +335,9 @@ def handprint(cx, cy, s, rot=-12, seed=2):
     rng = np.random.default_rng(seed)
     for x in (-.22, -.05, .1, .2):
         L = rng.uniform(.25, .7)
-        caps(x, .4, x + rng.uniform(-.02, .02), .4 + L, .05)
+        caps(x, .4, x + rng.uniform(-.02, .02), .4 + L, .035)
         X, Y = P_(x, .4 + L)
-        rr = .045 * s * S
+        rr = .026 * s * S
         d.ellipse((X - rr, Y - rr, X + rr, Y + rr * 1.3), fill=255)
     im = im.filter(ImageFilter.GaussianBlur(3))
     a = np.asarray(im.resize((N, N), Image.LANCZOS)).astype(np.float32) / 255
@@ -353,8 +349,8 @@ def icon4():
     bg = linear(C('#25d0c0'), C('#06302e'), 0, 1.0)
     bg = bg * (1 - .35 * smooth(.2, .7, R))[..., None]
     # door: a cream slab with two recessed panels, gap on its left edge
-    x0, x1, y0, y1 = .38, .80, .12, 1.02
-    gx0 = .25
+    x0, x1, y0, y1 = .42, .82, .12, 1.02
+    gx0 = .20
     img = bg.copy()
     # black interior + frame
     fr = ((XX > gx0 - .04) & (XX < x1 + .04) & (YY > y0 - .04)).astype(np.float32)
@@ -362,7 +358,7 @@ def icon4():
     gap = ((XX > gx0) & (XX < x0) & (YY > y0)).astype(np.float32)
     img = over(img, C('#020203'), gap)
     # her eye in the gap
-    rgb, al, sh = face('calm', 3.4, .565, .37, .315, .44, C('#cfe7e4'), [('rimR', C('#5cfff0'), 2.4)], key=.85, bands=3)
+    rgb, al, sh = face('calm', 2.3, .39, .375, .31, .42, C('#cfe7e4'), [('rimR', C('#5cfff0'), 2.4)], key=.85, bands=3)
     m = gap * al * smooth(.0, .02, XX - gx0) * smooth(.0, .02, x0 - XX)
     img = over(img, rgb, m)
     door = ((XX > x0) & (XX < x1) & (YY > y0)).astype(np.float32)
@@ -389,38 +385,34 @@ def icon4():
 
 
 def icon5():
-    """(e) her silhouette in the doorway, blood-red light behind her, high-contrast poster"""
+    """(e) her silhouette filling the doorway, blood-red light behind her, high-contrast poster"""
     img = np.zeros((N, N, 3), np.float32) + C('#0a0203')
-    dx0, dx1, dy0, dy1 = .32, .68, .14, .86
+    dx0, dx1, dy0, dy1 = .27, .73, .10, 1.01
     door = ((XX > dx0) & (XX < dx1) & (YY > dy0) & (YY < dy1)).astype(np.float32)
-    inner = radial(C('#ffe0b0'), C('#d0000a'), .5, .55, .0, .28)
-    inner = inner * (1 - .35 * smooth(.25, .5, np.abs(YY - .5) * 1.2))[..., None]
+    inner = radial(C('#ffd8a0'), C('#c8000a'), .5, .42, .0, .34)
     img = over(img, inner, door)
-    # floor spill: a trapezoid of red light coming out of the door
-    t = np.clip((YY - dy1) / (1 - dy1), 0, 1)
-    spill = ((YY > dy1) & (np.abs(XX - .5) < (dx1 - dx0) / 2 + t * .28)).astype(np.float32) * (1 - t) ** 1.2
-    img = img + C('#c0000a')[None, None] * spill[..., None] * .9
-    fig = xform(P('figure', 'key'), 1.18, .5, .5, .5, .515)
+    # light spilling round the frame onto the dark wall
+    img = img + C('#b0000a')[None, None] * blurf(door, 60)[..., None] * .6
+    K, TY = 1.45, .81
+    fig = xform(P('figure', 'key'), K, .5, .5, .5, TY)
     fa = fig[..., 3]
-    back = lum(xform(P('figure', 'back'), 1.18, .5, .5, .5, .515))
-    # her shadow on the floor (long, toward the viewer)
-    sh_ = xform(np.dstack([np.zeros((N, N, 3)), fa]), 1.0, .5, .86, .5, .86)
-    shadow = np.asarray(Image.fromarray((sh_[..., 3] * 255).astype(np.uint8)).transform((N, N), Image.AFFINE, (1, 0, 0, 0, -.6, .86 * N * 1.6), Image.BILINEAR)).astype(np.float32) / 255
-    img = img * (1 - .85 * shadow[..., None] * (YY > dy1)[..., None])
-    img = glow(img, .55, 40, .65)
+    back = lum(xform(P('figure', 'back'), K, .5, .5, .5, TY))
+    img = glow(img, .55, 40, .55)
     img = over(img, C('#030001'), fa)
     rim = poster(np.clip(back * 3.5, 0, 1), 3) * fa
     img = img + C('#ff3a20')[None, None] * rim[..., None]
-    # two pale eye points
-    for ex in (.488, .512):
-        e = smooth(.006, .002, np.hypot(XX - ex, (YY - .275) * 1.6))
+    for ex in EYE5:
+        e = smooth(.009, .003, np.hypot(XX - ex[0], (YY - ex[1]) * 1.5))
+        img = img + C('#ff3030')[None, None] * blurf(e, 10)[..., None] * 2.5
         img = over(img, C('#ffffff'), e)
-        img = img + C('#ff4040')[None, None] * blurf(e, 8)[..., None] * 2
-    # door frame
-    fr = ((XX > dx0 - .035) & (XX < dx1 + .035) & (YY > dy0 - .035) & (YY < dy1)).astype(np.float32) * (1 - door)
-    img = over(img, C('#160608'), fr)
+    fr = ((XX > dx0 - .04) & (XX < dx1 + .04) & (YY > dy0 - .04)).astype(np.float32) * (1 - door)
+    img = over(img, C('#1a0709'), fr)
+    img = img * (1 - .9 * edges(blur(fr, 1), .2)[..., None])
     img = vignette(img, .42, .74, .6)
     return border(img, C('#e0101a'), 16)
+
+
+EYE5 = [(.4875, .262), (.5125, .262)]
 
 
 def keyhole_mask(cx, cy, s):
@@ -438,8 +430,8 @@ def icon6():
     gr = np.asarray(Image.fromarray((rng.random((8, N)) * 255).astype(np.uint8)).resize((N, N), Image.BICUBIC)).astype(np.float32) / 255
     bg = bg * (.85 + .3 * gr[..., None])
     km = keyhole_mask(.5, .47, .62)
-    rgb, al, sh = face('calm', 4.2, .5835, .37, .5, .36, C('#f4e6d8'), [('rimR', C('#ffcf40'), 2.4), ('rimL', C('#ffcf40'), 2.4)], key=1.1, bands=3)
-    inside = C('#ffd040')[None, None] * (.25 + .75 * smooth(.35, 0, np.hypot(XX - .5, YY - .40)))[..., None]
+    rgb, al, sh = face('calm', 1.75, .49, .385, .5, .34, C('#d6dccb'), [('rimR', C('#ffc030'), 2.6), ('rimL', C('#ffc030'), 2.6)], key=.85, bands=4)
+    inside = C('#ffb030')[None, None] * (.05 + .5 * smooth(.42, .05, np.hypot(XX - .5, YY - .33)))[..., None]
     inside = over(inside, rgb, al)
     img = bg + C('#ffb020')[None, None] * blurf(km, 40)[..., None] * .9
     # brass escutcheon ring
@@ -543,7 +535,7 @@ def home_screen(finals, dark=True, sz=132):
     order = []
     gi = iter(GENERIC)
     ours = iter(range(6))
-    slots = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1]      # 1 = ours
+    slots = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0]      # 1 = ours
     for s_ in slots:
         order.append(('o', next(ours)) if s_ else ('g', next(gi)))
     for i, (kind, v) in enumerate(order):

@@ -39,6 +39,12 @@ await Promise.all(['watcher', 'props', 'alka_props', ...V8_SCENES].filter(n => !
    warm point lights (lighter / lanterns), lit by the surface's own colour. One shader for every scene: cheap on phones. */
 export const DYN = {
   uPow: { value: 1 }, uAmb: { value: .03 }, uFlashD: { value: 0 }, uOffGain: { value: .35 },
+  /* daylight for the drive (chapter 0 before the time skip): the scenery is baked at night, so outdoors the baked light is
+     dimmed (uDayK.x) and an overcast sky term (uDay.rgb x albedo) added; vertex-lit meshes are scaled by uDayVc.rgb.
+     Inside the car's cabin box (uCar = car x, z, cos, sin of its yaw) the sky term is uDayK.y and the vc gain uDayVc.w.
+     uDay.w = strength (0 = the night look). */
+  uDay: { value: new T.Vector4(0, 0, 0, 0) }, uDayVc: { value: new T.Vector4(1, 1, 1, 1) }, uDayK: { value: new T.Vector2(.5, .5) },
+  uCar: { value: new T.Vector4(0, 1e4, 1, 0) },
   uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector4(0, 0, -1, .93) },
   uPt0: { value: new T.Vector4(0, -50, 0, 0) }, uPt1: { value: new T.Vector4(0, -50, 0, 0) },
   /* power-ON room fill: the env tone pass left the storage room (one 14 W bulb) and the bedrooms too dark to read, so their
@@ -50,7 +56,7 @@ export const DYN = {
 const NODYN = /[?&]nodyn/.test(location.search);
 export function dynify(m, alb = 1, pw = false, self = false) {
   if (m.userData.dyn || NODYN) return m;
-  const u = { uAlb: { value: alb }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 }, uNoOff: { value: 0 }, uKey: { value: 0 } };
+  const u = { uAlb: { value: alb }, uDA: { value: 0 }, uSelf: { value: self ? 1 : 0 }, uPw: { value: pw ? 1 : 0 }, uNoOff: { value: 0 }, uKey: { value: 0 } };
   m.userData.dyn = u;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -59,7 +65,8 @@ export function dynify(m, alb = 1, pw = false, self = false) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDynW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDynW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff, uKey; uniform vec4 uTorch, uTorchDir, uPt0, uPt1, uFillBox[3], uFillPt[3];`)
+varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGain, uNoOff, uKey; uniform vec4 uTorch, uTorchDir, uPt0, uPt1, uFillBox[3], uFillPt[3];
+uniform vec4 uDay, uDayVc, uCar; uniform vec2 uDayK; uniform float uDA;`)
       .replace('#include <opaque_fragment>', `{
   /* the power only matters inside the house (main shell + rear extension, under the ceiling) */
   float inH = min(1.0, step(abs(vDynW.x), 5.65) * step(vDynW.z, -.1) * step(-12.9, vDynW.z) + step(abs(vDynW.x), 3.25) * step(vDynW.z, -12.9) * step(-23.1, vDynW.z)) * step(vDynW.y, 3.05);
@@ -68,6 +75,22 @@ varying vec3 vDynW; uniform float uPow, uAmb, uFlashD, uAlb, uSelf, uPw, uOffGai
   /* power off inside: whatever light the surface has (OFF bake = moon through windows) becomes faint, desaturated, cold */
   float offK = (1.0 - uPow) * inH * (1.0 - uPw) * (1.0 - uNoOff);
   vec3 base = outgoingLight * dk;
+  /* the drive by day: grey monsoon daylight over the night bake (outdoors only; softer inside the car) */
+  float dayO = uDay.w * (1.0 - inH);
+  if (dayO > .001) {
+    vec2 cd = vDynW.xz - uCar.xy;
+    float clx = uCar.z * cd.x - uCar.w * cd.y, clz = uCar.w * cd.x + uCar.z * cd.y;
+    float inCar = step(abs(clx), .99) * step(-1.42, clz) * step(clz, 1.75) * step(vDynW.y, 2.3);
+#if defined( USE_COLOR ) && defined( USE_MAP )
+    /* textured vertex-lit (trees, poles, the car's small parts): the albedo is map x colour / (vc_scale x gain) = uDA */
+    if (uDA > 0.0) base = base * mix(1.0, uDayK.x, dayO) + clamp(sampledDiffuseColor.rgb * diffuse * uDA, 0.0, 1.0) * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
+    else base *= mix(vec3(1.0), uDayVc.rgb * mix(1.0, uDayVc.w, inCar), dayO);
+#elif defined( USE_COLOR )
+    base *= mix(vec3(1.0), uDayVc.rgb * mix(1.0, uDayVc.w, inCar), dayO);
+#else
+    base = base * mix(1.0, uDayK.x, dayO) + alb * uDay.rgb * dayO * mix(1.0, uDayK.y, inCar);
+#endif
+  }
   float lum = dot(base, vec3(.3, .59, .11));
   base = mix(base, vec3(lum) * vec3(.5, .62, .95) * uOffGain, offK);
   /* power ON: warm bulb fill in the rooms the bake left dim (gated to each room's box) */
@@ -178,6 +201,8 @@ function convert(mesh, lightmaps, man, used) {
   m.userData.base = { color: m.color.clone(), lmi: m.lightMapIntensity };
   m.name = src.name;
   if (!m.userData.puddle) dynify(m, ud.unlit_map ? 1 : 1 / Math.max(1, m.color ? Math.max(m.color.r, m.color.g, m.color.b) : 1), /^pw_/.test(src.name || ''), /^win_/.test(src.name || '') || ud.unlit_map);
+  /* textured vertex-lit materials: their true albedo for the daylight term (the colour carries vc_scale x gain) */
+  if (m.userData.dyn && m.vertexColors && m.map) m.userData.dyn.uDA.value = 1 / ((man.vc_scale || 3) * LOOK.gain);
   src.dispose();
   mesh.material = m;
   all.add(m);
